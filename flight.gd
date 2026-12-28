@@ -35,8 +35,14 @@ var reload_time = 0.
 var state = "TIDEHAWK"
 var fingers = {}
 var stick = Vector2.ZERO
-var gun_sound = AudioStreamPlayer.new()
-var blast = AudioStreamPlayer.new()
+var weapons=preload("res://ordnance.gd").new()
+var rocket_held=false
+var cannon_held=false
+var trigger_buffer=0.
+var rocket_buffer=0.
+var free_rocket=false
+var aim_point=Vector3.ZERO
+var locked=false
 var engine = AudioStreamPlayer.new()
 var hit = 0.
 var pad = -1
@@ -210,7 +216,7 @@ func terrain():
     var gun=Node3D.new()
     add_child(gun)
     gun.position=center+Vector3(4*i,1.45,-1)
-    guns.append({"node":gun,"hp":6,"delay":randf()})
+    guns.append({"node":gun,"hp":6,"pending":0,"delay":randf()})
     part(gun,Vector3.ZERO,Vector3(2,.72,2),"312e29",2)
     part(gun,Vector3.UP*.64,Vector3(1.35,.88,1.65),"904532")
     part(gun,Vector3(0,.89,-1.12),Vector3(.21,.22,2),"302c29").rotation.x=.31
@@ -362,7 +368,7 @@ func lighting():
  sea.mesh.size=Vector2(168,168)
  sea.mesh.subdivide_width=191
  sea.mesh.subdivide_depth=191
- sea.extra_cull_margin=.35
+ sea.extra_cull_margin=105.
  sea.layers=2
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  sea.material_override=shader(preload("res://tide.gdshader"))
@@ -388,41 +394,61 @@ func _ready():
  aircraft()
  add_child(atmosphere)
  atmosphere.setup(sea_material,elevation,craft.position)
- for s in [gun_sound,blast,engine]: add_child(s)
- gun_sound.stream=preload("res://gun.wav")
- blast.stream=preload("res://blast.wav")
+ add_child(weapons)
+ add_child(engine)
  engine.stream=preload("res://rotor.wav")
  engine.volume_db=-17
- gun_sound.volume_db=-8
  engine.play()
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
  if OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args():
-  state=""
-  await snapshot("dust")
-  craft.position=Vector3(0,5,0)
-  await snapshot("sea")
-  craft.position.x=-6.
-  craft.rotation.y=-PI*.5
-  for i in 7:
-   craft.position.x+=1.8
-   atmosphere.update_effects(.181,craft,Vector3.RIGHT*10.)
-  speed=Vector3.RIGHT*10.
-  await snapshot("wake")
-  speed=Vector3.ZERO
-  craft.position=SITES[0]+Vector3(1,5,5)
-  guns[0].node.visible=false
-  guns[0].hp=0
-  atmosphere.ignite(guns[0].node.position)
-  atmosphere.plumes.back().age=2.6
-  await snapshot("smoke")
+  set_process(false)
+  await capture_effects()
   get_tree().quit()
+
+func capture_effects():
+ state=""
+ craft.position=Vector3(0,5,0)
+ craft.rotation.y=-PI*.5
+ aim_point=Vector3(11,0,0)
+ atmosphere.update_effects(.05,craft,Vector3.ZERO)
+ weapons.launch(craft,aim_point,null,true)
+ await advance_capture(13)
+ await snapshot("rocket")
+ await advance_capture(24)
+ await snapshot("splash")
+ await advance_capture(19)
+ await snapshot("ripples")
+ craft.position=SITES[0]+Vector3(-15,5,-2)
+ var g=guns[0]
+ aim_point=g.node.position+Vector3.UP*.7
+ locked=true
+ craft.rotation.y=atan2(craft.position.x-aim_point.x,craft.position.z-aim_point.z)
+ weapons.launch(craft,aim_point,g,false)
+ await advance_capture(3)
+ await snapshot("cannon")
+ await advance_capture(5)
+ weapons.launch(craft,aim_point,g,true)
+ await advance_capture(33)
+ await snapshot("detonation")
+
+func advance_capture(frames):
+ for i in frames:
+  weapons.update_particles(1./60.)
+  resolve_impacts(1./60.)
+  update_view(1./60.)
+ weapons.update_particles(0.)
+ await get_tree().process_frame
 
 func snapshot(label_name):
  for i in 3: await RenderingServer.frame_post_draw
  var output=ProjectSettings.globalize_path("res://../"+label_name+".png")
  get_viewport().get_texture().get_image().save_png(output)
+
+func _exit_tree():
+ engine.stop()
+ for sound in weapons.sound_bank.values(): sound.stop()
 
 func _notification(what):
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -434,6 +460,8 @@ func _input(e):
  var tap=e is InputEventScreenTouch and e.pressed
  var confirm=(e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]) or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ENTER,KEY_ESCAPE])
  if state!="":
+  trigger_buffer=0.
+  rocket_buffer=0.
   if tap or confirm:
    if state in ["TIDEHAWK","PAUSED"]: state=""
    else: get_tree().reload_current_scene()
@@ -452,10 +480,31 @@ func down(button):
 func goal():
  return HOME if stage==3 else SITES[stage]
 
-func fire(from,to,color,width):
- var line=part(self,(from+to)/2,Vector3(width,width,from.distance_to(to)),color,0,true)
- line.look_at(to,Vector3.FORWARD if abs((to-from).normalized().y)>.99 else Vector3.UP)
- get_tree().create_timer(.075).timeout.connect(line.queue_free)
+func resolve_impacts(dt):
+ for shot in weapons.advance(dt):
+  var g=shot.target
+  if g==null:
+   var water=shot.end.y<=.001
+   if water: atmosphere.waves.splash(shot.end,.84 if shot.heavy else .23)
+   weapons.burst(shot.end,shot.heavy,water,false)
+  elif g.hp>0:
+   g.hp=maxi(0,g.hp-shot.damage)
+   weapons.burst(shot.end,g.hp==0,false,true)
+   if g.hp==0:
+    atmosphere.ignite(g.node.position)
+    g.node.visible=false
+    part(self,g.node.position,Vector3(2,.38,2),"211e19",2)
+
+func free_aim():
+ var ahead=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
+ # Follow the sight line down to the first terrain or sea intersection.
+ for i in range(1,31):
+  var point=craft.position+ahead*i*.5
+  var surface=maxf(0.,height(point.x,point.z))
+  if craft.position.y*(1.-float(i)/30.)<=surface:
+   point.y=surface
+   return point
+ return craft.position+ahead*15.-Vector3.UP*craft.position.y
 
 func controls(dt):
  var cannon=down(JOY_BUTTON_A) or down(JOY_BUTTON_RIGHT_SHOULDER) or Input.is_key_pressed(KEY_SPACE)
@@ -478,33 +527,38 @@ func controls(dt):
  var target=null
  var distance=18.
  for g in guns:
-  if g.hp<=0: continue
+  if g.hp<=g.pending: continue
   var d=craft.position.distance_to(g.node.position)
   if d<distance:
    target=g
    distance=d
- if target!=null and (cannon or missile):
-  dir=target.node.position-craft.position
-  var heavy=missile and rockets>0 and reload_time<=0
-  if heavy or (cannon and cooldown<=0):
-   if heavy:
-    rockets-=1
-    reload_time=.65
-   cooldown=.13
-   gun_sound.play()
-   fire(craft.position,target.node.position+Vector3.UP*.7,"ff8a25" if heavy else "ffe6a2",.18 if heavy else .045)
-   target.hp-=6 if heavy else 1
-   if target.hp<=0:
-    blast.play()
-    atmosphere.ignite(target.node.position)
-    var flash=part(self,target.node.position,Vector3.ONE*.35,"ff6014",1,true)
-    var tw=create_tween()
-    tw.tween_property(flash,"scale",Vector3.ONE*3,.14)
-    tw.tween_property(flash,"scale",Vector3.ONE*.01,.32)
-    tw.tween_callback(flash.queue_free)
-    target.node.visible=false
-    part(self,target.node.position,Vector3(2,.38,2),"211e19",2)
- if dir.length()>.08: craft.rotation.y=lerp_angle(craft.rotation.y,atan2(-dir.x,-dir.z),min(1.,dt*7))
+ locked=target!=null
+ if cannon and (not cannon_held or cooldown<=0.): trigger_buffer=.41
+ cannon_held=cannon
+ if missile and reload_time<=0 and (not rocket_held or locked):
+  rocket_buffer=.42
+  free_rocket=not locked
+ rocket_held=missile
+ var want_rocket=rocket_buffer>0. and rockets>0 and (locked or free_rocket)
+ var shooting=trigger_buffer>0. or want_rocket
+ if locked and shooting: dir=target.node.position-craft.position
+ var yaw=atan2(-dir.x,-dir.z)
+ if Vector2(dir.x,dir.z).length()>.08:
+  craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*9.)
+ else: yaw=craft.rotation.y
+ aim_point=target.node.position+Vector3.UP*.7 if locked else free_aim()
+ var aligned=absf(angle_difference(craft.rotation.y,yaw))<.26
+ var heavy=want_rocket and reload_time<=0
+ if aligned and (heavy or (trigger_buffer>0. and cooldown<=0)):
+  if heavy:
+   rockets-=1
+   reload_time=.65
+   rocket_buffer=0.
+  cooldown=.13
+  trigger_buffer=0.
+  weapons.launch(craft,aim_point,target,heavy)
+ trigger_buffer-=dt
+ rocket_buffer-=dt
  var local= speed.rotated(Vector3.UP,-craft.rotation.y)
  craft.rotation.x=local.z*.014
  craft.rotation.z=-local.x*.021
@@ -517,14 +571,25 @@ func combat(dt):
   g.delay-=dt
   if diff.length()<20 and g.delay<=0:
    g.delay=randf_range(1.15,1.82)
-   var b=part(self,g.node.position+Vector3.UP,Vector3.ONE*.32,"ff3111",1,true)
-   shots.append([b,(craft.position+speed*.19-b.position).normalized()*13.,2.])
+   var start=g.node.to_global(Vector3(0,1.19,-2.06))
+   var direction=start.direction_to(craft.position+speed*.19)
+   weapons.muzzle(start,direction,false,true)
+   var b=Node3D.new()
+   add_child(b)
+   b.position=start
+   weapons.piece(b,Vector3.ZERO,Vector3(.116,.116,.94),"ff3514",true)
+   weapons.piece(b,Vector3(0,0,-.42),Vector3(.14,.14,.27),"ffac54",true)
+   b.look_at(start+direction,Vector3.FORWARD if absf(direction.y)>.98 else Vector3.UP)
+   shots.append([b,direction*13.,2.])
  for shot in shots.duplicate():
+  var old=shot[0].position
   shot[0].position+=shot[1]*dt
   shot[2]-=dt
-  if shot[0].position.distance_to(craft.position)<1.45:
+  var closest=Geometry3D.get_closest_point_to_segment(craft.position,old,shot[0].position)
+  if closest.distance_to(craft.position)<1.45:
    hit=.32
    hp-=8
+   weapons.burst(closest,false,false,true)
    shot[2]=0
   if shot[2]<=0:
    shot[0].queue_free()
@@ -563,9 +628,14 @@ func _process(dt):
   cooldown-=dt
   hit=max(0.,hit-dt)
   reload_time-=dt
+  weapons.update_particles(dt)
+  resolve_impacts(dt)
   controls(dt)
   combat(dt)
   mission(dt)
+ update_view(dt)
+
+func update_view(dt):
  engine.pitch_scale=.88+speed.length()*.023
  rotor.rotation.y+=dt*24
  tail.rotation.x+=dt*32
@@ -637,6 +707,13 @@ func display():
   if g.hp>0 and craft.position.distance_to(g.node.position)<18:
    var pos=cam.unproject_position(g.node.position+Vector3.UP*2)
    hud.draw_rect(Rect2(pos.x-21,pos.y,g.hp*7,5),RED)
+ if not cam.is_position_behind(aim_point):
+  var sight=cam.unproject_position(aim_point)
+  if sight.y>115 and sight.y<h-52 and sight.x>70 and sight.x<w-70:
+   var c=GOLD if locked else Color(1,1,1,.64)
+   for j in 4:
+    var axis=Vector2.RIGHT.rotated(j*PI/2.)
+    hud.draw_line(sight+axis*8,sight+axis*15,c,2.,true)
  var base=Vector2(157,h-143)
  hud.draw_circle(base,91,Color(.02,.07,.08,.38))
  ring(base,91,Color(1,1,1,.64))

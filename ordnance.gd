@@ -1,0 +1,281 @@
+extends Node3D
+
+# One draw batch for exhaust, fire, sparks, spray, and drifting debris.
+const LIMIT := 512
+const FLAME := Color(7.,1.72,.22,.89)
+const SPARK := Color(8.,4.,.75,1.)
+const FOG := Color(.48,.46,.43,.29)
+const WATER := Color(.71,.92,1.,.87)
+const DUST := Color(.55,.31,.13,.56)
+const SOUNDS = {
+ "cannon":preload("res://cannon.wav"),
+ "launch":preload("res://launch.wav"),
+ "impact":preload("res://impact.wav"),
+ "splash":preload("res://splash.wav"),
+ "blast":preload("res://blast.wav")
+}
+var particles=[]
+var missiles=[]
+var flashes=[]
+var sheets=[]
+var batch:=MultiMesh.new()
+var sound_bank={}
+var random:=RandomNumberGenerator.new()
+var side:=1
+var geometry={}
+var paints={}
+
+class Puff:
+ var p:Vector3
+ var v:Vector3
+ var tint:Color
+ var life:float
+ var age:=0.
+ var size:float
+ var expansion:float
+ var gravity:float
+ var stretch:float
+
+func _ready():
+ random.seed=818
+ var node=MultiMeshInstance3D.new()
+ batch.transform_format=MultiMesh.TRANSFORM_3D
+ batch.use_custom_data=true
+ batch.mesh=QuadMesh.new()
+ batch.instance_count=LIMIT
+ batch.visible_instance_count=0
+ batch.custom_aabb=AABB(Vector3(-72,-16,-72),Vector3(144,48,144))
+ node.multimesh=batch
+ node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var mat=ShaderMaterial.new()
+ mat.shader=preload("res://spray.gdshader")
+ mat.set_shader_parameter("wear",preload("res://wear.png"))
+ mat.render_priority=4
+ node.material_override=mat
+ add_child(node)
+ for key in SOUNDS:
+  var player=AudioStreamPlayer.new()
+  player.stream=SOUNDS[key]
+  player.max_polyphony=4
+  add_child(player)
+  sound_bank[key]=player
+
+func sound(key,volume):
+ var player=sound_bank[key]
+ player.volume_db=volume
+ player.pitch_scale=random.randf_range(.93,1.07)
+ player.play()
+
+func puff(point,velocity,tint,life,size,growth,gravity=0.,stretch=0.):
+ if particles.size()>=LIMIT: return
+ var particle=Puff.new()
+ particle.p=point
+ particle.v=velocity
+ particle.tint=tint
+ particle.life=life
+ particle.size=size
+ particle.expansion=growth
+ particle.gravity=gravity
+ particle.stretch=stretch
+ particles.append(particle)
+
+func flash(point,energy,radius,span,color=Color("ffb457")):
+ if flashes.size()>=8: return
+ var light=OmniLight3D.new()
+ light.light_energy=energy
+ light.light_color=color
+ light.omni_range=radius
+ add_child(light)
+ light.position=point
+ flashes.append({"light":light,"age":0.,"span":span,"energy":energy})
+
+func scatter(up:float,spread:float) -> Vector3:
+ var dir=Vector3.RIGHT.rotated(Vector3.UP,random.randf()*TAU)
+ return dir*random.randf_range(.16,1.)*spread+Vector3.UP*random.randf_range(.22,1.)*up
+
+func muzzle(point,dir,heavy=false,hostile=false):
+ var light=Color("ff4919") if hostile else Color("ffbd56")
+ flash(point,7. if heavy else 4.,3.8 if heavy else 2.6,.14 if heavy else .085,light)
+ for j in 7:
+  puff(point,dir*random.randf_range(2.,8.)+scatter(2.,3.),FLAME if j>1 else SPARK,.1,.35 if heavy else .24,.31)
+ for j in 4:
+  puff(point,dir*1.9+scatter(1.3,1.),FOG,.46,.25,.78)
+ if hostile: sound("cannon",-17.)
+
+func water_sheet(point,large):
+ if not geometry.has("sheet"):
+  var sheet=CylinderMesh.new()
+  sheet.height=1.
+  sheet.rings=6
+  sheet.radial_segments=96
+  sheet.cap_top=false
+  sheet.cap_bottom=false
+  geometry["sheet"]=sheet
+ var jet=MeshInstance3D.new()
+ jet.mesh=geometry["sheet"]
+ jet.material_override=ShaderMaterial.new()
+ jet.material_override.shader=preload("res://splash.gdshader")
+ jet.material_override.set_shader_parameter("wear",preload("res://wear.png"))
+ jet.material_override.render_priority=1
+ jet.extra_cull_margin=3.
+ jet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(jet)
+ jet.position=point
+ jet.scale=Vector3.ONE*(1. if large else .31)
+ sheets.append({"node":jet,"age":0.,"span":.67 if large else .34})
+
+func burst(point:Vector3,large:bool,water:bool,metal:bool):
+ if water:
+  water_sheet(point,large)
+  sound("splash",-3. if large else -12.)
+  # Fine droplets clear the crown, heavier jets fall back into the basin.
+  for i in (108 if large else 23):
+   var jet=scatter(10. if large else 5.,5.3 if large else 2.4)
+   var size=random.randf_range(.045,.19) if large else random.randf_range(.025,.104)
+   puff(point+jet*.018,jet,WATER,jet.y*.105+.11,size,.04,18.,.078)
+  for i in (32 if large else 7):
+   puff(point,scatter(4.6,3.3) if large else scatter(2.,1.6),Color(.75,.92,1.,.22),.68,.26,1.13 if large else .48,7.)
+  if large: flash(point+Vector3.UP*.3,5.,4.,.13)
+  return
+ if large:
+  sound("blast",-3.)
+  flash(point+Vector3.UP*.48,28.,7.,.42)
+  for j in 36:
+   var d=scatter(5.,4.6)
+   puff(point+d*.035,d,SPARK if j%5==0 else FLAME,random.randf_range(.17,.45),.46,1.19,4.)
+  for j in 26:
+   puff(point,scatter(4.,4.2),FOG if metal else DUST,random.randf_range(.8,1.6),.46,1.5,1.4)
+ elif metal:
+  sound("impact",-12.)
+  flash(point,3.4,2.,.11)
+ if metal or large:
+  for i in (43 if large else 12):
+   puff(point,scatter(8.,9.),SPARK,random.randf_range(.17,.65),.067,.01,16.,.073)
+ else:
+  for i in 10: puff(point,scatter(3.,1.9),DUST,.48,.18,.43,6.)
+
+func piece(parent,offset,size,code,glow=false,round_body=false):
+ var obj=MeshInstance3D.new()
+ if not geometry.has(round_body):
+  var shape
+  if round_body:
+   shape=CylinderMesh.new()
+   shape.radial_segments=8
+   shape.height=1.
+  else: shape=BoxMesh.new()
+  geometry[round_body]=shape
+ obj.mesh=geometry[round_body]
+ var key=code+str(glow)
+ if not paints.has(key):
+  var m=StandardMaterial3D.new()
+  m.albedo_color=Color(code)
+  if glow:
+   m.emission_enabled=true
+   m.emission=Color(code)
+   m.emission_energy_multiplier=5.
+  paints[key]=m
+ obj.material_override=paints[key]
+ obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ parent.add_child(obj)
+ obj.position=offset
+ obj.scale=size
+ if round_body: obj.rotation.x=PI/2
+ return obj
+
+func launch(craft,destination,target,heavy):
+ var start=craft.to_global(Vector3(side*1.86,-.31,-.95) if heavy else Vector3(0,-.61,-2.84))
+ var dir=start.direction_to(destination)
+ var body=Node3D.new()
+ add_child(body)
+ body.position=start
+ var length=start.distance_to(destination)
+ if heavy:
+  side=-side
+  piece(body,Vector3.ZERO,Vector3(.16,.98,.16),"61644f",false,true)
+  piece(body,Vector3(0,0,-.42),Vector3(.17,.16,.17),"bc5c27",false,true)
+  piece(body,Vector3(0,0,.33),Vector3(.41,.045,.24),"3e4437")
+  piece(body,Vector3(0,0,.33),Vector3(.045,.41,.24),"3e4437")
+  piece(body,Vector3(0,0,.61),Vector3(.133,.31,.133),"ffae31",true,true)
+  var plume=piece(body,Vector3(0,0,1.09),Vector3(.174,1.24,.174),"ff9a20",true,true)
+  plume.mesh=plume.mesh.duplicate()
+  plume.mesh.top_radius=.02
+  var motor=OmniLight3D.new()
+  motor.light_color=Color("ff8f31")
+  motor.light_energy=4.
+  motor.omni_range=2.7
+  motor.position.z=.55
+  body.add_child(motor)
+ else:
+  piece(body,Vector3.ZERO,Vector3(.064,.064,minf(1.9,length*.42)),"ffc559",true)
+  piece(body,Vector3(0,0,-.5),Vector3(.092,.092,.29),"fff5d9",true)
+ body.look_at(destination,Vector3.UP if absf(dir.y)<.98 else Vector3.FORWARD)
+ muzzle(start,dir,heavy)
+ sound("launch" if heavy else "cannon",-5. if heavy else -8.)
+ var damage=6 if heavy else 1
+ if target!=null: target.pending+=damage
+ missiles.append({"body":body,"start":start,"end":destination,"target":target,"damage":damage,
+  "age":0.,"duration":maxf(.105,length/(25. if heavy else 76.)),"heavy":heavy})
+
+func advance(dt):
+ var impacts=[]
+ for shot in missiles.duplicate():
+  shot.age+=dt
+  var t=minf(1.,shot.age/shot.duration)
+  var fraction=t*(.58+.42*t) if shot.heavy else t
+  var p=shot.start.lerp(shot.end,fraction)
+  var old=shot.body.position
+  if not shot.heavy and dt>0.:
+   puff(p,(p-old).normalized()*2.,Color(4.,1.44,.32,.55),.055,.11,.06,0.,.39)
+  if shot.heavy:
+   p.y+=sin(PI*t)*.42
+   var delta=p-old
+   if delta.length_squared()>.000001:
+    var dir=delta.normalized()
+    shot.body.look_at(p,Vector3.UP if absf(dir.y)<.98 else Vector3.FORWARD)
+    var count=maxi(1,ceili(delta.length()/.23))
+    for i in count:
+     var trail=old.lerp(p,float(i)/count)-dir*.52
+     puff(trail,scatter(.68,.46)+Vector3(.36,.36,0),Color(.56,.55,.53,.31),.85,.32,.91)
+     puff(trail,-dir*4.2,Color(4.,.74,.14,.59),.076,.145,.04,0.,.16)
+  shot.body.position=p
+  if t>=1.:
+   if shot.target!=null: shot.target.pending-=shot.damage
+   shot.body.queue_free()
+   missiles.erase(shot)
+   impacts.append(shot)
+ return impacts
+
+func update_particles(dt):
+ for sheet in sheets.duplicate():
+  sheet.age+=dt
+  if sheet.age>=sheet.span:
+   sheet.node.queue_free()
+   sheets.erase(sheet)
+  else:
+   sheet.node.material_override.set_shader_parameter("lifetime",sheet.age/sheet.span)
+ for f in flashes.duplicate():
+  f.age+=dt
+  if f.age>=f.span:
+   f.light.queue_free()
+   flashes.erase(f)
+  else: f.light.light_energy=f.energy*pow(1.-f.age/f.span,2.)
+ for i in range(particles.size()-1,-1,-1):
+  var particle:Puff=particles[i]
+  particle.age+=dt
+  if particle.age>=particle.life:
+   particles[i]=particles.back()
+   particles.pop_back()
+   continue
+  particle.v.y-=particle.gravity*dt
+  particle.p+=particle.v*dt
+ for i in particles.size():
+  var particle:Puff=particles[i]
+  var f=particle.age/particle.life
+  var width=particle.size+f*particle.expansion
+  var axis=particle.v*particle.stretch if particle.stretch>0. else Vector3.UP*width
+  var orient=Basis(Vector3.RIGHT*width,axis,Vector3.BACK*width)
+  var tint=particle.tint
+  tint.a*=1.-f*f
+  batch.set_instance_transform(i,Transform3D(orient,particle.p))
+  batch.set_instance_custom_data(i,tint)
+ batch.visible_instance_count=particles.size()

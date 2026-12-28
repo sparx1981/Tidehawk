@@ -10,6 +10,7 @@ var wash
 var beam=SpotLight3D.new()
 var ocean
 var heights
+var waves=preload("res://waves.gd").new()
 
 func box(size,center,is_smoke):
  var proxy=MeshInstance3D.new()
@@ -31,6 +32,7 @@ func box(size,center,is_smoke):
 
 func setup(sea,ground,initial):
  ocean=sea
+ waves.setup(ocean,ground,initial)
  heights=ImageTexture.create_from_image(ground)
  wash=box(Vector3(16,6,16),Vector3.ZERO,false)
  for i in 6: trail.append(Vector2(initial.x,initial.z))
@@ -69,6 +71,7 @@ func update_effects(dt,craft,velocity):
   sample_clock=fmod(sample_clock,.18)
  var v=Vector2(velocity.x,velocity.z)
  var power=clampf(1.1-(p.y-4.)*.1-v.length()*.031,.32,1.)
+ waves.advance(dt,p,power)
  ocean.set_shader_parameter("aircraft",here)
  ocean.set_shader_parameter("velocity",v)
  ocean.set_shader_parameter("wake",trail)

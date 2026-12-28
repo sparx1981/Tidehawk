@@ -20,6 +20,74 @@ func simulate():
  assert(game.speed.x>0)
  game.fingers.clear()
  game.speed=Vector3.ZERO
+ game.craft.position=Vector3(0,5,0)
+ game.craft.rotation.y=0.
+ var grid=game.atmosphere.waves
+ grid.advance(.05,game.craft.position,0.)
+ var center=grid.index(Vector3.ZERO)
+ grid.splash(Vector3.ZERO,.8)
+ assert(grid.current[center]<-.7)
+ grid.advance(.045,game.craft.position,0.)
+ assert(grid.current[center+1]!=0.)
+ var amplitude=grid.current[center]
+ grid.recenter(Vector3(7,5,0))
+ assert(is_equal_approx(grid.current[grid.index(Vector3.ZERO)],amplitude))
+ grid.recenter(game.HOME)
+ grid.splash(game.HOME,.84)
+ assert(grid.current[grid.index(game.HOME)]==0.)
+ grid.recenter(game.craft.position)
+ var time=Time.get_ticks_usec()
+ for j in 36: grid.solve(grid.index(Vector3.ZERO),.9)
+ print("Water solver ms per step: ",(Time.get_ticks_usec()-time)/36000.)
+ # Calm rows may be skipped only when the dense and sparse solvers agree.
+ var dense=load("res://waves.gd").new()
+ dense.setup(game.sea_material.duplicate(),game.elevation,Vector3.ZERO)
+ var sparse=load("res://waves.gd").new()
+ sparse.setup(game.sea_material.duplicate(),game.elevation,Vector3.ZERO)
+ for field in [dense,sparse]:
+  field.splash(Vector3(-4,0,3),.83)
+ for tick in 16:
+  dense.left.fill(1)
+  dense.right.fill(dense.SIDE-2)
+  for field in [dense,sparse]:
+   field.advance(.045,Vector3(6 if tick>8 else 0,5,0),.93)
+  assert(dense.current==sparse.current)
+ print("PASS sparse propagation matches dense reference across grid shifts")
+ var arm=game.weapons
+ game.craft.rotation.y=PI*.5
+ game.fingers[1]=game.hud.size-Vector2(272,106)
+ game.controls(.05)
+ assert(arm.missiles.size()==1 and game.rockets==7)
+ assert(not game.locked and game.aim_point.y==0.)
+ var strike=game.aim_point
+ game.resolve_impacts(.05)
+ assert(arm.missiles.size()==1 and arm.particles.size()>0)
+ for t in 16: game.resolve_impacts(.05)
+ assert(arm.missiles.is_empty() and grid.current[grid.index(strike)]<-.7)
+ assert(arm.sheets.size()==1)
+ assert(arm.particles.size()<=arm.LIMIT)
+ game.reload_time=0
+ game.controls(.05)
+ assert(game.rockets==7)
+ game.fingers.clear()
+ game.controls(.05)
+ arm.update_particles(2.)
+ assert(arm.particles.is_empty() and arm.flashes.is_empty() and arm.sheets.is_empty())
+ game.rockets=8
+ game.craft.position=game.SITES[0]+Vector3(-10,5,-1)
+ game.craft.rotation.y=-PI*.5
+ game.cooldown=0
+ game.fingers[1]=game.hud.size-Vector2(113,157)
+ game.controls(.05)
+ var first=game.guns[0]
+ assert(first.hp==6 and first.pending==1)
+ game.resolve_impacts(.05)
+ assert(first.hp==6)
+ game.resolve_impacts(.1)
+ assert(first.hp==5 and first.pending==0)
+ game.fingers.clear()
+ game.controls(.05)
+ print("PASS wet/dry impacts, moving grid, held trigger, delayed cannon and rocket hits")
  for i in 3:
   game.craft.position=game.SITES[i]+Vector3.UP*5
   game.mission(2)
@@ -27,7 +95,17 @@ func simulate():
   game.fingers[1]=game.hud.size-Vector2(272,106)
   for j in 2:
    game.reload_time=0
-   game.controls(.05)
+   for n in 12:
+    game.controls(.05)
+    if arm.missiles.size()>0: break
+   assert(arm.missiles.size()==1)
+   var launched=arm.missiles[0]
+   assert(launched.heavy and launched.target.hp>0 and launched.target.pending==6)
+   assert(not game.clear_zone())
+   for t in 20:
+    arm.update_particles(.05)
+    game.resolve_impacts(.05)
+   assert(launched.target.hp==0 and launched.target.pending==0)
   assert(game.clear_zone())
   game.mission(1.)
   assert(game.stage==i)
@@ -60,8 +138,7 @@ func simulate():
  print("PASS moving wake, teleport reset, lamp, plume lifetime and light decay")
  game.set_process_input(false)
  game.engine.stop()
- game.gun_sound.stop()
- game.blast.stop()
+ for player in arm.sound_bank.values(): player.stop()
  await create_timer(.6).timeout
  game.queue_free()
  await process_frame
