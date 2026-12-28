@@ -5,6 +5,7 @@ uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 uniform sampler2D scene_color : hint_screen_texture,filter_linear,repeat_disable;
 uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
 #include "res://coast.gdshaderinc"
+#include "res://downwash.gdshaderinc"
 uniform sampler2D depth : hint_depth_texture,filter_nearest;
 uniform sampler2D field : filter_linear,repeat_disable;
 uniform vec2 field_center;
@@ -14,7 +15,6 @@ vec2 field_uv(vec2 p){return ((p-field_center)/.57+48.5)*pitch;}
 float height_at(vec2 uv){return textureLod(field,uv,0.).r;}
 uniform vec2 velocity;
 uniform vec2 wake[6];
-uniform float power;
 uniform float phase;
 uniform float since_sample;
 varying vec3 world;
@@ -30,7 +30,7 @@ void vertex(){
  vec2 grid=VERTEX.xz/84.;
  VERTEX.xz=aircraft+grid*(26.+grid*grid*110.);
  vec2 p=VERTEX.xz;
- float d=length(p-aircraft+velocity*.095);
+ float d=length(wash_coordinate(p-wash_frame.xy));
  // Small swells plus the depression and raised rim under the rotor disk.
  vec2 gradient=vec2(0.);
  float level=0.;
@@ -40,7 +40,8 @@ void vertex(){
  wave(p,vec2(1.48,1.95),.013,4.9,level,gradient);
  VERTEX.y=level;
  swell_slope=gradient*vec2(-.5,.5);
- VERTEX.y+=power*(.096*exp(-pow(abs(d-3.65),2.))-.157*exp(-d*d*.21));
+ float rim=(d-wash_frame.z)*.93;
+ VERTEX.y+=wash_frame.w*(.067*exp(-rim*rim)-.12*exp(-d*d*.21));
  VERTEX.y+=height_at(field_uv(p));
  world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
@@ -51,9 +52,10 @@ void fragment(){
  vec3 a=texture(swell,uv-vec2(.031,.052)*t).rgb;
  vec3 b=texture(swell,uv.yx*1.87-vec2(.068,.019)*t).rgb;
  vec2 slope=swell_slope+(a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19);
- vec2 delta=p-aircraft+velocity*.095;
- float dist=length(delta);
- vec2 radial=delta/max(dist,.001);
+ vec2 delta=p-wash_frame.xy;
+ vec2 spread=wash_coordinate(delta);
+ float dist=length(spread);
+ vec2 radial=delta/max(length(delta),.001);
  vec2 cell=field_uv(p);
  float h=height_at(cell);
  vec2 grad=vec2(height_at(cell-vec2(pitch,0.))-height_at(cell+vec2(pitch,0.)),
@@ -61,25 +63,30 @@ void fragment(){
  slope+=grad*vec2(.85,-.85);
  float wash=0.;
  float froth=0.;
- if(dist<20.){
-  float chop=texture(wear,p*.23-t*.04).a-.5;
-  vec2 drift=vec2(.38,.2)*phase+radial*sin(phase*1.42)*.72;
-  float eddy=textureLod(wear,(p-drift)*.11+velocity*.017,1.).a-.5;
-  float r=dist+chop*.81+eddy*1.28;
-  float pulse=r*7.2-phase*10.+sin(r*2.1-phase*3.);
-  wash=power*exp(-abs(r-3.45)*.74);
-  slope+=wash*(radial*(.24*sin(pulse)+.13*cos(pulse*1.55))+b.xy*.24-.12);
-  froth=wash*(.17+.16*sin(pulse)+.13*sin(pulse*2.1)+.55*chop+.57*eddy);
-  // Successive rotor positions leave spreading packets of short gravity waves.
-  float moving=smoothstep(1.,8.,max(length(velocity),distance(wake[0],wake[5])));
+ if(dist<18. && wash_frame.w>.001){
+  float chop=texture(wear,p*.32-t*.053).a-.5;
+  vec2 outflow=radial*(.81*sin(t*1.7-dist*.63))+wash_flow*(.37*t);
+  vec2 swirl=vec2(-spread.y,spread.x)*.2;
+  float eddy=texture(wear,(p+swirl-outflow)*.22).a;
+  float gust=wash_gust(spread,t);
+  float r=dist+chop*.95+(eddy-.5)*1.9;
+  float pulse=r*6.3-t*8.2+chop*4.;
+  float rim=exp(-abs(r-wash_frame.z)*.83);
+  wash=wash_frame.w*rim*(.36+.64*gust);
+  slope+=wash*(radial*(.18*sin(pulse)+.09*cos(pulse*1.61))+(b.xy-.5)*.22);
+  // Foam forms in separate turbulent crests, then streams out from the hub.
+  float streak=smoothstep(.39,.73,eddy+.18*sin(pulse)+chop*.37);
+  froth=wash*streak*.54;
+  // Successive rotor footprints leave broken packets of short gravity waves.
+  float moving=wash_frame.w*smoothstep(1.,8.,max(length(velocity),distance(wake[0],wake[5])));
   for(int i=0;i<6;i++){
    float age=float(i)*.18+since_sample;
-   vec2 d=p-wake[i];
-   float radius=length(d);
-   float wave=radius-3.2-1.9*age+chop*.49;
-   float packet=moving*max(0.,1.-age)*exp(-abs(wave)*1.85);
-   slope+=packet*d/max(radius,.001)*.104*sin(6.*wave-phase*6.);
-   froth+=packet*.13;
+   vec2 previous=p-wake[i];
+   float radius=length(wash_coordinate(previous));
+   float wave=radius-wash_frame.z-1.9*age+chop*.86;
+   float packet=moving*(1.-smoothstep(0.,1.08,age))*exp(-abs(wave)*1.68);
+   slope+=packet*previous/max(radius,.001)*.086*sin(6.*wave-t*6.);
+   froth+=packet*streak*.09;
   }
  }
  float z=texture(depth,SCREEN_UV).r;

@@ -1,17 +1,21 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D wear : repeat_enable;
-uniform vec3 aircraft;
 #include "res://coast.gdshaderinc"
+#include "res://downwash.gdshaderinc"
+uniform vec2 wash_lean;
+uniform float wash_time;
 varying float thickness;
 varying vec3 world;
 void vertex(){
  vec3 pivot=MODEL_MATRIX[3].xyz;
  vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
- vec2 d=p.xz-aircraft.xz;
+ vec2 d=p.xz-wash_frame.xy-wash_lean*p.y;
+ vec2 footprint=wash_coordinate(d);
  float phase=dot(p.xz,vec2(.78,.36))-TIME*2.2;
  float tip=smoothstep(.04,2.55,length(VERTEX.xz));
- float rotor=1.-smoothstep(2.,7.4,length(d));
+ float rotor=wash_frame.w*(1.-smoothstep(wash_frame.z*.6,wash_frame.z+3.2,length(footprint)));
+ rotor*=.47+.53*wash_gust(footprint,wash_time);
  float flutter=sin(phase*4.+TIME*16.)*.048;
  p.xz+=tip*(vec2(.093,.024)*sin(phase)+d/max(length(d),.1)*rotor*(.25+flutter));
  p.y+=tip*(.094*sin(phase+1.)+flutter*.48-rotor*(.38+flutter*2.));

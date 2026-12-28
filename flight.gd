@@ -424,7 +424,7 @@ func _ready():
  terrain()
  aircraft()
  add_child(atmosphere)
- atmosphere.setup(sea_material,elevation,craft.position)
+ atmosphere.setup(sea_material,elevation,craft.position,sun_vector)
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -686,8 +686,11 @@ func update_view(dt):
  cam.look_at(focus)
  reflected.position=cam.position*Vector3(1,-1,1)
  reflected.look_at(focus*Vector3(1,-1,1))
- leaves.set_shader_parameter("aircraft",craft.position)
  atmosphere.update_effects(dt if state!="PAUSED" else 0.,craft,speed)
+ leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)
+ leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
+ leaves.set_shader_parameter("wash_lean",atmosphere.wash_lean)
+ leaves.set_shader_parameter("wash_time",atmosphere.elapsed)
  hud.queue_redraw()
 
 func label(p,t,size=20,color=Color.WHITE,center=false):

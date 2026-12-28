@@ -94,19 +94,25 @@ func splash(p: Vector3, strength: float):
    left[row+y]=mini(left[row+y],col+x)
    right[row+y]=maxi(right[row+y],col+x)
 
-func solve(center: int, power: float):
+func solve(center: int, power: float, radius: float=3.45, flow: Vector2=Vector2.ZERO):
  # Disturb the surface under the downwash, propagating through the same grid
  # as projectile impacts. The surrounding land cells stay fixed at sea level.
- for i in 26:
-  var a=i*TAU/26.+clock*.33
-  var radius=6.+sin(a*3.+clock*2.3)*.73
-  var x=center%SIDE+roundi(cos(a)*radius)
-  var y=floori(float(center)/SIDE)+roundi(sin(a)*radius)
-  var k=y*SIDE+x
-  if wet[k]<204:
-   current[k]+=power*.013*sin(clock*10.+a*4.)
-   left[y]=mini(left[y],x)
-   right[y]=maxi(right[y],x)
+ if center>=0 and power>.001:
+  for i in 26:
+   var a=i*TAU/26.+clock*.33
+   var distance=radius/CELL+sin(a*3.+clock*2.3)*.73
+   var offset=Vector2(cos(a),sin(a))*distance
+   # Invert the stretch used by the shaders to put impulses in the same place.
+   offset+=flow*offset.dot(flow)/.85
+   var x=center%SIDE+roundi(offset.x)
+   var y=floori(float(center)/SIDE)+roundi(offset.y)
+   if x<1 or x>=SIDE-1 or y<1 or y>=SIDE-1: continue
+   var k=y*SIDE+x
+   if wet[k]<204:
+    var gust=.28+.72*smoothstep(-.6,.85,sin(a*2.-clock*2.1)+.46*sin(a*5.+clock))
+    current[k]+=power*.018*gust*sin(clock*10.+a*4.)
+    left[y]=mini(left[y],x)
+    right[y]=maxi(right[y],x)
  next_left.fill(SIDE)
  next_right.fill(-1)
  for y:int in range(1,SIDE-1):
@@ -145,7 +151,7 @@ func solve(center: int, power: float):
  previous=current
  current=swap
 
-func advance(dt: float, point: Vector3, power: float):
+func advance(dt: float, point: Vector3, power: float, radius: float=3.45, flow: Vector2=Vector2.ZERO):
  if dt<=0.: return
  partial+=minf(dt,.125)
  if partial<STEP: return
@@ -153,5 +159,5 @@ func advance(dt: float, point: Vector3, power: float):
  while partial>=STEP:
   clock+=STEP
   partial-=STEP
-  solve(index(point),power)
+  solve(index(point),power,radius,flow)
  surface.update(as_texture())

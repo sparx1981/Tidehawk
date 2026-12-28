@@ -18,7 +18,7 @@ func simulate():
  assert(game.sea_material.get_shader_parameter("swell").get_width()==512)
  assert(game.sun_vector.y>0.)
  game.update_view(.016)
- assert(game.leaves.get_shader_parameter("aircraft").is_equal_approx(game.craft.position))
+ assert(game.leaves.get_shader_parameter("wash_frame").is_equal_approx(game.atmosphere.wash_frame))
  print("PASS contact falloff, swell texture, sun direction and palm downwash binding")
  var start=InputEventJoypadButton.new()
  start.button_index=JOY_BUTTON_A
@@ -63,7 +63,7 @@ func simulate():
   dense.left.fill(1)
   dense.right.fill(dense.SIDE-2)
   for field in [dense,sparse]:
-   field.advance(.045,Vector3(6 if tick>8 else 0,5,0),.93)
+   field.advance(.045,Vector3(6 if tick>8 else 0,5,0),.93,3.85,Vector2(.61,-.24))
   assert(dense.current==sparse.current)
  print("PASS sparse propagation matches dense reference across grid shifts")
  var arm=game.weapons
@@ -135,12 +135,27 @@ func simulate():
  var fx=game.atmosphere
  assert(fx.plumes.size()==6)
  game.craft.position=Vector3(0,5,0)
+ game.craft.rotation=Vector3.ZERO
  fx.update_effects(.1,game.craft,Vector3.ZERO)
- assert(fx.trail[5]==Vector2.ZERO)
+ var hover=fx.wash_frame
+ assert(fx.trail[5].is_equal_approx(Vector2(hover.x,hover.y)))
+ assert(hover.x > 0. and hover.w > .75)
  for i in 6:
   game.craft.position.x+=1.
   fx.update_effects(.181,game.craft,Vector3(5.5,0,0))
- assert(fx.trail[0].x==6. and fx.trail[5].x==1.)
+ var moving=fx.wash_frame
+ assert(moving.x<game.craft.position.x and moving.w<hover.w)
+ assert(is_equal_approx(fx.trail[0].x-fx.trail[5].x,5.))
+ assert(game.sea_material.get_shader_parameter("wash_frame").is_equal_approx(moving))
+ assert(fx.wash.material_override.get_shader_parameter("wash_frame").is_equal_approx(moving))
+ game.craft.rotation.z=.2
+ fx.update_effects(0.,game.craft,Vector3(5.5,0,0))
+ assert(fx.wash_frame.x>moving.x)
+ game.craft.position.y=24.
+ fx.update_effects(0.,game.craft,Vector3.ZERO)
+ assert(is_zero_approx(fx.wash_frame.w))
+ game.craft.position.y=5.
+ fx.update_effects(0.,game.craft,Vector3.ZERO)
  assert(fx.beam.position.y<game.craft.position.y)
  assert(fx.plumes[0].light.light_energy<5.)
  var before=fx.plumes[0].age
@@ -148,7 +163,7 @@ func simulate():
  assert(fx.plumes[0].age==before)
  fx.update_effects(14.,game.craft,Vector3.ZERO)
  assert(fx.plumes.is_empty())
- print("PASS moving wake, teleport reset, lamp, plume lifetime and light decay")
+ print("PASS projected wake, moving trail, altitude fade, shared materials and plume lifetime")
  game.set_process_input(false)
  game.engine.stop()
  for player in arm.sound_bank.values(): player.stop()
