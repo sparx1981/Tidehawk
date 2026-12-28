@@ -7,6 +7,7 @@ uniform sampler2D grass_color : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_normal : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_orm : repeat_enable,filter_linear_mipmap;
 uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
+uniform sampler2D shore_height : repeat_enable,filter_linear_mipmap;
 uniform sampler2D contact : filter_linear,repeat_disable;
 uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 #include "res://coast.gdshaderinc"
@@ -18,11 +19,27 @@ void fragment(){
  vec4 fine=texture(wear,p*.18);
  vec4 broad=texture(wear,p*.024);
  float h=world.y+.28*(fine.a-.5);
- float turf=smoothstep(.72,1.06,h+(broad.a-.5)*.62);
+ float shore=h+(broad.a-.5)*.62;
  float shade=texture(contact,p*(10./1024.)+.5).r;
  float sunlight=.66+.34*clear_sky(world);
  vec2 s=p*.21;
  vec2 g=p*.066;
+ // Sand occupies low points when the surfaces meet. Apply one weight to
+ // color, roughness, occlusion and normals so material boundaries agree.
+ float turf=smoothstep(.72,1.06,shore);
+ vec2 sand_dx=dFdx(s);
+ vec2 sand_dy=dFdy(s);
+ vec2 turf_dx=dFdx(g);
+ vec2 turf_dy=dFdy(g);
+ if(shore>.72 && shore<1.06){
+  float sand_height=textureGrad(shore_height,s,sand_dx,sand_dy).r;
+  float grass_height=textureGrad(shore_height,g,turf_dx,turf_dy).g;
+  float cover=clamp((shore-.72)/.34,0.,1.);
+  float sand_score=(1.-cover)*mix(.45,1.55,sand_height);
+  float grass_score=cover*mix(.45,1.55,grass_height);
+  // Squared scores preserve crests while keeping thin boundaries filtered.
+  turf=grass_score*grass_score/(sand_score*sand_score+grass_score*grass_score);
+ }
  vec3 base=mix(texture(sand_color,s).rgb*vec3(1.35,1.27,1.15),texture(grass_color,g).rgb*vec3(.45,.64,.54),turf);
  vec3 orm=mix(texture(sand_orm,s).rgb,texture(grass_orm,g).rgb,turf);
  float dry=smoothstep(.08,.49,h+.037*sin(p.x*2.+p.y+TIME*.8));

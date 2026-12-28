@@ -152,6 +152,7 @@ func terrain():
  var land=MeshInstance3D.new()
  land.mesh=st.commit()
  land.material_override=shader(preload("res://land.gdshader"))
+ land.material_override.set_shader_parameter("shore_height",preload("res://scans/shore_height.png"))
  Scenery.maps(land.material_override,"sand","coast_sand_02")
  Scenery.maps(land.material_override,"grass","aerial_grass_rock")
  add_child(land)
