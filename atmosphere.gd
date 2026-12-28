@@ -2,8 +2,9 @@ extends Node3D
 
 const VOLUME = preload("res://volume.gdshader")
 const WEAR = preload("res://wear.png")
+const SHORE_PROFILE = preload("res://shore_profile.gd")
 var plumes=[]
-var trail=PackedVector2Array()
+var trail:=PackedVector4Array()
 var elapsed=0.
 var sample_clock=0.
 var wash
@@ -13,11 +14,18 @@ var heights
 var waves=preload("res://waves.gd").new()
 var wash_frame:=Vector4(0.,0.,3.45,0.)
 var wash_flow:=Vector2.ZERO
+var wash_advection:=Vector2.ZERO
 var wash_lean:=Vector2.ZERO
 var sunlight:=Vector3.UP
+var wash_offset:=Vector2.ZERO
+var previous_aircraft:=Vector2.ZERO
+var previous_emission:=0.
+var have_footprint:=false
 
 const COAST_WIND:=Vector2(.48,-.28)
 const ROTOR_HEIGHT:=1.23
+const WAKE_INTERVAL:=.16
+const WAKE_SAMPLES:=8
 
 func box(size,center,is_smoke):
  var proxy=MeshInstance3D.new()
@@ -43,8 +51,11 @@ func setup(sea,ground,initial,to_sun:Vector3):
  sunlight=to_sun
  waves.setup(ocean,ground,initial)
  heights=ImageTexture.create_from_image(ground)
+ var shore=ImageTexture.create_from_image(SHORE_PROFILE.bake(ground,waves.CELL))
+ ocean.set_shader_parameter("shore_profile",shore)
  wash=box(Vector3(16,6,16),Vector3.ZERO,false)
- for i in 6: trail.append(Vector2(initial.x,initial.z))
+ trail.resize(WAKE_SAMPLES)
+ ocean.set_shader_parameter("wake_interval",WAKE_INTERVAL)
  beam.light_color=Color("ffe4b5")
  beam.light_energy=14.
  beam.spot_range=8.
@@ -66,38 +77,61 @@ func ignite(point):
  flare.position=point+Vector3.UP*1.1
  plumes.append({"volume":smoke,"light":flare,"age":0.})
 
+func ground_at(point:Vector2) -> float:
+ var image=waves.terrain
+ var sample=(point/waves.CELL+Vector2(waves.CENTER)).clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2)))
+ var pixel=Vector2i(sample.floor())
+ var blend=sample-Vector2(pixel)
+ var north=lerpf(image.get_pixelv(pixel).r,image.get_pixelv(pixel+Vector2i.RIGHT).r,blend.x)
+ var south=lerpf(image.get_pixelv(pixel+Vector2i.DOWN).r,image.get_pixelv(pixel+Vector2i.ONE).r,blend.x)
+ return maxf(0.,lerpf(north,south,blend.y)*10.-8.)
+
 func update_effects(dt,craft,velocity):
  elapsed+=dt
- sample_clock+=dt
  var p=craft.position
  var here=Vector2(p.x,p.z)
  var v=Vector2(velocity.x,velocity.z)
- var ground_pixel=waves.grid(p)+waves.CENTER
- ground_pixel=ground_pixel.clamp(Vector2i.ZERO,waves.terrain.get_size()-Vector2i.ONE)
- var ground=maxf(0.,waves.terrain.get_pixelv(ground_pixel).r*10.-8.)
  var rotor_up:Vector3=craft.basis.y.normalized()
- var clearance=maxf(.5,p.y+rotor_up.y*ROTOR_HEIGHT-ground)
+ var clearance=maxf(.5,p.y+rotor_up.y*ROTOR_HEIGHT-ground_at(here))
  var lean=Vector2(rotor_up.x,rotor_up.z)/maxf(.5,rotor_up.y)
  var drift=(COAST_WIND-v*.13)*.32
- var center=here+Vector2(rotor_up.x,rotor_up.z)*ROTOR_HEIGHT+(drift-lean)*clearance
  var radius=clampf(2.55+clearance*.16,2.75,5.2)
  var power=(1.-smoothstep(4.2,17.,clearance))*(1.-.52*smoothstep(0.,12.,v.length()))
- wash_flow=(COAST_WIND-v*.125).limit_length(.72)
- wash_lean=lean-drift
+ var target=(Vector2(rotor_up.x,rotor_up.z)*ROTOR_HEIGHT+(drift-lean)*clearance).limit_length(1.2)
+ var reset=not have_footprint or here.distance_to(previous_aircraft)>5.
+ # The hub follows position immediately. Only the airflow offset relaxes.
+ var blend=1. if reset else 1.-exp(-maxf(0.,dt)*7.5)
+ wash_offset=wash_offset.lerp(target,blend)
+ wash_flow=wash_flow.lerp((COAST_WIND-v*.125).limit_length(.72),blend)
+ wash_lean=wash_lean.lerp(lean-drift,blend)
+ # Integrate drift over time so changing speed cannot jump the noise phase.
+ wash_advection+=wash_flow*maxf(0.,dt)
+ var center=here+wash_offset
+ var previous=wash_frame
  wash_frame=Vector4(center.x,center.y,radius,power)
- if sample_clock>=.18 or trail[0].distance_to(center)>5.:
-  if trail[0].distance_to(center)>5.:
-   trail.fill(center)
-  else:
-   for j in range(5,0,-1): trail[j]=trail[j-1]
-   trail[0]=center
-  sample_clock=fmod(sample_clock,.18)
+ var emission=power*smoothstep(.55,9.,v.length())
+ sample_clock+=dt
+ var samples=floori(sample_clock/WAKE_INTERVAL)
+ if reset or samples>=WAKE_SAMPLES:
+  trail.fill(Vector4(center.x,center.y,radius,0.))
+  sample_clock=0.
+ elif samples>0:
+  sample_clock-=samples*WAKE_INTERVAL
+  for j in range(WAKE_SAMPLES-1,samples-1,-1): trail[j]=trail[j-samples]
+  for j in samples:
+   var fraction=clampf(1.-(sample_clock+j*WAKE_INTERVAL)/maxf(dt,.001),0.,1.)
+   var point=previous.lerp(wash_frame,fraction)
+   point.w=lerpf(previous_emission,emission,fraction)
+   trail[j]=point
+ previous_aircraft=here
+ previous_emission=emission
+ have_footprint=true
  waves.advance(dt,Vector3(center.x,0.,center.y),power,radius,wash_flow)
  ocean.set_shader_parameter("aircraft",here)
- ocean.set_shader_parameter("velocity",v)
  ocean.set_shader_parameter("wake",trail)
  ocean.set_shader_parameter("wash_frame",wash_frame)
  ocean.set_shader_parameter("wash_flow",wash_flow)
+ ocean.set_shader_parameter("wash_advection",wash_advection)
  ocean.set_shader_parameter("phase",elapsed)
  ocean.set_shader_parameter("since_sample",sample_clock)
  wash.position=Vector3(center.x,2.94,center.y)
@@ -107,6 +141,7 @@ func update_effects(dt,craft,velocity):
  var mat=wash.material_override
  mat.set_shader_parameter("wash_frame",wash_frame)
  mat.set_shader_parameter("wash_flow",wash_flow)
+ mat.set_shader_parameter("wash_advection",wash_advection)
  mat.set_shader_parameter("wash_lean",wash_lean)
  mat.set_shader_parameter("lamp",beam.position)
  mat.set_shader_parameter("axis",aim)

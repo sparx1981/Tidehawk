@@ -1,6 +1,7 @@
 // xy is the projected center, z the spreading radius, and w the strength.
 uniform vec4 wash_frame = vec4(0.,0.,3.45,0.);
 uniform vec2 wash_flow;
+uniform vec2 wash_advection;
 
 vec2 wash_coordinate(vec2 offset){
  // Compress the distance measured along the airflow to stretch the footprint.

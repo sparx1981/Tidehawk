@@ -73,7 +73,7 @@ void fragment(){
    vec2 offset=p.xz-wash_frame.xy;
    vec2 spread=wash_coordinate(offset-wash_lean*max(h,0.));
    float r=length(spread);
-   vec2 drift=wash_flow*age*.44;
+   vec2 drift=wash_advection*.44;
    float n=turbulence(vec3(p.x-drift.x,h-age*.94,p.z-drift.y));
    float gust=wash_gust(spread,age);
    float rim=wash_frame.z+.38*h+.53*sin(2.8*r-age*6.+n*4.)+1.24*(n-.5);

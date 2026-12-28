@@ -16,10 +16,18 @@ func simulate():
  contact.stamp(Vector3.ZERO,Vector2.ONE,.4,.3,false)
  assert(contact.mask.get_pixel(512,512).r==core)
  assert(game.sea_material.get_shader_parameter("swell").get_width()==512)
+ var bank=Image.create(9,5,false,Image.FORMAT_R8)
+ bank.fill(Color(.6,0.,0.))
+ bank.fill_rect(Rect2i(0,0,4,5),Color(.9,0.,0.))
+ var profile=load("res://shore_profile.gd").bake(bank,.57)
+ assert(profile.get_pixel(3,2).g<0. and profile.get_pixel(4,2).g>0.)
+ assert(is_equal_approx(profile.get_pixel(7,2).g,profile.get_pixel(7,1).g))
+ assert(absf(profile.get_pixel(7,2).g-profile.get_pixel(6,2).g-.57)<.003)
+ assert(game.sea_material.get_shader_parameter("shore_profile").get_width()==281)
  assert(game.sun_vector.y>0.)
  game.update_view(.016)
  assert(game.leaves.get_shader_parameter("wash_frame").is_equal_approx(game.atmosphere.wash_frame))
- print("PASS contact falloff, swell texture, sun direction and palm downwash binding")
+ print("PASS contact falloff, beach distance field, swell texture and palm downwash binding")
  var start=InputEventJoypadButton.new()
  start.button_index=JOY_BUTTON_A
  start.pressed=true
@@ -138,18 +146,30 @@ func simulate():
  game.craft.rotation=Vector3.ZERO
  fx.update_effects(.1,game.craft,Vector3.ZERO)
  var hover=fx.wash_frame
- assert(fx.trail[5].is_equal_approx(Vector2(hover.x,hover.y)))
+ assert(fx.trail[5].is_equal_approx(Vector4(hover.x,hover.y,hover.z,0.)))
  assert(hover.x > 0. and hover.w > .75)
- for i in 6:
-  game.craft.position.x+=1.
-  fx.update_effects(.181,game.craft,Vector3(5.5,0,0))
+ for i in 45:
+  game.craft.position.x+=8./60.
+  fx.update_effects(1./60.,game.craft,Vector3(8.,0,0))
  var moving=fx.wash_frame
  assert(moving.x<game.craft.position.x and moving.w<hover.w)
- assert(is_equal_approx(fx.trail[0].x-fx.trail[5].x,5.))
- assert(game.sea_material.get_shader_parameter("wash_frame").is_equal_approx(moving))
- assert(fx.wash.material_override.get_shader_parameter("wash_frame").is_equal_approx(moving))
+ assert(fx.trail[0].x>fx.trail[1].x and fx.trail[1].w>0.)
+ var old_packet=fx.trail[1]
+ var clock=fx.sample_clock
+ var advected=fx.wash_advection
+ fx.elapsed=95.
+ fx.update_effects(.01,game.craft,Vector3.ZERO)
+ assert(fx.wash_frame.x>moving.x and fx.wash_frame.x-moving.x<.18)
+ assert(fx.sample_clock>clock and fx.trail[1]==old_packet)
+ assert(absf(fx.wash_frame.x-game.craft.position.x)<=1.201)
+ assert(fx.wash_advection.distance_to(advected)<.008)
+ assert(game.sea_material.get_shader_parameter("wash_advection").is_equal_approx(fx.wash_advection))
+ assert(game.sea_material.get_shader_parameter("wash_frame").is_equal_approx(fx.wash_frame))
+ assert(fx.wash.material_override.get_shader_parameter("wash_frame").is_equal_approx(fx.wash_frame))
+ fx.update_effects(.09,game.craft,Vector3.ZERO)
+ assert(fx.trail[2]==old_packet)
  game.craft.rotation.z=.2
- fx.update_effects(0.,game.craft,Vector3(5.5,0,0))
+ fx.update_effects(.12,game.craft,Vector3(5.5,0,0))
  assert(fx.wash_frame.x>moving.x)
  game.craft.position.y=24.
  fx.update_effects(0.,game.craft,Vector3.ZERO)
