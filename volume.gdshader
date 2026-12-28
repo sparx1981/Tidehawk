@@ -47,15 +47,23 @@ void fragment(){
    float h=q.y;
    vec2 plume=q.xz-vec2(.36,-.12)*h;
    float radius=.54+.24*h;
-   float n=turbulence(vec3(plume.x,h-age*1.82,plume.y)*1.36);
+   vec3 flow=vec3(plume.x,h-age*1.82,plume.y);
+   float billow=turbulence(flow*.71);
+   float n=turbulence(flow*1.36+billow*.7);
+   n=mix(n,billow,.46);
+   float light_side=dot(plume,vec2(-.8,.6))/max(.54,radius);
+   float exposure=clamp(.55+light_side*.33-1.3*(n-.46),.06,1.);
    plume+=vec2(sin(h*1.9-age*2.),cos(h*2.4-age))*.26;
-   float radial=length(plume)/max(.25,radius);
+   float radial=length(plume)/max(.25,radius)*(.74+.6*billow);
+   radial+=.17*sin(4.3*h+age*1.7+billow*8.);
    float fade=(1.-smoothstep(8.,14.,age))*(1.-smoothstep(4.4,7.4,h));
    fade*=1.-smoothstep(age*3.2+.3,age*3.2+1.6,h);
    density=fade*smoothstep(-.2,.22,h)*max(0.,1.05-radial+n-.45)*(.22+3.85*n*n);
    float heat=exp(-max(h,0.)*1.84)*max(0.,1.-age*.16);
-   tint=mix(vec3(.034,.03,.028),vec3(.32,.305,.29),clamp(.56*radial+.06*h-.22*n,0.,1.));
-   tint+=vec3(3.6,.66,.048)*heat*(.36+n+sin(age*17.+h*6.)*.35);
+   tint=mix(vec3(.018,.022,.029),vec3(.33,.316,.296),exposure);
+   tint*=.63+.37*smoothstep(.5,3.2,h);
+   float flicker=.59+smoothstep(.29,.76,billow)*.63+.23*sin(age*17.+h*6.);
+   tint+=vec3(3.3,.53,.037)*heat*flicker;
   } else {
    // The terrain lookup keeps a single wash volume continuous across a shoreline.
    float ground=textureLod(terrain_height,(p.xz/.57+140.5)/281.,0.).r*10.-8.;

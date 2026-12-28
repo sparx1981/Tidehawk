@@ -1,17 +1,35 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform sampler2D wear : repeat_enable, filter_linear_mipmap;
+uniform sampler2D wear : repeat_enable;
+uniform vec3 aircraft;
+#include "res://coast.gdshaderinc"
 varying float thickness;
+varying vec3 world;
+void vertex(){
+ vec3 pivot=MODEL_MATRIX[3].xyz;
+ vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ vec2 d=p.xz-aircraft.xz;
+ float phase=dot(p.xz,vec2(.78,.36))-TIME*2.2;
+ float tip=smoothstep(.04,2.55,length(VERTEX.xz));
+ float rotor=1.-smoothstep(2.,7.4,length(d));
+ float flutter=sin(phase*4.+TIME*16.)*.048;
+ p.xz+=tip*(vec2(.093,.024)*sin(phase)+d/max(length(d),.1)*rotor*(.25+flutter));
+ p.y+=tip*(.094*sin(phase+1.)+flutter*.48-rotor*(.38+flutter*2.));
+ world=p;
+ VERTEX=transpose(mat3(MODEL_MATRIX))*(p-pivot)/dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz);
+}
 void fragment(){
- vec4 surface=texture(wear,UV);
- thickness=clamp(.28+surface.a*.5+.18*abs(sin(UV.x*60.)),.2,1.);
- ALBEDO=vec3(.11,.19,.039)*surface.r*COLOR.rgb;
- ROUGHNESS=surface.g;
+ vec4 surface=texture(wear,UV*.81);
+ thickness=clamp(.22+surface.a*.6+.14*abs(sin(UV.x*59.)),.2,1.);
+ float rib=.79+.21*abs(sin(UV.y*72.+UV.x*39.));
+ ALBEDO=vec3(.128,.16,.068)*surface.r*COLOR.rgb*rib*(.69+.31*clear_sky(world));
+ ROUGHNESS=.41+surface.g*.42;
  AO=surface.r;
 }
 void light(){
- // Thin-sheet approximation of diffuse transmission through leaf tissue.
  float ndl=dot(NORMAL,LIGHT);
- vec3 scatter=exp(-thickness*vec3(2.4,1.15,4.2))*max(-ndl,0.);
+ vec3 scatter=exp(-thickness*vec3(2.25,1.15,4.2))*max(-ndl,0.);
  DIFFUSE_LIGHT+=LIGHT_COLOR*ATTENUATION*(vec3(max(ndl,0.))+scatter)/PI;
+ float shine=pow(max(dot(normalize(LIGHT+VIEW),NORMAL),0.),24.);
+ SPECULAR_LIGHT+=LIGHT_COLOR*ATTENUATION*shine*.025;
 }

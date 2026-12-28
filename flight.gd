@@ -17,6 +17,9 @@ var hud = Control.new()
 var noise = FastNoiseLite.new()
 const Scenery=preload("res://scenery.gd")
 var sea_material
+var leaves
+var sun_vector=Vector3.UP
+var contact=preload("res://contact.gd").new()
 var atmosphere=preload("res://atmosphere.gd").new()
 var elevation=Image.create(281,281,false,Image.FORMAT_R8)
 var surfaces = {}
@@ -102,6 +105,8 @@ func shader(resource):
  var m=ShaderMaterial.new()
  m.shader=resource
  m.set_shader_parameter("wear",WEAR)
+ m.set_shader_parameter("swell",preload("res://swell.png"))
+ m.set_shader_parameter("to_sun",sun_vector)
  m.set_shader_parameter("relief",RELIEF)
  return m
 
@@ -159,7 +164,7 @@ func terrain():
  for i in 8: shapes.append(Scenery.boulder(81+i))
  var concrete=shader(preload("res://pad.gdshader"))
  Scenery.maps(concrete,"slab","hangar_concrete_floor")
- var leaves=shader(preload("res://foliage.gdshader"))
+ leaves=shader(preload("res://foliage.gdshader"))
  var crowns=[Scenery.crown(),Scenery.crown(),Scenery.crown()]
  for center in SITES+[HOME]:
   for i in 12:
@@ -174,6 +179,7 @@ func terrain():
     rock.mesh=shapes.pick_random()
     rock.material_override=stone
     add_child(rock)
+    contact.stamp(p,Vector2.ONE*r*.32,.27+r*.28,.58)
     rock.position=p
     rock.scale=Vector3(r,r*.94,r*1.43)
     rock.rotation=Vector3(randf()*.32,randf()*6,randf()*.28)
@@ -183,6 +189,7 @@ func terrain():
    if p.z-center.z>3 and abs(p.x-center.x)<4: continue
    p.y=height(p.x,p.z)-.18
    if p.y<.12: continue
+   contact.stamp(p,Vector2.ONE*.17,.72,.56)
    var trunk=randf_range(2.4,4.55)
    var tilt=randf_range(.12,.37)
    var up=Vector3.UP.rotated(axis,tilt)
@@ -197,6 +204,7 @@ func terrain():
    crown.rotation.y=randf()*TAU
    crown.scale=Vector3.ONE*randf_range(.72,1.12)
   var base=center+Vector3.UP*1.19
+  contact.stamp(base,Vector2.ONE*2.95,.76,.62)
   var pad_mesh=part(self,base,Vector3(6,.54,6),"404644",2)
   pad_mesh.mesh.radial_segments=64
   pad_mesh.material_override=concrete
@@ -216,6 +224,7 @@ func terrain():
     var gun=Node3D.new()
     add_child(gun)
     gun.position=center+Vector3(4*i,1.45,-1)
+    contact.stamp(gun.position,Vector2.ONE*.94,.65,.6)
     guns.append({"node":gun,"hp":6,"pending":0,"delay":randf()})
     part(gun,Vector3.ZERO,Vector3(2,.72,2),"312e29",2)
     part(gun,Vector3.UP*.64,Vector3(1.35,.88,1.65),"904532")
@@ -223,9 +232,14 @@ func terrain():
     part(gun,Vector3(0,1.2,0),Vector3.ONE*.25,"ff3515",1,true)
   for i in 3:
    var q=center+Vector3(-3+i*2,1.56,4)
-   part(self,q,Vector3(1.8,1.45,3.4),["865038","576264","9e8768"][i])
+   var color=["88462d","395463","997849"][i]
+   var container=shader(preload("res://cargo.gdshader"))
+   container.set_shader_parameter("paint",Color(color))
+   contact.stamp(q,Vector2(.86,1.64),.58,.66,false)
+   part(self,q,Vector3(1.8,1.45,3.4),color).material_override=container
    for j in 9:
-    part(self,q+Vector3(0,.75,j*.36-1.44),Vector3(1.76,.055,.07),"564e42")
+    part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
+ land.material_override.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
 
 func aircraft():
  add_child(craft)
@@ -241,6 +255,8 @@ func aircraft():
  paint.uv1_scale=Vector3.ONE*.73
  surfaces[olive+str(false)]=paint
  var steel="222728"
+ var hull=shader(preload("res://hull.gdshader"))
+ Scenery.maps(hull,"skin","green_metal_rust")
  var glass=shader(preload("res://glass.gdshader"))
  surfaces["183544"+str(false)]=glass
  Scenery.loft(craft,[
@@ -248,7 +264,7 @@ func aircraft():
   [-1.48,.76,.47,-.22],[-.68,.83,.57,-.15],[-.4,.84,.69,-.06],
   [.57,.8,.73,-.028],[1.29,.61,.58,.015],[1.94,.34,.35,.07],
   [2.46,.248,.23,.12],[4.83,.108,.134,.36],[5.22,.04,.068,.4]
- ],paint)
+ ],hull)
  Scenery.loft(craft,[
   [-2.32,.27,.091,-.095],[-2.09,.555,.272,.016],
   [-1.35,.738,.51,.18],[-.83,.756,.535,.22],[-.48,.71,.409,.24],[-.26,.33,.27,.23]
@@ -311,29 +327,28 @@ func lighting():
  var env=Environment.new()
  env.background_mode=Environment.BG_SKY
  env.sky=Sky.new()
- var daylight=ProceduralSkyMaterial.new()
- daylight.sky_top_color=Color("508cc0")
- daylight.sky_horizon_color=Color("efd8b6")
- daylight.ground_horizon_color=Color("a1b3b5")
- daylight.ground_bottom_color=Color("304756")
- daylight.sun_angle_max=6.
+ var daylight=PanoramaSkyMaterial.new()
+ daylight.panorama=preload("res://scans/ivy_beach_afternoon.hdr")
+ daylight.energy_multiplier=.53
+ env.sky_rotation=Vector3(0,-.84,0)
  env.sky.sky_material=daylight
  env.sky.radiance_size=Sky.RADIANCE_SIZE_128
  env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
  env.background_color=Color("79afbf")
- env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+ env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+ env.ambient_light_sky_contribution=.76
  env.ambient_light_color=Color("d5edff")
- env.ambient_light_energy=.35
+ env.ambient_light_energy=.54
  env.tonemap_mode=Environment.TONE_MAPPER_ACES
  env.glow_enabled=true
- env.glow_intensity=1.12
- env.glow_bloom=.012
+ env.glow_intensity=.89
+ env.glow_bloom=.005
  world.environment=env
  add_child(world)
  var sun=DirectionalLight3D.new()
  sun.rotation_degrees=Vector3(-32,-53,0)
- sun.light_energy=2.12
- sun.light_color=Color("ffe1af")
+ sun.light_energy=1.82
+ sun.light_color=Color("ffe3c1")
  sun.shadow_enabled=true
  sun.shadow_blur=1.94
  sun.shadow_bias=.035
@@ -345,11 +360,12 @@ func lighting():
  sun.directional_shadow_split_3=.7
  sun.directional_shadow_max_distance=62
  add_child(sun)
+ sun_vector=sun.global_basis.z
  # Cool skylight from the seaward side to lift the shaded canopy and tail.
  var fill=DirectionalLight3D.new()
  fill.rotation_degrees=Vector3(-29,137,0)
  fill.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
- fill.light_energy=.36
+ fill.light_energy=.23
  fill.light_color=Color("c4e4ff")
  fill.light_specular=.42
  add_child(fill)
@@ -408,18 +424,23 @@ func _ready():
   get_tree().quit()
 
 func capture_effects():
+ update_view(.016)
+ await snapshot("launch05")
  state=""
+ aim_point=goal()
+ await advance_capture(6)
+ await snapshot("coast05")
  craft.position=Vector3(0,5,0)
  craft.rotation.y=-PI*.5
  aim_point=Vector3(11,0,0)
  atmosphere.update_effects(.05,craft,Vector3.ZERO)
  weapons.launch(craft,aim_point,null,true)
  await advance_capture(13)
- await snapshot("rocket")
+ await snapshot("rocket05")
  await advance_capture(24)
- await snapshot("splash")
+ await snapshot("splash05")
  await advance_capture(19)
- await snapshot("ripples")
+ await snapshot("ripples05")
  craft.position=SITES[0]+Vector3(-15,5,-2)
  var g=guns[0]
  aim_point=g.node.position+Vector3.UP*.7
@@ -427,11 +448,13 @@ func capture_effects():
  craft.rotation.y=atan2(craft.position.x-aim_point.x,craft.position.z-aim_point.z)
  weapons.launch(craft,aim_point,g,false)
  await advance_capture(3)
- await snapshot("cannon")
+ await snapshot("cannon05")
  await advance_capture(5)
  weapons.launch(craft,aim_point,g,true)
  await advance_capture(33)
- await snapshot("detonation")
+ await snapshot("detonation05")
+ await advance_capture(105)
+ await snapshot("smoke05")
 
 func advance_capture(frames):
  for i in frames:
@@ -442,7 +465,7 @@ func advance_capture(frames):
  await get_tree().process_frame
 
 func snapshot(label_name):
- for i in 3: await RenderingServer.frame_post_draw
+ for i in 2: await RenderingServer.frame_post_draw
  var output=ProjectSettings.globalize_path("res://../"+label_name+".png")
  get_viewport().get_texture().get_image().save_png(output)
 
@@ -648,6 +671,7 @@ func update_view(dt):
  cam.look_at(focus)
  reflected.position=cam.position*Vector3(1,-1,1)
  reflected.look_at(focus*Vector3(1,-1,1))
+ leaves.set_shader_parameter("aircraft",craft.position)
  atmosphere.update_effects(dt if state!="PAUSED" else 0.,craft,speed)
  hud.queue_redraw()
 

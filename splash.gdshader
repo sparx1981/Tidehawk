@@ -9,19 +9,23 @@ void vertex(){
  float a=atan(direction.y,direction.x);
  float level=VERTEX.y+.5;
  float lift=4.*lifetime*(1.-lifetime);
- float fingers=.24*sin(11.*a+.8)+.16*cos(18.*a-1.)+.17*sin(7.*a);
+ float fingers=.16*sin(9.*a+.8)+.09*cos(17.*a-1.)+.17*sin(5.*a);
+ fingers+=.22*sin(3.*a+1.6*lifetime);
  float radius=.19+lifetime*1.22+level*level*(.57+.38*fingers);
  VERTEX.xz=direction*radius;
  VERTEX.y=level*lift*(1.45+fingers)-.09;
  NORMAL=normalize(vec3(direction.x,-level*.56,direction.y));
- sheet=vec2(a*1.91,level);
+ sheet=vec2(UV.x,level);
  rim=level;
 }
 void fragment(){
- float noise=texture(wear,sheet*vec2(.29,.62)-vec2(0.,lifetime*.93)).a;
- float breakup=1.-smoothstep(.52,.95,rim*.57+lifetime*.71-noise*.44);
- float bubbles=smoothstep(.12,.73,noise+rim*.2);
- ALBEDO=mix(vec3(.055,.21,.24),vec3(.56,.81,.84),bubbles);
- ROUGHNESS=.18+.26*bubbles;
- ALPHA=breakup*(.41+.37*bubbles)*(1.-smoothstep(.62,1.,lifetime));
+ // The cylindrical UV seam wraps at whole texture periods. Thin sheets tear
+ // near the tips before the denser water at the base falls back.
+ float noise=texture(wear,sheet*vec2(3.,.54)-vec2(0.,lifetime*.69)).a;
+ float lace=texture(wear,sheet*vec2(5.,1.27)+vec2(.28,-lifetime)).r;
+ float breakup=smoothstep(.08,.53,noise*.68+lace*.45+.22-rim*rim*.44-lifetime*.36);
+ float bubbles=smoothstep(.29,.83,noise+.19*rim);
+ ALBEDO=mix(vec3(.047,.145,.183),vec3(.49,.71,.73),bubbles);
+ ROUGHNESS=.17+.36*bubbles;
+ ALPHA=breakup*(.28+.32*bubbles)*(1.-smoothstep(.51,1.,lifetime));
 }

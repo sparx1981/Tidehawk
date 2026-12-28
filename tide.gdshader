@@ -1,8 +1,10 @@
 shader_type spatial;
 render_mode depth_draw_never;
 uniform sampler2D mirror : filter_linear;
-uniform sampler2D relief : hint_normal,repeat_enable,filter_linear_mipmap;
+uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
+uniform sampler2D scene_color : hint_screen_texture,filter_linear,repeat_disable;
 uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
+#include "res://coast.gdshaderinc"
 uniform sampler2D depth : hint_depth_texture,filter_nearest;
 uniform sampler2D field : filter_linear,repeat_disable;
 uniform vec2 field_center;
@@ -16,15 +18,28 @@ uniform float power;
 uniform float phase;
 uniform float since_sample;
 varying vec3 world;
+varying vec2 swell_slope;
+void wave(vec2 p,vec2 k,float amplitude,float speed,inout float level,inout vec2 gradient){
+ float theta=dot(k,p)-speed*phase;
+ level+=amplitude*(sin(theta)-.12*cos(theta*2.));
+ gradient+=k*amplitude*(cos(theta)+.24*sin(theta*2.));
+}
 void vertex(){
  // Concentrate mesh detail near the active wave field and spread the
- // outer vertices across the full coast. The anchor moves in whole cells.
+ // outer vertices across the full coast. The wave texture stays world aligned.
  vec2 grid=VERTEX.xz/84.;
  VERTEX.xz=aircraft+grid*(26.+grid*grid*110.);
  vec2 p=VERTEX.xz;
  float d=length(p-aircraft+velocity*.095);
  // Small swells plus the depression and raised rim under the rotor disk.
- VERTEX.y=.038*sin(dot(p,vec2(.74,.42))-phase*1.35)+.021*sin(dot(p,vec2(.44,-1.18))+phase*1.88);
+ vec2 gradient=vec2(0.);
+ float level=0.;
+ wave(p,vec2(.43,.63),.083,2.74,level,gradient);
+ wave(p,vec2(.94,.45),.046,3.2,level,gradient);
+ wave(p,vec2(-.32,1.6),.023,4.0,level,gradient);
+ wave(p,vec2(1.48,1.95),.013,4.9,level,gradient);
+ VERTEX.y=level;
+ swell_slope=gradient*vec2(-.5,.5);
  VERTEX.y+=power*(.096*exp(-pow(abs(d-3.65),2.))-.157*exp(-d*d*.21));
  VERTEX.y+=height_at(field_uv(p));
  world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -32,10 +47,10 @@ void vertex(){
 void fragment(){
  vec2 p=world.xz;
  float t=phase;
- vec2 uv=p*vec2(.034,.067);
- vec3 a=texture(relief,uv+vec2(.012,.018)*t).rgb;
- vec3 b=texture(relief,uv.yx*2.8+vec2(.024,-.014)*t).rgb;
- vec2 slope=(a.xy-.5)*.51+(b.xy-.5)*.27;
+ vec2 uv=p*.074;
+ vec3 a=texture(swell,uv-vec2(.031,.052)*t).rgb;
+ vec3 b=texture(swell,uv.yx*1.87-vec2(.068,.019)*t).rgb;
+ vec2 slope=swell_slope+(a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19);
  vec2 delta=p-aircraft+velocity*.095;
  float dist=length(delta);
  vec2 radial=delta/max(dist,.001);
@@ -73,20 +88,38 @@ void fragment(){
  #endif
  vec4 scene=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
  float column=max(0.,VERTEX.z-scene.z/scene.w);
+ // Use the slope to bend the seabed image. Reject taps that would pull
+ // opaque geometry above the waterline into the refraction.
+ vec2 bent_uv=clamp(SCREEN_UV+slope*vec2(-.083,.114)*smoothstep(0.,2.8,column),vec2(.002),vec2(.998));
+ float bent_depth=texture(depth,bent_uv).r;
+ #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ bent_depth=bent_depth*2.-1.;
+ #endif
+ vec4 bent=INV_PROJECTION_MATRIX*vec4(bent_uv*2.-1.,bent_depth,1.);
+ float travel=VERTEX.z-bent.z/bent.w;
+ if(travel<.04){bent_uv=SCREEN_UV;travel=column;}
+ vec3 seabed=textureLod(scene_color,bent_uv,0.).rgb;
+ vec3 through=exp(-vec3(.93,.52,.44)*travel);
  float grain=texture(wear,p*.19+slope*.08-t*.025).a;
- float band=column+grain*.36+sin(t*1.45+p.x*.9+p.y*.4)*.16;
- float foam=(1.-smoothstep(.1,.71,band))*smoothstep(.23,.69,grain);
- foam+=.54*exp(-abs(band-.84)*11.)*grain+max(0.,froth)*smoothstep(.17,.68,grain);
+ float band=column+grain*.43+sin(t*1.45+p.x*.9+p.y*.4)*.19;
+ float lace=texture(wear,p*.63+slope*.31-t*.037).a;
+ float runup=.46+.37*sin(column*5.+t*2.3+grain*2.);
+ float foam=(1.-smoothstep(.06,.8,band))*smoothstep(.13,.65,lace)*runup;
+ foam+=.64*exp(-abs(band-.72-runup*.39)*8.)*lace+max(0.,froth)*smoothstep(.17,.68,grain);
  float breaking=smoothstep(.061,.37,abs(h)+.46*length(grad));
  foam=clamp(foam+breaking*(.07+.65*grain)*smoothstep(.15,.54,grain),0.,.94);
  vec3 rippled=normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y);
  float edge=pow(1.-clamp(dot(rippled,VIEW),0.,1.),5.);
  vec3 reflected=texture(mirror,vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+slope*.042).rgb;
- float deep=smoothstep(.5,5.8,column+grain*.48);
- vec3 water=mix(vec3(.008,.245,.202),vec3(.002,.031,.056),deep);
- ALBEDO=mix(water,vec3(.74,.87,.8),foam);
+ float deep=smoothstep(.28,6.6,travel+.43*grain);
+ float sun=.63+.37*clear_sky(world);
+ vec3 water=mix(vec3(.003,.154,.145),vec3(.001,.029,.055),deep);
+ vec3 fraction=vec3(1.)-through;
+ float reflection=.074+.79*edge;
+ ALBEDO=sun*mix(water*fraction,vec3(.66,.78,.73),foam);
  NORMAL_MAP=vec3(.5+clamp(slope,vec2(-.45),vec2(.45)),.98);
- ROUGHNESS=.084+foam*.38+wash*.13;
- EMISSION=reflected*(.105+edge*.73)*(1.-foam)+water*.078;
- ALPHA=clamp(.22+.76*(1.-exp(-column*.63))+foam+edge,0.,1.);
+ ROUGHNESS=.13+foam*.4+wash*.115;
+ SPECULAR=.37;
+ EMISSION=(reflected*reflection+seabed*through*(1.-reflection)+water*fraction*.23)*(1.-foam);
+ ALPHA=1.;
 }

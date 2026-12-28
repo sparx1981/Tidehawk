@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
 uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D wear : repeat_enable;
-uniform vec3 to_sun;
+#include "res://coast.gdshaderinc"
 
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
 void fragment(){
@@ -26,8 +26,7 @@ void fragment(){
   float density=exp(-abs(pos.y-2.)*.26)*(.15+.85*cloud);
   // Trace toward openings in a drifting cloud layer. Nearby opaque geometry
   // can block the shaft where its projected depth is available.
-  vec2 high=pos.xz+to_sun.xz*(22.-pos.y)/to_sun.y;
-  float open_sky=smoothstep(.41,.73,textureLod(wear,high*.019+TIME*.003,3.).a);
+  float open_sky=clear_sky(pos);
   vec3 probe=pos+to_sun*(1.3+3.6*jitter);
   vec4 clip=PROJECTION_MATRIX*VIEW_MATRIX*vec4(probe,1.);
   vec3 ndc=clip.xyz/clip.w;
@@ -43,5 +42,5 @@ void fragment(){
  }
  float scatter=.48+1.5*pow(max(dot(to_sun,direction),0.),3.);
  ALBEDO=mix(vec3(.45,.59,.73),vec3(1.45,1.05,.63),light/max(.001,haze));
- ALPHA=1.-exp(-span*(haze*.00035+light*.0013*scatter));
+ ALPHA=1.-exp(-span*(haze*.00029+light*.00092*scatter));
 }

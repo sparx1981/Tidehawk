@@ -19,8 +19,10 @@ void fragment(){
  vec2 q=UV*2.-1.;
  float noise=texture(wear,UV*.38+vec2(seed,seed*.73)).a;
  float hot=step(1.1,max(tint.r,tint.g));
- float r2=dot(q,q)+(noise-.5)*.45*(1.-hot);
+ float flame=hot*(1.-step(2.,tint.g));
+ float r2=dot(q,q)+(noise-.5)*(.58*(1.-hot)+flame*.81);
+ vec3 soot=mix(tint.rgb,vec3(.74,.12,.01),smoothstep(.14,.79,r2)*flame);
  float fade=1.-smoothstep(.03,1.,r2);
- ALBEDO=tint.rgb*mix(.52+.87*noise,1.,hot);
+ ALBEDO=soot*mix(.52+.87*noise,1.,hot);
  ALPHA=tint.a*fade;
 }

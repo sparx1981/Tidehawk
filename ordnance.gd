@@ -5,7 +5,7 @@ const LIMIT := 512
 const FLAME := Color(7.,1.72,.22,.89)
 const SPARK := Color(8.,4.,.75,1.)
 const FOG := Color(.48,.46,.43,.29)
-const WATER := Color(.71,.92,1.,.87)
+const WATER := Color(.61,.82,.94,.75)
 const DUST := Color(.55,.31,.13,.56)
 const SOUNDS = {
  "cannon":preload("res://cannon.wav"),
@@ -131,10 +131,10 @@ func burst(point:Vector3,large:bool,water:bool,metal:bool):
   # Fine droplets clear the crown, heavier jets fall back into the basin.
   for i in (108 if large else 23):
    var jet=scatter(10. if large else 5.,5.3 if large else 2.4)
-   var size=random.randf_range(.045,.19) if large else random.randf_range(.025,.104)
-   puff(point+jet*.018,jet,WATER,jet.y*.105+.11,size,.04,18.,.078)
+   var size=random.randf_range(.032,.138) if large else random.randf_range(.025,.104)
+   puff(point+jet*.018,jet,WATER,jet.y*.105+.11,size,.025,18.,.052)
   for i in (32 if large else 7):
-   puff(point,scatter(4.6,3.3) if large else scatter(2.,1.6),Color(.75,.92,1.,.22),.68,.26,1.13 if large else .48,7.)
+   puff(point,scatter(4.6,3.3) if large else scatter(2.,1.6),Color(.64,.79,.86,.16),.76,.29,1.62 if large else .48,7.)
   if large: flash(point+Vector3.UP*.3,5.,4.,.13)
   return
  if large:
@@ -235,7 +235,9 @@ func advance(dt):
     var count=maxi(1,ceili(delta.length()/.23))
     for i in count:
      var trail=old.lerp(p,float(i)/count)-dir*.52
-     puff(trail,scatter(.68,.46)+Vector3(.36,.36,0),Color(.56,.55,.53,.31),.85,.32,.91)
+     var eddy=sin((shot.start.distance_to(trail)+.45)*3.2)
+     var drift=Vector3(.46,.39+.21*eddy,-.1+.23*eddy)
+     puff(trail,scatter(.61,.58)+drift,Color(.54,.54,.52,.27+.058*eddy),random.randf_range(.69,1.04),.3,1.14+.34*eddy)
      puff(trail,-dir*4.2,Color(4.,.74,.14,.59),.076,.145,.04,0.,.16)
   shot.body.position=p
   if t>=1.:

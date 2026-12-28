@@ -7,6 +7,19 @@ func simulate():
  var game=load("res://main.tscn").instantiate()
  root.add_child(game)
  game.set_process(false)
+ # A static footprint should have a smooth falloff and leave distant soil alone.
+ var contact=load("res://contact.gd").new()
+ contact.stamp(Vector3.ZERO,Vector2.ONE,1.,.6)
+ var core=contact.mask.get_pixel(512,512).r
+ var edge=contact.mask.get_pixel(527,512).r
+ assert(core<edge and edge<1. and contact.mask.get_pixel(538,512).r==1.)
+ contact.stamp(Vector3.ZERO,Vector2.ONE,.4,.3,false)
+ assert(contact.mask.get_pixel(512,512).r==core)
+ assert(game.sea_material.get_shader_parameter("swell").get_width()==512)
+ assert(game.sun_vector.y>0.)
+ game.update_view(.016)
+ assert(game.leaves.get_shader_parameter("aircraft").is_equal_approx(game.craft.position))
+ print("PASS contact falloff, swell texture, sun direction and palm downwash binding")
  var start=InputEventJoypadButton.new()
  start.button_index=JOY_BUTTON_A
  start.pressed=true
