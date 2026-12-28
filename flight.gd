@@ -17,6 +17,8 @@ var hud = Control.new()
 var noise = FastNoiseLite.new()
 const Scenery=preload("res://scenery.gd")
 var sea_material
+var atmosphere=preload("res://atmosphere.gd").new()
+var elevation=Image.create(281,281,false,Image.FORMAT_R8)
 var surfaces = {}
 var guns = []
 var survivors = []
@@ -99,9 +101,9 @@ func shader(resource):
 
 func height(x,z):
  var h=-6.
+ var coast=noise.get_noise_2d(x*1.34+12,z*1.34)*4.7
  for center in SITES+[HOME]:
   var d=Vector2(x-center.x,z-center.z).length()
-  var coast=noise.get_noise_2d(x*1.34+12,z*1.34)*4.7
   var radius=d+coast*smoothstep(4.5,10.,d)
   h=max(h,1.22-2.6*smoothstep(5.,14.,radius)-4.6*smoothstep(11.,24.,radius))
  var n=noise.get_noise_2d(x,z)
@@ -112,12 +114,22 @@ func terrain():
  var st=SurfaceTool.new()
  st.begin(Mesh.PRIMITIVE_TRIANGLES)
  var side=281
+ var values=PackedFloat32Array()
+ values.resize(side*side)
+ for j in side:
+  for i in side:
+   values[j*side+i]=height((i-140)*.57,(j-140)*.57)
  for j in side:
   for i in side:
    var x=(i-140)*.57
    var z=(j-140)*.57
-   var y=height(x,z)
-   var shade=clampf(1.-(height(x+1,z)+height(x-1,z)+height(x,z+1)+height(x,z-1)-4*y)*.23,.42,1.)
+   var y=values[j*side+i]
+   elevation.set_pixel(i,j,Color((y+8.)*.1,0,0))
+   var shade=1.
+   if i>1 and j>1 and i<side-2 and j<side-2:
+    var index=j*side+i
+    var neighbors=values[index+2]+values[index-2]+values[index+2*side]+values[index-2*side]
+    shade=clampf(1.-(neighbors-4*y)*.21,.42,1.)
    st.set_color(Color(shade,shade,shade))
    st.set_uv(Vector2(x,z))
    st.add_vertex(Vector3(x,y,z))
@@ -291,11 +303,21 @@ func aircraft():
 func lighting():
  var world=WorldEnvironment.new()
  var env=Environment.new()
- env.background_mode=Environment.BG_COLOR
+ env.background_mode=Environment.BG_SKY
+ env.sky=Sky.new()
+ var daylight=ProceduralSkyMaterial.new()
+ daylight.sky_top_color=Color("508cc0")
+ daylight.sky_horizon_color=Color("efd8b6")
+ daylight.ground_horizon_color=Color("a1b3b5")
+ daylight.ground_bottom_color=Color("304756")
+ daylight.sun_angle_max=6.
+ env.sky.sky_material=daylight
+ env.sky.radiance_size=Sky.RADIANCE_SIZE_128
+ env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
  env.background_color=Color("79afbf")
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color=Color("d5edff")
- env.ambient_light_energy=.43
+ env.ambient_light_energy=.35
  env.tonemap_mode=Environment.TONE_MAPPER_ACES
  env.glow_enabled=true
  env.glow_intensity=1.12
@@ -303,17 +325,25 @@ func lighting():
  world.environment=env
  add_child(world)
  var sun=DirectionalLight3D.new()
- sun.rotation_degrees=Vector3(-37,-46,0)
- sun.light_energy=1.68
+ sun.rotation_degrees=Vector3(-32,-53,0)
+ sun.light_energy=2.12
  sun.light_color=Color("ffe1af")
  sun.shadow_enabled=true
- sun.shadow_blur=1.65
- sun.directional_shadow_max_distance=90
+ sun.shadow_blur=1.94
+ sun.shadow_bias=.035
+ sun.shadow_normal_bias=.95
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+ sun.directional_shadow_blend_splits=true
+ sun.directional_shadow_split_1=.17
+ sun.directional_shadow_split_2=.39
+ sun.directional_shadow_split_3=.7
+ sun.directional_shadow_max_distance=62
  add_child(sun)
  # Cool skylight from the seaward side to lift the shaded canopy and tail.
  var fill=DirectionalLight3D.new()
  fill.rotation_degrees=Vector3(-29,137,0)
- fill.light_energy=.58
+ fill.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+ fill.light_energy=.36
  fill.light_color=Color("c4e4ff")
  fill.light_specular=.42
  add_child(fill)
@@ -321,7 +351,7 @@ func lighting():
  cam.current=true
  cam.fov=32
  cam.far=140
- mirror.size=Vector2i(get_viewport().get_visible_rect().size/3.)
+ mirror.size=Vector2i(get_viewport().get_visible_rect().size/2.5)
  add_child(mirror)
  mirror.add_child(reflected)
  reflected.fov=cam.fov
@@ -329,7 +359,10 @@ func lighting():
  reflected.far=140
  var sea=MeshInstance3D.new()
  sea.mesh=PlaneMesh.new()
- sea.scale=Vector3(84,1,84)
+ sea.mesh.size=Vector2(168,168)
+ sea.mesh.subdivide_width=191
+ sea.mesh.subdivide_depth=191
+ sea.extra_cull_margin=.35
  sea.layers=2
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  sea.material_override=shader(preload("res://tide.gdshader"))
@@ -344,6 +377,7 @@ func lighting():
  fog.extra_cull_margin=200
  fog.material_override=shader(preload("res://mist.gdshader"))
  fog.material_override.render_priority=5
+ fog.material_override.set_shader_parameter("to_sun",sun.global_basis.z)
  cam.add_child(fog)
  fog.position.z=-1
 
@@ -352,6 +386,8 @@ func _ready():
  lighting()
  terrain()
  aircraft()
+ add_child(atmosphere)
+ atmosphere.setup(sea_material,elevation,craft.position)
  for s in [gun_sound,blast,engine]: add_child(s)
  gun_sound.stream=preload("res://gun.wav")
  blast.stream=preload("res://blast.wav")
@@ -364,14 +400,29 @@ func _ready():
  hud.draw.connect(display)
  if OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args():
   state=""
-  await RenderingServer.frame_post_draw
-  await RenderingServer.frame_post_draw
-  get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../flight02.png"))
-  state="TIDEHAWK"
-  await RenderingServer.frame_post_draw
-  await RenderingServer.frame_post_draw
-  get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../hangar.png"))
+  await snapshot("dust")
+  craft.position=Vector3(0,5,0)
+  await snapshot("sea")
+  craft.position.x=-6.
+  craft.rotation.y=-PI*.5
+  for i in 7:
+   craft.position.x+=1.8
+   atmosphere.update_effects(.181,craft,Vector3.RIGHT*10.)
+  speed=Vector3.RIGHT*10.
+  await snapshot("wake")
+  speed=Vector3.ZERO
+  craft.position=SITES[0]+Vector3(1,5,5)
+  guns[0].node.visible=false
+  guns[0].hp=0
+  atmosphere.ignite(guns[0].node.position)
+  atmosphere.plumes.back().age=2.6
+  await snapshot("smoke")
   get_tree().quit()
+
+func snapshot(label_name):
+ for i in 3: await RenderingServer.frame_post_draw
+ var output=ProjectSettings.globalize_path("res://../"+label_name+".png")
+ get_viewport().get_texture().get_image().save_png(output)
 
 func _notification(what):
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -445,6 +496,7 @@ func controls(dt):
    target.hp-=6 if heavy else 1
    if target.hp<=0:
     blast.play()
+    atmosphere.ignite(target.node.position)
     var flash=part(self,target.node.position,Vector3.ONE*.35,"ff6014",1,true)
     var tw=create_tween()
     tw.tween_property(flash,"scale",Vector3.ONE*3,.14)
@@ -526,7 +578,7 @@ func _process(dt):
  cam.look_at(focus)
  reflected.position=cam.position*Vector3(1,-1,1)
  reflected.look_at(focus*Vector3(1,-1,1))
- sea_material.set_shader_parameter("aircraft",Vector2(craft.position.x,craft.position.z))
+ atmosphere.update_effects(dt if state!="PAUSED" else 0.,craft,speed)
  hud.queue_redraw()
 
 func label(p,t,size=20,color=Color.WHITE,center=false):

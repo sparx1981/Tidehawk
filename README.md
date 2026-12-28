@@ -1,6 +1,6 @@
 # Tidehawk
 
-An original isometric helicopter game for Android, built in Godot 4.7.2. This first playable build has one sortie in Kestrel Sound. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
+An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.3 has one sortie in Kestrel Sound. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
 
 ## Fly
 
@@ -17,7 +17,12 @@ Weapons lock on to the closest gun within 18 metres. The cannon has unlimited am
 
 ## Rendering
 
-Use the Mobile Vulkan renderer. A reduced-resolution reflected camera draws the scene above the sea plane. The water shader distorts this image with a moving normal map. The seabed shader projects animated caustics. Height samples and material maps provide local ambient occlusion. Weathering and relief come from seeded multi-scale noise, scratches and normal gradients. The aircraft uses roughness, rim lighting and directional shadows. The environment uses glow and ACES. Mist uses eight depth-limited volume samples. Leaf transmission approximates subsurface scattering with thickness-dependent absorption. These are mobile approximations. Models are procedural and the visual target is still in development.
+The game targets Godot's Mobile Vulkan renderer. The aircraft and mission geometry are unchanged in 0.3.
+
+- **Lighting and shadows.** Warm sunlight casts four blended shadow cascades. A cool fill, procedural sky reflections, a shadowed aircraft searchlight and short-lived explosion lights illuminate the scene. Eight samples along each camera ray estimate haze and sun shafts. Occlusion for the shafts uses screen depth, so offscreen objects cannot block them.
+- **Rotor wash.** The water surface drops beneath the rotor, rises near the edge of the disk and distorts planar reflections. Six recent positions drive trailing waves and foam. Wash strength falls with height and speed. The water uses a reduced-resolution mirror camera, animated normal maps, Fresnel response and seabed caustics.
+- **Dust, spray and smoke.** The renderer integrates density inside local boxes with up to fourteen samples per pixel. The terrain height map switches the downdraft from dust to spray along shorelines. Destroyed guns emit heated smoke that drifts, expands and fades over fourteen seconds. These are shader approximations of fluid motion.
+- **Materials.** Terrain samples and packed maps provide ambient occlusion. Seeded noise, scratches and normal gradients add surface detail. Leaf transmission approximates subsurface scattering. The final image uses glow and ACES tone mapping.
 
 ## Build and test
 
@@ -35,7 +40,7 @@ apksigner verify --verbose ../Tidehawk.apk
 
 Run python generate.py with NumPy and Pillow to regenerate the optional source maps and effects. The generated assets are checked in. Test on real hardware before distribution, especially sustained frame rate, touch layout, controller disconnects and Android app resume.
 
-## Material credits for 0.2
+## Material credits
 
 Poly Haven distributes the following [CC0 assets](https://polyhaven.com/license). The scans directory contains 1K diffuse, OpenGL normal and packed ambient occlusion, roughness and metallic maps. The runtime uses the diffuse and normal maps and the first two packed channels. The airframe has separately tuned metallic response.
 
@@ -47,4 +52,4 @@ Poly Haven distributes the following [CC0 assets](https://polyhaven.com/license)
 | [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) | Dimitrios Savva | Helipads |
 | [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) | Rob Tuytel | Aircraft paint |
 
-For visual regression checks, run Godot from the project directory with `godot -- --capture`. The editor executable saves flight02.png and hangar.png in the parent directory. The Android build skips this diagnostic path.
+For visual regression checks, run Godot from the project directory with `godot -- --capture`. The editor executable saves dust.png, sea.png, wake.png and smoke.png in the parent directory. These cover a helipad hover, open water, a moving pass and a destroyed gun. The Android build skips this diagnostic path.

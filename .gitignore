@@ -1,1 +1,7 @@
 .godot/
+*.keystore
+*.jks
+*.apk
+*.idsig
+*.aab
+.env
