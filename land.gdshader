@@ -6,6 +6,9 @@ uniform sampler2D sand_orm : repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_color : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_normal : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_orm : repeat_enable,filter_linear_mipmap;
+uniform sampler2D rock_color : source_color,repeat_enable,filter_linear_mipmap;
+uniform sampler2D rock_normal : hint_normal,repeat_enable,filter_linear_mipmap;
+uniform sampler2D rock_orm : repeat_enable,filter_linear_mipmap;
 uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
 uniform sampler2D shore_height : repeat_enable,filter_linear_mipmap;
 uniform sampler2D contact : filter_linear,repeat_disable;
@@ -13,6 +16,17 @@ uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 #include "res://coast.gdshaderinc"
 varying vec3 world;
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+
+void rock_projection(vec2 uv, vec2 dx, vec2 dy, vec3 u, vec3 v, float weight,
+                     inout vec3 color, inout vec2 properties, inout vec3 detail){
+ if(weight>0.){
+  color+=weight*textureGrad(rock_color,uv,dx,dy).rgb;
+  properties+=weight*textureGrad(rock_orm,uv,dx,dy).rg;
+  vec2 tilt=textureGrad(rock_normal,uv,dx,dy).rg*2.-1.;
+  detail+=weight*(tilt.x*u+tilt.y*v);
+ }
+}
+
 void fragment(){
  if(CAMERA_POSITION_WORLD.y<0. && world.y<0.)discard;
  vec2 p=world.xz;
@@ -41,14 +55,42 @@ void fragment(){
   turf=grass_score*grass_score/(sand_score*sand_score+grass_score*grass_score);
  }
  vec3 base=mix(texture(sand_color,s).rgb*vec3(1.35,1.27,1.15),texture(grass_color,g).rgb*vec3(.45,.64,.54),turf);
- vec3 orm=mix(texture(sand_orm,s).rgb,texture(grass_orm,g).rgb,turf);
+ vec2 properties=mix(texture(sand_orm,s).rg,texture(grass_orm,g).rg,turf);
+ vec2 surface_normal=mix(texture(sand_normal,s).rg,texture(grass_normal,g).rg,turf);
+ vec3 ground_normal=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+ // Steeper slopes shed loose sand. Macro noise breaks up the rock boundary.
+ float incline=length(ground_normal.xz)+.22*(fine.a-.5)+.10*(broad.a-.5);
+ float outcrop=smoothstep(.31,.69,mix(broad.a,fine.a,.62));
+ float loose_cover=mix(.42+.58*outcrop,1.,smoothstep(.43,.79,incline));
+ float exposed=loose_cover*smoothstep(.19,.48,incline)*smoothstep(-2.2,-.35,world.y);
+ vec3 rock_uv=world*.38;
+ vec3 rock_dx=dFdx(rock_uv);
+ vec3 rock_dy=dFdy(rock_uv);
+ if(exposed>.001){
+  // Omit projections nearly edge-on to the surface to save texture reads.
+  vec3 weights=max(pow(abs(ground_normal),vec3(2.6))-.035,vec3(0.));
+  weights/=dot(weights,vec3(1.));
+  vec3 rock=vec3(0.);
+  vec2 rock_properties=vec2(0.);
+  vec3 detail=vec3(0.);
+  rock_projection(rock_uv.zy,rock_dx.zy,rock_dy.zy,vec3(0.,0.,1.),vec3(0.,1.,0.),weights.x,rock,rock_properties,detail);
+  rock_projection(rock_uv.xz,rock_dx.xz,rock_dy.xz,vec3(1.,0.,0.),vec3(0.,0.,1.),weights.y,rock,rock_properties,detail);
+  rock_projection(rock_uv.xy,rock_dx.xy,rock_dy.xy,vec3(1.,0.,0.),vec3(0.,1.,0.),weights.z,rock,rock_properties,detail);
+  // The sampled normal tilts share a world-space basis before blending.
+  detail-=ground_normal*dot(detail,ground_normal);
+  vec3 tilted=mat3(VIEW_MATRIX)*normalize(ground_normal+detail*.68);
+  vec2 rock_normal_rg=.5+.5*vec2(dot(TANGENT,tilted),dot(BINORMAL,tilted));
+  base=mix(base,rock*vec3(1.06,1.01,.91),exposed);
+  properties=mix(properties,rock_properties,exposed);
+  surface_normal=mix(surface_normal,rock_normal_rg,exposed);
+ }
  float dry=smoothstep(.08,.49,h+.037*sin(p.x*2.+p.y+TIME*.8));
  base*=shade*sunlight;
  base*=1.-.32*exp(-abs(h-.35)*14.)*fine.g;
  ALBEDO=base*mix(.56,1.,dry)*COLOR.r*(.76+.44*broad.a);
- AO=orm.r*COLOR.r*shade;
- ROUGHNESS=mix(.29,orm.g,dry);
- NORMAL_MAP=mix(texture(sand_normal,s).rgb,texture(grass_normal,g).rgb,turf);
+ AO=properties.r*COLOR.r*shade;
+ ROUGHNESS=mix(mix(.29,.38,exposed),properties.g,dry);
+ NORMAL_MAP=vec3(surface_normal,1.);
  NORMAL_MAP_DEPTH=.83;
  // Intersect two scales of focused rays, then attenuate below the surface.
  vec2 uv=(p+to_sun.xz*world.y*.68)*.14;

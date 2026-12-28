@@ -1,6 +1,6 @@
 # Tidehawk
 
-An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.5 has one sortie in Kestrel Sound. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
+An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.6 has one sortie in Kestrel Sound. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
 
 ## Fly
 
@@ -21,7 +21,7 @@ Connect USB or pair Bluetooth through Android first. Mappings depend on the Andr
 
 ## Rendering
 
-The game targets Godot's Mobile Vulkan renderer. The aircraft and mission geometry are unchanged in 0.5.
+The game targets Godot's Mobile Vulkan renderer.
 
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Scenery props do not block rounds.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. The simulation retains overlapping cells when the aircraft moves. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. The water shader uses the field for vertex displacement, surface slopes and foam. Four directional swells and two layers of wind ripples add motion at smaller scales. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction only has access to opaque surfaces in the current frame.
@@ -29,6 +29,7 @@ The game targets Godot's Mobile Vulkan renderer. The aircraft and mission geomet
 - **Rotor wash.** The water surface drops beneath the rotor, rises near the edge of the disk and distorts planar reflections. Six recent positions drive trailing waves and foam. Wash strength falls with height and speed. The water uses a reduced-resolution mirror camera, animated normal maps, Fresnel response and seabed caustics.
 - **Dust, spray and smoke.** The renderer integrates density inside local boxes with up to fourteen samples per pixel. The terrain height map switches the downdraft from dust to spray along shorelines. Destroyed guns emit heated smoke that drifts, expands and fades over fourteen seconds. These are shader approximations of fluid motion.
 - **Materials.** Terrain samples and packed maps provide ambient occlusion. The sand and turf layers share a height-weighted blend across color, normals, roughness and occlusion. Displacement-map peaks stay visible where the two surfaces meet. The blend does not change terrain geometry or collision. Seeded noise, scratches and normal gradients add surface detail. The fuselage material adds panel seams, worn rivets, paint bands and exhaust stains. Palm fronds bend in the wind and react to nearby rotor wash. Leaf transmission approximates subsurface scattering. The final image uses glow and ACES tone mapping.
+- **Exposed rock.** Steep island slopes blend into bedrock using terrain normals and coastal noise. The shader projects the coast rock scans along three axes to keep the grain consistent across flat and steep surfaces. Normal detail is transformed into a common basis before blending. The shader skips the rock samples on flat terrain and omits projections with little contribution.
 
 ## Build and test
 

@@ -155,6 +155,7 @@ func terrain():
  land.material_override.set_shader_parameter("shore_height",preload("res://scans/shore_height.png"))
  Scenery.maps(land.material_override,"sand","coast_sand_02")
  Scenery.maps(land.material_override,"grass","aerial_grass_rock")
+ Scenery.maps(land.material_override,"rock","coast_land_rocks_01")
  add_child(land)
  var stone=Scenery.pbr("coast_land_rocks_01")
  stone.uv1_triplanar=true
