@@ -5,6 +5,9 @@ const SITES = [Vector3(-21,0,-11),Vector3(19,0,-26),Vector3(28,0,10)]
 const GOLD = Color("ffbc59")
 const BLUE = Color("75f9ed")
 const RED = Color("ff6549")
+const MAIN_ROTOR_SPEED = 24.
+const TAIL_ROTOR_SPEED = 32.
+const ROTOR_SHUTTER_SECONDS = 1. / 42.
 const WEAR = preload("res://wear.png")
 const RELIEF = preload("res://relief.png")
 var craft = Node3D.new()
@@ -307,22 +310,32 @@ func aircraft():
    part(craft,Vector3(i*.61,-.51,z),Vector3(.1,.62,.11),steel).rotation.z=-i*.42
  craft.add_child(rotor)
  rotor.position.y=1.23
- var blur=MeshInstance3D.new()
- blur.mesh=PlaneMesh.new()
- blur.mesh.size=Vector2.ONE
- blur.scale=Vector3.ONE*9.1
- blur.material_override=shader(preload("res://blades.gdshader"))
- blur.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- rotor.add_child(blur)
+ add_rotor_disk(rotor, 9.1, MAIN_ROTOR_SPEED, .079)
  craft.add_child(tail)
  tail.position=Vector3(.21,.89,5.12)
+ add_rotor_disk(tail, 1.48, TAIL_ROTOR_SPEED, .13, true)
+ part(tail,Vector3.ZERO,Vector3(.16,.085,.16),steel,2).rotation.z=PI/2.
  for j in 4:
   var a=j*PI/2
   var v=Vector3.RIGHT.rotated(Vector3.UP,a)
   part(rotor,v*.29,Vector3(.54,.105,.132),"797974").rotation.y=a
-  part(rotor,v*2.27,Vector3(4.51,.032,.125),steel).rotation.y=a
-  part(rotor,v*4.46,Vector3(.24,.05,.18),"ffba41").rotation.y=a
-  part(tail,Vector3.ZERO,Vector3(.06,.09,1.48),steel).rotation.x=a
+
+func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ratio:float, vertical:bool=false):
+ var disk=MeshInstance3D.new()
+ var plane=PlaneMesh.new()
+ plane.size=Vector2.ONE
+ disk.mesh=plane
+ disk.scale=Vector3.ONE*diameter
+ var material=shader(preload("res://blades.gdshader"))
+ material.set_shader_parameter("shutter_angle", angular_speed * ROTOR_SHUTTER_SECONDS)
+ material.set_shader_parameter("chord_ratio", chord_ratio)
+ material.set_shader_parameter("sweep_direction", -1. if vertical else 1.)
+ # Draw after the refractive water and before local mist.
+ material.render_priority=1
+ disk.material_override=material
+ disk.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ if vertical: disk.rotation.z=PI/2.
+ parent.add_child(disk)
 
 func lighting():
  var world=WorldEnvironment.new()
@@ -662,8 +675,8 @@ func _process(dt):
 
 func update_view(dt):
  engine.pitch_scale=.88+speed.length()*.023
- rotor.rotation.y+=dt*24
- tail.rotation.x+=dt*32
+ rotor.rotation.y+=dt*MAIN_ROTOR_SPEED
+ tail.rotation.x+=dt*TAIL_ROTOR_SPEED
  var focus=craft.position+speed*.29-Vector3.UP*2.3
  var offset=Vector3(0,24,27)
  if state=="TIDEHAWK":

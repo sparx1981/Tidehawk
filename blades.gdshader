@@ -1,11 +1,49 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, depth_draw_never;
+
+uniform vec3 to_sun;
+uniform float shutter_angle = .57;
+uniform float chord_ratio = .064;
+uniform float sweep_direction = 1.;
 varying vec2 disk;
-void vertex(){disk=VERTEX.xz;}
+varying vec3 rotor_axis;
+
+const float BLADE_SPACING = TAU / 4.;
+
+void vertex(){
+ disk = VERTEX.xz * 2.;
+ rotor_axis = normalize(MODEL_MATRIX[1].xyz);
+}
+
+// Integral of the four repeating blade intervals, including across the wrap.
+float blade_integral(float angle, float blade_width){
+ float cycle = floor(angle / BLADE_SPACING);
+ return cycle * blade_width + clamp(angle - cycle * BLADE_SPACING, 0., blade_width);
+}
+
 void fragment(){
- float radius=length(disk);
- float lag=mod(atan(disk.y,disk.x),1.5707963);
- float smear=1.-smoothstep(0.,.88,lag);
- ALBEDO=mix(vec3(.012,.018,.021),vec3(.93,.56,.06),step(.468,radius));
- ALPHA=(.035+.29*smear)*smoothstep(.034,.13,radius)*(1.-smoothstep(.488,.5,radius));
+ float radius = length(disk);
+ float pixel_width = max(length(dFdx(disk)), length(dFdy(disk)));
+ if(radius > 1. + pixel_width || radius < .045) discard;
+ // The same chord covers a smaller angle as it approaches the tip.
+ float chord = chord_ratio * mix(1.12, .78, smoothstep(.38, .96, radius));
+ float blade_width = 2. * atan(.5 * chord / max(radius, .045));
+ float shutter = max(shutter_angle, pixel_width / max(radius, .045));
+ float phase = atan(disk.y, disk.x) * sweep_direction + blade_width * .5;
+ // Weight the leading part of the sweep more heavily. Each interval still
+ // contributes the same average coverage, keeping motion legible at distance.
+ float leading = shutter * .36;
+ float end = blade_integral(phase, blade_width);
+ float trail_coverage = (end - blade_integral(phase - shutter, blade_width)) / shutter;
+ float leading_coverage = (end - blade_integral(phase - leading, blade_width)) / leading;
+ float coverage = mix(trail_coverage, leading_coverage, .47);
+ float edge = 1. - smoothstep(1. - pixel_width, 1., radius);
+ float root = smoothstep(.045, .13, radius);
+
+ // Painted tips occupy the same angular sweep as the blades. Sunlight on the
+ // disk changes as the craft banks in the primary and reflected cameras.
+ float tip = smoothstep(.9 - pixel_width, .9 + pixel_width, radius);
+ float daylight = .48 + .52 * abs(dot(normalize(rotor_axis), to_sun));
+ ALBEDO = mix(vec3(.031, .039, .043), vec3(.93, .53, .105) * daylight, tip);
+ ALPHA = clamp(coverage, 0., 1.) * root * edge;
 }
