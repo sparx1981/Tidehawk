@@ -5,7 +5,7 @@ varying float thickness;
 void fragment(){
  vec4 surface=texture(wear,UV);
  thickness=clamp(.28+surface.a*.5+.18*abs(sin(UV.x*60.)),.2,1.);
- ALBEDO=vec3(.057,.101,.018)*surface.r;
+ ALBEDO=vec3(.11,.19,.039)*surface.r*COLOR.rgb;
  ROUGHNESS=surface.g;
  AO=surface.r;
 }

@@ -15,6 +15,8 @@ var reflected = Camera3D.new()
 var mirror = SubViewport.new()
 var hud = Control.new()
 var noise = FastNoiseLite.new()
+const Scenery=preload("res://scenery.gd")
+var sea_material
 var surfaces = {}
 var guns = []
 var survivors = []
@@ -96,10 +98,12 @@ func shader(resource):
  return m
 
 func height(x,z):
- var h=-2.4
+ var h=-6.
  for center in SITES+[HOME]:
   var d=Vector2(x-center.x,z-center.z).length()
-  h=max(h,1.22-smoothstep(4.,16.,d)*3.6)
+  var coast=noise.get_noise_2d(x*1.34+12,z*1.34)*4.7
+  var radius=d+coast*smoothstep(4.5,10.,d)
+  h=max(h,1.22-2.6*smoothstep(5.,14.,radius)-4.6*smoothstep(11.,24.,radius))
  var n=noise.get_noise_2d(x,z)
  return h+n*(.14 if h>1.19 else 1.2)+.12*noise.get_noise_2d(x*7,z*7)
 
@@ -107,11 +111,11 @@ func terrain():
  noise.frequency=.105
  var st=SurfaceTool.new()
  st.begin(Mesh.PRIMITIVE_TRIANGLES)
- var side=201
+ var side=281
  for j in side:
   for i in side:
-   var x=(i-100)*.8
-   var z=(j-100)*.8
+   var x=(i-140)*.57
+   var z=(j-140)*.57
    var y=height(x,z)
    var shade=clampf(1.-(height(x+1,z)+height(x-1,z)+height(x,z+1)+height(x,z-1)-4*y)*.23,.42,1.)
    st.set_color(Color(shade,shade,shade))
@@ -125,28 +129,63 @@ func terrain():
  var land=MeshInstance3D.new()
  land.mesh=st.commit()
  land.material_override=shader(preload("res://land.gdshader"))
+ Scenery.maps(land.material_override,"sand","coast_sand_02")
+ Scenery.maps(land.material_override,"grass","aerial_grass_rock")
  add_child(land)
+ var stone=Scenery.pbr("coast_land_rocks_01")
+ stone.uv1_triplanar=true
+ stone.uv1_world_triplanar=true
+ stone.uv1_scale=Vector3.ONE*.43
+ stone.albedo_color=Color("bec7cc")
+ var shapes=[]
+ for i in 8: shapes.append(Scenery.boulder(81+i))
+ var concrete=shader(preload("res://pad.gdshader"))
+ Scenery.maps(concrete,"slab","hangar_concrete_floor")
+ var leaves=shader(preload("res://foliage.gdshader"))
+ var crowns=[Scenery.crown(),Scenery.crown(),Scenery.crown()]
  for center in SITES+[HOME]:
-  for i in 30:
-   var p=center+Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)*randf_range(4.7,11.)
-   p.y=height(p.x,p.z)
-   var r=randf_range(.38,1.48)
-   var rock=part(self,p,Vector3(r,r*.79,r*1.5),"625c50",1)
-   rock.rotation=Vector3(randf(),randf()*6,randf())
-   if i<6 and p.y>.24:
-    part(self,p+Vector3.UP*1.45,Vector3(.19,3,.19),"78583c",2)
-    for a in 8:
-     var v=Vector3.RIGHT.rotated(Vector3.UP,a*PI/4.)
-     var leaf=part(self,p+Vector3.UP*3+v*.82,Vector3(2.3,.13,.55),"678339",1)
-     leaf.rotation=Vector3(0,a*PI/4.,randf_range(-.56,.16))
-  var base=center+Vector3.UP*1.28
-  part(self,base,Vector3(6,.25,6),"404644",2)
-  for a in 24:
-   var theta=a*TAU/24
-   part(self,base+Vector3.UP*.14+Vector3.RIGHT.rotated(Vector3.UP,theta)*2.45,Vector3(.13,.03,.55),"ffc453").rotation.y=theta
-  for i in [-1,1]:
-   part(self,base+Vector3(i*.69,.15,0),Vector3(.32,.04,2.48),"eee4c9")
-  part(self,base+Vector3(0,.15,0),Vector3(1.5,.04,.32),"eee4c9")
+  for i in 12:
+   var axis=Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)
+   var anchor=center+axis*randf_range(6.,10.5)
+   if anchor.z-center.z>3 and abs(anchor.x-center.x)<4: continue
+   for j in 5:
+    var p=anchor+Vector3(randf_range(-1.,1.),0,randf_range(-1.,1.))
+    p.y=height(p.x,p.z)-.08
+    var r=randf_range(1.,2.9) if j==0 else randf_range(.21,1.27)
+    var rock=MeshInstance3D.new()
+    rock.mesh=shapes.pick_random()
+    rock.material_override=stone
+    add_child(rock)
+    rock.position=p
+    rock.scale=Vector3(r,r*.94,r*1.43)
+    rock.rotation=Vector3(randf()*.32,randf()*6,randf()*.28)
+  for i in 10:
+   var axis=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/10.+randf()*.33)
+   var p=center+axis*randf_range(5.1,7.8)
+   if p.z-center.z>3 and abs(p.x-center.x)<4: continue
+   p.y=height(p.x,p.z)-.18
+   if p.y<.12: continue
+   var trunk=randf_range(2.4,4.55)
+   var tilt=randf_range(.12,.37)
+   var up=Vector3.UP.rotated(axis,tilt)
+   var wood=part(self,p+up*trunk*.5,Vector3(.22,trunk,.22),"604838",2)
+   wood.mesh.top_radius=.28
+   wood.basis=Basis(axis,tilt).scaled_local(wood.scale)
+   var crown=MeshInstance3D.new()
+   crown.mesh=crowns.pick_random()
+   crown.material_override=leaves
+   add_child(crown)
+   crown.position=p+up*trunk
+   crown.rotation.y=randf()*TAU
+   crown.scale=Vector3.ONE*randf_range(.72,1.12)
+  var base=center+Vector3.UP*1.19
+  var pad_mesh=part(self,base,Vector3(6,.54,6),"404644",2)
+  pad_mesh.mesh.radial_segments=64
+  pad_mesh.material_override=concrete
+  for j in 8:
+   var beacon=base+Vector3.UP*.3+Vector3.RIGHT.rotated(Vector3.UP,j*PI/4.)*2.68
+   part(self,beacon,Vector3(.105,.064,.105),"ffe1a2",2,true)
+  base.y=1.37
   if center!=HOME:
    var group=Node3D.new()
    add_child(group)
@@ -175,35 +214,77 @@ func aircraft():
  craft.position=HOME+Vector3.UP*5
  craft.rotation.y=.55
  var olive="515b4e"
+ var paint=Scenery.pbr("green_metal_rust")
+ paint.rim_enabled=true
+ paint.rim=.31
+ paint.metallic=.36
+ paint.normal_scale=.6
+ paint.uv1_triplanar=true
+ paint.uv1_scale=Vector3.ONE*1.8
+ surfaces[olive+str(false)]=paint
  var steel="222728"
- part(craft,Vector3.ZERO,Vector3(1.67,1.53,4.24),olive,1)
- part(craft,Vector3(0,.18,-1.14),Vector3(1.54,1.29,2.4),"183544",1)
- part(craft,Vector3(0,-.31,-1.26),Vector3(1.52,.68,2.27),olive,1)
- part(craft,Vector3(0,.4,-1.32),Vector3(.07,.92,2.13),steel,1)
- part(craft,Vector3(0,.12,3.08),Vector3(.36,.47,4.44),olive).rotation.x=-.09
+ var glass=shader(preload("res://glass.gdshader"))
+ surfaces["183544"+str(false)]=glass
+ Scenery.loft(craft,[
+  [-2.51,.02,.02,-.32],[-2.43,.32,.17,-.3],[-2.12,.59,.32,-.27],
+  [-1.48,.76,.47,-.22],[-.68,.83,.57,-.15],[-.4,.84,.69,-.06],
+  [.57,.8,.73,-.028],[1.29,.61,.58,.015],[1.94,.34,.35,.07],
+  [2.46,.248,.23,.12],[4.83,.108,.134,.36],[5.22,.04,.068,.4]
+ ],paint)
+ Scenery.loft(craft,[
+  [-2.32,.27,.091,-.095],[-2.09,.555,.272,.016],
+  [-1.35,.738,.51,.18],[-.83,.756,.535,.22],[-.48,.71,.409,.24],[-.26,.33,.27,.23]
+ ],glass)
+ # Cockpit frames, avionics and sensor turret.
+ part(craft,Vector3(0,.36,-1.73),Vector3(.055,.061,1.31),steel).rotation.x=-.66
+ part(craft,Vector3(0,.737,-.99),Vector3(.088,.062,.68),steel).rotation.x=-.09
+ part(craft,Vector3(0,-.53,-2.18),Vector3(.48,.42,.48),steel,1)
+ part(craft,Vector3(0,-.51,-2.398),Vector3(.21,.19,.076),"183544",1)
+ part(craft,Vector3(0,1.09,0),Vector3(.43,.14,.43),"84827a",2)
+ for z in [3.55,3.75]:
+  part(craft,Vector3(0,.25,z),Vector3(.38,.39,.079),"e6c67b",2).rotation.x=PI/2
  part(craft,Vector3(0,.65,5.04),Vector3(.16,1.69,.64),olive).rotation.x=.37
  part(craft,Vector3(0,.32,4.13),Vector3(2.24,.11,.47),olive)
  part(craft,Vector3(0,1.46,5.35),Vector3(.16,.16,.23),"ff2816",1,true)
  part(craft,Vector3(0,.84,0),Vector3(.19,.78,.19),steel,2)
  part(craft,Vector3(0,-.61,-2.14),Vector3(.15,.15,1.42),steel)
  for i in [-1,1]:
+  part(craft,Vector3(i*.65,.36,-1.38),Vector3(.055,.91,.072),steel).rotation.z=i*.345
+  part(craft,Vector3(i*.77,.08,-.01),Vector3(.135,.695,.92),olive)
+  part(craft,Vector3(i*.839,.19,-.013),Vector3(.021,.42,.706),"183544")
+  part(craft,Vector3(i*.862,-.083,.255),Vector3(.038,.04,.18),"b6b4a4")
+  for j in 6:
+   part(craft,Vector3(i*.6,.844,.36+j*.093),Vector3(.255,.03,.045),steel)
+   var angle=j*TAU/6.
+   part(craft,Vector3(i*1.86+cos(angle)*.137,-.31+sin(angle)*.137,-.866),Vector3(.087,.058,.087),"101413",2).rotation.x=PI/2
+  part(craft,Vector3(i*.61,.57,1.85),Vector3(.354,.052,.354),"101413",2).rotation.x=PI/2
   part(craft,Vector3(i*.58,.56,.53),Vector3(.62,.61,2.33),olive,1)
   part(craft,Vector3(i*.58,.57,1.49),Vector3(.42,.45,.7),steel,2).rotation.x=PI/2
   part(craft,Vector3(i*1.25,-.1,.1),Vector3(2,.15,.84),olive)
   part(craft,Vector3(i*1.86,-.31,0),Vector3(.47,1.71,.47),steel,2).rotation.x=PI/2
   part(craft,Vector3(i*2.18,0,0),Vector3(.13,.12,.18),"ff3018" if i<0 else "31ffb6",1,true)
-  part(craft,Vector3(i*.77,-.14,-.62),Vector3(.09,.66,1.01),"183544")
+  part(craft,Vector3(i*.58,.58,-.515),Vector3(.43,.23,.43),steel,2).rotation.x=PI/2
+  part(craft,Vector3(i*.71,-.69,-1.57),Vector3(.122,.117,.339),steel).rotation.x=.39
+  part(craft,Vector3(i*1.24,.006,.13),Vector3(.108,.031,.81),"e7c575")
   part(craft,Vector3(i*.71,-.75,.01),Vector3(.13,.13,2.96),steel)
   for z in [-.8,.78]:
    part(craft,Vector3(i*.61,-.51,z),Vector3(.1,.62,.11),steel).rotation.z=-i*.42
  craft.add_child(rotor)
  rotor.position.y=1.23
+ var blur=MeshInstance3D.new()
+ blur.mesh=PlaneMesh.new()
+ blur.mesh.size=Vector2.ONE
+ blur.scale=Vector3.ONE*9.1
+ blur.material_override=shader(preload("res://blades.gdshader"))
+ blur.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ rotor.add_child(blur)
  craft.add_child(tail)
  tail.position=Vector3(.21,.89,5.12)
  for j in 4:
   var a=j*PI/2
   var v=Vector3.RIGHT.rotated(Vector3.UP,a)
-  part(rotor,v*2.27,Vector3(4.51,.045,.17),steel).rotation.y=a
+  part(rotor,v*.29,Vector3(.54,.105,.132),"797974").rotation.y=a
+  part(rotor,v*2.27,Vector3(4.51,.032,.125),steel).rotation.y=a
   part(rotor,v*4.46,Vector3(.24,.05,.18),"ffba41").rotation.y=a
   part(tail,Vector3.ZERO,Vector3(.06,.09,1.48),steel).rotation.x=a
 
@@ -231,7 +312,7 @@ func lighting():
  add_child(sun)
  add_child(cam)
  cam.current=true
- cam.fov=36
+ cam.fov=32
  cam.far=140
  mirror.size=Vector2i(get_viewport().get_visible_rect().size/3.)
  add_child(mirror)
@@ -245,7 +326,8 @@ func lighting():
  sea.layers=2
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  sea.material_override=shader(preload("res://tide.gdshader"))
- sea.material_override.set_shader_parameter("mirror",mirror.get_texture())
+ sea_material=sea.material_override
+ sea_material.set_shader_parameter("mirror",mirror.get_texture())
  add_child(sea)
  var fog=MeshInstance3D.new()
  fog.mesh=QuadMesh.new()
@@ -277,7 +359,11 @@ func _ready():
   state=""
   await RenderingServer.frame_post_draw
   await RenderingServer.frame_post_draw
-  get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../view.png"))
+  get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../flight02.png"))
+  state="TIDEHAWK"
+  await RenderingServer.frame_post_draw
+  await RenderingServer.frame_post_draw
+  get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../hangar.png"))
   get_tree().quit()
 
 func _notification(what):
@@ -427,12 +513,13 @@ func _process(dt):
  var focus=craft.position+speed*.29-Vector3.UP*2.3
  var offset=Vector3(0,24,27)
  if state=="TIDEHAWK":
-  offset=Vector3(9,6,-12)
+  offset=Vector3(7,4,-10)
   focus=craft.position
  cam.position=focus+offset
  cam.look_at(focus)
  reflected.position=cam.position*Vector3(1,-1,1)
  reflected.look_at(focus*Vector3(1,-1,1))
+ sea_material.set_shader_parameter("aircraft",Vector2(craft.position.x,craft.position.z))
  hud.queue_redraw()
 
 func label(p,t,size=20,color=Color.WHITE,center=false):

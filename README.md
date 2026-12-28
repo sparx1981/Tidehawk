@@ -1,6 +1,6 @@
 # Tidehawk
 
-An original isometric helicopter game for Android, built in Godot 4.7.2. This first playable build has one sortie in Kestrel Sound. The aircraft, environment, textures and sounds are generated from original code. No ROM, game data or external asset pack is required.
+An original isometric helicopter game for Android, built in Godot 4.7.2. This first playable build has one sortie in Kestrel Sound. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
 
 ## Fly
 
@@ -34,3 +34,17 @@ apksigner verify --verbose ../Tidehawk.apk
 ```
 
 Run python generate.py with NumPy and Pillow to regenerate the optional source maps and effects. The generated assets are checked in. Test on real hardware before distribution, especially sustained frame rate, touch layout, controller disconnects and Android app resume.
+
+## Material credits for 0.2
+
+Poly Haven distributes the following [CC0 assets](https://polyhaven.com/license). The scans directory contains 1K diffuse, OpenGL normal and packed ambient occlusion, roughness and metallic maps. The runtime uses the diffuse and normal maps and the first two packed channels. The airframe has separately tuned metallic response.
+
+| Asset | Artist | Use |
+| --- | --- | --- |
+| [Coast Sand 02](https://polyhaven.com/a/coast_sand_02) | Rob Tuytel | Beach and seabed |
+| [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | Upper shore |
+| [Coast Land Rocks 01](https://polyhaven.com/a/coast_land_rocks_01) | Rob Tuytel and Rico Cilliers | Triplanar rock surfaces |
+| [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) | Dimitrios Savva | Helipads |
+| [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) | Rob Tuytel | Aircraft paint |
+
+For visual regression checks, run Godot from the project directory with `godot -- --capture`. The editor executable saves flight02.png and hangar.png in the parent directory. The Android build skips this diagnostic path.
