@@ -217,10 +217,10 @@ func aircraft():
  var paint=Scenery.pbr("green_metal_rust")
  paint.rim_enabled=true
  paint.rim=.31
- paint.metallic=.36
+ paint.metallic=.2
  paint.normal_scale=.6
  paint.uv1_triplanar=true
- paint.uv1_scale=Vector3.ONE*1.8
+ paint.uv1_scale=Vector3.ONE*.73
  surfaces[olive+str(false)]=paint
  var steel="222728"
  var glass=shader(preload("res://glass.gdshader"))
@@ -236,7 +236,7 @@ func aircraft():
   [-1.35,.738,.51,.18],[-.83,.756,.535,.22],[-.48,.71,.409,.24],[-.26,.33,.27,.23]
  ],glass)
  # Cockpit frames, avionics and sensor turret.
- part(craft,Vector3(0,.36,-1.73),Vector3(.055,.061,1.31),steel).rotation.x=-.66
+ part(craft,Vector3(0,.437,-1.774),Vector3(.054,.078,1.18),steel).rotation.x=-.57
  part(craft,Vector3(0,.737,-.99),Vector3(.088,.062,.68),steel).rotation.x=-.09
  part(craft,Vector3(0,-.53,-2.18),Vector3(.48,.42,.48),steel,1)
  part(craft,Vector3(0,-.51,-2.398),Vector3(.21,.19,.076),"183544",1)
@@ -249,7 +249,7 @@ func aircraft():
  part(craft,Vector3(0,.84,0),Vector3(.19,.78,.19),steel,2)
  part(craft,Vector3(0,-.61,-2.14),Vector3(.15,.15,1.42),steel)
  for i in [-1,1]:
-  part(craft,Vector3(i*.65,.36,-1.38),Vector3(.055,.91,.072),steel).rotation.z=i*.345
+  part(craft,Vector3(i*.687,.32,-1.38),Vector3(.052,.67,.064),steel).rotation.z=i*.44
   part(craft,Vector3(i*.77,.08,-.01),Vector3(.135,.695,.92),olive)
   part(craft,Vector3(i*.839,.19,-.013),Vector3(.021,.42,.706),"183544")
   part(craft,Vector3(i*.862,-.083,.255),Vector3(.038,.04,.18),"b6b4a4")
@@ -310,6 +310,13 @@ func lighting():
  sun.shadow_blur=1.65
  sun.directional_shadow_max_distance=90
  add_child(sun)
+ # Cool skylight from the seaward side to lift the shaded canopy and tail.
+ var fill=DirectionalLight3D.new()
+ fill.rotation_degrees=Vector3(-29,137,0)
+ fill.light_energy=.58
+ fill.light_color=Color("c4e4ff")
+ fill.light_specular=.42
+ add_child(fill)
  add_child(cam)
  cam.current=true
  cam.fov=32
@@ -513,7 +520,7 @@ func _process(dt):
  var focus=craft.position+speed*.29-Vector3.UP*2.3
  var offset=Vector3(0,24,27)
  if state=="TIDEHAWK":
-  offset=Vector3(7,4,-10)
+  offset=Vector3(7,7.6,-10)
   focus=craft.position
  cam.position=focus+offset
  cam.look_at(focus)
