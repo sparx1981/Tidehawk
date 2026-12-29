@@ -7,7 +7,14 @@ const NAMES = ["Tidehawk Atoll", "Beacon Cay", "Saltmarsh Point", "Breaker Ridge
  "Heron Delta", "Silt Basin", "Sunken Lock", "Mistfall Gorge", "Ironclad Pass",
  "Cloudspire Peak", "Port Sovereign", "Citadel Core"]
 const TERRITORY_BY_RANK = [0,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5]
-const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vector3(28,0,10)]
+const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vector3(28,0,10),
+ Vector3(-48,0,-30), Vector3(-75,0,11), Vector3(-100,0,-22), Vector3(-126,0,19)]
+const STARTER_COUNT = 3
+const FIRST_SURVEY = STARTER_COUNT+1
+const SURVEY_COUNT = 4
+const WEST_LIMIT = -141.
+const GRID_SIZE = Vector2i(425,281)
+const GRID_ORIGIN = Vector2i(284,140)
 
 const EMPLACEMENTS = [
  ["beacon-cay/west","beacon-cay/east"],
@@ -16,7 +23,8 @@ const EMPLACEMENTS = [
 ]
 
 var destroyed := {}
-var discovered := [true, false, false, false]
+var discovered := [true,false,false,false,false,false,false,false]
+var surveyed := 0
 
 func scan(point:Vector3) -> bool:
  var changed=false
@@ -27,20 +35,26 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 2
+const SAVE_VERSION = 3
 
 func read_checkpoint(path:String) -> Dictionary:
  if path.is_empty() or not FileAccess.file_exists(path): return {}
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
- if not data is Dictionary or (data.get("version")!=1 and data.get("version")!=SAVE_VERSION): return {}
+ if not data is Dictionary: return {}
+ var version=data.get("version")
+ if version!=1 and version!=2 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
- if not (rescued is float or rescued is int) or rescued<0 or rescued>3 or rescued!=floor(rescued): return {}
- if not completed is bool or (completed and rescued!=3): return {}
- if not known is Array or known.size()!=POSITIONS.size(): return {}
+ if not (rescued is float or rescued is int) or rescued<0 or rescued>STARTER_COUNT or rescued!=floor(rescued): return {}
+ if not completed is bool or (completed and rescued!=STARTER_COUNT): return {}
+ var legacy=version<SAVE_VERSION
+ if not known is Array or known.size()!=(FIRST_SURVEY if legacy else POSITIONS.size()): return {}
  for flag in known:
   if not flag is bool: return {}
+ var logged=data.get("surveyed",0) if not legacy else 0
+ if not (logged is float or logged is int) or logged<0 or logged>SURVEY_COUNT or logged!=floor(logged): return {}
+ if logged>0 and not completed: return {}
  var saved_destroyed=data.get("destroyed",[])
  if not saved_destroyed is Array: return {}
  var restored_destroyed={}
@@ -51,7 +65,10 @@ func read_checkpoint(path:String) -> Dictionary:
  for site in range(int(rescued)):
   for id in EMPLACEMENTS[site]: restored_destroyed[id]=true
  destroyed=restored_destroyed
+ surveyed=int(logged)
  discovered=known.duplicate()
+ if legacy: discovered.append_array([false,false,false,false])
+ for offset in surveyed: discovered[FIRST_SURVEY+offset]=true
  discovered[0]=true
  for rank in range(1,int(rescued)+1): discovered[rank]=true
  return {"rescued":int(rescued),"completed":completed}
@@ -62,7 +79,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  var file=FileAccess.open(temporary,FileAccess.WRITE)
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
-  "completed":completed,"discovered":discovered,"destroyed":destroyed.keys()}))
+  "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys()}))
  file.flush()
  var error=file.get_error()
  file.close()

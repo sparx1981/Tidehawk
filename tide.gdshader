@@ -8,6 +8,7 @@ uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
 #include "res://downwash.gdshaderinc"
 uniform sampler2D depth : hint_depth_texture,filter_nearest;
 uniform sampler2D field : filter_linear,repeat_disable;
+uniform vec2 terrain_origin;
 uniform sampler2D shore_profile : filter_linear,repeat_disable;
 uniform vec2 field_center;
 uniform vec2 aircraft;
@@ -23,7 +24,7 @@ varying vec2 swell_slope;
 varying vec2 coast;
 varying float surf_crest;
 varying float surf_energy;
-vec2 profile_uv(vec2 p){return (p/.57+140.5)/281.;}
+vec2 profile_uv(vec2 p){return (p/.57+terrain_origin)/vec2(textureSize(shore_profile,0));}
 
 vec3 swell_train(vec2 shore_point,vec2 outward,vec2 direction,float distance,float period_speed,float wave_number){
  float exposure=mix(.11,1.,smoothstep(-.24,.82,-dot(outward,direction)));

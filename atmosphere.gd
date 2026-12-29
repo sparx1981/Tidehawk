@@ -39,6 +39,7 @@ func box(size,center,is_smoke):
  mat.set_shader_parameter("extent",size*.5)
  mat.set_shader_parameter("wear",WEAR)
  mat.set_shader_parameter("terrain_height",heights)
+ mat.set_shader_parameter("terrain_origin",Vector2(waves.terrain_origin)+Vector2.ONE*.5)
  mat.set_shader_parameter("to_sun",sunlight)
  mat.set_shader_parameter("smoke",is_smoke)
  proxy.material_override=mat
@@ -46,13 +47,14 @@ func box(size,center,is_smoke):
  proxy.position=center
  return proxy
 
-func setup(sea,ground,initial,to_sun:Vector3):
+func setup(sea,ground,initial,to_sun:Vector3,grid_origin:Vector2i):
  ocean=sea
  sunlight=to_sun
- waves.setup(ocean,ground,initial)
+ waves.setup(ocean,ground,initial,grid_origin)
  heights=ImageTexture.create_from_image(ground)
  var shore=ImageTexture.create_from_image(SHORE_PROFILE.bake(ground,waves.CELL))
  ocean.set_shader_parameter("shore_profile",shore)
+ ocean.set_shader_parameter("terrain_origin",Vector2(grid_origin)+Vector2.ONE*.5)
  wash=box(Vector3(16,6,16),Vector3.ZERO,false)
  trail.resize(WAKE_SAMPLES)
  ocean.set_shader_parameter("wake_interval",WAKE_INTERVAL)
@@ -80,7 +82,7 @@ func ignite(point):
 
 func ground_at(point:Vector2) -> float:
  var image=waves.terrain
- var sample=(point/waves.CELL+Vector2(waves.CENTER)).clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2)))
+ var sample=(point/waves.CELL+Vector2(waves.terrain_origin)).clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2)))
  var pixel=Vector2i(sample.floor())
  var blend=sample-Vector2(pixel)
  var north=lerpf(image.get_pixelv(pixel).r,image.get_pixelv(pixel+Vector2i.RIGHT).r,blend.x)

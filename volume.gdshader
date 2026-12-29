@@ -4,6 +4,7 @@ render_mode unshaded, depth_draw_never, fog_disabled, cull_back;
 // World-aligned proxy boxes bound each integration. The camera always stays outside.
 uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap;
+uniform vec2 terrain_origin;
 uniform sampler2D terrain_height : filter_linear, repeat_disable;
 #include "res://downwash.gdshaderinc"
 uniform vec3 extent;
@@ -74,7 +75,7 @@ void fragment(){
    tint+=vec3(3.3,.53,.037)*heat*flicker;
   } else {
    // The terrain lookup keeps a single wash volume continuous across a shoreline.
-   float ground=textureLod(terrain_height,(p.xz/.57+140.5)/281.,0.).r*10.-8.;
+   float ground=textureLod(terrain_height,(p.xz/.57+terrain_origin)/vec2(textureSize(terrain_height,0)),0.).r*10.-8.;
    float water=1.-smoothstep(-.08,.16,ground);
    float h=p.y-max(ground,0.);
    vec2 offset=p.xz-wash_frame.xy;

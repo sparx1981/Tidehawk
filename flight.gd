@@ -1,12 +1,16 @@
 extends Node3D
 
 const WorldZones = preload("res://world_zones.gd")
+const WEST_SHAPES = [Vector2(1.24,.79),Vector2(1.04,.84),Vector2(.86,1.19),Vector2(.87,1.30)]
+const MAP_CENTER = Vector2(-48,-3)
+const MAP_SPAN = Vector2(199,98)
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
 const HOME = WorldZones.POSITIONS[0]
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
 var world_zones=WorldZones.new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
+var survey_hold=0.
 var active_service=-1
 var map_selection=0
 var suppress_map_confirm=false
@@ -33,7 +37,7 @@ var sun_vector=Vector3.UP
 var contact=preload("res://contact.gd").new()
 var atmosphere=preload("res://atmosphere.gd").new()
 var heat_haze=preload("res://heat_haze.gd").new()
-var elevation=Image.create(281,281,false,Image.FORMAT_R8)
+var elevation=Image.create(WorldZones.GRID_SIZE.x,WorldZones.GRID_SIZE.y,false,Image.FORMAT_R8)
 var surfaces = {}
 var guns = []
 var survivors = []
@@ -130,6 +134,17 @@ func height(x,z):
   var d=Vector2(x-center.x,z-center.z).length()
   var radius=d+coast*smoothstep(4.5,10.,d)
   h=max(h,1.22-2.6*smoothstep(5.,14.,radius)-4.6*smoothstep(11.,24.,radius))
+ if x<-18.:
+  for offset in WorldZones.SURVEY_COUNT:
+   var center:Vector3=WorldZones.POSITIONS[WorldZones.FIRST_SURVEY+offset]
+   var local=Vector2(x-center.x,z-center.z)
+   var distance=(local/WEST_SHAPES[offset]).length()
+   var radius=distance+.72*coast*smoothstep(4.5,9.,distance)
+   var shelf=1.12-2.8*smoothstep(5.2,13.8,radius)-4.5*smoothstep(12.5,23.5,radius)
+   if offset==2:
+    var ridge_distance=((local-Vector2(-6,-6))*Vector2(.93,.58)).length()
+    shelf+=2.3*(1.-smoothstep(.5,4.5,ridge_distance))
+   h=maxf(h,shelf)
  var n=noise.get_noise_2d(x,z)
  var ridge=SITES[2]+LANDMARK_OFFSETS[2]
  var spine=Vector2((x-ridge.x)*.65,z-ridge.z).length()
@@ -140,29 +155,30 @@ func terrain():
  noise.frequency=.105
  var st=SurfaceTool.new()
  st.begin(Mesh.PRIMITIVE_TRIANGLES)
- var side=281
+ var size=WorldZones.GRID_SIZE
+ var origin=WorldZones.GRID_ORIGIN
  var values=PackedFloat32Array()
- values.resize(side*side)
- for j in side:
-  for i in side:
-   values[j*side+i]=height((i-140)*.57,(j-140)*.57)
- for j in side:
-  for i in side:
-   var x=(i-140)*.57
-   var z=(j-140)*.57
-   var y=values[j*side+i]
+ values.resize(size.x*size.y)
+ for j in size.y:
+  for i in size.x:
+   values[j*size.x+i]=height((i-origin.x)*.57,(j-origin.y)*.57)
+ for j in size.y:
+  for i in size.x:
+   var x=(i-origin.x)*.57
+   var z=(j-origin.y)*.57
+   var y=values[j*size.x+i]
    elevation.set_pixel(i,j,Color((y+8.)*.1,0,0))
    var shade=1.
-   if i>1 and j>1 and i<side-2 and j<side-2:
-    var index=j*side+i
-    var neighbors=values[index+2]+values[index-2]+values[index+2*side]+values[index-2*side]
+   if i>1 and j>1 and i<size.x-2 and j<size.y-2:
+    var index=j*size.x+i
+    var neighbors=values[index+2]+values[index-2]+values[index+2*size.x]+values[index-2*size.x]
     shade=clampf(1.-(neighbors-4*y)*.21,.42,1.)
    st.set_color(Color(shade,shade,shade))
    st.set_uv(Vector2(x,z))
    st.add_vertex(Vector3(x,y,z))
    if i and j:
-    var k=j*side+i
-    for idx in [k-side-1,k-side,k,k-side-1,k,k-1]: st.add_index(idx)
+    var k=j*size.x+i
+    for idx in [k-size.x-1,k-size.x,k,k-size.x-1,k,k-1]: st.add_index(idx)
  st.generate_normals()
  st.generate_tangents()
  var land=MeshInstance3D.new()
@@ -270,7 +286,67 @@ func terrain():
    part(self,q,Vector3(1.8,1.45,3.4),color).material_override=cargo_materials[i]
    for j in 9:
     part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
+ build_agricultural_scenery(stone,shapes)
  land.material_override.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
+ land.material_override.set_shader_parameter("contact_origin",contact.ORIGIN)
+
+func surface_point(center:Vector3,offset:Vector2) -> Vector3:
+ var point=center+Vector3(offset.x,0,offset.y)
+ point.y=height(point.x,point.z)
+ return point
+
+func build_agricultural_scenery(stone,shapes:Array):
+ for offset in WorldZones.SURVEY_COUNT:
+  var center:Vector3=WorldZones.POSITIONS[WorldZones.FIRST_SURVEY+offset]
+  var site=Node3D.new()
+  site.name=WorldZones.NAMES[WorldZones.FIRST_SURVEY+offset].replace(" ","")
+  add_child(site)
+  var marker=surface_point(center,Vector2.ZERO)
+  contact.stamp(marker,Vector2.ONE*1.1,.52,.54)
+  part(site,marker+Vector3.UP*.08,Vector3(1.75,.18,1.75),"55564f",2)
+  part(site,marker+Vector3.UP*.44,Vector3(.2,.68,.2),"525b56")
+  part(site,marker+Vector3.UP*.84,Vector3(.24,.18,.24),"ffbc59",1,true)
+  match offset:
+   0:
+    for row in 6:
+     for plant in 8:
+      var point=surface_point(center,Vector2(-6.+row*.82,-5.2+plant*.72))
+      part(site,point+Vector3.UP*.14,Vector3(.43,.35,.71),
+       "6a7535" if plant%3==0 else "47552b",1).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+   1:
+    var barn=surface_point(center,Vector2(-3.7,-3.6))
+    contact.stamp(barn,Vector2(2.2,1.8),.65,.59,false)
+    part(site,barn+Vector3.UP*.94,Vector3(4.08,1.96,3.19),"853d2e")
+    part(site,barn+Vector3(0,.8,1.62),Vector3(1.37,1.58,.12),"42352b")
+    for side in [-1,1]:
+     part(site,barn+Vector3(0,2.15,side*.78),Vector3(4.42,.14,2.03),"554637").rotation.x=side*.46
+    var silo=surface_point(center,Vector2(.07,-4.5))
+    contact.stamp(silo,Vector2.ONE*.82,.52,.64)
+    part(site,silo+Vector3.UP*1.29,Vector3(1.54,2.57,1.54),"a5a598",2)
+    part(site,silo+Vector3.UP*2.58,Vector3(1.57,.68,1.57),"aaa899",1)
+   2:
+    for outcrop in 9:
+     var ledge=Vector2(-7.6+sin(outcrop*2.)*2.,-8.+outcrop*.84)
+     var rock=MeshInstance3D.new()
+     rock.mesh=shapes[outcrop%shapes.size()]
+     rock.material_override=stone
+     site.add_child(rock)
+     rock.position=surface_point(center,ledge)-Vector3.UP*.15
+     rock.rotation.y=float(outcrop)*1.7
+     rock.scale=Vector3(1.55,.88,1.34)
+     contact.stamp(rock.position,Vector2.ONE*.63,.42,.57)
+   3:
+    # Separate slabs follow the ground instead of bridging the uneven shore.
+    for slab in 11:
+     var strip=surface_point(center,Vector2(3.,-7.+slab*1.29))
+     contact.stamp(strip,Vector2(1.13,.64),.32,.36,false)
+     part(site,strip+Vector3.UP*.06,Vector3(2.35,.21,1.26),"897656")
+     if slab%2==0:
+      part(site,strip+Vector3.UP*.18,Vector3(.12,.026,.56),"d3be87")
+    var shed=surface_point(center,Vector2(-3.9,-4.2))
+    contact.stamp(shed,Vector2(1.2,1.4),.46,.56,false)
+    part(site,shed+Vector3.UP*.65,Vector3(2.29,1.43,2.73),"74634b")
+    part(site,shed+Vector3.UP*1.41,Vector3(2.5,.18,2.96),"553b30").rotation.z=.13
 
 func build_starter_landmark(site:int,anchor:Vector3) -> Node3D:
  # Keep navigational silhouettes distinct while sharing the existing part palette.
@@ -496,7 +572,7 @@ func _ready():
  terrain()
  aircraft()
  add_child(atmosphere)
- atmosphere.setup(sea_material,elevation,craft.position,sun_vector)
+ atmosphere.setup(sea_material,elevation,craft.position,sun_vector,WorldZones.GRID_ORIGIN)
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -599,7 +675,7 @@ func _input(e):
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
   state="WORLD MAP"
   var current_pad=world_zones.service_pad_at(craft.position,stage)
-  map_selection=current_pad if current_pad>=0 else (0 if stage==3 else stage+1)
+  map_selection=current_pad if current_pad>=0 else maxi(goal_rank(),0)
   fingers.clear()
   trigger_buffer=0.
   rocket_buffer=0.
@@ -623,8 +699,17 @@ func _input(e):
 func down(button):
  return pad>=0 and Input.is_joy_button_pressed(pad,button)
 
+func survey_rank() -> int:
+ if not sortie_complete or world_zones.surveyed>=WorldZones.SURVEY_COUNT: return -1
+ return WorldZones.FIRST_SURVEY+world_zones.surveyed
+
+func goal_rank() -> int:
+ var survey=survey_rank()
+ if survey>=0: return survey
+ return 0 if stage==3 else stage+1
+
 func goal():
- return HOME if stage==3 else SITES[stage]
+ return WorldZones.POSITIONS[goal_rank()]
 
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
@@ -670,7 +755,7 @@ func controls(dt):
  var dir=Vector3(stick.x,0,stick.y)
  speed=speed.move_toward(dir*12.,dt*24.)
  craft.position+=speed*dt
- craft.position.x=clamp(craft.position.x,-41,41)
+ craft.position.x=clampf(craft.position.x,WorldZones.WEST_LIMIT,41.)
  craft.position.z=clamp(craft.position.z,-40,36)
  craft.position.y=5.+sin(timer*2.8)*.16
  var target=null
@@ -781,7 +866,9 @@ func mission(dt):
  if hp<=0 or fuel<=0:
   state="AIRCRAFT LOST"
   return
- if sortie_complete: return
+ if sortie_complete:
+  update_survey(dt)
+  return
  if near(goal()) and clear_zone() and speed.length()<3:
   winch+=dt
   if winch>=1.65:
@@ -795,6 +882,19 @@ func mission(dt):
    winch=0.
    save_checkpoint()
  else: winch=0.
+
+func update_survey(dt:float):
+ var rank=survey_rank()
+ if rank<0: return
+ if not near(WorldZones.POSITIONS[rank]) or speed.length()>=3.:
+  survey_hold=0.
+  return
+ survey_hold+=dt
+ if survey_hold>=1.65:
+  survey_hold=0.
+  world_zones.discovered[rank]=true
+  world_zones.surveyed+=1
+  save_checkpoint()
 
 func _process(dt):
  dt=min(dt,.066)
@@ -857,7 +957,8 @@ func display():
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
   if state=="AIRCRAFT LOST": prompt="Restart at Tidehawk Atoll from your last checkpoint."
-  elif sortie_complete: prompt="All crews recovered. Continue in free flight."
+  elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Fly west to survey the new territory."
+  elif sortie_complete: prompt="Western survey complete. Continue in free flight."
   label(Vector2(58,h-34),prompt,21)
   var button=Rect2(w-337,h-140,278,78)
   hud.draw_rect(button,GOLD)
@@ -872,26 +973,35 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
- var zone=WorldZones.NAMES[0 if stage==3 else stage+1]
+ var surveying=survey_rank()>=0
+ var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
+ if surveying: task="SURVEY BEACON"
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
- label(Vector2(mid.x,80),"PAD SERVICES ACTIVE" if active_service>=0 else "CREWS    %d / 3"%stage,17,Color.WHITE,true)
- if winch>0: hud.draw_rect(Rect2(mid.x-90,95,180*winch/1.65,7),BLUE)
+ var status="CREWS    %d / 3"%stage
+ if sortie_complete: status="SURVEYS    %d / %d"%[world_zones.surveyed,WorldZones.SURVEY_COUNT]
+ label(Vector2(mid.x,80),"PAD SERVICES ACTIVE" if active_service>=0 else status,17,Color.WHITE,true)
+ var hold=survey_hold if surveying else winch
+ if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
  ring(radar,78,BLUE)
  label(radar+Vector2(0,101),"WORLD MAP",15,BLUE,true)
- for p in SITES+[HOME]:
-  var loc=radar+Vector2(p.x,p.z)*1.65
-  hud.draw_circle(loc,5,GOLD if p==goal() else Color.GRAY)
-  if p==goal(): ring(loc,10,GOLD)
- hud.draw_circle(radar+Vector2(craft.position.x,craft.position.z)*1.65,4,BLUE)
+ for rank in WorldZones.POSITIONS.size():
+  if rank!=goal_rank() and not world_zones.discovered[rank]: continue
+  var relative:Vector3=WorldZones.POSITIONS[rank]-craft.position
+  var blip=Vector2(relative.x,relative.z)*1.65
+  if rank!=goal_rank() and blip.length()>65.: continue
+  var loc=radar+blip.limit_length(65.)
+  hud.draw_circle(loc,5,GOLD if rank==goal_rank() else Color.GRAY)
+  if rank==goal_rank(): ring(loc,10,GOLD)
+ hud.draw_circle(radar,4,BLUE)
  label(Vector2(w-65,63),"II",30,Color.WHITE,true)
  var dest=cam.unproject_position(goal()+Vector3.UP*1.6)
  if cam.is_position_behind(goal()): dest=Vector2(mid.x+(goal().x-craft.position.x)*10,h+10)
  dest=dest.clamp(Vector2(55,154),Vector2(w-55,h-70))
  ring(dest,23+3*sin(timer*4),GOLD)
- label(dest+Vector2(0,6),"H" if stage==3 else "+",20,GOLD,true)
+ label(dest+Vector2(0,6),"H" if goal_rank()==0 else "+",20,GOLD,true)
  for g in guns:
   if g.hp>0 and craft.position.distance_to(g.node.position)<18:
    var pos=cam.unproject_position(g.node.position+Vector3.UP*2)
@@ -924,7 +1034,10 @@ func map_chart_rect() -> Rect2:
 func map_marker(rank:int) -> Vector2:
  var chart=map_chart_rect()
  var point:Vector3=WorldZones.POSITIONS[rank]
- return chart.get_center()+Vector2(point.x,point.z)*minf(chart.size.x/83.,chart.size.y/82.)
+ return chart.get_center()+(Vector2(point.x,point.z)-MAP_CENTER)*chart_scale(chart)
+
+func chart_scale(chart:Rect2) -> float:
+ return minf(chart.size.x/MAP_SPAN.x,chart.size.y/MAP_SPAN.y)
 
 func travel_button_rect() -> Rect2:
  var chart=map_chart_rect()
@@ -932,7 +1045,9 @@ func travel_button_rect() -> Rect2:
 
 # The map and the actual jump share the same guard, including tap and gamepad.
 func travel_blocker(rank:int) -> String:
- if rank<0 or rank>=WorldZones.POSITIONS.size() or rank>stage:
+ if rank>=WorldZones.FIRST_SURVEY:
+  return "Reach this survey beacon by flying."
+ if rank<0 or rank>stage:
   return "Rescue the crew to unlock this pad."
  var source=world_zones.service_pad_at(craft.position,stage)
  if source==rank: return "You are already at this pad."
@@ -973,33 +1088,40 @@ func display_world_map():
  label(close.get_center()+Vector2(0,6),"BACK  /  M",17,Color.WHITE,true)
  var chart=map_chart_rect()
  hud.draw_rect(chart,Color("0d2936"))
- var scale_factor=minf(chart.size.x/83.,chart.size.y/82.)
+ var scale_factor=chart_scale(chart)
  var origin=chart.get_center()
- for grid in range(-30,31,10):
+ for grid in range(-80,81,20):
   var delta=grid*scale_factor
-  hud.draw_line(origin+Vector2(delta,-34.*scale_factor),origin+Vector2(delta,34.*scale_factor),Color("254652"))
-  hud.draw_line(origin+Vector2(-34.*scale_factor,delta),origin+Vector2(34.*scale_factor,delta),Color("254652"))
+  hud.draw_line(origin+Vector2(delta,-40.*scale_factor),origin+Vector2(delta,40.*scale_factor),Color("254652"))
+ for grid in range(-40,41,10):
+  var delta=grid*scale_factor
+  hud.draw_line(origin+Vector2(-90.*scale_factor,delta),origin+Vector2(90.*scale_factor,delta),Color("254652"))
  for rank in WorldZones.POSITIONS.size():
-  var point:Vector3=WorldZones.POSITIONS[rank]
   var pos=map_marker(rank)
   var cleared=rank>0 and stage>=rank
-  var known=world_zones.discovered[rank] or cleared
-  var color=BLUE if rank==0 or cleared else (GOLD if point==goal() else Color("aebfc3"))
+  var logged=rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_SURVEY+world_zones.surveyed
+  var known=world_zones.discovered[rank] or cleared or rank==goal_rank()
+  var color=BLUE if rank==0 or cleared or logged else (GOLD if rank==goal_rank() else Color("aebfc3"))
   hud.draw_circle(pos,15.,Color("122935"))
   ring(pos,15.,color)
   if rank==map_selection: ring(pos,21.,GOLD)
   label(pos+Vector2(0,6),"H" if rank==0 or cleared else (str(rank) if known else "?"),17,color,true)
   label(pos+Vector2(0,35),WorldZones.NAMES[rank] if known else "Undiscovered",16,color,true)
-  if cleared: label(pos+Vector2(0,54),"Forward pad",13,BLUE,true)
- var aircraft=origin+Vector2(craft.position.x,craft.position.z)*scale_factor
+  if cleared or logged: label(pos+Vector2(0,54),"Forward pad" if cleared else "Surveyed",13,BLUE,true)
+ var aircraft=origin+(Vector2(craft.position.x,craft.position.z)-MAP_CENTER)*scale_factor
  hud.draw_circle(aircraft.clamp(chart.position+Vector2.ONE*8.,chart.end-Vector2.ONE*8.),5.,Color.WHITE)
  var card_y=chart.end.y+12.
  hud.draw_rect(Rect2(chart.position.x,card_y,chart.size.x,120.),Color("102c39"))
- var known=map_selection<=stage or world_zones.discovered[map_selection]
+ var known=map_selection<=stage or world_zones.discovered[map_selection] or map_selection==goal_rank()
  var title=WorldZones.NAMES[map_selection] if known else "Undiscovered site"
  label(Vector2(chart.position.x+13.,card_y+32.),title,20.)
  var blocked=travel_blocker(map_selection)
- label(Vector2(chart.position.x+13.,card_y+82.),"Travel is available." if blocked.is_empty() else blocked,15.)
+ var detail="Travel is available." if blocked.is_empty() else blocked
+ if map_selection>=WorldZones.FIRST_SURVEY:
+  if not sortie_complete: detail="Complete the Kestrel Sound rescue to unlock surveys."
+  elif map_selection<WorldZones.FIRST_SURVEY+world_zones.surveyed: detail="Survey logged."
+  elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
+ label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
  label(Vector2(chart.position.x+13.,card_y+106.),"Select a marker, use the D-pad, or press an arrow key.",14.,BLUE)
  var travel=travel_button_rect()
  hud.draw_rect(travel,GOLD if blocked.is_empty() else Color("344b55"))
@@ -1016,7 +1138,7 @@ func display_world_map():
   for start in range(0,entries.size(),2):
    var row=entries[start]
    if start+1<entries.size(): row+="  ·  "+entries[start+1]
-   label(Vector2(x,y+23),row,15,BLUE if territory<2 else Color("a4b9bf"))
+   label(Vector2(x,y+23),row,15,BLUE if territory<3 else Color("a4b9bf"))
    y+=23.
   y+=26.
- label(Vector2(x,minf(y+9,h-18)),"Ranks 04–15 are planned areas.",15,Color("a4b9bf"))
+ label(Vector2(x,minf(y+9,h-18)),"Ranks 08–15 are planned areas.",15,Color("a4b9bf"))

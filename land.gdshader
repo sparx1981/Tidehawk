@@ -11,6 +11,7 @@ uniform sampler2D rock_normal : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D rock_orm : repeat_enable,filter_linear_mipmap;
 uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
 uniform sampler2D shore_height : repeat_enable,filter_linear_mipmap;
+uniform vec2 contact_origin;
 uniform sampler2D contact : filter_linear,repeat_disable;
 uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 #include "res://coast.gdshaderinc"
@@ -34,7 +35,7 @@ void fragment(){
  vec4 broad=texture(wear,p*.024);
  float h=world.y+.28*(fine.a-.5);
  float shore=h+(broad.a-.5)*.62;
- float shade=texture(contact,p*(10./1024.)+.5).r;
+ float shade=texture(contact,(p*10.+contact_origin)/vec2(textureSize(contact,0))).r;
  float sunlight=.66+.34*clear_sky(world);
  vec2 s=p*.21;
  vec2 g=p*.066;

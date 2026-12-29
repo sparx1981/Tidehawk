@@ -11,11 +11,11 @@ func simulate():
  # A static footprint should have a smooth falloff and leave distant soil alone.
  var contact=load("res://contact.gd").new()
  contact.stamp(Vector3.ZERO,Vector2.ONE,1.,.6)
- var core=contact.mask.get_pixel(512,512).r
- var edge=contact.mask.get_pixel(527,512).r
- assert(core<edge and edge<1. and contact.mask.get_pixel(538,512).r==1.)
+ var core=contact.mask.get_pixel(1536,512).r
+ var edge=contact.mask.get_pixel(1551,512).r
+ assert(core<edge and edge<1. and contact.mask.get_pixel(1562,512).r==1.)
  contact.stamp(Vector3.ZERO,Vector2.ONE,.4,.3,false)
- assert(contact.mask.get_pixel(512,512).r==core)
+ assert(contact.mask.get_pixel(1536,512).r==core)
  assert(game.sea_material.get_shader_parameter("swell").get_width()==512)
  var bank=Image.create(9,5,false,Image.FORMAT_R8)
  bank.fill(Color(.6,0.,0.))
@@ -25,7 +25,7 @@ func simulate():
  assert(is_equal_approx(profile.get_pixel(7,2).g,profile.get_pixel(7,1).g))
  assert(absf(profile.get_pixel(7,2).g-profile.get_pixel(6,2).g-.57)<.003)
  assert(profile.get_pixel(4,2).b>.99 and absf(profile.get_pixel(4,2).a)<.001)
- assert(game.sea_material.get_shader_parameter("shore_profile").get_width()==281)
+ assert(game.sea_material.get_shader_parameter("shore_profile").get_size()==Vector2(game.WorldZones.GRID_SIZE))
  assert(game.sun_vector.y>0.)
  game.update_view(.016)
  assert(game.leaves.get_shader_parameter("wash_frame").is_equal_approx(game.atmosphere.wash_frame))
@@ -81,9 +81,9 @@ func simulate():
  print("Water solver ms per step: ",(Time.get_ticks_usec()-time)/36000.)
  # Calm rows may be skipped only when the dense and sparse solvers agree.
  var dense=load("res://waves.gd").new()
- dense.setup(game.sea_material.duplicate(),game.elevation,Vector3.ZERO)
+ dense.setup(game.sea_material.duplicate(),game.elevation,Vector3.ZERO,game.WorldZones.GRID_ORIGIN)
  var sparse=load("res://waves.gd").new()
- sparse.setup(game.sea_material.duplicate(),game.elevation,Vector3.ZERO)
+ sparse.setup(game.sea_material.duplicate(),game.elevation,Vector3.ZERO,game.WorldZones.GRID_ORIGIN)
  for field in [dense,sparse]:
   field.splash(Vector3(-4,0,3),.83)
  for tick in 16:
@@ -298,6 +298,57 @@ func simulate():
  assert(not game.travel_to(2))
  assert(game.travel_to(0) and game.craft.position.is_equal_approx(game.HOME+Vector3.UP*5.))
  print("PASS selectable pads, safe HQ links, locked-zone and combat travel guards")
+ # Survey progress is ordered, requires a steady hover and survives a reload.
+ var zones=game.WorldZones
+ var first_survey:int=zones.FIRST_SURVEY
+ var western:Vector3=zones.POSITIONS[first_survey]
+ var far_west:Vector3=zones.POSITIONS.back()
+ for rank in range(first_survey,zones.POSITIONS.size()):
+  var point:Vector3=zones.POSITIONS[rank]
+  assert(game.height(point.x,point.z)>.8)
+  assert(game.map_chart_rect().has_point(game.map_marker(rank)))
+ assert(game.travel_blocker(first_survey)=="Reach this survey beacon by flying.")
+ game.craft.position=far_west+Vector3.UP*5.
+ game.controls(.05)
+ assert(game.craft.position.x==far_west.x)
+ grid.recenter(far_west)
+ var dry=grid.index(far_west)
+ var offshore=far_west+Vector3(-13,0,5)
+ var wet=grid.index(offshore)
+ assert(dry>=0 and grid.wet[dry]>=204 and wet>=0 and grid.wet[wet]<204)
+ assert(fx.ground_at(Vector2(far_west.x,far_west.z))>.8)
+ grid.splash(far_west,1.)
+ grid.splash(offshore,1.)
+ assert(grid.current[dry]==0. and grid.current[wet]<-.8)
+ var survey_save=FileAccess.open(fixture,FileAccess.WRITE)
+ survey_save.store_string('{"version":2,"rescued":3,"completed":true,"discovered":[true,true,true,true],"destroyed":[]}')
+ survey_save.close()
+ game.checkpoint_path=fixture
+ game.restore_checkpoint()
+ assert(game.survey_rank()==first_survey and game.world_zones.discovered.size()==zones.POSITIONS.size())
+ game.mission(2.)
+ assert(game.world_zones.surveyed==0)
+ game.craft.position=western+Vector3.UP*5.
+ game.speed=Vector3(4,0,0)
+ game.mission(2.)
+ assert(game.survey_hold==0.)
+ game.speed=Vector3.ZERO
+ game.mission(1.)
+ assert(game.world_zones.surveyed==0 and game.survey_hold>0.)
+ game.craft.position+=Vector3.RIGHT*4.
+ game.mission(.2)
+ assert(game.survey_hold==0.)
+ game.craft.position=western+Vector3.UP*5.
+ game.mission(1.7)
+ assert(game.survey_rank()==first_survey+1 and game.world_zones.discovered[first_survey])
+ var logged=zones.new()
+ assert(logged.read_checkpoint(fixture).completed and logged.surveyed==1)
+ for rank in range(first_survey+1,zones.POSITIONS.size()):
+  game.craft.position=zones.POSITIONS[rank]+Vector3.UP*5.
+  game.mission(1.7)
+ assert(game.survey_rank()==-1 and game.goal()==game.HOME)
+ DirAccess.remove_absolute(fixture)
+ print("PASS western terrain, coastline wet mask, survey order, hover, and checkpoint persistence")
  game.set_process_input(false)
  game.engine.stop()
  for player in arm.sound_bank.values(): player.stop()

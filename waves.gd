@@ -5,7 +5,7 @@ extends RefCounted
 const SIDE := 96
 const CELL := .57
 const STEP := 1.0 / 24.0
-const CENTER := Vector2i(140,140)
+var terrain_origin := Vector2i.ZERO
 var anchor := Vector2i.ZERO
 var current := PackedFloat32Array()
 var previous := PackedFloat32Array()
@@ -22,13 +22,14 @@ var material: ShaderMaterial
 var clock := 0.
 var partial := 0.
 
-func setup(ocean: ShaderMaterial, ground: Image, point: Vector3):
+func setup(ocean: ShaderMaterial, ground: Image, point: Vector3, origin: Vector2i):
  # Lookup by encoded elevation. The maximum coefficient stays below
  # the stability limit for this nine-point stencil.
  for byte in 256:
   speed_squared.append(.13+.165*clampf((204-byte)*.02,0.,1.))
  material=ocean
  terrain=ground
+ terrain_origin=origin
  left.resize(SIDE)
  right.resize(SIDE)
  next_left.resize(SIDE)
@@ -50,7 +51,7 @@ func index(p: Vector3) -> int:
 
 func map_coast():
  var origin=anchor-Vector2i(48,48)
- var section=terrain.get_region(Rect2i(CENTER+origin,Vector2i(SIDE,SIDE)))
+ var section=terrain.get_region(Rect2i(terrain_origin+origin,Vector2i(SIDE,SIDE)))
  wet=section.get_data()
  # Rebuild active intervals on the next step after a window shift.
  left.fill(1)
