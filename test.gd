@@ -341,6 +341,35 @@ func simulate():
  game.craft.position=western+Vector3.UP*5.
  game.mission(1.7)
  assert(game.survey_rank()==first_survey+1 and game.world_zones.discovered[first_survey])
+ # The Dustbowl contract can be interrupted and completed alongside the survey route.
+ assert(game.recorder.visible and game.recorder.position.y>.35)
+ var old_v3=JSON.parse_string(FileAccess.get_file_as_string(fixture))
+ old_v3.version=3
+ old_v3.erase("collected_black_boxes")
+ var prior=FileAccess.open(fixture,FileAccess.WRITE)
+ prior.store_string(JSON.stringify(old_v3))
+ prior.close()
+ game.restore_checkpoint()
+ assert(game.world_zones.surveyed==1 and game.recorder.visible)
+ game.craft.position=game.recorder.position+Vector3.UP*4.
+ game.speed=Vector3(4,0,0)
+ assert(game.tracking_recovery() and game.goal_rank()==zones.DUSTBOWL)
+ game.mission(1.)
+ assert(game.recovery_hold==0.)
+ game.speed=Vector3.ZERO
+ game.mission(.8)
+ game.update_view(.016)
+ assert(game.recovery_cable.visible and game.recovery_cable.scale.y>2.)
+ game.craft.position+=Vector3.RIGHT*5.
+ game.mission(.1)
+ assert(game.recovery_hold==0. and game.recorder.visible)
+ game.craft.position=game.recorder.position+Vector3.UP*4.
+ game.mission(2.)
+ assert(not game.tracking_recovery() and not game.recorder.visible and game.world_zones.surveyed==1)
+ game.recorder.show()
+ game.restore_checkpoint()
+ assert(not game.recorder.visible and game.world_zones.collected_black_boxes.has(zones.DUSTBOWL_RECORDER))
+ print("PASS Dustbowl contract, interrupted winch, and permanent flight recorder recovery")
  var logged=zones.new()
  assert(logged.read_checkpoint(fixture).completed and logged.surveyed==1)
  for rank in range(first_survey+1,zones.POSITIONS.size()):

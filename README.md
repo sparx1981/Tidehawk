@@ -1,6 +1,6 @@
 # Tidehawk
 
-An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.15 includes the Kestrel Sound rescue sortie and a four-site survey in Western Agricultural. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
+An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.16 includes the Kestrel Sound rescue sortie, a four-site western survey and a flight recorder recovery at Dustbowl Strip. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
 
 ## Fly
 
@@ -21,7 +21,7 @@ The cannon has unlimited ammunition. One rocket or six cannon hits destroy a gun
 
 Look for Beacon Cay’s lighthouse, Saltmarsh Point’s stilt boathouse and jetty, and Breaker Ridge’s raised radar station. These landmarks mark the existing rescue areas.
 
-After returning the starter crews to HQ, follow the gold survey marker west. Slow to a hover over each beacon for 1.65 seconds to log it. Fly through Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip in order. Survey progress autosaves and resumes after a retry.
+After returning the starter crews to HQ, follow the gold survey marker west. Slow to a hover over each beacon for 1.65 seconds to log it. Fly through Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip in order. Survey progress autosaves and resumes after a retry. At Dustbowl Strip, a nearby wreck automatically takes priority on the HUD. Hover over it for two seconds to winch up the flight recorder. The survey resumes as soon as the recorder is aboard.
 
 Connect USB or pair Bluetooth through Android first. Mappings depend on the Android driver. Press A to activate a connected pad.
 

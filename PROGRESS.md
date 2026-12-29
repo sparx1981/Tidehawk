@@ -8,13 +8,14 @@
 
 - Selectable map markers show pad availability. Safe fast travel runs between Tidehawk Atoll and liberated forward pads. A low-speed hover over an unlocked origin pad is required. Nearby hostile guns, shots in flight and an active winch block travel.
 - Beacon Cay has a striped lighthouse, Saltmarsh Point has a stilt boathouse and jetty, and Breaker Ridge has a shallow rocky spine with a radar station. These are visual landmarks within the existing flight and rescue spaces.
-- Checkpoint version 3 records discoveries and survey progress across both regions. Versions 1 and 2 still load, including individual emplacement records from version 2. Individual wrecks persist before and after a crew rescue.
+- Checkpoint version 4 also records recovered flight recorder IDs. Versions 1–3 still load, including individual emplacements and survey progress where recorded. Individual wrecks persist before and after a crew rescue.
 - After the Kestrel Sound rescue, log four western beacons by hovering in order. Cane rows, a barn and silo, a rocky bluff and an old airstrip distinguish the four stops. The shore profile, rotor wash and terrain effects cover the extended grid.
+- Dustbowl Strip has an in-flight recorder recovery at a wreck west of the runway. A nearby pilot sees the wreck marker and winches up the recorder from a steady hover. Recovery persists across retries and can be completed during the survey route.
 - The red cargo containers share the tested Subcraft 1K material. The blue and yellow containers and coastal rocks still use their existing materials.
 
 ## Next
 
-- Turn the western survey locations into authored missions. Add structure interaction and sightline handling as those missions need them.
+- Add the next authored western mission and extend structure interaction and sightline handling as those missions need them.
 - Continue Subcraft rollout to the coastal rock and scenery materials after the first playable world slice. Defer Meshy geometry work.
 - Replace the launcher artwork once the original PNG or JPEG is available to the build environment.
 - Android hardware testing is pending. Economy, save slots and the rest of the world are subsequent milestones.

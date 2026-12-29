@@ -4,6 +4,8 @@ const WorldZones = preload("res://world_zones.gd")
 const WEST_SHAPES = [Vector2(1.24,.79),Vector2(1.04,.84),Vector2(.86,1.19),Vector2(.87,1.30)]
 const MAP_CENTER = Vector2(-48,-3)
 const MAP_SPAN = Vector2(199,98)
+const RECORDER_OFFSET = Vector2(-5.,2.4)
+const RECOVERY_SECONDS = 2.
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
 const HOME = WorldZones.POSITIONS[0]
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
@@ -11,6 +13,10 @@ var world_zones=WorldZones.new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var survey_hold=0.
+var recovery_hold=0.
+var recovery_notice=0.
+var recorder:Node3D
+var recovery_cable:MeshInstance3D
 var active_service=-1
 var map_selection=0
 var suppress_map_confirm=false
@@ -347,6 +353,30 @@ func build_agricultural_scenery(stone,shapes:Array):
     contact.stamp(shed,Vector2(1.2,1.4),.46,.56,false)
     part(site,shed+Vector3.UP*.65,Vector3(2.29,1.43,2.73),"74634b")
     part(site,shed+Vector3.UP*1.41,Vector3(2.5,.18,2.96),"553b30").rotation.z=.13
+    build_dustbowl_wreck(site,center)
+
+func build_dustbowl_wreck(site:Node3D,center:Vector3):
+ var landing=surface_point(center,RECORDER_OFFSET)
+ var wreck=Node3D.new()
+ site.add_child(wreck)
+ wreck.position=landing
+ wreck.rotation.y=-.63
+ contact.stamp(landing,Vector2(.95,1.65),.8,.77,false)
+ part(wreck,Vector3(0,.38,0),Vector3(.78,.64,3.04),"3f4240",1).rotation.x=.12
+ part(wreck,Vector3(0,.53,-.67),Vector3(.57,.43,.95),"2d4248",1)
+ part(wreck,Vector3(-.79,.4,.11),Vector3(1.43,.11,.78),"696352").rotation.z=.26
+ part(wreck,Vector3(.34,.3,1.1),Vector3(.1,.65,.53),"795f40").rotation.z=-.53
+ var wing=surface_point(center,RECORDER_OFFSET+Vector2(1.52,1.84))
+ part(site,wing+Vector3.UP*.1,Vector3(1.66,.08,.64),"585243").rotation.y=.82
+ contact.stamp(wing,Vector2(.58,.31),.36,.47,false)
+ recorder=Node3D.new()
+ site.add_child(recorder)
+ recorder.position=surface_point(center,RECORDER_OFFSET+Vector2(.92,-.42))+Vector3.UP*.15
+ part(recorder,Vector3.ZERO,Vector3(.34,.22,.24),"de6b31")
+ part(recorder,Vector3(0,.14,0),Vector3(.14,.072,.12),"ffbf51",0,true)
+ recovery_cable=part(self,Vector3.ZERO,Vector3(.025,1.,.025),"53564f",2)
+ recovery_cable.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ recovery_cable.hide()
 
 func build_starter_landmark(site:int,anchor:Vector3) -> Node3D:
  # Keep navigational silhouettes distinct while sharing the existing part palette.
@@ -704,12 +734,20 @@ func survey_rank() -> int:
  return WorldZones.FIRST_SURVEY+world_zones.surveyed
 
 func goal_rank() -> int:
+ if tracking_recovery(): return WorldZones.DUSTBOWL
  var survey=survey_rank()
  if survey>=0: return survey
  return 0 if stage==3 else stage+1
 
 func goal():
+ if tracking_recovery(): return recorder.position
  return WorldZones.POSITIONS[goal_rank()]
+
+func tracking_recovery() -> bool:
+ if not sortie_complete or world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER):
+  return false
+ var delta=craft.position-recorder.position
+ return Vector2(delta.x,delta.z).length()<14.
 
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
@@ -851,6 +889,7 @@ func restore_checkpoint():
   survivors[i].hide()
  for gun in guns:
   if world_zones.destroyed.has(gun.id): show_emplacement_wreck(gun)
+ recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
 
 func save_checkpoint():
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
@@ -867,7 +906,13 @@ func mission(dt):
   state="AIRCRAFT LOST"
   return
  if sortie_complete:
-  update_survey(dt)
+  if tracking_recovery():
+   survey_hold=0.
+   update_recovery(dt)
+  else:
+   recovery_hold=0.
+   update_survey(dt)
+  recovery_notice=maxf(0.,recovery_notice-dt)
   return
  if near(goal()) and clear_zone() and speed.length()<3:
   winch+=dt
@@ -882,6 +927,19 @@ func mission(dt):
    winch=0.
    save_checkpoint()
  else: winch=0.
+
+func update_recovery(dt:float):
+ if not near(recorder.position) or speed.length()>=3.:
+  recovery_hold=0.
+  return
+ recovery_hold+=dt
+ if recovery_hold<RECOVERY_SECONDS: return
+ recovery_hold=0.
+ recovery_notice=4.
+ recorder.hide()
+ world_zones.discovered[WorldZones.DUSTBOWL]=true
+ world_zones.collected_black_boxes[WorldZones.DUSTBOWL_RECORDER]=true
+ save_checkpoint()
 
 func update_survey(dt:float):
  var rank=survey_rank()
@@ -912,6 +970,14 @@ func _process(dt):
  update_view(dt)
 
 func update_view(dt):
+ recovery_cable.visible=recovery_hold>0. and state!="AIRCRAFT LOST"
+ if recovery_cable.visible:
+  var hook=craft.to_global(Vector3(0,-.72,.18))
+  var deployed=clampf(recovery_hold/.65,0.,1.)
+  var cable=hook.lerp(recorder.position,deployed)-hook
+  recovery_cable.position=hook+cable*.5
+  recovery_cable.quaternion=Quaternion(Vector3.UP,cable.normalized())
+  recovery_cable.scale.y=cable.length()
  engine.pitch_scale=.88+speed.length()*.023
  rotor.rotation.y+=dt*MAIN_ROTOR_SPEED
  tail.rotation.x+=dt*TAIL_ROTOR_SPEED
@@ -973,15 +1039,21 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
+ var recovering=tracking_recovery()
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
- if surveying: task="SURVEY BEACON"
+ if recovering: task="RECOVER FLIGHT RECORDER"
+ elif surveying: task="SURVEY BEACON"
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
  var status="CREWS    %d / 3"%stage
  if sortie_complete: status="SURVEYS    %d / %d"%[world_zones.surveyed,WorldZones.SURVEY_COUNT]
- label(Vector2(mid.x,80),"PAD SERVICES ACTIVE" if active_service>=0 else status,17,Color.WHITE,true)
+ if active_service>=0: status="PAD SERVICES ACTIVE"
+ if recovering: status="HOVER OVER THE WRECK"
+ elif recovery_notice>0.: status="FLIGHT RECORDER RECOVERED"
+ label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
+ if recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
@@ -989,7 +1061,8 @@ func display():
  label(radar+Vector2(0,101),"WORLD MAP",15,BLUE,true)
  for rank in WorldZones.POSITIONS.size():
   if rank!=goal_rank() and not world_zones.discovered[rank]: continue
-  var relative:Vector3=WorldZones.POSITIONS[rank]-craft.position
+  var destination:Vector3=goal() if rank==goal_rank() else WorldZones.POSITIONS[rank]
+  var relative=destination-craft.position
   var blip=Vector2(relative.x,relative.z)*1.65
   if rank!=goal_rank() and blip.length()>65.: continue
   var loc=radar+blip.limit_length(65.)
@@ -1115,10 +1188,14 @@ func display_world_map():
  var known=map_selection<=stage or world_zones.discovered[map_selection] or map_selection==goal_rank()
  var title=WorldZones.NAMES[map_selection] if known else "Undiscovered site"
  label(Vector2(chart.position.x+13.,card_y+32.),title,20.)
+ if map_selection==WorldZones.DUSTBOWL and sortie_complete and known:
+  var recorder_status="Flight recorder recovered" if world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER) else "Flight recorder at the wreck west of the runway"
+  label(Vector2(chart.position.x+13.,card_y+57.),recorder_status,15.,BLUE)
  var blocked=travel_blocker(map_selection)
  var detail="Travel is available." if blocked.is_empty() else blocked
  if map_selection>=WorldZones.FIRST_SURVEY:
   if not sortie_complete: detail="Complete the Kestrel Sound rescue to unlock surveys."
+  elif map_selection==WorldZones.DUSTBOWL and tracking_recovery(): detail="Hover over the wreck to recover the flight recorder."
   elif map_selection<WorldZones.FIRST_SURVEY+world_zones.surveyed: detail="Survey logged."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)

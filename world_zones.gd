@@ -12,6 +12,8 @@ const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vecto
 const STARTER_COUNT = 3
 const FIRST_SURVEY = STARTER_COUNT+1
 const SURVEY_COUNT = 4
+const DUSTBOWL = FIRST_SURVEY+SURVEY_COUNT-1
+const DUSTBOWL_RECORDER = "dustbowl-strip/flight-recorder"
 const WEST_LIMIT = -141.
 const GRID_SIZE = Vector2i(425,281)
 const GRID_ORIGIN = Vector2i(284,140)
@@ -25,6 +27,7 @@ const EMPLACEMENTS = [
 var destroyed := {}
 var discovered := [true,false,false,false,false,false,false,false]
 var surveyed := 0
+var collected_black_boxes := {}
 
 func scan(point:Vector3) -> bool:
  var changed=false
@@ -35,20 +38,20 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 3
+const SAVE_VERSION = 4
 
 func read_checkpoint(path:String) -> Dictionary:
  if path.is_empty() or not FileAccess.file_exists(path): return {}
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
  if not (rescued is float or rescued is int) or rescued<0 or rescued>STARTER_COUNT or rescued!=floor(rescued): return {}
  if not completed is bool or (completed and rescued!=STARTER_COUNT): return {}
- var legacy=version<SAVE_VERSION
+ var legacy=version<3
  if not known is Array or known.size()!=(FIRST_SURVEY if legacy else POSITIONS.size()): return {}
  for flag in known:
   if not flag is bool: return {}
@@ -57,6 +60,13 @@ func read_checkpoint(path:String) -> Dictionary:
  if logged>0 and not completed: return {}
  var saved_destroyed=data.get("destroyed",[])
  if not saved_destroyed is Array: return {}
+ var saved_boxes=data.get("collected_black_boxes",[])
+ if not saved_boxes is Array: return {}
+ var restored_boxes={}
+ for id in saved_boxes:
+  if not id is String: return {}
+  restored_boxes[id]=true
+ if restored_boxes.has(DUSTBOWL_RECORDER) and not completed: return {}
  var restored_destroyed={}
  for id in saved_destroyed:
   if not id is String: return {}
@@ -64,9 +74,11 @@ func read_checkpoint(path:String) -> Dictionary:
   restored_destroyed[id]=true
  for site in range(int(rescued)):
   for id in EMPLACEMENTS[site]: restored_destroyed[id]=true
+ collected_black_boxes=restored_boxes
  destroyed=restored_destroyed
  surveyed=int(logged)
  discovered=known.duplicate()
+ if restored_boxes.has(DUSTBOWL_RECORDER) and not legacy: discovered[DUSTBOWL]=true
  if legacy: discovered.append_array([false,false,false,false])
  for offset in surveyed: discovered[FIRST_SURVEY+offset]=true
  discovered[0]=true
@@ -79,7 +91,8 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  var file=FileAccess.open(temporary,FileAccess.WRITE)
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
-  "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys()}))
+  "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
+  "collected_black_boxes":collected_black_boxes.keys()}))
  file.flush()
  var error=file.get_error()
  file.close()
