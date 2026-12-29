@@ -21,11 +21,20 @@ uniform float since_sample;
 varying vec3 world;
 varying vec2 swell_slope;
 varying vec2 coast;
+varying float surf_crest;
+varying float surf_energy;
 vec2 profile_uv(vec2 p){return (p/.57+140.5)/281.;}
-float breaker_phase(vec2 p,float distance){
- // Positive time drives crests landward along the distance contours.
- return distance*1.62+2.1*(1.-exp(-max(distance,0.)*.55))+phase*2.35
-        +.37*sin(dot(p,vec2(.311,.193)))+.29*sin(dot(p,vec2(-.62,.42))-phase*.72);
+
+vec3 swell_train(vec2 shore_point,vec2 outward,vec2 direction,float distance,float period_speed,float wave_number){
+ float exposure=mix(.11,1.,smoothstep(-.24,.82,-dot(outward,direction)));
+ float arrival=dot(shore_point,direction);
+ // Finite wave groups move at a slower speed than their individual crests.
+ float group=.39+.61*smoothstep(-.8,.77,cos(arrival*.35-phase*.64)+.27*sin(arrival*.19+phase*.21));
+ float shoaling=1.25*distance/(1.4+max(distance,0.));
+ float angle=phase*period_speed-arrival*wave_number+distance*wave_number+shoaling;
+ float crest=cos(angle);
+ float energy=group*exposure;
+ return vec3(crest*energy,-sin(angle)*energy,smoothstep(.48,.98,crest)*energy);
 }
 void wave(vec2 p,vec2 k,float amplitude,float speed,inout float level,inout vec2 gradient){
  float theta=dot(k,p)-speed*phase;
@@ -39,7 +48,8 @@ void vertex(){
  VERTEX.xz=aircraft+grid*(26.+grid*grid*110.);
  vec2 p=VERTEX.xz;
  vec2 shore_uv=profile_uv(p);
- coast=textureLod(shore_profile,shore_uv,0.).rg;
+ vec4 shore=textureLod(shore_profile,shore_uv,0.);
+ coast=shore.rg;
  float d=length(wash_coordinate(p-wash_frame.xy));
  // Small swells plus the depression and raised rim under the rotor disk.
  vec2 gradient=vec2(0.);
@@ -52,14 +62,20 @@ void vertex(){
  float swell_amplitude=mix(1.,.24,shoal);
  VERTEX.y=level*swell_amplitude;
  swell_slope=gradient*swell_amplitude*vec2(-.5,.5);
+ surf_crest=0.;
+ surf_energy=0.;
  if(coast.y<9. && coast.y>-.55){
-  float amplitude=.095*shoal*smoothstep(-.32,.49,coast.y);
-  float theta=breaker_phase(p,coast.y);
-  vec2 step_uv=vec2(1./281.,0.);
-  vec2 outward=vec2(textureLod(shore_profile,shore_uv+step_uv,0.).g-coast.y,
-                    textureLod(shore_profile,shore_uv+step_uv.yx,0.).g-coast.y)/.57;
-  VERTEX.y+=amplitude*(cos(theta)+.22*cos(2.*theta));
-  swell_slope+=outward*amplitude*(-sin(theta)-.44*sin(2.*theta))*vec2(-1.13,1.13);
+  vec2 outward=shore.ba/max(length(shore.ba),.25);
+  vec2 shoreline=p-outward*coast.y;
+  vec3 incoming=swell_train(shoreline,outward,vec2(.82,.573),coast.y,2.27,1.38);
+  vec3 crossed=swell_train(shoreline,outward,vec2(-.48,.877),coast.y,3.07,2.06);
+  vec3 train=incoming+crossed*.48;
+  float fade=(1.-smoothstep(5.,9.,coast.y))*smoothstep(-.37,.44,coast.y);
+  float amplitude=.14*shoal*fade;
+  VERTEX.y+=amplitude*train.x;
+  swell_slope+=outward*amplitude*train.y*vec2(-1.36,1.36);
+  surf_crest=train.x;
+  surf_energy=clamp(train.z,0.,1.);
  }
  float rim=(d-wash_frame.z)*.93;
  VERTEX.y+=wash_frame.w*(.067*exp(-rim*rim)-.12*exp(-d*d*.21));
@@ -134,12 +150,10 @@ void fragment(){
  float foam=max(0.,froth)*smoothstep(.17,.68,grain);
  if(coast.y<8. && coast.y>-.6){
   float lace=texture(wear,p*.55+slope*.31-t*.031).a;
-  float crest=cos(breaker_phase(p,coast.y));
   float shallow=smoothstep(.02,.25,coast.x)*(1.-smoothstep(.8,1.85,coast.x));
   float broken=smoothstep(.26,.76,lace+.23*grain);
-  // A thin swash edge persists between incoming, depth-limited breakers.
-  float swash=exp(-abs(coast.y-.12-.22*crest)*3.8);
-  foam+=broken*(.51*shallow*smoothstep(.37,.93,crest+.24*(grain-.5))+.27*swash);
+  float swash=exp(-abs(coast.y-.12-.24*surf_crest)*4.1);
+  foam+=broken*(.64*shallow*surf_energy+.17*swash*(.48+.52*surf_energy));
  }
  float breaking=smoothstep(.061,.37,abs(h)+.46*length(grad));
  foam=clamp(foam+breaking*(.07+.65*grain)*smoothstep(.15,.54,grain),0.,.94);

@@ -24,6 +24,7 @@ var leaves
 var sun_vector=Vector3.UP
 var contact=preload("res://contact.gd").new()
 var atmosphere=preload("res://atmosphere.gd").new()
+var heat_haze=preload("res://heat_haze.gd").new()
 var elevation=Image.create(281,281,false,Image.FORMAT_R8)
 var surfaces = {}
 var guns = []
@@ -430,6 +431,7 @@ func _ready():
  engine.stream=preload("res://rotor.wav")
  engine.volume_db=-17
  engine.play()
+ add_child(heat_haze)
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
@@ -687,6 +689,7 @@ func update_view(dt):
  reflected.position=cam.position*Vector3(1,-1,1)
  reflected.look_at(focus*Vector3(1,-1,1))
  atmosphere.update_effects(dt if state!="PAUSED" else 0.,craft,speed)
+ heat_haze.update_effects(cam,craft,speed,atmosphere.plumes,atmosphere.elapsed)
  leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)
  leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
  leaves.set_shader_parameter("wash_lean",atmosphere.wash_lean)

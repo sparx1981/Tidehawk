@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Pack seabed depth and signed distance to the coast in one static texture.
+# Pack depth, signed distance, and the outward shore normal in one texture.
 # The two chamfer passes approximate Euclidean distance on the terrain grid.
 static func bake(elevation:Image,cell:float) -> Image:
  var size=elevation.get_size()
@@ -39,12 +39,20 @@ static func bake(elevation:Image,cell:float) -> Image:
       d=minf(d,distance[i-stride+direction]+1.414214)
     distance[i]=d
 
- var profile:=PackedFloat32Array()
- profile.resize(bytes.size()*2)
  for i in bytes.size():
-  var depth=8.-float(bytes[i])*10./255.
-  profile[i*2]=depth
-  profile[i*2+1]=distance[i]*cell*(1. if bytes[i]<204 else -1.)
- var image=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGF,profile.to_byte_array())
- image.convert(Image.FORMAT_RGH)
+  distance[i]*=cell*(1. if bytes[i]<204 else -1.)
+ var profile:=PackedFloat32Array()
+ profile.resize(bytes.size()*4)
+ for y in size.y:
+  for x in size.x:
+   var i=y*size.x+x
+   var dx=distance[y*size.x+mini(size.x-1,x+1)]-distance[y*size.x+maxi(0,x-1)]
+   var dy=distance[mini(size.y-1,y+1)*size.x+x]-distance[maxi(0,y-1)*size.x+x]
+   var normal=Vector2(dx,dy).normalized()
+   profile[i*4]=8.-float(bytes[i])*10./255.
+   profile[i*4+1]=distance[i]
+   profile[i*4+2]=normal.x
+   profile[i*4+3]=normal.y
+ var image=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGBAF,profile.to_byte_array())
+ image.convert(Image.FORMAT_RGBAH)
  return image

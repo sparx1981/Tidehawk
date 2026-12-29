@@ -67,7 +67,7 @@ func setup(sea,ground,initial,to_sun:Vector3):
  add_child(beam)
 
 func ignite(point):
- var smoke=box(Vector3(8,8,7),point+Vector3(1.2,3.8,-.5),true)
+ var smoke=box(Vector3(10,8,10),point+Vector3(.75,3.8,-.25),true)
  smoke.material_override.set_shader_parameter("origin",point)
  var flare=OmniLight3D.new()
  flare.light_color=Color("ff8037")
@@ -75,7 +75,8 @@ func ignite(point):
  flare.light_energy=36.
  add_child(flare)
  flare.position=point+Vector3.UP*1.1
- plumes.append({"volume":smoke,"light":flare,"age":0.})
+ plumes.append({"volume":smoke,"light":flare,"source":point,"age":0.,
+  "bend":Vector2.ZERO,"stir":0.})
 
 func ground_at(point:Vector2) -> float:
  var image=waves.terrain
@@ -148,7 +149,24 @@ func update_effects(dt,craft,velocity):
  mat.set_shader_parameter("age",elapsed)
  for plume in plumes.duplicate():
   plume.age+=dt
-  plume.volume.material_override.set_shader_parameter("age",plume.age)
+  var source:Vector3=plume.source
+  var offset=Vector2(source.x,source.z)-center
+  var distance=offset.length()
+  var separation=p.y+ROTOR_HEIGHT-source.y
+  var reach=(1.-smoothstep(radius*.5,radius+3.1,distance))
+  var overlap=smoothstep(.6,2.8,separation)*(1.-smoothstep(8.,13.,separation))
+  var agitation=power*reach*overlap
+  # A coherent radial outflow bends the lower plume. Retain some movement
+  # after the aircraft passes instead of resetting its shape immediately.
+  var outward=offset+COAST_WIND*.7
+  outward/=maxf(.8,outward.length())
+  var response=1.-exp(-maxf(0.,dt)*3.7)
+  plume.bend=plume.bend.lerp((outward*2.65+wash_flow*.9)*agitation,response)
+  plume.stir=lerpf(plume.stir,agitation,response)
+  var smoke_material:ShaderMaterial=plume.volume.material_override
+  smoke_material.set_shader_parameter("age",plume.age)
+  smoke_material.set_shader_parameter("plume_bend",plume.bend)
+  smoke_material.set_shader_parameter("plume_stir",plume.stir)
   plume.light.light_energy=33.*exp(-plume.age*5.)+max(0.,1.-plume.age/6.)*(3.4+sin(plume.age*15.)*.92)
   if plume.age>=14.:
    plume.volume.queue_free()

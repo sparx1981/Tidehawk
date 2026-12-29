@@ -23,10 +23,13 @@ func simulate():
  assert(profile.get_pixel(3,2).g<0. and profile.get_pixel(4,2).g>0.)
  assert(is_equal_approx(profile.get_pixel(7,2).g,profile.get_pixel(7,1).g))
  assert(absf(profile.get_pixel(7,2).g-profile.get_pixel(6,2).g-.57)<.003)
+ assert(profile.get_pixel(4,2).b>.99 and absf(profile.get_pixel(4,2).a)<.001)
  assert(game.sea_material.get_shader_parameter("shore_profile").get_width()==281)
  assert(game.sun_vector.y>0.)
  game.update_view(.016)
  assert(game.leaves.get_shader_parameter("wash_frame").is_equal_approx(game.atmosphere.wash_frame))
+ assert(game.heat_haze.count==2 and game.heat_haze.copy.rect.has_area())
+ assert(game.heat_haze.get_viewport_rect().encloses(game.heat_haze.copy.rect))
  print("PASS contact falloff, beach distance field, swell texture and palm downwash binding")
  var start=InputEventJoypadButton.new()
  start.button_index=JOY_BUTTON_A
@@ -178,12 +181,22 @@ func simulate():
  fx.update_effects(0.,game.craft,Vector3.ZERO)
  assert(fx.beam.position.y<game.craft.position.y)
  assert(fx.plumes[0].light.light_energy<5.)
+ var plume=fx.plumes[0]
+ var source:Vector3=plume.source
+ game.craft.position=source+Vector3(-2.,4.9,0.)
+ for i in 26: game.update_view(1./60.)
+ assert(plume.stir>.5 and plume.bend.length()>.95)
+ assert(plume.volume.material_override.get_shader_parameter("plume_bend").is_equal_approx(plume.bend))
+ var bend:Vector2=plume.bend
+ game.craft.position=Vector3(0,5,0)
+ fx.update_effects(.12,game.craft,Vector3.ZERO)
+ assert(plume.bend.length()<bend.length() and plume.bend.length()>.1)
  var before=fx.plumes[0].age
  fx.update_effects(0.,game.craft,Vector3.ZERO)
  assert(fx.plumes[0].age==before)
  fx.update_effects(14.,game.craft,Vector3.ZERO)
  assert(fx.plumes.is_empty())
- print("PASS projected wake, moving trail, altitude fade, shared materials and plume lifetime")
+ print("PASS projected wake, moving trail, altitude fade, rotor-driven smoke and plume lifetime")
  game.set_process_input(false)
  game.engine.stop()
  for player in arm.sound_bank.values(): player.stop()
