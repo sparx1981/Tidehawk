@@ -11,8 +11,49 @@ const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vecto
 
 var discovered := [true, false, false, false]
 
-func scan(point:Vector3):
+func scan(point:Vector3) -> bool:
+ var changed=false
  for rank in range(1,POSITIONS.size()):
   var offset:Vector3=point-POSITIONS[rank]
-  if Vector2(offset.x,offset.z).length()<=16.:
+  if not discovered[rank] and Vector2(offset.x,offset.z).length()<=16.:
    discovered[rank]=true
+   changed=true
+ return changed
+
+const SAVE_VERSION = 1
+
+func read_checkpoint(path:String) -> Dictionary:
+ if path.is_empty() or not FileAccess.file_exists(path): return {}
+ var data=JSON.parse_string(FileAccess.get_file_as_string(path))
+ if not data is Dictionary or data.get("version")!=SAVE_VERSION: return {}
+ var rescued=data.get("rescued")
+ var completed=data.get("completed")
+ var known=data.get("discovered")
+ if not (rescued is float or rescued is int) or rescued<0 or rescued>3 or rescued!=floor(rescued): return {}
+ if not completed is bool or (completed and rescued!=3): return {}
+ if not known is Array or known.size()!=POSITIONS.size(): return {}
+ for flag in known:
+  if not flag is bool: return {}
+ discovered=known.duplicate()
+ discovered[0]=true
+ for rank in range(1,int(rescued)+1): discovered[rank]=true
+ return {"rescued":int(rescued),"completed":completed}
+
+func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
+ if path.is_empty(): return OK
+ var temporary=path+".tmp"
+ var file=FileAccess.open(temporary,FileAccess.WRITE)
+ if file==null: return FileAccess.get_open_error()
+ file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
+  "completed":completed,"discovered":discovered}))
+ file.flush()
+ var error=file.get_error()
+ file.close()
+ if error!=OK: return error
+ return DirAccess.rename_absolute(temporary,path)
+
+func service_pad_at(point:Vector3,rescued:int) -> int:
+ for rank in range(0,rescued+1):
+  var delta:Vector3=point-POSITIONS[rank]
+  if Vector2(delta.x,delta.z).length()<3.35: return rank
+ return -1

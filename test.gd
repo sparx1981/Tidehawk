@@ -5,6 +5,7 @@ func _initialize():
 
 func simulate():
  var game=load("res://main.tscn").instantiate()
+ game.checkpoint_path=""
  root.add_child(game)
  game.set_process(false)
  # A static footprint should have a smooth falloff and leave distant soil alone.
@@ -148,6 +149,15 @@ func simulate():
   game.mission(.7)
   assert(game.stage==i+1)
  assert(game.rockets==2)
+ game.craft.position=game.SITES[0]+Vector3.UP*5
+ game.hp=63.
+ game.fuel=51.
+ game.speed=Vector3(6.,0.,0.)
+ game.mission(.1)
+ assert(game.active_service==-1 and game.rockets==2)
+ game.speed=Vector3.ZERO
+ game.mission(.1)
+ assert(game.active_service==1 and game.rockets==8 and game.hp>63. and game.fuel>51.)
  game.craft.position=game.HOME+Vector3.UP*5
  game.mission(2)
  assert(game.state=="CREW RECOVERED" and game.rockets==8)
@@ -209,6 +219,27 @@ func simulate():
  fx.update_effects(14.,game.craft,Vector3.ZERO)
  assert(fx.plumes.is_empty())
  print("PASS projected wake, moving trail, altitude fade, rotor-driven smoke and plume lifetime")
+ # A fresh session reads only the versioned checkpoint and restores its completed sites.
+ var fixture="user://checkpoint-test-%d.json"%Time.get_ticks_usec()
+ assert(game.world_zones.write_checkpoint(fixture,0,false)==OK)
+ assert(game.world_zones.write_checkpoint(fixture,1,false)==OK)
+ var reader=game.WorldZones.new()
+ assert(reader.read_checkpoint(fixture)=={"rescued":1,"completed":false})
+ assert(reader.discovered[1] and reader.service_pad_at(game.SITES[0],1)==1)
+ assert(reader.service_pad_at(game.SITES[1],1)==-1)
+ game.checkpoint_path=fixture
+ game.stage=0
+ game.guns[0].hp=6
+ game.guns[0].node.show()
+ game.survivors[0].show()
+ game.restore_checkpoint()
+ assert(game.stage==1 and game.guns[0].hp==0 and not game.survivors[0].visible)
+ var invalid=FileAccess.open(fixture,FileAccess.WRITE)
+ invalid.store_string('{"version":1,"rescued":-1}')
+ invalid.close()
+ assert(reader.read_checkpoint(fixture).is_empty())
+ DirAccess.remove_absolute(fixture)
+ print("PASS checkpoint replace, restore, invalid data recovery and forward-pad services")
  game.set_process_input(false)
  game.engine.stop()
  for player in arm.sound_bank.values(): player.stop()

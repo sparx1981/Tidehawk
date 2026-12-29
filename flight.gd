@@ -4,6 +4,9 @@ const WorldZones = preload("res://world_zones.gd")
 const HOME = WorldZones.POSITIONS[0]
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
 var world_zones=WorldZones.new()
+var checkpoint_path="user://kestrel-checkpoint.json"
+var sortie_complete=false
+var active_service=-1
 const GOLD = Color("ffbc59")
 const BLUE = Color("75f9ed")
 const RED = Color("ff6549")
@@ -444,7 +447,10 @@ func _ready():
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
- if OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args():
+ var capturing=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args()
+ if not capturing: restore_checkpoint()
+ if capturing:
+  checkpoint_path=""
   set_process(false)
   await capture_effects()
   get_tree().quit()
@@ -524,7 +530,7 @@ func _input(e):
   trigger_buffer=0.
   rocket_buffer=0.
   if tap or confirm:
-   if state in ["TIDEHAWK","PAUSED"]: state=""
+   if state in ["TIDEHAWK","PAUSED","CREW RECOVERED"]: state=""
    else: get_tree().reload_current_scene()
   return
  if (tap and e.position.y<90 and e.position.x>hud.size.x-98) or (confirm and not (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A)):
@@ -663,23 +669,45 @@ func clear_zone():
  if stage==3: return true
  return guns[2*stage].hp<=0 and guns[2*stage+1].hp<=0
 
+func restore_checkpoint():
+ var saved=world_zones.read_checkpoint(checkpoint_path)
+ if saved.is_empty(): return
+ stage=saved.rescued
+ sortie_complete=saved.completed
+ for i in stage:
+  survivors[i].hide()
+  for j in 2:
+   var gun=guns[i*2+j]
+   gun.hp=0
+   gun.node.hide()
+
+func save_checkpoint():
+ var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
+ if error!=OK: push_warning("Could not save Tidehawk checkpoint: "+error_string(error))
+
 func mission(dt):
  fuel-=dt*(.35+speed.length()*.032)
- if near(HOME):
+ active_service=world_zones.service_pad_at(craft.position,stage) if speed.length()<3. else -1
+ if active_service>=0:
   fuel=min(100.,fuel+dt*28.)
   hp=min(100.,hp+dt*22.)
   rockets=8
  if hp<=0 or fuel<=0:
   state="AIRCRAFT LOST"
   return
+ if sortie_complete: return
  if near(goal()) and clear_zone() and speed.length()<3:
   winch+=dt
   if winch>=1.65:
-   if stage==3: state="CREW RECOVERED"
+   if stage==3:
+    sortie_complete=true
+    state="CREW RECOVERED"
    else:
-    survivors[stage].visible=false
+    survivors[stage].hide()
+    world_zones.discovered[stage+1]=true
     stage+=1
-    winch=0.
+   winch=0.
+   save_checkpoint()
  else: winch=0.
 
 func _process(dt):
@@ -694,7 +722,7 @@ func _process(dt):
   controls(dt)
   combat(dt)
   mission(dt)
-  world_zones.scan(craft.position)
+  if world_zones.scan(craft.position): save_checkpoint()
  update_view(dt)
 
 func update_view(dt):
@@ -741,10 +769,13 @@ func display():
   hud.draw_rect(Rect2(58,h-189,65,5),GOLD)
   label(Vector2(58,h-147),"01    /    KESTREL SOUND                                      SEARCH   +   RESCUE",17,BLUE)
   label(Vector2(54,h-76),state,57)
-  label(Vector2(58,h-34),"Clear the guns. Hover over each crew. Return to base.",21)
+  var prompt="Clear the guns. Hover over each crew. Return to base."
+  if state=="AIRCRAFT LOST": prompt="Restart at Tidehawk Atoll from your last checkpoint."
+  elif sortie_complete: prompt="All crews recovered. Continue in free flight."
+  label(Vector2(58,h-34),prompt,21)
   var button=Rect2(w-337,h-140,278,78)
   hud.draw_rect(button,GOLD)
-  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"LAUNCH    /    A" if state=="TIDEHAWK" else ("RESUME    /    A" if state=="PAUSED" else "RETRY    /    A"),HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
+  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"LAUNCH    /    A" if state=="TIDEHAWK" else ("CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED"] else "RETRY    /    A"),HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
   return
  if hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit))
  hud.draw_rect(Rect2(32,24,314,86),dark)
@@ -756,9 +787,9 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
  var zone=WorldZones.NAMES[0 if stage==3 else stage+1]
- var task="RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS")
+ var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
- label(Vector2(mid.x,80),"CREWS    %d / 3"%stage,17,Color.WHITE,true)
+ label(Vector2(mid.x,80),"PAD SERVICES ACTIVE" if active_service>=0 else "CREWS    %d / 3"%stage,17,Color.WHITE,true)
  if winch>0: hud.draw_rect(Rect2(mid.x-90,95,180*winch/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
@@ -826,8 +857,9 @@ func display_world_map():
   var color=BLUE if rank==0 or cleared else (GOLD if point==goal() else Color("aebfc3"))
   hud.draw_circle(pos,15.,Color("122935"))
   ring(pos,15.,color)
-  label(pos+Vector2(0,6),"H" if rank==0 else (str(rank) if known else "?"),17,color,true)
+  label(pos+Vector2(0,6),"H" if rank==0 or cleared else (str(rank) if known else "?"),17,color,true)
   label(pos+Vector2(0,35),WorldZones.NAMES[rank] if known else "Undiscovered",16,color,true)
+  if cleared: label(pos+Vector2(0,54),"Forward pad",13,BLUE,true)
  var aircraft=origin+Vector2(craft.position.x,craft.position.z)*scale_factor
  hud.draw_circle(aircraft.clamp(chart.position+Vector2.ONE*8.,chart.end-Vector2.ONE*8.),5.,Color.WHITE)
  var x=w*.50+30.
