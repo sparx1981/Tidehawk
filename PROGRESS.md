@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Android launcher icons now use the supplied Tidehawk cardboard artwork, including an inset foreground for adaptive launcher masks.
+
 - Title and pause menus display the release version and Android build number. The in-game changelog explains where to find recent features. The APK verifier checks that the Android manifest, export preset and shipped changelog agree.
 
 - World Design Specification reviewed. Godot 4 and the existing Android flight and rescue loop remain the implementation base.
@@ -19,5 +21,4 @@
 
 - Add the next authored western mission and extend structure interaction and sightline handling as those missions need them.
 - Continue Subcraft rollout to the coastal rock and scenery materials after the first playable world slice. Defer Meshy geometry work.
-- Replace the launcher artwork once the original PNG or JPEG is available to the build environment.
 - Android hardware testing is pending. Economy, save slots and the rest of the world are subsequent milestones.

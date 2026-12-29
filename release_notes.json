@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "version": "0.18",
+      "build": 18,
+      "changes": [
+        "Android now uses the new cardboard Tidehawk artwork as its launcher icon."
+      ]
+    },
+    {
       "version": "0.17",
       "build": 17,
       "changes": [

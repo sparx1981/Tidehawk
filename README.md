@@ -1,6 +1,6 @@
 # Tidehawk
 
-An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.17 includes the Kestrel Sound rescue sortie, a four-site western survey and a flight recorder recovery at Dustbowl Strip. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
+An original isometric helicopter game for Android, built in Godot 4.7.2. The game includes the Kestrel Sound rescue sortie, a four-site western survey and a flight recorder recovery at Dustbowl Strip. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
 
 ## Fly
 
