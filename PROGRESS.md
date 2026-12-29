@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- The world and regional charts support panning, zoom, centering on the helicopter and saved waypoints at sites or free positions. The purple flight guide is independent of the gold mission objective. Ironclad Pass has new roadside retaining walls and limestone outcrops.
+
 - Mistfall Gorge has a ranger rescue from its river platform to the relay pad. Pickup and delivery require a low, steady hover. Completed rescue state persists alongside earlier checkpoints. Wooded banks and directional river riffles distinguish the gorge.
 
 - The 11 km × 8 km flyable footprint includes all fifteen site ranks. A full-world chart shows terrain and major roads. The regional chart keeps the original southern sites legible. The broader terrain loads in a bounded set of nearby tiles while the southern terrain keeps its finer grid.

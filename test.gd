@@ -321,6 +321,8 @@ func simulate():
  select_pad.pressed=true
  select_pad.position=game.map_marker(1)
  game._input(select_pad)
+ select_pad.pressed=false
+ game._input(select_pad)
  assert(game.map_selection==1 and game.state=="WORLD MAP")
  var travel=InputEventJoypadButton.new()
  travel.pressed=true
@@ -335,6 +337,58 @@ func simulate():
  game.state="WORLD MAP"
  assert(not game.travel_to(2))
  assert(game.travel_to(0) and game.craft.position.is_equal_approx(game.HOME+Vector3.UP*5.))
+ var pin_save="user://waypoint-test-%d.json"%Time.get_ticks_usec()
+ game.checkpoint_path=pin_save
+ game.state="WORLD MAP"
+ game.regional_chart=false
+ game.reset_chart_view()
+ var spot=Vector2(-2200.,-5050.)
+ var ground_tap=InputEventScreenTouch.new()
+ ground_tap.pressed=true
+ ground_tap.index=3
+ ground_tap.position=game.chart_screen(spot)
+ game._input(ground_tap)
+ ground_tap.pressed=false
+ game._input(ground_tap)
+ assert(game.map_selection==-1 and game.chart_cursor.distance_to(spot)<.05)
+ var zoom=InputEventJoypadButton.new()
+ zoom.pressed=true
+ zoom.button_index=JOY_BUTTON_RIGHT_SHOULDER
+ game._input(zoom)
+ assert(game.chart_zoom>1. and game.chart_cursor.distance_to(spot)<.05)
+ assert(game.chart_world(game.chart_screen(spot)).distance_to(spot)<.05)
+ var mission_before=game.goal()
+ var pin_key=InputEventJoypadButton.new()
+ pin_key.pressed=true
+ pin_key.button_index=JOY_BUTTON_X
+ game._input(pin_key)
+ assert(game.world_zones.waypoint.distance_to(spot)<.05 and game.goal()==mission_before)
+ var pin_reader=game.WorldZones.new()
+ assert(pin_reader.read_checkpoint(pin_save).rescued==2 and pin_reader.waypoint.distance_to(spot)<.05)
+ var previous_pan=game.chart_pan
+ ground_tap.position=game.map_chart_rect().get_center()
+ ground_tap.pressed=true
+ game._input(ground_tap)
+ var drag=InputEventScreenDrag.new()
+ drag.index=3
+ drag.position=ground_tap.position+Vector2(65.,50.)
+ drag.relative=Vector2(65.,50.)
+ game._input(drag)
+ ground_tap.position=drag.position
+ ground_tap.pressed=false
+ game._input(ground_tap)
+ assert(game.chart_pan!=previous_pan and game.chart_cursor.distance_to(spot)<.05)
+ var clear_tap=InputEventScreenTouch.new()
+ clear_tap.pressed=true
+ clear_tap.position=game.clear_waypoint_rect().get_center()
+ game._input(clear_tap)
+ assert(game.world_zones.waypoint==null and not pin_reader.read_checkpoint(pin_save).is_empty() and pin_reader.waypoint==null)
+ assert(game.WorldZones.decode_waypoint([999999.,0.])==null)
+ DirAccess.remove_absolute(pin_save)
+ game.checkpoint_path=""
+ game.regional_chart=true
+ game.reset_chart_view()
+ print("PASS pan, zoom, touch positioning, controller waypoints, clear, and waypoint persistence")
  print("PASS selectable pads, safe HQ links, locked-zone and combat travel guards")
  # Survey progress is ordered, requires a steady hover and survives a reload.
  var zones=game.WorldZones

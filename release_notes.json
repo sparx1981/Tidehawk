@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.24",
+      "build": 24,
+      "changes": [
+        "Set a waypoint on any point or site in the world map. The purple diamond appears on the map, radar and flight view, and persists across retries.",
+        "Drag to pan, use the zoom and center controls, and switch between the world and regional charts. Gamepads can move the cursor with the left stick.",
+        "Ironclad Pass has new rock outcrops and retaining walls along the road."
+      ]
+    },
+    {
       "version": "0.23",
       "build": 23,
       "changes": [

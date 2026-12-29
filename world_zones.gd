@@ -36,6 +36,7 @@ var destroyed := {}
 var discovered := [true]
 var surveyed := 0
 var mistfall_rescued := false
+var waypoint:Variant=null
 var collected_black_boxes := {}
 
 func _init():
@@ -52,6 +53,16 @@ func scan(point:Vector3) -> bool:
  return changed
 
 const SAVE_VERSION = 6
+
+static func waypoint_in_world(point:Vector2) -> bool:
+ return point.is_finite() and point.x>=FOOTPRINT.position.x and point.x<=FOOTPRINT.end.x and point.y>=FOOTPRINT.position.y and point.y<=FOOTPRINT.end.y
+
+static func decode_waypoint(value:Variant) -> Variant:
+ if not value is Array or value.size()!=2: return null
+ for coordinate in value:
+  if not (coordinate is float or coordinate is int): return null
+ var point=Vector2(float(value[0]),float(value[1]))
+ return point if waypoint_in_world(point) else null
 
 func read_checkpoint(path:String) -> Dictionary:
  if path.is_empty() or not FileAccess.file_exists(path): return {}
@@ -97,6 +108,7 @@ func read_checkpoint(path:String) -> Dictionary:
  destroyed=restored_destroyed
  surveyed=int(logged)
  mistfall_rescued=gorge_complete
+ waypoint=decode_waypoint(data.get("waypoint"))
  discovered=known.duplicate()
  for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
  if restored_boxes.has(DUSTBOWL_RECORDER): discovered[DUSTBOWL]=true
@@ -112,7 +124,8 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
-  "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued}))
+  "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
+  "waypoint":[waypoint.x,waypoint.y] if waypoint is Vector2 else null}))
  file.flush()
  var error=file.get_error()
  file.close()

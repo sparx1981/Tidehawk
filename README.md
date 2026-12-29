@@ -17,6 +17,20 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 
 Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss, retry starts at Tidehawk Atoll. Individual destroyed emplacements remain as wrecks even if their crew has yet to be rescued. Older checkpoints are supported. From a slow hover over HQ or a liberated pad, select a marker by touch, D-pad or arrow keys, then choose Travel or press A or Enter. Travel runs between HQ and liberated pads and pauses the mission only while the map is open. Hostile guns in range, shots in flight or an active winch block travel. Use **World View** and **Regional View** in the chart to switch between the full 88 km² footprint and the detailed southern provinces. Press **Y** or **Tab** to switch views.
 
+### Map waypoints
+
+Tap a site or any spot on the chart, then tap **Waypoint** to mark it. A purple diamond shows the pin on the chart, radar and flight view while the gold marker continues to guide the active mission. Tap **Clear**, press controller **B**, or press **Backspace** to remove it. The pin stays saved when you leave or retry.
+
+| Map action | Touch | Controller | Keyboard |
+| --- | --- | --- | --- |
+| Select a point | Tap the chart | Left stick | Arrow keys select a named site |
+| Select a named site | Tap its marker | D-pad | Arrow keys |
+| Place a waypoint | Waypoint | X | W |
+| Pan | Drag the chart | Move the cursor to the edge | Arrow keys bring the selected site into view |
+| Zoom | + / − | RB / LB | + / − |
+| Center on the helicopter | Center | Right stick click | Home |
+| Switch chart | World View / Regional View | Y | Tab |
+
 A gold sight marks the closest gun within 18 metres. When there is no lock, the white sight shows where a shot will land. Hold the cannon for continuous fire or tap the rocket button for one open-water shot. Against locked targets, hold the rocket button to keep firing while targets remain.
 
 The cannon has unlimited ammunition. One rocket or six cannon hits destroy a gun. Damage applies on impact. The targeting system accounts for ammunition already in flight.
