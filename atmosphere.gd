@@ -12,6 +12,8 @@ var beam=SpotLight3D.new()
 var ocean
 var heights
 var terrain_surface:Image
+var full_world
+var world_heights:ImageTexture
 var waves=preload("res://waves.gd").new()
 var wash_frame:=Vector4(0.,0.,3.45,0.)
 var wash_flow:=Vector2.ZERO
@@ -41,6 +43,9 @@ func box(size,center,is_smoke):
  mat.set_shader_parameter("wear",WEAR)
  mat.set_shader_parameter("terrain_height",heights)
  mat.set_shader_parameter("terrain_origin",Vector2(waves.terrain_origin)+Vector2.ONE*.5)
+ mat.set_shader_parameter("world_terrain_height",world_heights)
+ mat.set_shader_parameter("world_origin",full_world.ORIGIN)
+ mat.set_shader_parameter("world_cell",full_world.CELL)
  mat.set_shader_parameter("to_sun",sunlight)
  mat.set_shader_parameter("smoke",is_smoke)
  proxy.material_override=mat
@@ -48,10 +53,18 @@ func box(size,center,is_smoke):
  proxy.position=center
  return proxy
 
-func setup(sea,ground,surface:Image,initial,to_sun:Vector3,grid_origin:Vector2i):
+func setup(sea,ground,surface:Image,initial,to_sun:Vector3,grid_origin:Vector2i,world):
  ocean=sea
  sunlight=to_sun
+ full_world=world
+ world_heights=ImageTexture.create_from_image(world.surface)
+ waves.world_depths=world.depths
+ waves.world_origin=world.ORIGIN
+ waves.world_cell=world.CELL
  waves.setup(ocean,ground,initial,grid_origin)
+ ocean.set_shader_parameter("world_shore_profile",ImageTexture.create_from_image(SHORE_PROFILE.bake(world.depths,world.CELL)))
+ ocean.set_shader_parameter("world_origin",world.ORIGIN)
+ ocean.set_shader_parameter("world_cell",world.CELL)
  terrain_surface=surface
  heights=ImageTexture.create_from_image(surface)
  var shore=ImageTexture.create_from_image(SHORE_PROFILE.bake(ground,waves.CELL))
@@ -83,6 +96,7 @@ func ignite(point):
   "bend":Vector2.ZERO,"stir":0.})
 
 func ground_at(point:Vector2) -> float:
+ if not full_world.contains_detail(point): return maxf(0.,full_world.height_at(point))
  var image=terrain_surface
  var sample=(point/waves.CELL+Vector2(waves.terrain_origin)).clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2)))
  var pixel=Vector2i(sample.floor())

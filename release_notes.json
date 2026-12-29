@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.22",
+      "build": 22,
+      "changes": [
+        "Fly across an 11 km × 8 km world with a regional chart and a full-world chart.",
+        "The Eastern Highlands add Mistfall Gorge, Ironclad Pass and Cloudspire Peak. The eastern coast adds Port Sovereign and Citadel Core.",
+        "Keep the flight stick forward away from sites to cruise. Survey a distant pad to unlock refuelling and travel via HQ.",
+        "Existing rescue, survey and flight-recorder progress carry over."
+      ]
+    },
+    {
       "version": "0.21",
       "build": 21,
       "changes": [

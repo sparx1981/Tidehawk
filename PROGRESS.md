@@ -2,6 +2,9 @@
 
 ## Current milestone
 
+- The 11 km × 8 km flyable footprint includes all fifteen site ranks. A full-world chart shows terrain and major roads. The regional chart keeps the original southern sites legible. The broader terrain loads in a bounded set of nearby tiles while the southern terrain keeps its finer grid.
+- Mistfall Gorge, Ironclad Pass and Cloudspire Peak cover the Eastern Highlands. The eastern harbor and city bring Port Sovereign and Citadel Core into the survey route. Surveyed distant pads support refuelling, repairs and HQ fast travel, and open-area cruise increases flight range.
+
 - Central Wetlands extends the connected mainland north with a mangrove-lined tidal channel, a sheltered basin and a road junction at Heron Delta. Heron Delta, Silt Basin and Sunken Lock add three survey beacons after Western Agricultural. The channel has calmer water and carries rotor-wash disturbances.
 
 - Western Agricultural is one connected mainland province, with wooded ridges, bays, inland valleys and a road linking ranks 4–7. The existing rescue islands sit offshore. The larger chart draws the terrain itself, and flight clearance and rotor effects read the full height surface on the mainland.
@@ -11,18 +14,18 @@
 - Title and pause menus display the release version and Android build number. The in-game changelog explains where to find recent features. The APK verifier checks that the Android manifest, export preset and shipped changelog agree.
 
 - World Design Specification reviewed. Godot 4 and the existing Android flight and rescue loop remain the implementation base.
-- The world registry contains six territories, fifteen ranked hostile areas and one HQ. Kestrel Sound supplies the playable prototype for Tidehawk Atoll, Beacon Cay, Saltmarsh Point and Breaker Ridge. Western Agricultural adds four flyable sites at ranks 4–7. Central Wetlands adds ranks 8–10. Ranks 11–15 are catalogued for future world construction.
+- The world registry contains six territories, fifteen ranked hostile areas and one HQ. Kestrel Sound supplies the playable prototype for Tidehawk Atoll, Beacon Cay, Saltmarsh Point and Breaker Ridge. Western Agricultural adds four flyable sites at ranks 4–7. Central Wetlands contains ranks 8–10. Eastern Highlands and the Urban Stronghold cover ranks 11–15.
 - The world map opens via the radar, M or controller Back. It pauses the sortie and shows nearby discovered areas and rescued sites. Discovery, rescues, and sortie completion persist in a single local checkpoint. Rescued sites unlock low-speed refuel, repair and rocket services. Retry resumes from HQ. Cleared guns at rescued sites stay cleared. Finishing the sortie opens free flight.
 
 - Selectable map markers show pad availability. Safe fast travel runs between Tidehawk Atoll and liberated forward pads. A low-speed hover over an unlocked origin pad is required. Nearby hostile guns, shots in flight and an active winch block travel.
 - Beacon Cay has a striped lighthouse, Saltmarsh Point has a stilt boathouse and jetty, and Breaker Ridge has a shallow rocky spine with a radar station. These are visual landmarks within the existing flight and rescue spaces.
-- Checkpoint version 5 includes the wetlands surveys. Versions 1–4 still load, including individual emplacements, western survey progress and the flight recorder where recorded. Individual wrecks persist before and after a crew rescue.
+- Checkpoint version 6 includes highland and urban surveys. Versions 1–5 still load, including individual emplacements, western survey progress and the flight recorder where recorded. Individual wrecks persist before and after a crew rescue.
 - After the Kestrel Sound rescue, log four western beacons by hovering in order. Cane rows, a barn and silo, a rocky bluff and an old airstrip distinguish the four stops. The shore profile, rotor wash and terrain effects cover the extended grid.
 - Dustbowl Strip has an in-flight recorder recovery at a wreck west of the runway. A nearby pilot sees the wreck marker and winches up the recorder from a steady hover. Recovery persists across retries and can be completed during the survey route.
 - The red cargo containers share the tested Subcraft 1K material. The blue and yellow containers and coastal rocks still use their existing materials.
 
 ## Next
 
-- Extend the connected world toward Eastern Highlands. The specification’s full world scale is a later milestone.
+- Add bespoke missions, finer terrain and environmental detail across the full-scale interior. Profile cruise, tile loading and mobile frame times on Android hardware.
 - Continue Subcraft rollout to the coastal rock and scenery materials after the first playable world slice. Defer Meshy geometry work.
 - Android hardware testing is pending. Economy, save slots and the rest of the world are subsequent milestones.

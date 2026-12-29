@@ -6,6 +6,9 @@ const SIDE := 96
 const CELL := .57
 const STEP := 1.0 / 24.0
 var terrain_origin := Vector2i.ZERO
+var world_depths:Image
+var world_origin:=Vector2.ZERO
+var world_cell:=1.
 var anchor := Vector2i.ZERO
 var current := PackedFloat32Array()
 var previous := PackedFloat32Array()
@@ -53,6 +56,19 @@ func map_coast():
  var origin=anchor-Vector2i(48,48)
  var section=terrain.get_region(Rect2i(terrain_origin+origin,Vector2i(SIDE,SIDE)))
  wet=section.get_data()
+ if world_depths!=null and not Rect2i(Vector2i.ZERO,terrain.get_size()).encloses(Rect2i(terrain_origin+origin,Vector2i(SIDE,SIDE))):
+  var map_size=world_depths.get_size()
+  var zeros=terrain.get_size()
+  var source=world_depths.get_data()
+  for row in SIDE:
+   var z=origin.y+row
+   var macro_z=clampi(roundi((float(z)*CELL-world_origin.y)/world_cell),0,map_size.y-1)*map_size.x
+   for col in SIDE:
+    var x=origin.x+col
+    var detail=Vector2i(x,z)+terrain_origin
+    if detail.x>=0 and detail.y>=0 and detail.x<zeros.x and detail.y<zeros.y: continue
+    var macro_x=clampi(roundi((float(x)*CELL-world_origin.x)/world_cell),0,map_size.x-1)
+    wet[row*SIDE+col]=source[macro_z+macro_x]
  # Rebuild active intervals on the next step after a window shift.
  left.fill(1)
  right.fill(SIDE-2)

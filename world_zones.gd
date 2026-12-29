@@ -9,16 +9,19 @@ const NAMES = ["Tidehawk Atoll", "Beacon Cay", "Saltmarsh Point", "Breaker Ridge
 const TERRITORY_BY_RANK = [0,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5]
 const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vector3(28,0,10),
  Vector3(-59,0,-29), Vector3(-110,0,14), Vector3(-165,0,-25), Vector3(-216,0,24),
- Vector3(-78,0,-96), Vector3(-127,0,-151), Vector3(-205,0,-116)]
+ Vector3(-78,0,-96), Vector3(-127,0,-151), Vector3(-205,0,-116),
+ Vector3(-1580,0,-1450), Vector3(460,0,-2830), Vector3(2150,0,-4010),
+ Vector3(3700,0,-2420), Vector3(4320,0,-3070)]
 const STARTER_COUNT = 3
 const FIRST_SURVEY = STARTER_COUNT+1
 const WESTERN_COUNT = 4
 const FIRST_WETLAND = FIRST_SURVEY+WESTERN_COUNT
-const SURVEY_COUNT = 7
+const FIRST_HIGHLAND = 11
+const FIRST_URBAN = 14
+const SURVEY_COUNT = 12
+const FOOTPRINT=Rect2(-5500.,-7000.,11000.,8000.)
 const DUSTBOWL = FIRST_WETLAND-1
 const DUSTBOWL_RECORDER = "dustbowl-strip/flight-recorder"
-const WEST_LIMIT = -253.
-const NORTH_LIMIT = -185.
 const GRID_SIZE = Vector2i(631,561)
 const GRID_ORIGIN = Vector2i(490,375)
 
@@ -41,26 +44,29 @@ func scan(point:Vector3) -> bool:
  var changed=false
  for rank in range(1,POSITIONS.size()):
   var offset:Vector3=point-POSITIONS[rank]
-  if not discovered[rank] and Vector2(offset.x,offset.z).length()<=16.:
+  if not discovered[rank] and Vector2(offset.x,offset.z).length()<=(34. if rank>=FIRST_HIGHLAND else 16.):
    discovered[rank]=true
    changed=true
  return changed
 
-const SAVE_VERSION = 5
+const SAVE_VERSION = 6
 
 func read_checkpoint(path:String) -> Dictionary:
  if path.is_empty() or not FileAccess.file_exists(path): return {}
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=4 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
  if not (rescued is float or rescued is int) or rescued<0 or rescued>STARTER_COUNT or rescued!=floor(rescued): return {}
  if not completed is bool or (completed and rescued!=STARTER_COUNT): return {}
  var legacy=version<3
- var saved_site_count=FIRST_SURVEY if legacy else (FIRST_WETLAND if version<5 else POSITIONS.size())
+ var saved_site_count=POSITIONS.size()
+ if version<6: saved_site_count=FIRST_HIGHLAND
+ if version<5: saved_site_count=FIRST_WETLAND
+ if legacy: saved_site_count=FIRST_SURVEY
  if not known is Array or known.size()!=saved_site_count: return {}
  for flag in known:
   if not flag is bool: return {}
@@ -112,4 +118,13 @@ func service_pad_at(point:Vector3,rescued:int) -> int:
  for rank in range(0,rescued+1):
   var delta:Vector3=point-POSITIONS[rank]
   if Vector2(delta.x,delta.z).length()<3.35: return rank
+ for offset in surveyed:
+  var rank=FIRST_SURVEY+offset
+  if rank<FIRST_HIGHLAND: continue
+  var delta:Vector3=point-POSITIONS[rank]
+  if Vector2(delta.x,delta.z).length()<7.5: return rank
  return -1
+
+func pad_unlocked(rank:int,rescued:int) -> bool:
+ if rank<FIRST_SURVEY: return rank>=0 and rank<=rescued
+ return rank>=FIRST_HIGHLAND and rank<FIRST_SURVEY+surveyed

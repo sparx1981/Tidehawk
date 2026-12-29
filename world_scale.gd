@@ -1,0 +1,177 @@
+extends Node3D
+
+const Terrain=preload("res://mainland.gd")
+const Zones=preload("res://world_zones.gd")
+const CELL=Terrain.CELL*35.
+const SIZE=Vector2i(557,404)
+const DETAIL_CELLS=Rect2i(265,341,18,16)
+# Exact overlap with the detailed grid. Its outer row blends to the coarse mesh.
+const DETAIL_MIN=-Vector2(Zones.GRID_ORIGIN)*Terrain.CELL
+const DETAIL_MAX=Vector2(Zones.GRID_SIZE-Zones.GRID_ORIGIN-Vector2i.ONE)*Terrain.CELL
+const ORIGIN=DETAIL_MIN-Vector2(DETAIL_CELLS.position)*CELL
+const TILE=20
+const RADIUS=2
+const PORT=Vector2(3700.,-2420.)
+const CITADEL=Vector2(4320.,-3070.)
+const FRONTIER_ROADS=[
+ [Vector2(-185,-214),Vector2(-189,-410),Vector2(-426,-720),Vector2(-865,-1010),
+  Vector2(-1220,-1290),Vector2(-1580,-1450),Vector2(-1830,-1710),Vector2(-1810,-2120),
+  Vector2(-1450,-2510),Vector2(-1070,-2760),Vector2(-580,-2910),Vector2(-40,-2960),Vector2(460,-2830)],
+ [Vector2(460,-2830),Vector2(820,-3110),Vector2(1190,-3260),Vector2(1515,-3560),Vector2(2150,-4010)],
+ [Vector2(460,-2830),Vector2(1210,-2560),Vector2(1680,-2250),Vector2(2310,-2060),
+  Vector2(2910,-2190),Vector2(3400,-2440),PORT,Vector2(3920,-2560),Vector2(4100,-2820),CITADEL]
+]
+var elevations:=PackedFloat32Array()
+var depths:Image
+var surface:Image
+var chart:ImageTexture
+var terrain_material:Material
+var tiles={}
+var tile_focus:=Vector2i(-1,-1)
+var pending:Array[Vector2i]=[]
+
+func prepare():
+ var noise=FastNoiseLite.new()
+ noise.seed=17497
+ noise.frequency=.0018
+ elevations.resize(SIZE.x*SIZE.y)
+ var water=PackedByteArray()
+ water.resize(elevations.size())
+ var paper=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RGB8)
+ for row in SIZE.y:
+  for col in SIZE.x:
+   var p=ORIGIN+Vector2(col,row)*CELL
+   var i=row*SIZE.x+col
+   var y=profile(p,noise)
+   elevations[i]=y
+   water[i]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
+   var pixel=Color("123447").lerp(Color("34767e"),smoothstep(-28.,0.,y))
+   if y>=0.:
+    pixel=Color("a6aa79").lerp(Color("45674d"),smoothstep(0.,29.,y))
+    pixel=pixel.lerp(Color("887c65"),smoothstep(69.,365.,y))
+    if col>0:
+     pixel*=clampf(1.+(elevations[i-1]-y)*.017,.62,1.24)
+   paper.set_pixel(col,row,pixel)
+ depths=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_R8,water)
+ surface=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_RF,elevations.to_byte_array())
+ surface.convert(Image.FORMAT_RH)
+ chart=ImageTexture.create_from_image(paper)
+
+static func profile(p:Vector2,noise:FastNoiseLite) -> float:
+ # The central landmass includes a low south cape and a large eastern harbor.
+ var coast=Terrain.coast_distance(p,Vector2(-180,-3250),Vector2(4650,3070))
+ coast=maxf(coast,Terrain.coast_distance(p,Vector2(-2770,-2360),Vector2(2080,1610)))
+ coast=maxf(coast,Terrain.coast_distance(p,Vector2(3350,-2770),Vector2(1470,1510)))
+ coast=maxf(coast,Terrain.coast_distance(p,Vector2(-186,-396),Vector2(126,217)))
+ coast=minf(coast,-Terrain.coast_distance(p,Vector2(4710,-2080),Vector2(1120,390)))
+ coast=minf(coast,-Terrain.coast_distance(p,Vector2(-2890,-6350),Vector2(1170,720)))
+ coast=minf(coast,-Terrain.coast_distance(p,Vector2(-4020,-830),Vector2(1230,680)))
+ var broad=noise.get_noise_2dv(p*.42)
+ var rough=noise.get_noise_2dv(p)
+ coast+=broad*138.+rough*61.
+ var bank=smoothstep(-112.,145.,coast)
+ var land=-25.+bank*50.
+ var inland=smoothstep(70.,430.,coast)
+ var ridge_mask=1.-smoothstep(.18,1.1,((p-Vector2(810,-3430))/Vector2(2670,1740)).length())
+ var ridges=pow(maxf(.04,1.-absf(noise.get_noise_2dv(p*.63))*1.8),2.4)*145.
+ var summits=240.*(1.-smoothstep(.05,1.,((p-Vector2(2130,-4270))/Vector2(940,780)).length()))
+ var valley=1.-smoothstep(.055,.32,absf(p.x+1370.+sin(p.y*.004)*136.)/330.)
+ var gorge=valley*(1.-smoothstep(160.,740.,absf(p.y+1620.)))*64.
+ land+=inland*(rough*25.+broad*46.+ridge_mask*ridges+summits-gorge)
+ # Keep the south strait open except for the wetland causeway at its west end.
+ if p.y>-460.:
+  var connection=1.-smoothstep(18.,78.,absf(p.x+185.))
+  var join=connection*(1.-smoothstep(-217.,-180.,p.y))
+  var open_strait=1.-smoothstep(-460.,-320.,p.y)
+  var cape=lerpf(-25.,maxf(3.,land),join)
+  land=maxf(lerpf(-25.,land,open_strait),cape)
+ var harbor=smoothstep(0.08,.96,1.-((p-PORT)/Vector2(420,280)).length())
+ var city=smoothstep(.12,.96,1.-((p-CITADEL)/Vector2(410,340)).length())
+ return lerpf(lerpf(land,3.8,harbor),15.,city)
+
+static func contains_detail(p:Vector2) -> bool:
+ return p.x>=DETAIL_MIN.x and p.y>=DETAIL_MIN.y and p.x<=DETAIL_MAX.x and p.y<=DETAIL_MAX.y
+
+func height_at(p:Vector2) -> float:
+ return sample_height(surface,(p-ORIGIN)/CELL)
+
+static func sample_height(image:Image,coord:Vector2) -> float:
+ var sample=coord.clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2))+Vector2.ONE*.999)
+ var i=Vector2i(sample.floor())
+ var uv=sample-Vector2(i)
+ var nw=image.get_pixelv(i).r
+ var se=image.get_pixelv(i+Vector2i.ONE).r
+ if uv.x>=uv.y:
+  return nw+uv.x*(image.get_pixelv(i+Vector2i.RIGHT).r-nw)+uv.y*(se-image.get_pixelv(i+Vector2i.RIGHT).r)
+ var sw=image.get_pixelv(i+Vector2i.DOWN).r
+ return nw+uv.y*(sw-nw)+uv.x*(se-sw)
+
+func blend_detail(p:Vector2,detail:float) -> float:
+ var edge=minf(minf(p.x-DETAIL_MIN.x,DETAIL_MAX.x-p.x),minf(p.y-DETAIL_MIN.y,DETAIL_MAX.y-p.y))
+ if edge>=24.: return detail
+ if p.y<-169.:
+  var bridge=(1.-smoothstep(15.,43.,absf(p.x+185.)))*(1.-smoothstep(-192.,-169.,p.y))
+  detail=maxf(detail,lerpf(-6.,3.,bridge))
+ return lerpf(height_at(p),detail,smoothstep(0.,24.,edge))
+
+func refresh(point:Vector3,budget:int=2):
+ var grid=(Vector2(point.x,point.z)-ORIGIN)/(CELL*TILE)
+ var focus=Vector2i(grid.floor())
+ if focus!=tile_focus:
+  tile_focus=focus
+  pending.clear()
+  for key:Vector2i in tiles.keys():
+   var offset=(key-focus).abs()
+   if maxi(offset.x,offset.y)>RADIUS:
+    tiles[key].queue_free()
+    tiles.erase(key)
+  for radius in range(RADIUS+1):
+   for z in range(-radius,radius+1):
+    for x in range(-radius,radius+1):
+     if maxi(absi(x),absi(z))!=radius: continue
+     var key=focus+Vector2i(x,z)
+     var start=key*TILE
+     if start.x<0 or start.y<0 or start.x>=SIZE.x-1 or start.y>=SIZE.y-1 or tiles.has(key): continue
+     pending.append(key)
+ for i in mini(budget,pending.size()):
+  var key=pending.pop_front()
+  var mesh=Terrain.make_tile(terrain_material,elevations,SIZE,ORIGIN,key*TILE,TILE,CELL,DETAIL_CELLS)
+  if mesh==null: continue
+  add_child(mesh)
+  tiles[key]=mesh
+
+
+func build_roads():
+ var gravel=StandardMaterial3D.new()
+ gravel.albedo_color=Color("8c785b")
+ gravel.roughness=.96
+ gravel.cull_mode=BaseMaterial3D.CULL_DISABLED
+ for route in FRONTIER_ROADS:
+  var curve=Curve2D.new()
+  for i in route.size():
+   var tangent:Vector2=(route[mini(i+1,route.size()-1)]-route[maxi(i-1,0)])/6.
+   curve.add_point(route[i],-tangent,tangent)
+  curve.bake_interval=8.
+  var points=curve.get_baked_points()
+  var tool=SurfaceTool.new()
+  tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+  var previous_wet=true
+  for i in points.size():
+   var p=points[i]
+   var side=(points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]).normalized().orthogonal()*3.1
+   var wet=false
+   for edge in [p-side,p+side]:
+    var height=height_at(edge)
+    wet=wet or height<.35
+    tool.add_vertex(Vector3(edge.x,height+.14,edge.y))
+   if i>0 and not previous_wet and not wet:
+    var j=i*2
+    for index in [j-2,j,j+1,j-2,j+1,j-1]:
+     tool.add_index(index)
+   previous_wet=wet
+  tool.generate_normals()
+  var road=MeshInstance3D.new()
+  road.mesh=tool.commit()
+  road.material_override=gravel
+  road.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  add_child(road)

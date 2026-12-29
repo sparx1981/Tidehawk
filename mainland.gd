@@ -73,59 +73,67 @@ static func build_meshes(parent:Node3D,material:Material,values:PackedFloat32Arr
  # height grid so duplicated vertices at tile edges share the same normal.
  for start_z in range(0,size.y-1,TILE):
   for start_x in range(0,size.x-1,TILE):
-   var cols=mini(size.x-start_x,TILE+1)
-   var rows=mini(size.y-start_z,TILE+1)
-   var vertices=PackedVector3Array()
-   var normals=PackedVector3Array()
-   var tangents=PackedFloat32Array()
-   var colors=PackedColorArray()
-   var indices=PackedInt32Array()
-   vertices.resize(cols*rows)
-   normals.resize(vertices.size())
-   colors.resize(vertices.size())
-   tangents.resize(vertices.size()*4)
-   indices.resize((cols-1)*(rows-1)*6)
-   var out_index=0
-   for row in rows:
-    var z=start_z+row
-    var north=maxi(0,z-1)*size.x
-    var south=mini(size.y-1,z+1)*size.x
-    for col in cols:
-     var x=start_x+col
-     var i=z*size.x+x
-     var height=values[i]
-     var west=values[z*size.x+maxi(0,x-1)]
-     var east=values[z*size.x+mini(size.x-1,x+1)]
-     var dz=values[south+x]-values[north+x]
-     var j=row*cols+col
-     vertices[j]=Vector3((x-origin.x)*CELL,height,(z-origin.y)*CELL)
-     normals[j]=Vector3(west-east,2.*CELL,-dz).normalized()
-     var tangent=Vector3(2.*CELL,east-west,0.).normalized()
-     var t=j*4
-     tangents[t]=tangent.x
-     tangents[t+1]=tangent.y
-     tangents[t+2]=0.
-     tangents[t+3]=-1.
-     var curvature=west+east+values[north+x]+values[south+x]-4.*height
-     var ao=clampf(1.-curvature*.48,.42,1.)
-     colors[j]=Color(ao,ao,ao)
-     if row>0 and col>0:
-      for corner in [j-cols-1,j-cols,j,j-cols-1,j,j-1]:
-       indices[out_index]=corner
-       out_index+=1
-   var arrays=[]
-   arrays.resize(Mesh.ARRAY_MAX)
-   arrays[Mesh.ARRAY_VERTEX]=vertices
-   arrays[Mesh.ARRAY_NORMAL]=normals
-   arrays[Mesh.ARRAY_TANGENT]=tangents
-   arrays[Mesh.ARRAY_COLOR]=colors
-   arrays[Mesh.ARRAY_INDEX]=indices
-   var mesh=ArrayMesh.new()
-   mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-   var instance=MeshInstance3D.new()
-   instance.mesh=mesh
-   instance.material_override=material
-   parent.add_child(instance)
+   var tile=make_tile(material,values,size,-Vector2(origin)*CELL,Vector2i(start_x,start_z),TILE,CELL)
+   parent.add_child(tile)
+
+static func make_tile(material:Material,values:PackedFloat32Array,size:Vector2i,world_origin:Vector2,start:Vector2i,segments:int,cell:float,covered:Rect2i=Rect2i()) -> MeshInstance3D:
+ var start_x=start.x
+ var start_z=start.y
+ var cols=mini(size.x-start_x,segments+1)
+ var rows=mini(size.y-start_z,segments+1)
+ var vertices=PackedVector3Array()
+ var normals=PackedVector3Array()
+ var tangents=PackedFloat32Array()
+ var colors=PackedColorArray()
+ var indices=PackedInt32Array()
+ vertices.resize(cols*rows)
+ normals.resize(vertices.size())
+ colors.resize(vertices.size())
+ tangents.resize(vertices.size()*4)
+ indices.resize((cols-1)*(rows-1)*6)
+ var out_index=0
+ for row in rows:
+  var z=start_z+row
+  var north=maxi(0,z-1)*size.x
+  var south=mini(size.y-1,z+1)*size.x
+  for col in cols:
+   var x=start_x+col
+   var i=z*size.x+x
+   var height=values[i]
+   var west=values[z*size.x+maxi(0,x-1)]
+   var east=values[z*size.x+mini(size.x-1,x+1)]
+   var dz=values[south+x]-values[north+x]
+   var j=row*cols+col
+   vertices[j]=Vector3(world_origin.x+x*cell,height,world_origin.y+z*cell)
+   normals[j]=Vector3(west-east,2.*cell,-dz).normalized()
+   var tangent=Vector3(2.*cell,east-west,0.).normalized()
+   var t=j*4
+   tangents[t]=tangent.x
+   tangents[t+1]=tangent.y
+   tangents[t+2]=0.
+   tangents[t+3]=-1.
+   var curvature=west+east+values[north+x]+values[south+x]-4.*height
+   var ao=clampf(1.-curvature*.48,.42,1.)
+   colors[j]=Color(ao,ao,ao)
+   if row>0 and col>0 and not covered.has_point(Vector2i(x-1,z-1)):
+    for corner in [j-cols-1,j-cols,j,j-cols-1,j,j-1]:
+     indices[out_index]=corner
+     out_index+=1
+ if out_index==0: return null
+ indices.resize(out_index)
+ var arrays=[]
+ arrays.resize(Mesh.ARRAY_MAX)
+ arrays[Mesh.ARRAY_VERTEX]=vertices
+ arrays[Mesh.ARRAY_NORMAL]=normals
+ arrays[Mesh.ARRAY_TANGENT]=tangents
+ arrays[Mesh.ARRAY_COLOR]=colors
+ arrays[Mesh.ARRAY_INDEX]=indices
+ var mesh=ArrayMesh.new()
+ mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+ var instance=MeshInstance3D.new()
+ instance.mesh=mesh
+ instance.material_override=material
+ return instance
 
 static func surface_y(image:Image,origin:Vector2i,p:Vector2) -> float:
  var sample=p/CELL+Vector2(origin)

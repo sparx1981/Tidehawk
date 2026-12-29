@@ -77,6 +77,13 @@ func simulate():
  map.pressed=true
  game._input(map)
  assert(game.state=="WORLD MAP" and game.fingers.is_empty())
+ var toggle=InputEventKey.new()
+ toggle.pressed=true
+ toggle.keycode=KEY_TAB
+ game._input(toggle)
+ assert(not game.regional_chart and game.map_rank_visible(game.WorldZones.FIRST_HIGHLAND))
+ game._input(toggle)
+ assert(game.regional_chart)
  game._input(map)
  assert(game.state=="")
  assert(not game.world_zones.discovered[1])
@@ -337,7 +344,9 @@ func simulate():
  for rank in range(first_survey,zones.POSITIONS.size()):
   var point:Vector3=zones.POSITIONS[rank]
   assert(game.height(point.x,point.z)>.8)
+  game.regional_chart=rank<zones.FIRST_HIGHLAND
   assert(game.map_chart_rect().has_point(game.map_marker(rank)))
+ game.regional_chart=true
  assert(game.travel_blocker(first_survey)=="Reach this survey beacon by flying.")
  game.craft.position=far_west+Vector3.UP*5.
  game.controls(.05)
@@ -438,13 +447,48 @@ func simulate():
  game.restore_checkpoint()
  assert(game.survey_rank()==zones.FIRST_WETLAND)
  assert(game.world_zones.surveyed==zones.WESTERN_COUNT and not game.recorder.visible)
- for rank in range(zones.FIRST_WETLAND,zones.POSITIONS.size()):
+ for rank in range(zones.FIRST_WETLAND,zones.FIRST_HIGHLAND):
   game.craft.position=zones.POSITIONS[rank]+Vector3.UP*5.
   game.mission(1.7)
+ var old_v5=JSON.parse_string(FileAccess.get_file_as_string(fixture))
+ old_v5.version=5
+ old_v5.discovered.resize(zones.FIRST_HIGHLAND)
+ var wetland_release=FileAccess.open(fixture,FileAccess.WRITE)
+ wetland_release.store_string(JSON.stringify(old_v5))
+ wetland_release.close()
+ game.restore_checkpoint()
+ assert(game.survey_rank()==zones.FIRST_HIGHLAND)
+ assert(not game.world_zones.pad_unlocked(zones.FIRST_HIGHLAND,3))
+ for rank in range(zones.FIRST_HIGHLAND,zones.POSITIONS.size()):
+  var point:Vector3=zones.POSITIONS[rank]
+  game.craft.position=point+Vector3.UP*(game.height(point.x,point.z)+5.)
+  game.mission(1.7)
+  assert(game.world_zones.pad_unlocked(rank,3))
+ assert(zones.FOOTPRINT.get_area()==88000000.)
+ assert(game.height(2130.,-4270.)>200.)
+ assert(game.height(-5300.,800.)<0.)
+ var far_sea=Vector3(-5300.,0.,800.)
+ grid.recenter(far_sea)
+ assert(grid.wet[grid.index(far_sea)]<204)
+ grid.splash(far_sea,.85)
+ assert(grid.current[grid.index(far_sea)]<-.8)
+ var highland=Vector3(2130.,0.,-4270.)
+ grid.recenter(highland)
+ assert(grid.wet[grid.index(highland)]>=204)
+ assert(absf(game.height(-185.,-213.75)-game.height(-185.,-213.76))<.15)
+ var port:Vector3=zones.POSITIONS[zones.FIRST_URBAN]
+ game.craft.position=port+Vector3.UP*10.
+ game.full_world.refresh(port,25)
+ assert(game.full_world.tiles.size()>=9 and game.full_world.tiles.size()<=25)
+ game.state="WORLD MAP"
+ assert(game.travel_to(0))
+ game.state="WORLD MAP"
+ assert(game.travel_to(zones.FIRST_URBAN))
+ assert(game.craft.position.y>=game.height(port.x,port.z)+4.9)
  assert(logged.read_checkpoint(fixture).completed and logged.surveyed==zones.SURVEY_COUNT)
  assert(game.survey_rank()==-1 and game.goal()==game.HOME)
  DirAccess.remove_absolute(fixture)
- print("PASS connected mainland roads, tidal channels, western save migration and both survey regions")
+ print("PASS regional saves, connected wetlands, full-scale terrain streaming and remote pad travel")
  game.set_process_input(false)
  game.engine.stop()
  for player in arm.sound_bank.values(): player.stop()

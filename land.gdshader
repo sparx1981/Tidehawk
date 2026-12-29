@@ -35,7 +35,9 @@ void fragment(){
  vec4 broad=texture(wear,p*.024);
  float h=world.y+.28*(fine.a-.5);
  float shore=h+(broad.a-.5)*.62;
- float shade=texture(contact,(p*10.+contact_origin)/vec2(textureSize(contact,0))).r;
+ vec2 contact_uv=(p*10.+contact_origin)/vec2(textureSize(contact,0));
+ float shade=1.;
+ if(all(greaterThanEqual(contact_uv,vec2(0.))) && all(lessThanEqual(contact_uv,vec2(1.)))) shade=texture(contact,contact_uv).r;
  float sunlight=.66+.34*clear_sky(world);
  vec2 s=p*.21;
  vec2 g=p*.066;
@@ -86,6 +88,11 @@ void fragment(){
   surface_normal=mix(surface_normal,rock_normal_rg,exposed);
  }
  float dry=smoothstep(.08,.49,h+.037*sin(p.x*2.+p.y+TIME*.8));
+ // Cooler high-altitude rock and warmer, drier foothills break up the broad mainland.
+ float province=(1.-smoothstep(-760.,-220.,p.y));
+ float upland=smoothstep(72.,240.,world.y);
+ vec3 dry_grass=mix(vec3(.91,1.12,.91),vec3(1.23,1.06,.76),broad.a);
+ base*=mix(vec3(1.),mix(dry_grass,vec3(.80,.91,1.08),upland),province*.71);
  base*=shade*sunlight;
  base*=1.-.32*exp(-abs(h-.35)*14.)*fine.g;
  ALBEDO=base*mix(.56,1.,dry)*COLOR.r*(.76+.44*broad.a);

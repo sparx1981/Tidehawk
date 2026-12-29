@@ -10,6 +10,10 @@ uniform sampler2D depth : hint_depth_texture,filter_nearest;
 uniform sampler2D field : filter_linear,repeat_disable;
 uniform vec2 terrain_origin;
 uniform sampler2D shore_profile : filter_linear,repeat_disable;
+uniform sampler2D world_shore_profile : filter_linear,repeat_disable;
+uniform vec2 world_origin;
+uniform float world_cell;
+uniform float outer_span=110.;
 uniform vec2 field_center;
 uniform vec2 aircraft;
 const float pitch=1./96.;
@@ -53,10 +57,16 @@ void vertex(){
  // Concentrate mesh detail near the active wave field and spread the
  // outer vertices across the full coast. The wave texture stays world aligned.
  vec2 grid=VERTEX.xz/84.;
- VERTEX.xz=aircraft+grid*(26.+grid*grid*110.);
+ VERTEX.xz=aircraft+grid*(26.+grid*grid*outer_span);
  vec2 p=VERTEX.xz;
  vec2 shore_uv=profile_uv(p);
- vec4 shore=textureLod(shore_profile,shore_uv,0.);
+ vec4 shore;
+ if(all(greaterThanEqual(shore_uv,vec2(0.))) && all(lessThanEqual(shore_uv,vec2(1.)))){
+  shore=textureLod(shore_profile,shore_uv,0.);
+ } else {
+  vec2 coarse=((p-world_origin)/world_cell+.5)/vec2(textureSize(world_shore_profile,0));
+  shore=textureLod(world_shore_profile,coarse,0.);
+ }
  coast=shore.rg;
  float d=length(wash_coordinate(p-wash_frame.xy));
  // Small swells plus the depression and raised rim under the rotor disk.

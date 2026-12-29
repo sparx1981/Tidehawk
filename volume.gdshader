@@ -6,6 +6,9 @@ uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap;
 uniform vec2 terrain_origin;
 uniform sampler2D terrain_height : filter_linear, repeat_disable;
+uniform sampler2D world_terrain_height : filter_linear, repeat_disable;
+uniform vec2 world_origin;
+uniform float world_cell;
 #include "res://downwash.gdshaderinc"
 uniform vec3 extent;
 uniform vec3 origin;
@@ -75,7 +78,14 @@ void fragment(){
    tint+=vec3(3.3,.53,.037)*heat*flicker;
   } else {
    // The terrain lookup keeps a single wash volume continuous across a shoreline.
-   float ground=textureLod(terrain_height,(p.xz/.57+terrain_origin)/vec2(textureSize(terrain_height,0)),0.).r;
+   vec2 detail=(p.xz/.57+terrain_origin)/vec2(textureSize(terrain_height,0));
+   float ground;
+   if(all(greaterThanEqual(detail,vec2(0.))) && all(lessThanEqual(detail,vec2(1.)))){
+    ground=textureLod(terrain_height,detail,0.).r;
+   } else {
+    vec2 coarse=((p.xz-world_origin)/world_cell+.5)/vec2(textureSize(world_terrain_height,0));
+    ground=textureLod(world_terrain_height,coarse,0.).r;
+   }
    float water=1.-smoothstep(-.08,.16,ground);
    float h=p.y-max(ground,0.);
    vec2 offset=p.xz-wash_frame.xy;
