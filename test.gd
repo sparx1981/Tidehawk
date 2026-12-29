@@ -11,11 +11,11 @@ func simulate():
  # A static footprint should have a smooth falloff and leave distant soil alone.
  var contact=load("res://contact.gd").new()
  contact.stamp(Vector3.ZERO,Vector2.ONE,1.,.6)
- var core=contact.mask.get_pixel(1536,512).r
- var edge=contact.mask.get_pixel(1551,512).r
- assert(core<edge and edge<1. and contact.mask.get_pixel(1562,512).r==1.)
+ var core=contact.mask.get_pixel(2560,1024).r
+ var edge=contact.mask.get_pixel(2575,1024).r
+ assert(core<edge and edge<1. and contact.mask.get_pixel(2586,1024).r==1.)
  contact.stamp(Vector3.ZERO,Vector2.ONE,.4,.3,false)
- assert(contact.mask.get_pixel(1536,512).r==core)
+ assert(contact.mask.get_pixel(2560,1024).r==core)
  assert(game.sea_material.get_shader_parameter("swell").get_width()==512)
  var bank=Image.create(9,5,false,Image.FORMAT_R8)
  bank.fill(Color(.6,0.,0.))
@@ -341,13 +341,25 @@ func simulate():
  game.craft.position=far_west+Vector3.UP*5.
  game.controls(.05)
  assert(game.craft.position.x==far_west.x)
- grid.recenter(far_west)
- var dry=grid.index(far_west)
- var offshore=far_west+Vector3(-13,0,5)
+ grid.recenter(Vector3(-224,0,5))
+ var offshore=Vector3(-246,0,-11)
+ var shoreline=far_west
+ var dry=grid.index(shoreline)
  var wet=grid.index(offshore)
  assert(dry>=0 and grid.wet[dry]>=204 and wet>=0 and grid.wet[wet]<204)
  assert(fx.ground_at(Vector2(far_west.x,far_west.z))>.8)
- grid.splash(far_west,1.)
+ var route=game.Terrain.ROAD
+ for i in range(1,route.size()):
+  for fraction in [0.,.25,.5,.75,1.]:
+   var road_point:Vector2=route[i-1].lerp(route[i],fraction)
+   assert(game.height(road_point.x,road_point.y)>.55)
+ var ridge=Vector2(-155,-39)
+ assert(fx.ground_at(ridge)>8.)
+ game.craft.position=Vector3(ridge.x,5.,ridge.y)
+ game.controls(.05)
+ assert(game.craft.position.y>=fx.ground_at(ridge)+2.89)
+ game.craft.position=far_west+Vector3.UP*5.
+ grid.splash(shoreline,1.)
  grid.splash(offshore,1.)
  assert(grid.current[dry]==0. and grid.current[wet]<-.8)
  var survey_save=FileAccess.open(fixture,FileAccess.WRITE)

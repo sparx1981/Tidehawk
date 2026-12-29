@@ -8,15 +8,15 @@ const NAMES = ["Tidehawk Atoll", "Beacon Cay", "Saltmarsh Point", "Breaker Ridge
  "Cloudspire Peak", "Port Sovereign", "Citadel Core"]
 const TERRITORY_BY_RANK = [0,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5]
 const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vector3(28,0,10),
- Vector3(-48,0,-30), Vector3(-75,0,11), Vector3(-100,0,-22), Vector3(-126,0,19)]
+ Vector3(-59,0,-29), Vector3(-110,0,14), Vector3(-165,0,-25), Vector3(-216,0,24)]
 const STARTER_COUNT = 3
 const FIRST_SURVEY = STARTER_COUNT+1
 const SURVEY_COUNT = 4
 const DUSTBOWL = FIRST_SURVEY+SURVEY_COUNT-1
 const DUSTBOWL_RECORDER = "dustbowl-strip/flight-recorder"
-const WEST_LIMIT = -141.
-const GRID_SIZE = Vector2i(425,281)
-const GRID_ORIGIN = Vector2i(284,140)
+const WEST_LIMIT = -253.
+const GRID_SIZE = Vector2i(631,351)
+const GRID_ORIGIN = Vector2i(490,175)
 
 const EMPLACEMENTS = [
  ["beacon-cay/west","beacon-cay/east"],

@@ -23,7 +23,7 @@ The cannon has unlimited ammunition. One rocket or six cannon hits destroy a gun
 
 Look for Beacon Cay’s lighthouse, Saltmarsh Point’s stilt boathouse and jetty, and Breaker Ridge’s raised radar station. These landmarks mark the existing rescue areas.
 
-After returning the starter crews to HQ, follow the gold survey marker west. Slow to a hover over each beacon for 1.65 seconds to log it. Fly through Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip in order. Survey progress autosaves and resumes after a retry. At Dustbowl Strip, a nearby wreck automatically takes priority on the HUD. Hover over it for two seconds to winch up the flight recorder. The survey resumes as soon as the recorder is aboard.
+After returning the starter crews to HQ, follow the gold survey marker west. Slow to a hover over each beacon for 1.65 seconds to log it. Fly through Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip in order. The four stops lie along a road on one continuous mainland with wooded ridges and coastal inlets. The world map shows the terrain outline, and the helicopter follows rising ground to maintain clearance. Survey progress autosaves and resumes after a retry. At Dustbowl Strip, a nearby wreck automatically takes priority on the HUD. Hover over it for two seconds to winch up the flight recorder. The survey resumes as soon as the recorder is aboard.
 
 Connect USB or pair Bluetooth through Android first. Mappings depend on the Android driver. Press A to activate a connected pad.
 

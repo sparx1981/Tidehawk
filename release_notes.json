@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.19",
+      "build": 19,
+      "changes": [
+        "Western Agricultural is one continuous mainland with inlets, wooded slopes and an inland road.",
+        "Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip now sit farther apart along the mainland route.",
+        "The world map shows the actual coastline. Existing saves retain survey progress and the recovered Dustbowl recorder."
+      ]
+    },
+    {
       "version": "0.18",
       "build": 18,
       "changes": [

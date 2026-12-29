@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Western Agricultural is one connected mainland province, with wooded ridges, bays, inland valleys and a road linking ranks 4–7. The existing rescue islands sit offshore. The larger chart draws the terrain itself, and flight clearance and rotor effects read the full height surface on the mainland.
+
 - Android launcher icons now use the supplied Tidehawk cardboard artwork, including an inset foreground for adaptive launcher masks.
 
 - Title and pause menus display the release version and Android build number. The in-game changelog explains where to find recent features. The APK verifier checks that the Android manifest, export preset and shipped changelog agree.
@@ -19,6 +21,6 @@
 
 ## Next
 
-- Add the next authored western mission and extend structure interaction and sightline handling as those missions need them.
+- Extend the mainland into the Central Wetlands and connect its rivers and road network to Western Agricultural. The specification’s full world scale is a later milestone.
 - Continue Subcraft rollout to the coastal rock and scenery materials after the first playable world slice. Defer Meshy geometry work.
 - Android hardware testing is pending. Economy, save slots and the rest of the world are subsequent milestones.

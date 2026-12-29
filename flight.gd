@@ -1,9 +1,9 @@
 extends Node3D
 
 const WorldZones = preload("res://world_zones.gd")
-const WEST_SHAPES = [Vector2(1.24,.79),Vector2(1.04,.84),Vector2(.86,1.19),Vector2(.87,1.30)]
-const MAP_CENTER = Vector2(-48,-3)
-const MAP_SPAN = Vector2(199,98)
+const Terrain=preload("res://mainland.gd")
+const MAP_CENTER = Vector2(-100,0)
+const MAP_SPAN = Vector2(364,202)
 const RECORDER_OFFSET = Vector2(-5.,2.4)
 const RECOVERY_SECONDS = 2.
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
@@ -44,6 +44,8 @@ var contact=preload("res://contact.gd").new()
 var atmosphere=preload("res://atmosphere.gd").new()
 var heat_haze=preload("res://heat_haze.gd").new()
 var elevation=Image.create(WorldZones.GRID_SIZE.x,WorldZones.GRID_SIZE.y,false,Image.FORMAT_R8)
+var terrain_surface:Image
+var chart_terrain:ImageTexture
 var surfaces = {}
 var guns = []
 var survivors = []
@@ -143,61 +145,39 @@ func height(x,z):
   var d=Vector2(x-center.x,z-center.z).length()
   var radius=d+coast*smoothstep(4.5,10.,d)
   h=max(h,1.22-2.6*smoothstep(5.,14.,radius)-4.6*smoothstep(11.,24.,radius))
- if x<-18.:
-  for offset in WorldZones.SURVEY_COUNT:
-   var center:Vector3=WorldZones.POSITIONS[WorldZones.FIRST_SURVEY+offset]
-   var local=Vector2(x-center.x,z-center.z)
-   var distance=(local/WEST_SHAPES[offset]).length()
-   var radius=distance+.72*coast*smoothstep(4.5,9.,distance)
-   var shelf=1.12-2.8*smoothstep(5.2,13.8,radius)-4.5*smoothstep(12.5,23.5,radius)
-   if offset==2:
-    var ridge_distance=((local-Vector2(-6,-6))*Vector2(.93,.58)).length()
-    shelf+=2.3*(1.-smoothstep(.5,4.5,ridge_distance))
-   h=maxf(h,shelf)
+ if x<-30.:
+  h=maxf(h,Terrain.height_at(Vector2(x,z),noise,coast))
  var n=noise.get_noise_2d(x,z)
  var ridge=SITES[2]+LANDMARK_OFFSETS[2]
  var spine=Vector2((x-ridge.x)*.65,z-ridge.z).length()
  h+=1.47*(1.-smoothstep(.65,3.3,spine))
- return h+n*(.14 if h>1.19 else 1.2)+.12*noise.get_noise_2d(x*7,z*7)
+ return h+lerpf(1.2,.14,smoothstep(.9,1.45,h))*n+.12*noise.get_noise_2d(x*7,z*7)
 
 func terrain():
  noise.frequency=.105
- var st=SurfaceTool.new()
- st.begin(Mesh.PRIMITIVE_TRIANGLES)
  var size=WorldZones.GRID_SIZE
  var origin=WorldZones.GRID_ORIGIN
  var values=PackedFloat32Array()
  values.resize(size.x*size.y)
- for j in size.y:
-  for i in size.x:
-   values[j*size.x+i]=height((i-origin.x)*.57,(j-origin.y)*.57)
- for j in size.y:
-  for i in size.x:
-   var x=(i-origin.x)*.57
-   var z=(j-origin.y)*.57
-   var y=values[j*size.x+i]
-   elevation.set_pixel(i,j,Color((y+8.)*.1,0,0))
-   var shade=1.
-   if i>1 and j>1 and i<size.x-2 and j<size.y-2:
-    var index=j*size.x+i
-    var neighbors=values[index+2]+values[index-2]+values[index+2*size.x]+values[index-2*size.x]
-    shade=clampf(1.-(neighbors-4*y)*.21,.42,1.)
-   st.set_color(Color(shade,shade,shade))
-   st.set_uv(Vector2(x,z))
-   st.add_vertex(Vector3(x,y,z))
-   if i and j:
-    var k=j*size.x+i
-    for idx in [k-size.x-1,k-size.x,k,k-size.x-1,k,k-1]: st.add_index(idx)
- st.generate_normals()
- st.generate_tangents()
- var land=MeshInstance3D.new()
- land.mesh=st.commit()
- land.material_override=shader(preload("res://land.gdshader"))
- land.material_override.set_shader_parameter("shore_height",preload("res://scans/shore_height.png"))
- Scenery.maps(land.material_override,"sand","coast_sand_02")
- Scenery.maps(land.material_override,"grass","aerial_grass_rock")
- Scenery.maps(land.material_override,"rock","coast_land_rocks_01")
- add_child(land)
+ var encoded=PackedByteArray()
+ encoded.resize(values.size())
+ for row in size.y:
+  var z=(row-origin.y)*Terrain.CELL
+  for col in size.x:
+   var index=row*size.x+col
+   var y=height((col-origin.x)*Terrain.CELL,z)
+   values[index]=y
+   encoded[index]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
+ elevation=Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,encoded)
+ terrain_surface=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RF,values.to_byte_array())
+ terrain_surface.convert(Image.FORMAT_RH)
+ chart_terrain=ImageTexture.create_from_image(Terrain.chart(values,size))
+ var ground=shader(preload("res://land.gdshader"))
+ ground.set_shader_parameter("shore_height",preload("res://scans/shore_height.png"))
+ Scenery.maps(ground,"sand","coast_sand_02")
+ Scenery.maps(ground,"grass","aerial_grass_rock")
+ Scenery.maps(ground,"rock","coast_land_rocks_01")
+ Terrain.build_meshes(self,ground,values,size,origin)
  var stone=Scenery.pbr("coast_land_rocks_01")
  stone.uv1_triplanar=true
  stone.uv1_world_triplanar=true
@@ -296,8 +276,10 @@ func terrain():
    for j in 9:
     part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
  build_agricultural_scenery(stone,shapes)
- land.material_override.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
- land.material_override.set_shader_parameter("contact_origin",contact.ORIGIN)
+ Terrain.build_road(self,terrain_surface,origin)
+ Terrain.build_woodland(self,terrain_surface,origin,contact)
+ ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
+ ground.set_shader_parameter("contact_origin",contact.ORIGIN)
 
 func surface_point(center:Vector3,offset:Vector2) -> Vector3:
  var point=center+Vector3(offset.x,0,offset.y)
@@ -312,7 +294,7 @@ func build_agricultural_scenery(stone,shapes:Array):
   add_child(site)
   var marker=surface_point(center,Vector2.ZERO)
   contact.stamp(marker,Vector2.ONE*1.1,.52,.54)
-  part(site,marker+Vector3.UP*.08,Vector3(1.75,.18,1.75),"55564f",2)
+  part(site,marker+Vector3.UP*.08,Vector3(1.75,.36,1.75),"55564f",2)
   part(site,marker+Vector3.UP*.44,Vector3(.2,.68,.2),"525b56")
   part(site,marker+Vector3.UP*.84,Vector3(.24,.18,.24),"ffbc59",1,true)
   match offset:
@@ -608,7 +590,7 @@ func _ready():
  terrain()
  aircraft()
  add_child(atmosphere)
- atmosphere.setup(sea_material,elevation,craft.position,sun_vector,WorldZones.GRID_ORIGIN)
+ atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN)
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -714,7 +696,7 @@ func _input(e):
     travel_to(map_selection)
    else:
     for rank in WorldZones.POSITIONS.size():
-     if map_marker(rank).distance_to(e.position)<=30.:
+     if map_marker(rank).distance_to(e.position)<=20.:
       map_selection=rank
       break
   elif (e is InputEventKey or e is InputEventJoypadButton) and e.pressed:
@@ -767,7 +749,10 @@ func goal_rank() -> int:
 
 func goal():
  if tracking_recovery(): return recorder.position
- return WorldZones.POSITIONS[goal_rank()]
+ var rank=goal_rank()
+ var point:Vector3=WorldZones.POSITIONS[rank]
+ if rank>=WorldZones.FIRST_SURVEY: point.y=height(point.x,point.z)
+ return point
 
 func tracking_recovery() -> bool:
  if not sortie_complete or world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER):
@@ -820,8 +805,16 @@ func controls(dt):
  speed=speed.move_toward(dir*12.,dt*24.)
  craft.position+=speed*dt
  craft.position.x=clampf(craft.position.x,WorldZones.WEST_LIMIT,41.)
- craft.position.z=clamp(craft.position.z,-40,36)
- craft.position.y=5.+sin(timer*2.8)*.16
+ craft.position.z=clampf(craft.position.z,-75.,75.)
+ var cruise=5.+sin(timer*2.8)*.16
+ if craft.position.x<-31.:
+  var here=Vector2(craft.position.x,craft.position.z)
+  var ahead=here+Vector2(speed.x,speed.z)*.47
+  var ground=atmosphere.ground_at(here)
+  var target=maxf(cruise,maxf(ground,atmosphere.ground_at(ahead))+3.8)
+  craft.position.y=maxf(ground+2.9,move_toward(craft.position.y,target,dt*8.))
+ else:
+  craft.position.y=cruise
  var target=null
  var distance=18.
  for g in guns:
@@ -1228,7 +1221,7 @@ func display_world_map():
  var h=hud.size.y
  hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.024,.071,.096,.97))
  label(Vector2(44,81),"WORLD MAP",40)
- label(Vector2(46,117),"KESTREL SOUND",18,BLUE)
+ label(Vector2(46,117),"KESTREL SOUND  /  WESTERN MAINLAND",18,BLUE)
  var close=map_close_rect()
  hud.draw_rect(close,Color("17404b"))
  label(close.get_center()+Vector2(0,6),"BACK  /  M",17,Color.WHITE,true)
@@ -1236,24 +1229,24 @@ func display_world_map():
  hud.draw_rect(chart,Color("0d2936"))
  var scale_factor=chart_scale(chart)
  var origin=chart.get_center()
- for grid in range(-80,81,20):
-  var delta=grid*scale_factor
-  hud.draw_line(origin+Vector2(delta,-40.*scale_factor),origin+Vector2(delta,40.*scale_factor),Color("254652"))
- for grid in range(-40,41,10):
-  var delta=grid*scale_factor
-  hud.draw_line(origin+Vector2(-90.*scale_factor,delta),origin+Vector2(90.*scale_factor,delta),Color("254652"))
+ var chart_origin=(-Vector2(WorldZones.GRID_ORIGIN)-Vector2.ONE*.5)*Terrain.CELL
+ var raster_rect=Rect2(origin+(chart_origin-MAP_CENTER)*scale_factor,
+  Vector2(WorldZones.GRID_SIZE)*Terrain.CELL*scale_factor)
+ hud.draw_texture_rect(chart_terrain,raster_rect,false)
+ var road=PackedVector2Array()
+ for point:Vector2 in Terrain.ROAD:
+  road.append(origin+(point-MAP_CENTER)*scale_factor)
+ hud.draw_polyline(road,Color("bfac82"),1.5,true)
  for rank in WorldZones.POSITIONS.size():
   var pos=map_marker(rank)
   var cleared=rank>0 and stage>=rank
   var logged=rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_SURVEY+world_zones.surveyed
   var known=world_zones.discovered[rank] or cleared or rank==goal_rank()
   var color=BLUE if rank==0 or cleared or logged else (GOLD if rank==goal_rank() else Color("aebfc3"))
-  hud.draw_circle(pos,15.,Color("122935"))
-  ring(pos,15.,color)
-  if rank==map_selection: ring(pos,21.,GOLD)
-  label(pos+Vector2(0,6),"H" if rank==0 or cleared else (str(rank) if known else "?"),17,color,true)
-  label(pos+Vector2(0,35),WorldZones.NAMES[rank] if known else "Undiscovered",16,color,true)
-  if cleared or logged: label(pos+Vector2(0,54),"Forward pad" if cleared else "Surveyed",13,BLUE,true)
+  hud.draw_circle(pos,11.,Color("122935"))
+  ring(pos,11.,color)
+  if rank==map_selection: ring(pos,16.,GOLD)
+  label(pos+Vector2(0,5),"H" if rank==0 or cleared else (str(rank) if known else "?"),14,color,true)
  var aircraft=origin+(Vector2(craft.position.x,craft.position.z)-MAP_CENTER)*scale_factor
  hud.draw_circle(aircraft.clamp(chart.position+Vector2.ONE*8.,chart.end-Vector2.ONE*8.),5.,Color.WHITE)
  var card_y=chart.end.y+12.

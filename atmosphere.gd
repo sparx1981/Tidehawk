@@ -11,6 +11,7 @@ var wash
 var beam=SpotLight3D.new()
 var ocean
 var heights
+var terrain_surface:Image
 var waves=preload("res://waves.gd").new()
 var wash_frame:=Vector4(0.,0.,3.45,0.)
 var wash_flow:=Vector2.ZERO
@@ -47,11 +48,12 @@ func box(size,center,is_smoke):
  proxy.position=center
  return proxy
 
-func setup(sea,ground,initial,to_sun:Vector3,grid_origin:Vector2i):
+func setup(sea,ground,surface:Image,initial,to_sun:Vector3,grid_origin:Vector2i):
  ocean=sea
  sunlight=to_sun
  waves.setup(ocean,ground,initial,grid_origin)
- heights=ImageTexture.create_from_image(ground)
+ terrain_surface=surface
+ heights=ImageTexture.create_from_image(surface)
  var shore=ImageTexture.create_from_image(SHORE_PROFILE.bake(ground,waves.CELL))
  ocean.set_shader_parameter("shore_profile",shore)
  ocean.set_shader_parameter("terrain_origin",Vector2(grid_origin)+Vector2.ONE*.5)
@@ -81,13 +83,13 @@ func ignite(point):
   "bend":Vector2.ZERO,"stir":0.})
 
 func ground_at(point:Vector2) -> float:
- var image=waves.terrain
+ var image=terrain_surface
  var sample=(point/waves.CELL+Vector2(waves.terrain_origin)).clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2)))
  var pixel=Vector2i(sample.floor())
  var blend=sample-Vector2(pixel)
  var north=lerpf(image.get_pixelv(pixel).r,image.get_pixelv(pixel+Vector2i.RIGHT).r,blend.x)
  var south=lerpf(image.get_pixelv(pixel+Vector2i.DOWN).r,image.get_pixelv(pixel+Vector2i.ONE).r,blend.x)
- return maxf(0.,lerpf(north,south,blend.y)*10.-8.)
+ return maxf(0.,lerpf(north,south,blend.y))
 
 func update_effects(dt,craft,velocity):
  elapsed+=dt
