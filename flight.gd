@@ -8,6 +8,7 @@ var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var active_service=-1
 var map_selection=0
+var suppress_map_confirm=false
 const GOLD = Color("ffbc59")
 const BLUE = Color("75f9ed")
 const RED = Color("ff6549")
@@ -535,7 +536,8 @@ func _input(e):
    elif key in [KEY_RIGHT,KEY_DOWN] or button in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN]:
     map_selection=posmod(map_selection+1,WorldZones.POSITIONS.size())
    elif (key==KEY_ENTER and not e.echo) or button==JOY_BUTTON_A:
-    travel_to(map_selection)
+    if travel_to(map_selection) and button==JOY_BUTTON_A:
+     suppress_map_confirm=true
   return
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
   state="WORLD MAP"
@@ -594,7 +596,9 @@ func free_aim():
  return craft.position+ahead*15.-Vector3.UP*craft.position.y
 
 func controls(dt):
- var cannon=down(JOY_BUTTON_A) or down(JOY_BUTTON_RIGHT_SHOULDER) or Input.is_key_pressed(KEY_SPACE)
+ var primary=down(JOY_BUTTON_A)
+ if not primary: suppress_map_confirm=false
+ var cannon=(primary and not suppress_map_confirm) or down(JOY_BUTTON_RIGHT_SHOULDER) or Input.is_key_pressed(KEY_SPACE)
  var missile=down(JOY_BUTTON_B) or down(JOY_BUTTON_LEFT_SHOULDER) or Input.is_key_pressed(KEY_R)
  stick=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  if pad>=0:

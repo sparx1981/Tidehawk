@@ -272,6 +272,9 @@ func simulate():
  game._input(travel)
  assert(game.state=="" and game.craft.position.is_equal_approx(game.SITES[0]+Vector3.UP*5.))
  assert(game.active_service==1 and game.stage==1 and game.speed==Vector3.ZERO)
+ assert(game.suppress_map_confirm)
+ game.controls(.01)
+ assert(not game.suppress_map_confirm)
  game.stage=2
  game.state="WORLD MAP"
  assert(not game.travel_to(2))
