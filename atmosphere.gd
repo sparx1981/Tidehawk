@@ -139,7 +139,7 @@ func update_effects(dt,craft,velocity):
  ocean.set_shader_parameter("wash_advection",wash_advection)
  ocean.set_shader_parameter("phase",elapsed)
  ocean.set_shader_parameter("since_sample",sample_clock)
- wash.position=Vector3(center.x,2.94,center.y)
+ wash.position=Vector3(center.x,2.94+ground_at(center),center.y)
  beam.position=craft.to_global(Vector3(0,-.74,-1.58))
  var aim=(craft.basis*Vector3(0,-1,-.54)).normalized()
  beam.look_at(beam.global_position+aim,Vector3.FORWARD)

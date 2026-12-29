@@ -8,15 +8,19 @@ const NAMES = ["Tidehawk Atoll", "Beacon Cay", "Saltmarsh Point", "Breaker Ridge
  "Cloudspire Peak", "Port Sovereign", "Citadel Core"]
 const TERRITORY_BY_RANK = [0,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5]
 const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vector3(28,0,10),
- Vector3(-59,0,-29), Vector3(-110,0,14), Vector3(-165,0,-25), Vector3(-216,0,24)]
+ Vector3(-59,0,-29), Vector3(-110,0,14), Vector3(-165,0,-25), Vector3(-216,0,24),
+ Vector3(-78,0,-96), Vector3(-127,0,-151), Vector3(-205,0,-116)]
 const STARTER_COUNT = 3
 const FIRST_SURVEY = STARTER_COUNT+1
-const SURVEY_COUNT = 4
-const DUSTBOWL = FIRST_SURVEY+SURVEY_COUNT-1
+const WESTERN_COUNT = 4
+const FIRST_WETLAND = FIRST_SURVEY+WESTERN_COUNT
+const SURVEY_COUNT = 7
+const DUSTBOWL = FIRST_WETLAND-1
 const DUSTBOWL_RECORDER = "dustbowl-strip/flight-recorder"
 const WEST_LIMIT = -253.
-const GRID_SIZE = Vector2i(631,351)
-const GRID_ORIGIN = Vector2i(490,175)
+const NORTH_LIMIT = -185.
+const GRID_SIZE = Vector2i(631,561)
+const GRID_ORIGIN = Vector2i(490,375)
 
 const EMPLACEMENTS = [
  ["beacon-cay/west","beacon-cay/east"],
@@ -25,9 +29,13 @@ const EMPLACEMENTS = [
 ]
 
 var destroyed := {}
-var discovered := [true,false,false,false,false,false,false,false]
+var discovered := [true]
 var surveyed := 0
 var collected_black_boxes := {}
+
+func _init():
+ discovered.resize(POSITIONS.size())
+ for rank in range(1,POSITIONS.size()): discovered[rank]=false
 
 func scan(point:Vector3) -> bool:
  var changed=false
@@ -38,25 +46,26 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 4
+const SAVE_VERSION = 5
 
 func read_checkpoint(path:String) -> Dictionary:
  if path.is_empty() or not FileAccess.file_exists(path): return {}
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
  if not (rescued is float or rescued is int) or rescued<0 or rescued>STARTER_COUNT or rescued!=floor(rescued): return {}
  if not completed is bool or (completed and rescued!=STARTER_COUNT): return {}
  var legacy=version<3
- if not known is Array or known.size()!=(FIRST_SURVEY if legacy else POSITIONS.size()): return {}
+ var saved_site_count=FIRST_SURVEY if legacy else (FIRST_WETLAND if version<5 else POSITIONS.size())
+ if not known is Array or known.size()!=saved_site_count: return {}
  for flag in known:
   if not flag is bool: return {}
  var logged=data.get("surveyed",0) if not legacy else 0
- if not (logged is float or logged is int) or logged<0 or logged>SURVEY_COUNT or logged!=floor(logged): return {}
+ if not (logged is float or logged is int) or logged<0 or logged>saved_site_count-FIRST_SURVEY or logged!=floor(logged): return {}
  if logged>0 and not completed: return {}
  var saved_destroyed=data.get("destroyed",[])
  if not saved_destroyed is Array: return {}
@@ -78,8 +87,8 @@ func read_checkpoint(path:String) -> Dictionary:
  destroyed=restored_destroyed
  surveyed=int(logged)
  discovered=known.duplicate()
- if restored_boxes.has(DUSTBOWL_RECORDER) and not legacy: discovered[DUSTBOWL]=true
- if legacy: discovered.append_array([false,false,false,false])
+ for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
+ if restored_boxes.has(DUSTBOWL_RECORDER): discovered[DUSTBOWL]=true
  for offset in surveyed: discovered[FIRST_SURVEY+offset]=true
  discovered[0]=true
  for rank in range(1,int(rescued)+1): discovered[rank]=true

@@ -1,9 +1,9 @@
 extends RefCounted
 
 # Rasterize static contact shadows into one single-channel texture at map load.
-# The footprint includes the starter islands and western mainland. Unmarked ground stays white.
-const SIZE=Vector2i(3072,2048)
-const ORIGIN=Vector2(2560,1024)
+# The footprint includes the starter islands and mainland. Unmarked ground stays white.
+const SIZE=Vector2i(3072,3072)
+const ORIGIN=Vector2(2560,2160)
 const SCALE=10.
 var mask=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_R8)
 

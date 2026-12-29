@@ -15,6 +15,13 @@ uniform vec2 aircraft;
 const float pitch=1./96.;
 vec2 field_uv(vec2 p){return ((p-field_center)/.57+48.5)*pitch;}
 float height_at(vec2 uv){return textureLod(field,uv,0.).r;}
+float marsh_shelter(vec2 p){
+ float river=-117.+sin((p.x+184.)*.041)*12.+(p.x+151.)*.12;
+ float inland=1.-smoothstep(-90.,-44.,p.x);
+ float channel=1.-smoothstep(12.,26.,abs(p.y-river));
+ float basin=1.-smoothstep(.7,1.25,length((p-vec2(-154.,-157.))/vec2(27.,19.)));
+ return max(channel*inland*smoothstep(-242.,-218.,p.x),basin);
+}
 uniform vec4 wake[8];
 uniform float wake_interval;
 uniform float phase;
@@ -60,7 +67,8 @@ void vertex(){
  wave(p,vec2(-.32,1.6),.023,4.0,level,gradient);
  wave(p,vec2(1.48,1.95),.013,4.9,level,gradient);
  float shoal=1.-smoothstep(.7,4.4,coast.x);
- float swell_amplitude=mix(1.,.24,shoal);
+ float shelter=marsh_shelter(p);
+ float swell_amplitude=mix(1.,.24,shoal)*(1.-.76*shelter);
  VERTEX.y=level*swell_amplitude;
  swell_slope=gradient*swell_amplitude*vec2(-.5,.5);
  surf_crest=0.;
@@ -72,11 +80,11 @@ void vertex(){
   vec3 crossed=swell_train(shoreline,outward,vec2(-.48,.877),coast.y,3.07,2.06);
   vec3 train=incoming+crossed*.48;
   float fade=(1.-smoothstep(5.,9.,coast.y))*smoothstep(-.37,.44,coast.y);
-  float amplitude=.14*shoal*fade;
+  float amplitude=.14*shoal*fade*(1.-.87*shelter);
   VERTEX.y+=amplitude*train.x;
   swell_slope+=outward*amplitude*train.y*vec2(-1.36,1.36);
   surf_crest=train.x;
-  surf_energy=clamp(train.z,0.,1.);
+  surf_energy=clamp(train.z,0.,1.)*(1.-.82*shelter);
  }
  float rim=(d-wash_frame.z)*.93;
  VERTEX.y+=wash_frame.w*(.067*exp(-rim*rim)-.12*exp(-d*d*.21));
@@ -86,10 +94,11 @@ void vertex(){
 void fragment(){
  vec2 p=world.xz;
  float t=phase;
+ float shelter=marsh_shelter(p);
  vec2 uv=p*.074;
  vec3 a=texture(swell,uv-vec2(.031,.052)*t).rgb;
  vec3 b=texture(swell,uv.yx*1.87-vec2(.068,.019)*t).rgb;
- vec2 slope=swell_slope+(a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19);
+ vec2 slope=swell_slope+((a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19))*(1.-.64*shelter);
  vec2 delta=p-wash_frame.xy;
  vec2 spread=wash_coordinate(delta);
  float dist=length(spread);
@@ -146,7 +155,7 @@ void fragment(){
  float travel=VERTEX.z-bent.z/bent.w;
  if(travel<.04){bent_uv=SCREEN_UV;travel=column;}
  vec3 seabed=textureLod(scene_color,bent_uv,0.).rgb;
- vec3 through=exp(-vec3(.93,.52,.44)*travel);
+ vec3 through=exp(-mix(vec3(.93,.52,.44),vec3(1.16,1.05,1.79),shelter)*travel);
  float grain=texture(wear,p*.19+slope*.08-t*.025).a;
  float foam=max(0.,froth)*smoothstep(.17,.68,grain);
  if(coast.y<8. && coast.y>-.6){
@@ -154,7 +163,7 @@ void fragment(){
   float shallow=smoothstep(.02,.25,coast.x)*(1.-smoothstep(.8,1.85,coast.x));
   float broken=smoothstep(.26,.76,lace+.23*grain);
   float swash=exp(-abs(coast.y-.12-.24*surf_crest)*4.1);
-  foam+=broken*(.64*shallow*surf_energy+.17*swash*(.48+.52*surf_energy));
+  foam+=broken*(.64*shallow*surf_energy+.17*swash*(.48+.52*surf_energy))*(1.-.9*shelter);
  }
  float breaking=smoothstep(.061,.37,abs(h)+.46*length(grad));
  foam=clamp(foam+breaking*(.07+.65*grain)*smoothstep(.15,.54,grain),0.,.94);
@@ -164,6 +173,7 @@ void fragment(){
  float deep=smoothstep(.28,6.6,travel+.43*grain);
  float sun=.63+.37*clear_sky(world);
  vec3 water=mix(vec3(.003,.154,.145),vec3(.001,.029,.055),deep);
+ water=mix(water,mix(vec3(.045,.071,.034),vec3(.012,.029,.020),deep),shelter*.91);
  vec3 fraction=vec3(1.)-through;
  float reflection=.074+.79*edge;
  ALBEDO=sun*mix(water*fraction,vec3(.66,.78,.73),foam);

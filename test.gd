@@ -11,11 +11,12 @@ func simulate():
  # A static footprint should have a smooth falloff and leave distant soil alone.
  var contact=load("res://contact.gd").new()
  contact.stamp(Vector3.ZERO,Vector2.ONE,1.,.6)
- var core=contact.mask.get_pixel(2560,1024).r
- var edge=contact.mask.get_pixel(2575,1024).r
- assert(core<edge and edge<1. and contact.mask.get_pixel(2586,1024).r==1.)
+ var mask_origin=Vector2i(contact.ORIGIN)
+ var core=contact.mask.get_pixelv(mask_origin).r
+ var edge=contact.mask.get_pixelv(mask_origin+Vector2i(15,0)).r
+ assert(core<edge and edge<1. and contact.mask.get_pixelv(mask_origin+Vector2i(26,0)).r==1.)
  contact.stamp(Vector3.ZERO,Vector2.ONE,.4,.3,false)
- assert(contact.mask.get_pixel(2560,1024).r==core)
+ assert(contact.mask.get_pixelv(mask_origin).r==core)
  assert(game.sea_material.get_shader_parameter("swell").get_width()==512)
  var bank=Image.create(9,5,false,Image.FORMAT_R8)
  bank.fill(Color(.6,0.,0.))
@@ -332,7 +333,7 @@ func simulate():
  var zones=game.WorldZones
  var first_survey:int=zones.FIRST_SURVEY
  var western:Vector3=zones.POSITIONS[first_survey]
- var far_west:Vector3=zones.POSITIONS.back()
+ var far_west:Vector3=zones.POSITIONS[zones.DUSTBOWL]
  for rank in range(first_survey,zones.POSITIONS.size()):
   var point:Vector3=zones.POSITIONS[rank]
   assert(game.height(point.x,point.z)>.8)
@@ -349,10 +350,20 @@ func simulate():
  assert(dry>=0 and grid.wet[dry]>=204 and wet>=0 and grid.wet[wet]<204)
  assert(fx.ground_at(Vector2(far_west.x,far_west.z))>.8)
  var route=game.Terrain.ROAD
- for i in range(1,route.size()):
-  for fraction in [0.,.25,.5,.75,1.]:
-   var road_point:Vector2=route[i-1].lerp(route[i],fraction)
-   assert(game.height(road_point.x,road_point.y)>.55)
+ for dry_route in [route,game.Terrain.WETLAND_ROAD]:
+  for i in range(1,dry_route.size()):
+   for fraction in [0.,.25,.5,.75,1.]:
+    var road_point:Vector2=dry_route[i-1].lerp(dry_route[i],fraction)
+    assert(game.height(road_point.x,road_point.y)>.55)
+ var tidal_x=-102.
+ var tidal=Vector3(tidal_x,0.,game.Terrain.river_z(tidal_x))
+ grid.recenter(tidal)
+ assert(grid.wet[grid.index(tidal)]<204)
+ grid.splash(tidal,.9)
+ assert(grid.current[grid.index(tidal)]<-.8)
+ grid.recenter(Vector3(-224,0,5))
+ dry=grid.index(shoreline)
+ wet=grid.index(offshore)
  var ridge=Vector2(-155,-39)
  assert(fx.ground_at(ridge)>8.)
  game.craft.position=Vector3(ridge.x,5.,ridge.y)
@@ -388,6 +399,7 @@ func simulate():
  var old_v3=JSON.parse_string(FileAccess.get_file_as_string(fixture))
  old_v3.version=3
  old_v3.erase("collected_black_boxes")
+ old_v3.discovered.resize(zones.FIRST_WETLAND)
  var prior=FileAccess.open(fixture,FileAccess.WRITE)
  prior.store_string(JSON.stringify(old_v3))
  prior.close()
@@ -414,12 +426,25 @@ func simulate():
  print("PASS Dustbowl contract, interrupted winch, and permanent flight recorder recovery")
  var logged=zones.new()
  assert(logged.read_checkpoint(fixture).completed and logged.surveyed==1)
- for rank in range(first_survey+1,zones.POSITIONS.size()):
+ for rank in range(first_survey+1,zones.FIRST_WETLAND):
   game.craft.position=zones.POSITIONS[rank]+Vector3.UP*5.
   game.mission(1.7)
+ var old_v4=JSON.parse_string(FileAccess.get_file_as_string(fixture))
+ old_v4.version=4
+ old_v4.discovered.resize(zones.FIRST_WETLAND)
+ var previous_release=FileAccess.open(fixture,FileAccess.WRITE)
+ previous_release.store_string(JSON.stringify(old_v4))
+ previous_release.close()
+ game.restore_checkpoint()
+ assert(game.survey_rank()==zones.FIRST_WETLAND)
+ assert(game.world_zones.surveyed==zones.WESTERN_COUNT and not game.recorder.visible)
+ for rank in range(zones.FIRST_WETLAND,zones.POSITIONS.size()):
+  game.craft.position=zones.POSITIONS[rank]+Vector3.UP*5.
+  game.mission(1.7)
+ assert(logged.read_checkpoint(fixture).completed and logged.surveyed==zones.SURVEY_COUNT)
  assert(game.survey_rank()==-1 and game.goal()==game.HOME)
  DirAccess.remove_absolute(fixture)
- print("PASS western terrain, coastline wet mask, survey order, hover, and checkpoint persistence")
+ print("PASS connected mainland roads, tidal channels, western save migration and both survey regions")
  game.set_process_input(false)
  game.engine.stop()
  for player in arm.sound_bank.values(): player.stop()

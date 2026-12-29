@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.21",
+      "build": 21,
+      "changes": [
+        "Central Wetlands extends the mainland with mangrove-lined tidal channels and a sheltered basin.",
+        "Continue the survey route at Heron Delta, Silt Basin and Sunken Lock after logging the four western beacons.",
+        "Earlier saves carry over rescues, western surveys and the Dustbowl flight recorder."
+      ]
+    },
+    {
       "version": "0.20",
       "build": 20,
       "changes": [

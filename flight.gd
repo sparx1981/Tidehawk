@@ -2,8 +2,8 @@ extends Node3D
 
 const WorldZones = preload("res://world_zones.gd")
 const Terrain=preload("res://mainland.gd")
-const MAP_CENTER = Vector2(-100,0)
-const MAP_SPAN = Vector2(364,202)
+const MAP_CENTER = Vector2(-100,-54)
+const MAP_SPAN = Vector2(364,324)
 const RECORDER_OFFSET = Vector2(-5.,2.4)
 const RECOVERY_SECONDS = 2.
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
@@ -276,7 +276,10 @@ func terrain():
    for j in 9:
     part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
  build_agricultural_scenery(stone,shapes)
- Terrain.build_road(self,terrain_surface,origin)
+ Terrain.build_road(self,terrain_surface,origin,Terrain.ROAD)
+ Terrain.build_road(self,terrain_surface,origin,Terrain.WETLAND_ROAD)
+ build_wetland_scenery()
+ Terrain.build_mangroves(self,terrain_surface,origin,contact)
  Terrain.build_woodland(self,terrain_surface,origin,contact)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)
@@ -286,17 +289,19 @@ func surface_point(center:Vector3,offset:Vector2) -> Vector3:
  point.y=height(point.x,point.z)
  return point
 
+func survey_beacon(site:Node3D,marker:Vector3):
+ contact.stamp(marker,Vector2.ONE*1.1,.52,.54)
+ part(site,marker+Vector3.UP*.08,Vector3(1.75,.36,1.75),"55564f",2)
+ part(site,marker+Vector3.UP*.44,Vector3(.2,.68,.2),"525b56")
+ part(site,marker+Vector3.UP*.84,Vector3(.24,.18,.24),"ffbc59",1,true)
+
 func build_agricultural_scenery(stone,shapes:Array):
- for offset in WorldZones.SURVEY_COUNT:
+ for offset in WorldZones.WESTERN_COUNT:
   var center:Vector3=WorldZones.POSITIONS[WorldZones.FIRST_SURVEY+offset]
   var site=Node3D.new()
   site.name=WorldZones.NAMES[WorldZones.FIRST_SURVEY+offset].replace(" ","")
   add_child(site)
-  var marker=surface_point(center,Vector2.ZERO)
-  contact.stamp(marker,Vector2.ONE*1.1,.52,.54)
-  part(site,marker+Vector3.UP*.08,Vector3(1.75,.36,1.75),"55564f",2)
-  part(site,marker+Vector3.UP*.44,Vector3(.2,.68,.2),"525b56")
-  part(site,marker+Vector3.UP*.84,Vector3(.24,.18,.24),"ffbc59",1,true)
+  survey_beacon(site,surface_point(center,Vector2.ZERO))
   match offset:
    0:
     for row in 6:
@@ -339,6 +344,67 @@ func build_agricultural_scenery(stone,shapes:Array):
     part(site,shed+Vector3.UP*.65,Vector3(2.29,1.43,2.73),"74634b")
     part(site,shed+Vector3.UP*1.41,Vector3(2.5,.18,2.96),"553b30").rotation.z=.13
     build_dustbowl_wreck(site,center)
+
+func build_wetland_scenery():
+ for rank in range(WorldZones.FIRST_WETLAND,WorldZones.POSITIONS.size()):
+  var center:Vector3=WorldZones.POSITIONS[rank]
+  var site=Node3D.new()
+  site.name=WorldZones.NAMES[rank].replace(" ","")
+  add_child(site)
+  survey_beacon(site,surface_point(center,Vector2.ZERO))
+  match rank-WorldZones.FIRST_WETLAND:
+   0:
+    var dock_start=center+Vector3(4.,0.,-3.5)
+    var dock_end=Vector3(dock_start.x,0.,Terrain.river_z(dock_start.x)+1.8)
+    add_wetland_boardwalk(site,dock_start,dock_end,2.1)
+    var station=surface_point(center,Vector2(-4.,1.8))
+    part(site,station+Vector3.UP*1.06,Vector3(3.45,1.9,2.86),"938668")
+    part(site,station+Vector3.UP*2.11,Vector3(3.86,.17,3.29),"646751").rotation.z=-.13
+    contact.stamp(station,Vector2(1.7,1.45),.54,.61,false)
+   1:
+    var deck=Vector3(center.x-9.,0.,center.z-4.)
+    add_wetland_boardwalk(site,center+Vector3(-2.1,0.,-.8),deck,1.68)
+    var station=Vector3(deck.x,2.38,deck.z)
+    part(site,station,Vector3(3.2,.21,2.62),"88734f")
+    part(site,station+Vector3.UP*.72,Vector3(2.82,1.09,2.2),"747d69")
+    part(site,station+Vector3.UP*1.32,Vector3(3.12,.16,2.55),"47594b")
+    for dx in [-1.24,1.24]:
+     for dz in [-.94,.94]:
+      var footing=station+Vector3(dx,0.,dz)
+      var reach=footing.y-height(footing.x,footing.z)+.22
+      part(site,footing+Vector3.DOWN*reach*.5,Vector3(.24,reach,.24),"60513e",2)
+   2:
+    var gate_z=Terrain.river_z(center.x)
+    for side in [-1.,1.]:
+     for slab in 6:
+      if side>0. and slab==2: continue
+      var point=Vector3(center.x-5.5+float(slab)*1.9,.42,gate_z+side*4.12)
+      var bottom=minf(-.35,height(point.x,point.z)-.24)
+      var wall_height=1.48-bottom
+      part(site,Vector3(point.x,bottom+wall_height*.5,point.z),Vector3(1.91,wall_height,.82),"76796e")
+      part(site,point+Vector3.UP*1.11,Vector3(1.94,.27,1.05),"b5ac8d")
+      if slab in [0,5]: part(site,point+Vector3.UP*1.6,Vector3(.47,1.22,.47),"665845",2)
+    var tower=surface_point(center,Vector2(3.8,-3.8))
+    part(site,tower+Vector3.UP*1.27,Vector3(1.23,2.55,1.47),"6a6e60")
+    part(site,tower+Vector3.UP*2.63,Vector3(1.62,.36,1.75),"8a7659")
+
+func add_wetland_boardwalk(site:Node3D,start:Vector3,end:Vector3,width:float):
+ var displacement=end-start
+ var facing=displacement.normalized()
+ var side=Vector3(facing.z,0.,-facing.x)
+ var yaw=atan2(facing.x,facing.z)
+ var y=maxf(1.98,height(start.x,start.z)+.36)
+ var segments=ceili(displacement.length()/.52)
+ for i in segments:
+  var station=start.lerp(end,(float(i)+.5)/float(segments))
+  station.y=y
+  part(site,station,Vector3(width,.14,.49),"8c7653" if i%3 else "756549").rotation.y=yaw
+  if i%5!=0: continue
+  for sign_x in [-1.,1.]:
+   var footing=station+side*sign_x*width*.43
+   var depth=height(footing.x,footing.z)
+   var post=maxf(.62,footing.y-depth+.25)
+   part(site,footing+Vector3.DOWN*post*.5,Vector3(.19,post,.19),"60513e",2)
 
 func build_dustbowl_wreck(site:Node3D,center:Vector3):
  var landing=surface_point(center,RECORDER_OFFSET)
@@ -805,7 +871,7 @@ func controls(dt):
  speed=speed.move_toward(dir*12.,dt*24.)
  craft.position+=speed*dt
  craft.position.x=clampf(craft.position.x,WorldZones.WEST_LIMIT,41.)
- craft.position.z=clampf(craft.position.z,-75.,75.)
+ craft.position.z=clampf(craft.position.z,WorldZones.NORTH_LIMIT,75.)
  var cruise=5.+sin(timer*2.8)*.16
  if craft.position.x<-31.:
   var here=Vector2(craft.position.x,craft.position.z)
@@ -1048,8 +1114,8 @@ func display():
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
   if state=="AIRCRAFT LOST": prompt="Restart at Tidehawk Atoll from your last checkpoint."
-  elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Fly west to survey the new territory."
-  elif sortie_complete: prompt="Western survey complete. Continue in free flight."
+  elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Follow the gold marker to continue the surveys."
+  elif sortie_complete: prompt="Mainland surveys complete. Continue in free flight."
   label(Vector2(58,h-34),prompt,21)
   var button=Rect2(w-337,h-140,278,78)
   hud.draw_rect(button,GOLD)
@@ -1221,7 +1287,7 @@ func display_world_map():
  var h=hud.size.y
  hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.024,.071,.096,.97))
  label(Vector2(44,81),"WORLD MAP",40)
- label(Vector2(46,117),"KESTREL SOUND  /  WESTERN MAINLAND",18,BLUE)
+ label(Vector2(46,117),"KESTREL SOUND  /  MAINLAND",18,BLUE)
  var close=map_close_rect()
  hud.draw_rect(close,Color("17404b"))
  label(close.get_center()+Vector2(0,6),"BACK  /  M",17,Color.WHITE,true)
@@ -1233,10 +1299,11 @@ func display_world_map():
  var raster_rect=Rect2(origin+(chart_origin-MAP_CENTER)*scale_factor,
   Vector2(WorldZones.GRID_SIZE)*Terrain.CELL*scale_factor)
  hud.draw_texture_rect(chart_terrain,raster_rect,false)
- var road=PackedVector2Array()
- for point:Vector2 in Terrain.ROAD:
-  road.append(origin+(point-MAP_CENTER)*scale_factor)
- hud.draw_polyline(road,Color("bfac82"),1.5,true)
+ for route in [Terrain.ROAD,Terrain.WETLAND_ROAD]:
+  var road=PackedVector2Array()
+  for point:Vector2 in route:
+   road.append(origin+(point-MAP_CENTER)*scale_factor)
+  hud.draw_polyline(road,Color("bfac82"),1.5,true)
  for rank in WorldZones.POSITIONS.size():
   var pos=map_marker(rank)
   var cleared=rank>0 and stage>=rank
@@ -1281,7 +1348,7 @@ func display_world_map():
   for start in range(0,entries.size(),2):
    var row=entries[start]
    if start+1<entries.size(): row+="  ·  "+entries[start+1]
-   label(Vector2(x,y+23),row,15,BLUE if territory<3 else Color("a4b9bf"))
+   label(Vector2(x,y+23),row,15,BLUE if territory<4 else Color("a4b9bf"))
    y+=23.
   y+=26.
- label(Vector2(x,minf(y+9,h-18)),"Ranks 08–15 are planned areas.",15,Color("a4b9bf"))
+ label(Vector2(x,minf(y+9,h-18)),"Ranks 11–15 are planned areas.",15,Color("a4b9bf"))

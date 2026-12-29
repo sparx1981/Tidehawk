@@ -9,6 +9,28 @@ const ROAD=[
  Vector2(-204,-2),Vector2(-211,13),Vector2(-216,24),Vector2(-229,40)
 ]
 
+const WETLAND_ROAD=[
+ Vector2(-149,-18),Vector2(-133,-27),Vector2(-124,-42),
+ Vector2(-115,-57),Vector2(-102,-70),Vector2(-91,-84),Vector2(-78,-96)
+]
+
+static func river_z(x:float) -> float:
+ return -117.+sin((x+184.)*.041)*12.+(x+151.)*.12
+
+static func wetland_height(p:Vector2,noise:FastNoiseLite,coast:float) -> float:
+ var shelf=coast_distance(p,Vector2(-143,-103),Vector2(102,77))
+ shelf=maxf(shelf,coast_distance(p,Vector2(-185,-148),Vector2(65,40)))
+ shelf+=coast*.51+3.2*noise.get_noise_2dv(p*.32)
+ var marsh=-6.+7.55*smoothstep(-13.,7.5,shelf)
+ var channel=absf(p.y-river_z(p.x))
+ var width=5.2+2.3*sin(p.x*.059)+.52*coast
+ var outlet=smoothstep(-230.,-206.,p.x)
+ var bed=lerpf(-2.65,2.1,smoothstep(width*.48,width+4.,channel))
+ marsh=lerpf(marsh,minf(marsh,bed),outlet)
+ var basin=((p-Vector2(-154,-157))/Vector2(23.,14.)).length()
+ marsh=minf(marsh,lerpf(-1.18,2.1,smoothstep(.78,1.2,basin)))
+ return marsh
+
 static func coast_distance(p:Vector2,center:Vector2,radii:Vector2) -> float:
  return (1.-((p-center)/radii).length())*minf(radii.x,radii.y)
 
@@ -26,7 +48,9 @@ static func height_at(p:Vector2,noise:FastNoiseLite,coast:float) -> float:
  var ridge=11.*(1.-smoothstep(.2,1.,((p-Vector2(-155,-39))/Vector2(43,18)).length()))
  ridge+=9.*(1.-smoothstep(.18,1.,((p-Vector2(-206,-2))/Vector2(23,16)).length()))
  ridge+=6.6*(1.-smoothstep(.15,1.,((p-Vector2(-144,39))/Vector2(34,17)).length()))
- return -6.+8.25*smoothstep(-13.,8.,land)+inland*(ridge+1.55+2.4*noise.get_noise_2d(p.x*.56,p.y*.56))
+ var upland=-6.+8.25*smoothstep(-13.,8.,land)+inland*(ridge+1.55+2.4*noise.get_noise_2d(p.x*.56,p.y*.56))
+ if p.y < -24.: return maxf(upland,wetland_height(p,noise,coast))
+ return upland
 
 static func chart(values:PackedFloat32Array,size:Vector2i) -> Image:
  var map_size=Vector2i((size.x+1)>>1,(size.y+1)>>1)
@@ -111,13 +135,13 @@ static func surface_y(image:Image,origin:Vector2i,p:Vector2) -> float:
  var south=lerpf(image.get_pixelv(i+Vector2i.DOWN).r,image.get_pixelv(i+Vector2i.ONE).r,fraction.x)
  return lerpf(north,south,fraction.y)
 
-static func build_road(parent:Node3D,surface:Image,origin:Vector2i):
+static func build_road(parent:Node3D,surface:Image,origin:Vector2i,route:Array):
  var track=Curve2D.new()
- for i in ROAD.size():
-  var before:Vector2=ROAD[maxi(0,i-1)]
-  var after:Vector2=ROAD[mini(ROAD.size()-1,i+1)]
+ for i in route.size():
+  var before:Vector2=route[maxi(0,i-1)]
+  var after:Vector2=route[mini(route.size()-1,i+1)]
   var tangent=(after-before)/6.
-  track.add_point(ROAD[i],-tangent,tangent)
+  track.add_point(route[i],-tangent,tangent)
  track.bake_interval=.65
  var points=track.get_baked_points()
  var tool=SurfaceTool.new()
@@ -205,3 +229,48 @@ static func draw_woodland_batch(parent:Node3D,mesh:Mesh,material:Material,transf
  node.multimesh=batch
  node.material_override=material
  parent.add_child(node)
+
+static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact):
+ var rng=RandomNumberGenerator.new()
+ rng.seed=34018
+ var crown=SphereMesh.new()
+ crown.radial_segments=8
+ crown.rings=4
+ var leaf=StandardMaterial3D.new()
+ leaf.albedo_color=Color("355745")
+ leaf.roughness=.94
+ var root_mesh=CylinderMesh.new()
+ root_mesh.height=1.
+ root_mesh.radial_segments=5
+ root_mesh.top_radius=.33
+ root_mesh.bottom_radius=.5
+ var bark=StandardMaterial3D.new()
+ bark.albedo_color=Color("544b35")
+ bark.roughness=.98
+ for start_x in range(-225,-62,28):
+  var crowns:Array[Transform3D]=[]
+  var roots:Array[Transform3D]=[]
+  for i in 42:
+   var x=float(start_x)+rng.randf()*28.
+   var side=-1. if i%2==0 else 1.
+   var p=Vector2(x,river_z(x)+side*rng.randf_range(6.,17.))
+   var y=surface_y(surface,origin,p)
+   if y<-.16 or y>1.05: continue
+   if p.distance_squared_to(Vector2(-78,-103))<88. or p.distance_squared_to(Vector2(-205,-130))<82.: continue
+   var base=Vector3(p.x,y,p.y)
+   var h=rng.randf_range(.88,1.57)
+   var width=rng.randf_range(1.15,1.87)
+   var top=base+Vector3.UP*h
+   for j in 3:
+    var angle=float(j)*TAU/3.+i
+    var direction=Vector3(cos(angle),0.,sin(angle))
+    var foot=base+direction*width*.37
+    var branch=top-foot
+    var axis=Quaternion(Vector3.UP,branch.normalized())
+    roots.append(Transform3D(Basis(axis).scaled_local(Vector3(.115,branch.length(),.115)),foot+branch*.5))
+    var foliage=top+Vector3.UP*.17+direction*width*.19
+    crowns.append(Transform3D(Basis.from_scale(Vector3(width,width*.65,width)),foliage))
+   contact.stamp(base,Vector2.ONE*width*.32,.28,.48)
+  if crowns.is_empty(): continue
+  draw_woodland_batch(parent,root_mesh,bark,roots)
+  draw_woodland_batch(parent,crown,leaf,crowns)
