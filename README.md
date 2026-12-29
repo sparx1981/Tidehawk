@@ -1,6 +1,6 @@
 # Tidehawk
 
-An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.12 has one sortie in Kestrel Sound. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
+An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.13 has one sortie in Kestrel Sound. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
 
 ## Fly
 
@@ -13,7 +13,7 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 | Rocket | RKT | B or LB | R |
 | Pause | II | Start | Esc |
 
-Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss, retry starts at Tidehawk Atoll with rescued sites and their cleared guns restored. Ranks 4–15 are listed as planned areas.
+Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss, retry starts at Tidehawk Atoll with rescued sites and their cleared guns restored. From a slow hover over HQ or a liberated pad, select a marker by touch, D-pad or arrow keys, then choose Travel or press A or Enter. Travel runs between HQ and liberated pads and pauses the mission only while the map is open. Hostile guns in range, shots in flight or an active winch block travel. Ranks 4–15 are listed as planned areas.
 
 A gold sight marks the closest gun within 18 metres. When there is no lock, the white sight shows where a shot will land. Hold the cannon for continuous fire or tap the rocket button for one open-water shot. Against locked targets, hold the rocket button to keep firing while targets remain.
 

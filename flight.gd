@@ -7,6 +7,7 @@ var world_zones=WorldZones.new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var active_service=-1
+var map_selection=0
 const GOLD = Color("ffbc59")
 const BLUE = Color("75f9ed")
 const RED = Color("ff6549")
@@ -518,9 +519,28 @@ func _input(e):
  if state=="WORLD MAP":
   if map_key or close_map or (tap and map_close_rect().has_point(e.position)):
    state=""
+  elif tap:
+   if travel_button_rect().has_point(e.position):
+    travel_to(map_selection)
+   else:
+    for rank in WorldZones.POSITIONS.size():
+     if map_marker(rank).distance_to(e.position)<=30.:
+      map_selection=rank
+      break
+  elif (e is InputEventKey or e is InputEventJoypadButton) and e.pressed:
+   var key=e.keycode if e is InputEventKey else 0
+   var button=e.button_index if e is InputEventJoypadButton else -1
+   if key in [KEY_LEFT,KEY_UP] or button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP]:
+    map_selection=posmod(map_selection-1,WorldZones.POSITIONS.size())
+   elif key in [KEY_RIGHT,KEY_DOWN] or button in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN]:
+    map_selection=posmod(map_selection+1,WorldZones.POSITIONS.size())
+   elif (key==KEY_ENTER and not e.echo) or button==JOY_BUTTON_A:
+    travel_to(map_selection)
   return
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
   state="WORLD MAP"
+  var current_pad=world_zones.service_pad_at(craft.position,stage)
+  map_selection=current_pad if current_pad>=0 else (0 if stage==3 else stage+1)
   fingers.clear()
   trigger_buffer=0.
   rocket_buffer=0.
@@ -832,6 +852,50 @@ func display():
 func map_close_rect() -> Rect2:
  return Rect2(hud.size.x-194,40,150,58)
 
+func map_chart_rect() -> Rect2:
+ return Rect2(44,151,hud.size.x*.50-52,hud.size.y-315)
+
+func map_marker(rank:int) -> Vector2:
+ var chart=map_chart_rect()
+ var point:Vector3=WorldZones.POSITIONS[rank]
+ return chart.get_center()+Vector2(point.x,point.z)*minf(chart.size.x/83.,chart.size.y/82.)
+
+func travel_button_rect() -> Rect2:
+ var chart=map_chart_rect()
+ return Rect2(chart.end.x-156.,chart.end.y+23.,156.,54.)
+
+# The map and the actual jump share the same guard, including tap and gamepad.
+func travel_blocker(rank:int) -> String:
+ if rank<0 or rank>=WorldZones.POSITIONS.size() or rank>stage:
+  return "Rescue the crew to unlock this pad."
+ var source=world_zones.service_pad_at(craft.position,stage)
+ if source==rank: return "You are already at this pad."
+ if source<0 or speed.length()>=3.:
+  return "Slow down over HQ or an unlocked forward pad."
+ if source!=0 and rank!=0: return "Travel through Tidehawk Atoll."
+ if hp<=0. or fuel<=0. or winch>0. or not shots.is_empty() or not weapons.missiles.is_empty():
+  return "Travel is unavailable during combat or rescue."
+ var destination=WorldZones.POSITIONS[rank]+Vector3.UP*5.
+ for gun in guns:
+  if gun.hp>0 and (gun.node.position.distance_to(craft.position)<20. or gun.node.position.distance_to(destination)<20.):
+   return "Hostile guns are in range."
+ return ""
+
+func travel_to(rank:int) -> bool:
+ if state!="WORLD MAP" or not travel_blocker(rank).is_empty(): return false
+ craft.position=WorldZones.POSITIONS[rank]+Vector3.UP*5.
+ craft.rotation.x=0.
+ craft.rotation.z=0.
+ speed=Vector3.ZERO
+ stick=Vector2.ZERO
+ fingers.clear()
+ trigger_buffer=0.
+ rocket_buffer=0.
+ active_service=rank
+ save_checkpoint()
+ state=""
+ return true
+
 func display_world_map():
  var w=hud.size.x
  var h=hud.size.y
@@ -841,7 +905,7 @@ func display_world_map():
  var close=map_close_rect()
  hud.draw_rect(close,Color("17404b"))
  label(close.get_center()+Vector2(0,6),"BACK  /  M",17,Color.WHITE,true)
- var chart=Rect2(44,151,w*.50-52,h-206)
+ var chart=map_chart_rect()
  hud.draw_rect(chart,Color("0d2936"))
  var scale_factor=minf(chart.size.x/83.,chart.size.y/82.)
  var origin=chart.get_center()
@@ -851,17 +915,29 @@ func display_world_map():
   hud.draw_line(origin+Vector2(-34.*scale_factor,delta),origin+Vector2(34.*scale_factor,delta),Color("254652"))
  for rank in WorldZones.POSITIONS.size():
   var point:Vector3=WorldZones.POSITIONS[rank]
-  var pos=origin+Vector2(point.x,point.z)*scale_factor
+  var pos=map_marker(rank)
   var cleared=rank>0 and stage>=rank
   var known=world_zones.discovered[rank] or cleared
   var color=BLUE if rank==0 or cleared else (GOLD if point==goal() else Color("aebfc3"))
   hud.draw_circle(pos,15.,Color("122935"))
   ring(pos,15.,color)
+  if rank==map_selection: ring(pos,21.,GOLD)
   label(pos+Vector2(0,6),"H" if rank==0 or cleared else (str(rank) if known else "?"),17,color,true)
   label(pos+Vector2(0,35),WorldZones.NAMES[rank] if known else "Undiscovered",16,color,true)
   if cleared: label(pos+Vector2(0,54),"Forward pad",13,BLUE,true)
  var aircraft=origin+Vector2(craft.position.x,craft.position.z)*scale_factor
  hud.draw_circle(aircraft.clamp(chart.position+Vector2.ONE*8.,chart.end-Vector2.ONE*8.),5.,Color.WHITE)
+ var card_y=chart.end.y+12.
+ hud.draw_rect(Rect2(chart.position.x,card_y,chart.size.x,120.),Color("102c39"))
+ var known=map_selection<=stage or world_zones.discovered[map_selection]
+ var title=WorldZones.NAMES[map_selection] if known else "Undiscovered site"
+ label(Vector2(chart.position.x+13.,card_y+32.),title,20.)
+ var blocked=travel_blocker(map_selection)
+ label(Vector2(chart.position.x+13.,card_y+82.),"Travel is available." if blocked.is_empty() else blocked,15.)
+ label(Vector2(chart.position.x+13.,card_y+106.),"Select a marker, use the D-pad, or press an arrow key.",14.,BLUE)
+ var travel=travel_button_rect()
+ hud.draw_rect(travel,GOLD if blocked.is_empty() else Color("344b55"))
+ hud.draw_string(ThemeDB.fallback_font,travel.position+Vector2(0,34.),"TRAVEL  /  A",HORIZONTAL_ALIGNMENT_CENTER,travel.size.x,17,Color("14232a") if blocked.is_empty() else Color.WHITE)
  var x=w*.50+30.
  label(Vector2(x,174),"TERRITORIES",22,BLUE)
  var y=210.

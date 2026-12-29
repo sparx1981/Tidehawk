@@ -240,6 +240,43 @@ func simulate():
  assert(reader.read_checkpoint(fixture).is_empty())
  DirAccess.remove_absolute(fixture)
  print("PASS checkpoint replace, restore, invalid data recovery and forward-pad services")
+ game.checkpoint_path=""
+ game.hp=80.
+ game.fuel=80.
+ game.craft.position=game.HOME+Vector3.UP*5.
+ game.speed=Vector3.ZERO
+ game.winch=0.
+ game.state="WORLD MAP"
+ assert(not game.travel_to(2))
+ game.winch=.5
+ assert(not game.travel_to(1))
+ game.winch=0.
+ game.shots.append([])
+ assert(not game.travel_to(1))
+ game.shots.clear()
+ game.guns[0].hp=6
+ assert(not game.travel_to(1))
+ game.guns[0].hp=0
+ game.speed=Vector3(4.,0,0)
+ assert(not game.travel_to(1))
+ game.speed=Vector3.ZERO
+ assert(game.travel_blocker(1).is_empty())
+ var select_pad=InputEventScreenTouch.new()
+ select_pad.pressed=true
+ select_pad.position=game.map_marker(1)
+ game._input(select_pad)
+ assert(game.map_selection==1 and game.state=="WORLD MAP")
+ var travel=InputEventJoypadButton.new()
+ travel.pressed=true
+ travel.button_index=JOY_BUTTON_A
+ game._input(travel)
+ assert(game.state=="" and game.craft.position.is_equal_approx(game.SITES[0]+Vector3.UP*5.))
+ assert(game.active_service==1 and game.stage==1 and game.speed==Vector3.ZERO)
+ game.stage=2
+ game.state="WORLD MAP"
+ assert(not game.travel_to(2))
+ assert(game.travel_to(0) and game.craft.position.is_equal_approx(game.HOME+Vector3.UP*5.))
+ print("PASS selectable pads, safe HQ links, locked-zone and combat travel guards")
  game.set_process_input(false)
  game.engine.stop()
  for player in arm.sound_bank.values(): player.stop()
