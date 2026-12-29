@@ -1043,7 +1043,7 @@ func display():
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
- if recovering: task="RECOVER FLIGHT RECORDER"
+ if recovering: task="RECOVER BLACK BOX"
  elif surveying: task="SURVEY BEACON"
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
  var status="CREWS    %d / 3"%stage
