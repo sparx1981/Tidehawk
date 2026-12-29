@@ -36,6 +36,18 @@ func simulate():
  start.pressed=true
  game._input(start)
  assert(game.state=="")
+ assert(game.WorldZones.NAMES.size()==16 and game.WorldZones.TERRITORIES.size()==6)
+ var map=InputEventKey.new()
+ map.keycode=KEY_M
+ map.pressed=true
+ game._input(map)
+ assert(game.state=="WORLD MAP" and game.fingers.is_empty())
+ game._input(map)
+ assert(game.state=="")
+ assert(not game.world_zones.discovered[1])
+ game.world_zones.scan(game.SITES[0])
+ assert(game.world_zones.discovered[1] and not game.world_zones.discovered[2])
+ print("PASS world roster, map input and proximity discovery")
  var touch=InputEventScreenTouch.new()
  touch.pressed=true
  touch.position=Vector2(244,game.hud.size.y-143)

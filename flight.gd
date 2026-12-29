@@ -1,7 +1,9 @@
 extends Node3D
 
-const HOME = Vector3(0,0,22)
-const SITES = [Vector3(-21,0,-11),Vector3(19,0,-26),Vector3(28,0,10)]
+const WorldZones = preload("res://world_zones.gd")
+const HOME = WorldZones.POSITIONS[0]
+const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
+var world_zones=WorldZones.new()
 const GOLD = Color("ffbc59")
 const BLUE = Color("75f9ed")
 const RED = Color("ff6549")
@@ -498,6 +500,18 @@ func _notification(what):
 func _input(e):
  if e is InputEventJoypadMotion or e is InputEventJoypadButton: pad=e.device
  var tap=e is InputEventScreenTouch and e.pressed
+ var map_key=(e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_M) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK)
+ var close_map=e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
+ if state=="WORLD MAP":
+  if map_key or close_map or (tap and map_close_rect().has_point(e.position)):
+   state=""
+  return
+ if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
+  state="WORLD MAP"
+  fingers.clear()
+  trigger_buffer=0.
+  rocket_buffer=0.
+  return
  var confirm=(e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]) or (e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ENTER,KEY_ESCAPE])
  if state!="":
   trigger_buffer=0.
@@ -673,6 +687,7 @@ func _process(dt):
   controls(dt)
   combat(dt)
   mission(dt)
+  world_zones.scan(craft.position)
  update_view(dt)
 
 func update_view(dt):
@@ -688,7 +703,7 @@ func update_view(dt):
  cam.look_at(focus)
  reflected.position=cam.position*Vector3(1,-1,1)
  reflected.look_at(focus*Vector3(1,-1,1))
- atmosphere.update_effects(dt if state!="PAUSED" else 0.,craft,speed)
+ atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed)
  heat_haze.update_effects(cam,craft,speed,atmosphere.plumes,atmosphere.elapsed)
  leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)
  leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
@@ -710,6 +725,9 @@ func display():
  var h=hud.size.y
  var dark=Color(.018,.055,.074,.77)
  var mid=Vector2(w,h)/2
+ if state=="WORLD MAP":
+  display_world_map()
+  return
  if state!="":
   hud.draw_rect(Rect2(0,0,w,h),Color(.01,.04,.065,.25))
   hud.draw_rect(Rect2(0,h-217,w,217),dark)
@@ -730,13 +748,15 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
+ var zone=WorldZones.NAMES[0 if stage==3 else stage+1]
  var task="RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS")
- label(Vector2(mid.x,50),"%s     /     %d m"%[task,roundi((craft.position-goal()).length())],24,GOLD,true)
+ label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
  label(Vector2(mid.x,80),"CREWS    %d / 3"%stage,17,Color.WHITE,true)
  if winch>0: hud.draw_rect(Rect2(mid.x-90,95,180*winch/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
  ring(radar,78,BLUE)
+ label(radar+Vector2(0,101),"WORLD MAP",15,BLUE,true)
  for p in SITES+[HOME]:
   var loc=radar+Vector2(p.x,p.z)*1.65
   hud.draw_circle(loc,5,GOLD if p==goal() else Color.GRAY)
@@ -770,3 +790,52 @@ func display():
   ring(p,r,[BLUE,GOLD][i])
   label(p+Vector2(0,0),["GUN","RKT  "+str(rockets)][i],21,Color.WHITE,true)
   label(p+Vector2(0,26),["A  /  RT","B  /  LB"][i],16,[BLUE,GOLD][i],true)
+
+func map_close_rect() -> Rect2:
+ return Rect2(hud.size.x-194,40,150,58)
+
+func display_world_map():
+ var w=hud.size.x
+ var h=hud.size.y
+ hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.024,.071,.096,.97))
+ label(Vector2(44,81),"WORLD MAP",40)
+ label(Vector2(46,117),"KESTREL SOUND",18,BLUE)
+ var close=map_close_rect()
+ hud.draw_rect(close,Color("17404b"))
+ label(close.get_center()+Vector2(0,6),"BACK  /  M",17,Color.WHITE,true)
+ var chart=Rect2(44,151,w*.50-52,h-206)
+ hud.draw_rect(chart,Color("0d2936"))
+ var scale_factor=minf(chart.size.x/83.,chart.size.y/82.)
+ var origin=chart.get_center()
+ for grid in range(-30,31,10):
+  var delta=grid*scale_factor
+  hud.draw_line(origin+Vector2(delta,-34.*scale_factor),origin+Vector2(delta,34.*scale_factor),Color("254652"))
+  hud.draw_line(origin+Vector2(-34.*scale_factor,delta),origin+Vector2(34.*scale_factor,delta),Color("254652"))
+ for rank in WorldZones.POSITIONS.size():
+  var point:Vector3=WorldZones.POSITIONS[rank]
+  var pos=origin+Vector2(point.x,point.z)*scale_factor
+  var cleared=rank>0 and stage>=rank
+  var known=world_zones.discovered[rank] or cleared
+  var color=BLUE if rank==0 or cleared else (GOLD if point==goal() else Color("aebfc3"))
+  hud.draw_circle(pos,15.,Color("122935"))
+  ring(pos,15.,color)
+  label(pos+Vector2(0,6),"H" if rank==0 else (str(rank) if known else "?"),17,color,true)
+  label(pos+Vector2(0,35),WorldZones.NAMES[rank] if known else "Undiscovered",16,color,true)
+ var aircraft=origin+Vector2(craft.position.x,craft.position.z)*scale_factor
+ hud.draw_circle(aircraft.clamp(chart.position+Vector2.ONE*8.,chart.end-Vector2.ONE*8.),5.,Color.WHITE)
+ var x=w*.50+30.
+ label(Vector2(x,174),"TERRITORIES",22,BLUE)
+ var y=210.
+ for territory in WorldZones.TERRITORIES.size():
+  label(Vector2(x,y),WorldZones.TERRITORIES[territory],18,Color.WHITE)
+  var entries=PackedStringArray()
+  for rank in WorldZones.NAMES.size():
+   if WorldZones.TERRITORY_BY_RANK[rank]==territory:
+    entries.append(("%02d  "%rank if rank>0 else "")+WorldZones.NAMES[rank])
+  for start in range(0,entries.size(),2):
+   var row=entries[start]
+   if start+1<entries.size(): row+="  ·  "+entries[start+1]
+   label(Vector2(x,y+23),row,15,BLUE if territory<2 else Color("a4b9bf"))
+   y+=23.
+  y+=26.
+ label(Vector2(x,minf(y+9,h-18)),"Ranks 04–15 are planned areas.",15,Color("a4b9bf"))
