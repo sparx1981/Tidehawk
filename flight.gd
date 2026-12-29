@@ -174,6 +174,15 @@ func terrain():
  Scenery.maps(concrete,"slab","hangar_concrete_floor")
  leaves=shader(preload("res://foliage.gdshader"))
  var crowns=[Scenery.crown(),Scenery.crown(),Scenery.crown()]
+ var red_cargo=shader(preload("res://cargo_subcraft.gdshader"))
+ red_cargo.set_shader_parameter("baked_color",preload("res://materials/subcraft/color.png"))
+ red_cargo.set_shader_parameter("baked_normal",preload("res://materials/subcraft/normal.png"))
+ red_cargo.set_shader_parameter("baked_orm",preload("res://materials/subcraft/orm.png"))
+ var cargo_materials=[red_cargo]
+ for paint in ["395463","997849"]:
+  var cargo=shader(preload("res://cargo.gdshader"))
+  cargo.set_shader_parameter("paint",Color(paint))
+  cargo_materials.append(cargo)
  for center in SITES+[HOME]:
   for i in 12:
    var axis=Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)
@@ -241,10 +250,8 @@ func terrain():
   for i in 3:
    var q=center+Vector3(-3+i*2,1.56,4)
    var color=["88462d","395463","997849"][i]
-   var container=shader(preload("res://cargo.gdshader"))
-   container.set_shader_parameter("paint",Color(color))
    contact.stamp(q,Vector2(.86,1.64),.58,.66,false)
-   part(self,q,Vector3(1.8,1.45,3.4),color).material_override=container
+   part(self,q,Vector3(1.8,1.45,3.4),color).material_override=cargo_materials[i]
    for j in 9:
     part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
  land.material_override.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
