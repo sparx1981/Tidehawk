@@ -477,6 +477,7 @@ func simulate():
  assert(grid.wet[grid.index(highland)]>=204)
  assert(absf(game.height(-185.,-213.75)-game.height(-185.,-213.76))<.15)
  var port:Vector3=zones.POSITIONS[zones.FIRST_URBAN]
+ assert(game.height(port.x+222.,port.z+114.)<0.)
  game.craft.position=port+Vector3.UP*10.
  game.full_world.refresh(port,25)
  assert(game.full_world.tiles.size()>=9 and game.full_world.tiles.size()<=25)

@@ -439,7 +439,10 @@ func build_frontier_scenery():
       var shed=surface_point(center,Vector2(16.+bay*14.,-29.+row*16.))
       part(site,shed+Vector3.UP*2.45,Vector3(12.,5.2,10.8),"8e8070" if bay%2==0 else "6a7777")
       part(site,shed+Vector3.UP*5.05,Vector3(12.55,.38,11.5),"766956")
-    var crane=surface_point(center,Vector2(30.,18.))
+    var pier_start=center+Vector3(36.,0.,63.)
+    var pier_end=center+Vector3(108.,0.,63.)
+    add_wetland_boardwalk(site,pier_start,pier_end,5.2)
+    var crane=surface_point(center,Vector2(40.,58.))
     for side in [-1.,1.]:
      part(site,crane+Vector3(side*6.,7.8,0.),Vector3(.74,15.9,.82),"9a663a")
     part(site,crane+Vector3(0.,15.4,0.),Vector3(16.,.72,.69),"ad793e")

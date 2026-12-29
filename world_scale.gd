@@ -85,7 +85,11 @@ static func profile(p:Vector2,noise:FastNoiseLite) -> float:
   var open_strait=1.-smoothstep(-460.,-320.,p.y)
   var cape=lerpf(-25.,maxf(3.,land),join)
   land=maxf(lerpf(-25.,land,open_strait),cape)
- var harbor=smoothstep(0.08,.96,1.-((p-PORT)/Vector2(420,280)).length())
+ # Keep the wharf on a dry shelf while the harbor basin opens eastward.
+ var basin=Terrain.coast_distance(p,PORT+Vector2(222.,114.),Vector2(166.,131.))
+ basin=maxf(basin,Terrain.coast_distance(p,PORT+Vector2(485.,142.),Vector2(305.,196.)))
+ if basin>-40.: land=lerpf(land,minf(land,-15.),smoothstep(-40.,12.,basin))
+ var harbor=smoothstep(.08,.96,1.-((p-PORT)/Vector2(420,280)).length())*smoothstep(.3,4.,land)
  var city=smoothstep(.12,.96,1.-((p-CITADEL)/Vector2(410,340)).length())
  return lerpf(lerpf(land,3.8,harbor),15.,city)
 
@@ -151,7 +155,7 @@ func build_roads():
   for i in route.size():
    var tangent:Vector2=(route[mini(i+1,route.size()-1)]-route[maxi(i-1,0)])/6.
    curve.add_point(route[i],-tangent,tangent)
-  curve.bake_interval=8.
+  curve.bake_interval=2.
   var points=curve.get_baked_points()
   var tool=SurfaceTool.new()
   tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -160,14 +164,16 @@ func build_roads():
    var p=points[i]
    var side=(points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]).normalized().orthogonal()*3.1
    var wet=false
-   for edge in [p-side,p+side]:
+   for edge in [p-side,p,p+side]:
     var height=height_at(edge)
     wet=wet or height<.35
-    tool.add_vertex(Vector3(edge.x,height+.14,edge.y))
+    tool.add_vertex(Vector3(edge.x,height+.42,edge.y))
    if i>0 and not previous_wet and not wet:
-    var j=i*2
-    for index in [j-2,j,j+1,j-2,j+1,j-1]:
-     tool.add_index(index)
+    var j=i*3
+    for strip in 2:
+     var k=j+strip
+     for index in [k-3,k,k+1,k-3,k+1,k-2]:
+      tool.add_index(index)
    previous_wet=wet
   tool.generate_normals()
   var road=MeshInstance3D.new()
