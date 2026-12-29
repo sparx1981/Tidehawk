@@ -1,0 +1,40 @@
+{
+  "releases": [
+    {
+      "version": "0.17",
+      "build": 17,
+      "changes": [
+        "The title and pause menus show the exact version and Android build number.",
+        "Open Changelog from either menu for release history and directions to recent features.",
+        "Resume an earlier save or start at Tidehawk Atoll. Your rescue and survey progress carry over."
+      ]
+    },
+    {
+      "version": "0.16",
+      "build": 16,
+      "changes": [
+        "Recover a flight recorder from a wreck west of the runway at Dustbowl Strip.",
+        "After the Kestrel Sound rescue, head west to Dustbowl Strip and hover over the wreck for two seconds.",
+        "The recovered recorder stays collected after a retry. The four-site survey can continue afterward."
+      ]
+    },
+    {
+      "version": "0.15",
+      "build": 15,
+      "changes": [
+        "Fly west after the Kestrel Sound rescue to survey four new sites.",
+        "Find the crop rows at Cane Valley, the barn and silo at Red Barn Flats, the rocky Limestone Bluff and Dustbowl Strip's runway.",
+        "Breakers, rotor wash and the world map cover the expanded western coastline."
+      ]
+    },
+    {
+      "version": "0.14",
+      "build": 14,
+      "changes": [
+        "Look for Beacon Cay's lighthouse, Saltmarsh Point's stilt boathouse and Breaker Ridge's radar station.",
+        "Destroyed gun emplacements stay wrecked individually after a retry.",
+        "Use the world map to travel between HQ and a rescued forward pad from a steady hover."
+      ]
+    }
+  ]
+}

@@ -32,11 +32,41 @@ func simulate():
  assert(game.heat_haze.count==2 and game.heat_haze.copy.rect.has_area())
  assert(game.heat_haze.get_viewport_rect().encloses(game.heat_haze.copy.rect))
  print("PASS contact falloff, beach distance field, swell texture and palm downwash binding")
+ assert(game.release_label(0).contains("VERSION") and game.release_history.size()>=2)
+ var notes=InputEventScreenTouch.new()
+ notes.pressed=true
+ notes.position=game.changelog_button_rect().get_center()
+ game._input(notes)
+ assert(game.state=="TIDEHAWK" and game.changelog_open)
+ notes.position=game.changelog_page_rect(1).get_center()
+ game._input(notes)
+ assert(game.changelog_page==1 and game.changelog_open)
+ var newer=InputEventJoypadButton.new()
+ newer.button_index=JOY_BUTTON_DPAD_LEFT
+ newer.pressed=true
+ game._input(newer)
+ assert(game.changelog_page==0)
+ var close_notes=InputEventJoypadButton.new()
+ close_notes.button_index=JOY_BUTTON_B
+ close_notes.pressed=true
+ game._input(close_notes)
+ assert(game.state=="TIDEHAWK" and not game.changelog_open)
  var start=InputEventJoypadButton.new()
  start.button_index=JOY_BUTTON_A
  start.pressed=true
  game._input(start)
  assert(game.state=="")
+ var open_notes=InputEventKey.new()
+ open_notes.keycode=KEY_C
+ open_notes.pressed=true
+ game.state="PAUSED"
+ game._input(open_notes)
+ assert(game.changelog_open)
+ open_notes.keycode=KEY_ESCAPE
+ game._input(open_notes)
+ assert(game.state=="PAUSED" and not game.changelog_open)
+ game.state=""
+ print("PASS version label, changelog paging, touch, keyboard and controller menu input")
  assert(game.WorldZones.NAMES.size()==16 and game.WorldZones.TERRITORIES.size()==6)
  assert(game.starter_landmarks.size()==3)
  for landmark in game.starter_landmarks:

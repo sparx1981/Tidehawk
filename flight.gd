@@ -59,6 +59,9 @@ var timer = 0.
 var cooldown = 0.
 var reload_time = 0.
 var state = "TIDEHAWK"
+var release_history:Array=[]
+var changelog_open=false
+var changelog_page=0
 var fingers = {}
 var stick = Vector2.ZERO
 var weapons=preload("res://ordnance.gd").new()
@@ -597,6 +600,9 @@ func lighting():
  fog.position.z=-1
 
 func _ready():
+ var manifest=JSON.parse_string(FileAccess.get_file_as_string("res://release_notes.json"))
+ if manifest is Dictionary and manifest.get("releases") is Array:
+  release_history=manifest.releases
  seed(92)
  lighting()
  terrain()
@@ -680,6 +686,26 @@ func _input(e):
  var tap=e is InputEventScreenTouch and e.pressed
  var map_key=(e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_M) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK)
  var close_map=e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
+ if changelog_open:
+  if (tap and changelog_close_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_B,JOY_BUTTON_BACK]):
+   changelog_open=false
+  elif tap:
+   if changelog_page_rect(-1).has_point(e.position): change_changelog_page(-1)
+   elif changelog_page_rect(1).has_point(e.position): change_changelog_page(1)
+  elif e is InputEventKey and e.pressed and not e.echo:
+   if e.keycode==KEY_LEFT: change_changelog_page(-1)
+   elif e.keycode==KEY_RIGHT: change_changelog_page(1)
+  elif e is InputEventJoypadButton and e.pressed:
+   if e.button_index==JOY_BUTTON_DPAD_LEFT: change_changelog_page(-1)
+   elif e.button_index==JOY_BUTTON_DPAD_RIGHT: change_changelog_page(1)
+  return
+ if state!="" and state!="WORLD MAP":
+  var notes_key=e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_C
+  var notes_button=e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_Y
+  if notes_key or notes_button or (tap and changelog_button_rect().has_point(e.position)):
+   changelog_open=not release_history.is_empty()
+   changelog_page=0
+   return
  if state=="WORLD MAP":
   if map_key or close_map or (tap and map_close_rect().has_point(e.position)):
    state=""
@@ -1012,6 +1038,9 @@ func display():
  var h=hud.size.y
  var dark=Color(.018,.055,.074,.77)
  var mid=Vector2(w,h)/2
+ if changelog_open:
+  display_changelog()
+  return
  if state=="WORLD MAP":
   display_world_map()
   return
@@ -1019,7 +1048,10 @@ func display():
   hud.draw_rect(Rect2(0,0,w,h),Color(.01,.04,.065,.25))
   hud.draw_rect(Rect2(0,h-217,w,217),dark)
   hud.draw_rect(Rect2(58,h-189,65,5),GOLD)
-  label(Vector2(58,h-147),"01    /    KESTREL SOUND                                      SEARCH   +   RESCUE",17,BLUE)
+  label(Vector2(58,h-147),"KESTREL SOUND   /   "+release_label(0),19,BLUE)
+  var notes=changelog_button_rect()
+  hud.draw_rect(notes,Color("17404b"))
+  label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
   if state=="AIRCRAFT LOST": prompt="Restart at Tidehawk Atoll from your last checkpoint."
@@ -1097,6 +1129,47 @@ func display():
   ring(p,r,[BLUE,GOLD][i])
   label(p+Vector2(0,0),["GUN","RKT  "+str(rockets)][i],21,Color.WHITE,true)
   label(p+Vector2(0,26),["A  /  RT","B  /  LB"][i],16,[BLUE,GOLD][i],true)
+
+func release_label(page:int) -> String:
+ if release_history.is_empty(): return "BUILD UNKNOWN"
+ var release:Dictionary=release_history[page]
+ return "VERSION %s   ·   BUILD %d"%[release.version,release.build]
+
+func change_changelog_page(delta:int):
+ changelog_page=clampi(changelog_page+delta,0,release_history.size()-1)
+
+func changelog_button_rect() -> Rect2:
+ return Rect2(hud.size.x-337.,hud.size.y-202.,278.,48.)
+
+func changelog_close_rect() -> Rect2:
+ return Rect2(hud.size.x-224.,42.,170.,54.)
+
+func changelog_page_rect(delta:int) -> Rect2:
+ var x=54. if delta<0 else hud.size.x-250.
+ return Rect2(x,hud.size.y-99.,196.,54.)
+
+func display_changelog():
+ hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.024,.071,.096,.98))
+ label(Vector2(54,90),"CHANGELOG",46)
+ label(Vector2(56,142),release_label(changelog_page),23,BLUE)
+ var close=changelog_close_rect()
+ hud.draw_rect(close,Color("17404b"))
+ label(close.get_center()+Vector2(0,7),"BACK  /  B",20,Color.WHITE,true)
+ var release:Dictionary=release_history[changelog_page]
+ var y=218.
+ for change in release.changes:
+  hud.draw_circle(Vector2(61.,y-7.),4.,GOLD)
+  var paragraph=TextParagraph.new()
+  paragraph.add_string(change,ThemeDB.fallback_font,25)
+  paragraph.width=hud.size.x-160.
+  paragraph.draw(hud.get_canvas_item(),Vector2(82.,y-29.))
+  y+=paragraph.get_size().y+30.
+ for delta in [-1,1]:
+  var button=changelog_page_rect(delta)
+  var enabled=changelog_page+delta>=0 and changelog_page+delta<release_history.size()
+  hud.draw_rect(button,Color("17404b") if enabled else Color("152832"))
+  label(button.get_center()+Vector2(0,7),"NEWER  ←" if delta<0 else "OLDER  →",19,Color.WHITE if enabled else Color("8199a4"),true)
+ label(Vector2(hud.size.x*.5,hud.size.y-64.),"%d / %d"%[changelog_page+1,release_history.size()],20,BLUE,true)
 
 func map_close_rect() -> Rect2:
  return Rect2(hud.size.x-194,40,150,58)

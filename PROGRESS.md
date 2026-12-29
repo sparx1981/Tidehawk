@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Title and pause menus display the release version and Android build number. The in-game changelog explains where to find recent features. The APK verifier checks that the Android manifest, export preset and shipped changelog agree.
+
 - World Design Specification reviewed. Godot 4 and the existing Android flight and rescue loop remain the implementation base.
 - The world registry contains six territories, fifteen ranked hostile areas and one HQ. Kestrel Sound supplies the playable prototype for Tidehawk Atoll, Beacon Cay, Saltmarsh Point and Breaker Ridge. Western Agricultural adds four flyable sites at ranks 4–7. Ranks 8–15 are catalogued for future world construction.
 - The world map opens via the radar, M or controller Back. It pauses the sortie and shows nearby discovered areas and rescued sites. Discovery, rescues, and sortie completion persist in a single local checkpoint. Rescued sites unlock low-speed refuel, repair and rocket services. Retry resumes from HQ. Cleared guns at rescued sites stay cleared. Finishing the sortie opens free flight.

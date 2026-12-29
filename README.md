@@ -1,8 +1,10 @@
 # Tidehawk
 
-An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.16 includes the Kestrel Sound rescue sortie, a four-site western survey and a flight recorder recovery at Dustbowl Strip. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
+An original isometric helicopter game for Android, built in Godot 4.7.2. Version 0.17 includes the Kestrel Sound rescue sortie, a four-site western survey and a flight recorder recovery at Dustbowl Strip. The aircraft, island geometry and sounds are generated from original code. The included material scans are CC0. No ROM, game data or external asset pack is required.
 
 ## Fly
+
+The title and pause menus show the version and Android build number. Tap **Changelog**, press controller **Y**, or press **C** to read changes and find recently added locations. Use the arrow buttons, D-pad, or left/right keys to page through releases.
 
 Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each marked island, then hold position over the pad for 1.65 seconds to bring the crew aboard. Return to the southern base with all three crews. Visit base at any time for repairs, fuel and rockets.
 
@@ -41,6 +43,8 @@ The game targets Godot's Mobile Vulkan renderer.
 
 ## Build and test
 
+For each release, add the newest entry to `release_notes.json` and match its version and build in the Android export preset. Run the APK verifier before distributing the build.
+
 Install Godot 4.7.2 and matching export templates. Configure the Android SDK and JDK in Godot editor settings. The preset exports unsigned for separate signing. Keep signing keys outside this repository.
 
 ```sh
@@ -50,6 +54,8 @@ godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
 zipalign -P 16 -f 4 ../normalized.apk ../aligned.apk
 apksigner sign --ks /path/to/keystore --out ../Tidehawk.apk ../aligned.apk
+apksigner verify ../Tidehawk.apk
+python verify_release.py ../Tidehawk.apk --aapt /path/to/android-sdk/build-tools/aapt
 apksigner verify --verbose ../Tidehawk.apk
 ```
 
