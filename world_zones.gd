@@ -18,6 +18,7 @@ const WESTERN_COUNT = 4
 const FIRST_WETLAND = FIRST_SURVEY+WESTERN_COUNT
 const FIRST_HIGHLAND = 11
 const MISTFALL = FIRST_HIGHLAND
+const IRONCLAD = MISTFALL+1
 const FIRST_URBAN = 14
 const SURVEY_COUNT = 12
 const FOOTPRINT=Rect2(-5500.,-7000.,11000.,8000.)
@@ -36,6 +37,7 @@ var destroyed := {}
 var discovered := [true]
 var surveyed := 0
 var mistfall_rescued := false
+var ironclad_supplied := false
 var waypoint:Variant=null
 var collected_black_boxes := {}
 
@@ -88,6 +90,8 @@ func read_checkpoint(path:String) -> Dictionary:
  if logged>0 and not completed: return {}
  var gorge_complete=data.get("mistfall_rescued",false)
  if not gorge_complete is bool or (gorge_complete and not completed): return {}
+ var cargo_complete=data.get("ironclad_supplied",false)
+ if not cargo_complete is bool or (cargo_complete and not completed): return {}
  var saved_destroyed=data.get("destroyed",[])
  if not saved_destroyed is Array: return {}
  var saved_boxes=data.get("collected_black_boxes",[])
@@ -108,6 +112,7 @@ func read_checkpoint(path:String) -> Dictionary:
  destroyed=restored_destroyed
  surveyed=int(logged)
  mistfall_rescued=gorge_complete
+ ironclad_supplied=cargo_complete
  waypoint=decode_waypoint(data.get("waypoint"))
  discovered=known.duplicate()
  for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
@@ -125,6 +130,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
+  "ironclad_supplied":ironclad_supplied,
   "waypoint":[waypoint.x,waypoint.y] if waypoint is Vector2 else null}))
  file.flush()
  var error=file.get_error()

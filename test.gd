@@ -546,7 +546,51 @@ func simulate():
  game.restore_checkpoint()
  assert(not game.mistfall_available() and not game.mistfall_crew.visible)
  print("PASS Mistfall winch clearance, interrupted pickup, crew delivery and permanent rescue")
- for rank in range(zones.MISTFALL+1,zones.POSITIONS.size()):
+ var cargo=game.supply
+ assert(game.survey_rank()==zones.IRONCLAD and game.supply_available())
+ assert(cargo.delivery.y>cargo.pickup.y+12.)
+ game.state=""
+ game.craft.position=cargo.pickup+Vector3.UP*8.4
+ game.speed=Vector3.ZERO
+ game.mission(.5)
+ assert(cargo.hold==0.)
+ game.craft.position=cargo.pickup+Vector3.UP*4.
+ game.mission(.65)
+ game.update_view(.016)
+ assert(cargo.line.visible and not cargo.carrying)
+ game.craft.position+=Vector3.RIGHT*7.
+ game.mission(.25)
+ assert(cargo.hold==0.)
+ game.craft.position=cargo.pickup+Vector3.UP*4.
+ game.mission(2.)
+ assert(cargo.carrying and game.goal()==cargo.delivery)
+ assert(game.travel_blocker(0)=="Deliver the Ironclad supplies before travelling.")
+ game.speed=Vector3.RIGHT*16.
+ game.update_view(.04)
+ assert(cargo.line.visible and cargo.sway.x<0.)
+ for tick in 12: game.update_view(.04)
+ assert(cargo.sway.length()<=cargo.MAX_SWAY+.001)
+ game.hp=0.
+ game.mission(.016)
+ assert(game.state=="AIRCRAFT LOST" and not cargo.carrying and cargo.crate.position==cargo.pickup)
+ game.hp=100.
+ game.state=""
+ game.speed=Vector3.ZERO
+ game.mission(2.)
+ assert(cargo.carrying and not game.world_zones.ironclad_supplied)
+ game.craft.position=cargo.delivery+Vector3.UP*4.7
+ cargo.sway=Vector2(1.,0.)
+ game.mission(1.7)
+ assert(cargo.carrying and cargo.hold==0.)
+ cargo.sway=Vector2.ZERO
+ game.mission(1.7)
+ assert(not cargo.carrying and game.world_zones.ironclad_supplied and cargo.crate.position==cargo.delivery)
+ assert(game.survey_rank()==zones.IRONCLAD+1 and game.world_zones.pad_unlocked(zones.IRONCLAD,3))
+ cargo.crate.position=cargo.pickup
+ game.restore_checkpoint()
+ assert(cargo.crate.position==cargo.delivery and not game.supply_available())
+ print("PASS Ironclad sling swing, stable delivery, retry recovery and persistent supplies")
+ for rank in range(zones.IRONCLAD+1,zones.POSITIONS.size()):
   var point:Vector3=zones.POSITIONS[rank]
   game.craft.position=point+Vector3.UP*(game.height(point.x,point.z)+5.)
   game.mission(1.7)

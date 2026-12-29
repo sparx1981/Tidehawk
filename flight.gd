@@ -9,6 +9,8 @@ const RECORDER_OFFSET = Vector2(-5.,2.4)
 const RECOVERY_SECONDS = 2.
 const MISTFALL_PICKUP = Vector2(-1508.,-1476.)
 const MISTFALL_UNLOAD_SECONDS = 1.4
+const IRONCLAD_STAGING = Vector2(574.,-2806.)
+const SlingLoad=preload("res://sling_load.gd")
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
 const HOME = WorldZones.POSITIONS[0]
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
@@ -22,6 +24,7 @@ var mistfall_crew:Node3D
 var mistfall_carrying=false
 var mistfall_hold=0.
 var mistfall_notice=0.
+var supply=SlingLoad.new()
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
 var active_service=-1
@@ -436,7 +439,8 @@ func build_frontier_scenery(stone:Material,shapes:Array):
     part(site,lookout+Vector3.UP*10.2,Vector3(6.9,.18,6.3),"6a644e")
     for x in [-3.,3.]:
      part(site,lookout+Vector3(x,9.8,0.),Vector3(.19,1.35,6.1),"514d40")
-   12:
+   WorldZones.IRONCLAD:
+    build_ironclad_supply(site,center)
     for side in [-1.,1.]:
      var gate=surface_point(center,Vector2(side*13.,-14.))
      part(site,gate+Vector3.UP*2.2,Vector3(9.1,5.,9.2),"64635c")
@@ -488,6 +492,37 @@ func build_frontier_scenery(stone:Material,shapes:Array):
       for level in range(3,int(h)-1,4):
        part(site,block+Vector3(0.,float(level),6.03),Vector3(8.9,.8,.13),"283b43")
       part(site,block+Vector3.UP*h,Vector3(11.6,.38,12.5),"918a76")
+
+func build_ironclad_supply(site:Node3D,center:Vector3):
+ var ground=height(IRONCLAD_STAGING.x,IRONCLAD_STAGING.y)
+ var staging=Vector3(IRONCLAD_STAGING.x,ground,IRONCLAD_STAGING.y)
+ var platform=staging+Vector3.UP*.21
+ part(site,platform,Vector3(9.3,.58,7.4),"777365")
+ for z in [-2.9,2.9]:
+  part(site,platform+Vector3(0.,.3,z),Vector3(7.4,.042,.16),"d2b969")
+ for x in [-3.9,3.9]:
+  for z in [-2.8,2.8]:
+   var foot=platform+Vector3(x,0.,z)
+   var post=maxf(.72,foot.y-height(foot.x,foot.z)+.38)
+   part(site,foot-Vector3.UP*post*.5,Vector3(.42,post,.42),"615744")
+ var dispatch=surface_point(staging,Vector2(10.6,-1.7))
+ part(site,dispatch+Vector3.UP*1.06,Vector3(4.1,2.3,3.16),"a18d72")
+ part(site,dispatch+Vector3.UP*2.24,Vector3(4.48,.23,3.43),"65717a")
+ for v in [-1.,1.]:
+  var post=surface_point(staging,Vector2(v*4.12,-4.7))
+  part(site,post+Vector3.UP*1.08,Vector3(.17,2.15,.17),"716553")
+  part(site,post+Vector3.UP*2.17,Vector3(.23,.18,.23),"ffc044",1,true)
+ var payload=Node3D.new()
+ site.add_child(payload)
+ part(payload,Vector3.ZERO,Vector3(1.55,.91,1.22),"596247")
+ for z in [-.41,.41]:
+  part(payload,Vector3(0.,.467,z),Vector3(1.56,.038,.105),"e6ae48")
+ for x in [-.81,.81]:
+  part(payload,Vector3(x,0.,0.),Vector3(.065,.54,.74),"8d815a")
+ part(payload,Vector3(0.,.51,0.),Vector3(.31,.17,.29),"303a34",2)
+ var cable=part(self,Vector3.ZERO,Vector3(.025,1.,.025),"505c57",2)
+ cable.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ supply.configure(payload,cable,platform+Vector3.UP*.77,surface_point(center,Vector2.ZERO)+Vector3.UP*1.)
 
 func build_mistfall_station(site:Node3D,center:Vector3):
  var station=surface_point(center,Vector2(-9.,11.))
@@ -918,6 +953,7 @@ func survey_rank() -> int:
  return WorldZones.FIRST_SURVEY+world_zones.surveyed
 
 func goal_rank() -> int:
+ if tracking_supply(): return WorldZones.IRONCLAD
  if tracking_mistfall(): return WorldZones.MISTFALL
  if tracking_recovery(): return WorldZones.DUSTBOWL
  var survey=survey_rank()
@@ -925,6 +961,7 @@ func goal_rank() -> int:
  return 0 if stage==3 else stage+1
 
 func goal():
+ if tracking_supply(): return supply.target()
  if tracking_mistfall(): return mistfall_target()
  if tracking_recovery(): return recorder.position
  var rank=goal_rank()
@@ -954,6 +991,17 @@ func mistfall_target() -> Vector3:
  var point:Vector3=WorldZones.POSITIONS[WorldZones.MISTFALL]
  point.y=height(point.x,point.z)
  return point
+
+func supply_available() -> bool:
+ return sortie_complete and not mistfall_carrying and world_zones.surveyed>=WorldZones.IRONCLAD-WorldZones.FIRST_SURVEY and not world_zones.ironclad_supplied
+
+func tracking_supply() -> bool:
+ if not supply_available(): return false
+ if supply.carrying: return true
+ var position=Vector2(craft.position.x,craft.position.z)
+ var at_dispatch=position.distance_to(Vector2(supply.pickup.x,supply.pickup.z))<85.
+ var at_relay=position.distance_to(Vector2(supply.delivery.x,supply.delivery.z))<105.
+ return at_dispatch or at_relay
 
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
@@ -1006,6 +1054,7 @@ func controls(dt):
    var point:Vector3=WorldZones.POSITIONS[rank]
    nearest=minf(nearest,here.distance_to(Vector2(point.x,point.z)))
   throttle=lerpf(12.,92.,smoothstep(34.,180.,nearest))
+ if supply.carrying: throttle=minf(throttle,SlingLoad.LOAD_SPEED)
  speed=speed.move_toward(dir*throttle,dt*(53. if expedition else 24.))
  craft.position+=speed*dt
  var bounds=WorldZones.FOOTPRINT
@@ -1017,6 +1066,7 @@ func controls(dt):
   var ahead=here+Vector2(speed.x,speed.z)*(.76 if expedition else .47)
   var ground=atmosphere.ground_at(here)
   var height_buffer=3.8+11.*smoothstep(12.,92.,speed.length())
+  if supply.carrying: height_buffer=maxf(height_buffer,4.85)
   var ground_target=maxf(cruise,maxf(ground,atmosphere.ground_at(ahead))+height_buffer)
   craft.position.y=maxf(ground+2.9,move_toward(craft.position.y,ground_target,dt*(43. if expedition else 8.)))
  else:
@@ -1118,6 +1168,7 @@ func restore_checkpoint():
  mistfall_crew.visible=not world_zones.mistfall_rescued
  mistfall_carrying=false
  mistfall_hold=0.
+ supply.reset(world_zones.ironclad_supplied)
 
 func save_checkpoint():
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
@@ -1133,21 +1184,35 @@ func mission(dt):
   hp=min(100.,hp+dt*22.)
   rockets=8
  if hp<=0 or fuel<=0:
+  if supply.carrying or supply.hold>0.: supply.reset(world_zones.ironclad_supplied)
   state="AIRCRAFT LOST"
   return
  if sortie_complete:
-  if tracking_mistfall():
+  if tracking_supply():
+   survey_hold=0.
+   recovery_hold=0.
+   mistfall_hold=0.
+   if supply.advance(dt,craft.position,speed):
+    world_zones.ironclad_supplied=true
+    world_zones.discovered[WorldZones.IRONCLAD]=true
+    if survey_rank()==WorldZones.IRONCLAD: world_zones.surveyed+=1
+    save_checkpoint()
+  elif tracking_mistfall():
+   supply.hold=0.
    survey_hold=0.
    recovery_hold=0.
    update_mistfall_rescue(dt)
   elif tracking_recovery():
+   supply.hold=0.
    mistfall_hold=0.
    survey_hold=0.
    update_recovery(dt)
   else:
+   supply.hold=0.
    recovery_hold=0.
    mistfall_hold=0.
    update_survey(dt)
+  supply.notice=maxf(0.,supply.notice-dt)
   mistfall_notice=maxf(0.,mistfall_notice-dt)
   recovery_notice=maxf(0.,recovery_notice-dt)
   return
@@ -1231,6 +1296,7 @@ func _process(dt):
  update_view(dt)
 
 func update_view(dt):
+ supply.update_visual(dt if state=="" else 0.,craft,speed,full_world,state!="AIRCRAFT LOST")
  var gorge_winch=mistfall_hold>0. and not mistfall_carrying
  recovery_cable.visible=(recovery_hold>0. or gorge_winch) and state!="AIRCRAFT LOST"
  if recovery_cable.visible:
@@ -1315,25 +1381,30 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
+ var supplying=tracking_supply()
  var gorge=tracking_mistfall()
  var recovering=tracking_recovery()
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
- if gorge: task="DELIVER CREW" if mistfall_carrying else "WINCH CREW"
+ if supplying: task="DELIVER SUPPLIES" if supply.carrying else "LIFT SUPPLIES"
+ elif gorge: task="DELIVER CREW" if mistfall_carrying else "WINCH CREW"
  elif recovering: task="RECOVER BLACK BOX"
  elif surveying: task="SURVEY BEACON"
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
  var status="CREWS    %d / 3"%stage
  if sortie_complete: status="SURVEYS    %d / %d"%[world_zones.surveyed,WorldZones.SURVEY_COUNT]
  if active_service>=0: status="PAD SERVICES ACTIVE"
- if gorge: status="HOVER AT THE RELAY PAD" if mistfall_carrying else "HOVER OVER THE RIVER PLATFORM"
+ if supplying: status="STEADY THE LOAD OVER THE PASS PAD" if supply.carrying else "HOVER OVER THE STAGING CRATE"
+ elif supply.notice>0.: status="IRONCLAD SUPPLIES DELIVERED"
+ elif gorge: status="HOVER AT THE RELAY PAD" if mistfall_carrying else "HOVER OVER THE RIVER PLATFORM"
  elif mistfall_notice>0.: status="MISTFALL CREW DELIVERED"
  elif recovering: status="HOVER OVER THE WRECK"
  elif recovery_notice>0.: status="FLIGHT RECORDER RECOVERED"
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
- if gorge: hold=mistfall_hold*1.65/(MISTFALL_UNLOAD_SECONDS if mistfall_carrying else RECOVERY_SECONDS)
+ if supplying: hold=supply.hold*1.65/supply.required_time()
+ elif gorge: hold=mistfall_hold*1.65/(MISTFALL_UNLOAD_SECONDS if mistfall_carrying else RECOVERY_SECONDS)
  elif recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
@@ -1632,6 +1703,7 @@ func zoom_button_rect(direction:int) -> Rect2:
 # The map and the actual jump share the same guard, including tap and gamepad.
 func travel_blocker(rank:int) -> String:
  if mistfall_carrying: return "Deliver the Mistfall crew before travelling."
+ if supply.carrying: return "Deliver the Ironclad supplies before travelling."
  if rank<0: return "Select a service pad to travel."
  if rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_HIGHLAND:
   return "Reach this survey beacon by flying."
@@ -1760,6 +1832,9 @@ func display_world_map():
  if map_selection==WorldZones.MISTFALL and known:
   var rescue_status="Ranger crew delivered" if world_zones.mistfall_rescued else "Rescue the ranger crew at the river platform"
   label(Vector2(chart.position.x+13.,card_y+57.),rescue_status,15.,BLUE)
+ if map_selection==WorldZones.IRONCLAD and known:
+  var supply_status="Supplies delivered" if world_zones.ironclad_supplied else "Sling the staging crate to the pass station"
+  label(Vector2(chart.position.x+13.,card_y+57.),supply_status,15.,BLUE)
  var blocked=travel_blocker(map_selection)
  var detail="Travel is available." if blocked.is_empty() else blocked
  if map_selection>=WorldZones.FIRST_SURVEY:
@@ -1768,6 +1843,8 @@ func display_world_map():
   elif map_selection<WorldZones.FIRST_HIGHLAND and map_selection<WorldZones.FIRST_SURVEY+world_zones.surveyed: detail="Survey logged."
   elif map_selection==WorldZones.MISTFALL and mistfall_available():
    detail="Return to the relay pad." if mistfall_carrying else "Winch the crew and return to the relay pad."
+  elif map_selection==WorldZones.IRONCLAD and supply_available():
+   detail="Settle the load above the pass pad." if supply.carrying else "Fly southeast of the station to the staging platform."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
  if world_zones.waypoint!=null:

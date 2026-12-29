@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Ironclad Pass has a sling-load supply run from the lower platform to the pass pad. The load swings under acceleration, limits cruise and blocks fast travel while aboard. A steady delivery persists and can log Ironclad as the active survey.
+
 - The world and regional charts support panning, zoom, centering on the helicopter and saved waypoints at sites or free positions. The purple flight guide is independent of the gold mission objective. Ironclad Pass has new roadside retaining walls and limestone outcrops.
 
 - Mistfall Gorge has a ranger rescue from its river platform to the relay pad. Pickup and delivery require a low, steady hover. Completed rescue state persists alongside earlier checkpoints. Wooded banks and directional river riffles distinguish the gorge.

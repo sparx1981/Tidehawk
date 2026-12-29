@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.25",
+      "build": 25,
+      "changes": [
+        "Ironclad Pass has a supply run. Hover over the staging crate, sling it uphill, then steady the load above the pass pad.",
+        "The suspended crate swings as the helicopter accelerates and brakes. Carrying it limits cruise speed and pauses fast travel until delivery.",
+        "Delivery saves your progress and logs Ironclad Pass if it is the active survey. Existing saves can revisit the site."
+      ]
+    },
+    {
       "version": "0.24",
       "build": 24,
       "changes": [
