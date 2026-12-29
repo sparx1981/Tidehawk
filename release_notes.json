@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.23",
+      "build": 23,
+      "changes": [
+        "Mistfall Gorge has a two-stage ranger rescue. Winch the crew from the river platform, then deliver them to the relay pad.",
+        "The gorge now has wooded slopes, directional river ripples and a distinct riverside pickup platform.",
+        "Existing saves keep their campaign progress. Visit Mistfall after the Central Wetlands surveys to start the rescue."
+      ]
+    },
+    {
       "version": "0.22",
       "build": 22,
       "changes": [

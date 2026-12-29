@@ -459,7 +459,40 @@ func simulate():
  game.restore_checkpoint()
  assert(game.survey_rank()==zones.FIRST_HIGHLAND)
  assert(not game.world_zones.pad_unlocked(zones.FIRST_HIGHLAND,3))
- for rank in range(zones.FIRST_HIGHLAND,zones.POSITIONS.size()):
+ var crew:Vector3=game.mistfall_crew.position
+ assert(game.mistfall_available() and game.mistfall_crew.visible)
+ game.craft.position=crew+Vector3.UP*12.
+ game.mission(.5)
+ assert(game.tracking_mistfall() and game.mistfall_hold==0.)
+ game.craft.position=crew+Vector3.UP*4.
+ game.speed=Vector3(4.,0.,0.)
+ game.mission(.5)
+ assert(game.mistfall_hold==0.)
+ game.speed=Vector3.ZERO
+ game.mission(.8)
+ game.update_view(.016)
+ assert(game.recovery_cable.visible)
+ game.craft.position+=Vector3.RIGHT*9.
+ game.mission(.2)
+ assert(game.mistfall_hold==0.)
+ game.craft.position=crew+Vector3.UP*4.
+ game.mission(2.)
+ assert(game.mistfall_carrying and not game.mistfall_crew.visible)
+ assert(game.travel_blocker(0)=="Deliver the Mistfall crew before travelling.")
+ game.restore_checkpoint()
+ assert(not game.mistfall_carrying and game.mistfall_crew.visible)
+ game.mission(2.)
+ assert(game.mistfall_carrying)
+ var relay:Vector3=game.mistfall_target()
+ assert(relay.x==zones.POSITIONS[zones.MISTFALL].x and relay.distance_to(crew)>30.)
+ game.craft.position=relay+Vector3.UP*5.
+ game.mission(1.5)
+ assert(not game.mistfall_carrying and game.world_zones.mistfall_rescued)
+ assert(game.survey_rank()==zones.MISTFALL+1 and game.world_zones.pad_unlocked(zones.MISTFALL,3))
+ game.restore_checkpoint()
+ assert(not game.mistfall_available() and not game.mistfall_crew.visible)
+ print("PASS Mistfall winch clearance, interrupted pickup, crew delivery and permanent rescue")
+ for rank in range(zones.MISTFALL+1,zones.POSITIONS.size()):
   var point:Vector3=zones.POSITIONS[rank]
   game.craft.position=point+Vector3.UP*(game.height(point.x,point.z)+5.)
   game.mission(1.7)

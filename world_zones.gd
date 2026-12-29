@@ -17,6 +17,7 @@ const FIRST_SURVEY = STARTER_COUNT+1
 const WESTERN_COUNT = 4
 const FIRST_WETLAND = FIRST_SURVEY+WESTERN_COUNT
 const FIRST_HIGHLAND = 11
+const MISTFALL = FIRST_HIGHLAND
 const FIRST_URBAN = 14
 const SURVEY_COUNT = 12
 const FOOTPRINT=Rect2(-5500.,-7000.,11000.,8000.)
@@ -34,6 +35,7 @@ const EMPLACEMENTS = [
 var destroyed := {}
 var discovered := [true]
 var surveyed := 0
+var mistfall_rescued := false
 var collected_black_boxes := {}
 
 func _init():
@@ -73,6 +75,8 @@ func read_checkpoint(path:String) -> Dictionary:
  var logged=data.get("surveyed",0) if not legacy else 0
  if not (logged is float or logged is int) or logged<0 or logged>saved_site_count-FIRST_SURVEY or logged!=floor(logged): return {}
  if logged>0 and not completed: return {}
+ var gorge_complete=data.get("mistfall_rescued",false)
+ if not gorge_complete is bool or (gorge_complete and not completed): return {}
  var saved_destroyed=data.get("destroyed",[])
  if not saved_destroyed is Array: return {}
  var saved_boxes=data.get("collected_black_boxes",[])
@@ -92,6 +96,7 @@ func read_checkpoint(path:String) -> Dictionary:
  collected_black_boxes=restored_boxes
  destroyed=restored_destroyed
  surveyed=int(logged)
+ mistfall_rescued=gorge_complete
  discovered=known.duplicate()
  for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
  if restored_boxes.has(DUSTBOWL_RECORDER): discovered[DUSTBOWL]=true
@@ -107,7 +112,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
-  "collected_black_boxes":collected_black_boxes.keys()}))
+  "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued}))
  file.flush()
  var error=file.get_error()
  file.close()

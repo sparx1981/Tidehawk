@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Mistfall Gorge has a ranger rescue from its river platform to the relay pad. Pickup and delivery require a low, steady hover. Completed rescue state persists alongside earlier checkpoints. Wooded banks and directional river riffles distinguish the gorge.
+
 - The 11 km × 8 km flyable footprint includes all fifteen site ranks. A full-world chart shows terrain and major roads. The regional chart keeps the original southern sites legible. The broader terrain loads in a bounded set of nearby tiles while the southern terrain keeps its finer grid.
 - Mistfall Gorge, Ironclad Pass and Cloudspire Peak cover the Eastern Highlands. The eastern harbor and city bring Port Sovereign and Citadel Core into the survey route. Surveyed distant pads support refuelling, repairs and HQ fast travel, and open-area cruise increases flight range.
 

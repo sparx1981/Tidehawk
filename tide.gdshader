@@ -37,6 +37,12 @@ varying float surf_crest;
 varying float surf_energy;
 vec2 profile_uv(vec2 p){return (p/.57+terrain_origin)/vec2(textureSize(shore_profile,0));}
 
+float gorge_channel(vec2 p){
+ float axis=-1370.-sin(p.y*.004)*136.;
+ float banks=1.-smoothstep(92.,156.,abs(p.x-axis));
+ return banks*(1.-smoothstep(210.,675.,abs(p.y+1620.)));
+}
+
 vec3 swell_train(vec2 shore_point,vec2 outward,vec2 direction,float distance,float period_speed,float wave_number){
  float exposure=mix(.11,1.,smoothstep(-.24,.82,-dot(outward,direction)));
  float arrival=dot(shore_point,direction);
@@ -77,7 +83,7 @@ void vertex(){
  wave(p,vec2(-.32,1.6),.023,4.0,level,gradient);
  wave(p,vec2(1.48,1.95),.013,4.9,level,gradient);
  float shoal=1.-smoothstep(.7,4.4,coast.x);
- float shelter=marsh_shelter(p);
+ float shelter=max(marsh_shelter(p),gorge_channel(p)*.82);
  float swell_amplitude=mix(1.,.24,shoal)*(1.-.76*shelter);
  VERTEX.y=level*swell_amplitude;
  swell_slope=gradient*swell_amplitude*vec2(-.5,.5);
@@ -104,11 +110,21 @@ void vertex(){
 void fragment(){
  vec2 p=world.xz;
  float t=phase;
- float shelter=marsh_shelter(p);
+ float river=gorge_channel(p);
+ float shelter=max(marsh_shelter(p),river*.82);
  vec2 uv=p*.074;
  vec3 a=texture(swell,uv-vec2(.031,.052)*t).rgb;
  vec3 b=texture(swell,uv.yx*1.87-vec2(.068,.019)*t).rgb;
  vec2 slope=swell_slope+((a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19))*(1.-.64*shelter);
+ // Directional riffles follow the confined channel and leave the outer ocean unchanged.
+ float ribbons=0.;
+ float eddy=0.;
+ if(river>.001){
+  vec2 current=p*vec2(.095,.18)-vec2(.012,.24)*t;
+  ribbons=texture(wear,current).a;
+  eddy=texture(wear,current*vec2(.67,1.29)+vec2(t*.017,0.)).g;
+  slope+=river*vec2(.07*(ribbons-.5),.19*(eddy-.5));
+ }
  vec2 delta=p-wash_frame.xy;
  vec2 spread=wash_coordinate(delta);
  float dist=length(spread);
@@ -175,6 +191,8 @@ void fragment(){
   float swash=exp(-abs(coast.y-.12-.24*surf_crest)*4.1);
   foam+=broken*(.64*shallow*surf_energy+.17*swash*(.48+.52*surf_energy))*(1.-.9*shelter);
  }
+ float edgelines=1.-smoothstep(2.,18.,coast.y);
+ foam+=river*smoothstep(.53,.87,ribbons+.17*eddy)*edgelines*.27;
  float breaking=smoothstep(.061,.37,abs(h)+.46*length(grad));
  foam=clamp(foam+breaking*(.07+.65*grain)*smoothstep(.15,.54,grain),0.,.94);
  vec3 rippled=normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y);

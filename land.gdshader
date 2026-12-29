@@ -93,6 +93,8 @@ void fragment(){
  float upland=smoothstep(72.,240.,world.y);
  vec3 dry_grass=mix(vec3(.91,1.12,.91),vec3(1.23,1.06,.76),broad.a);
  base*=mix(vec3(1.),mix(dry_grass,vec3(.80,.91,1.08),upland),province*.71);
+ float gorge=1.-smoothstep(.56,1.18,length((p-vec2(-1560.,-1490.))/vec2(185.,160.)));
+ base*=mix(vec3(1.),vec3(.74,.92,.71),gorge*.55);
  base*=shade*sunlight;
  base*=1.-.32*exp(-abs(h-.35)*14.)*fine.g;
  ALBEDO=base*mix(.56,1.,dry)*COLOR.r*(.76+.44*broad.a);

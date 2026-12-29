@@ -7,6 +7,8 @@ const MAP_CENTER = Vector2(-100,-54)
 const MAP_SPAN = Vector2(364,324)
 const RECORDER_OFFSET = Vector2(-5.,2.4)
 const RECOVERY_SECONDS = 2.
+const MISTFALL_PICKUP = Vector2(-1508.,-1476.)
+const MISTFALL_UNLOAD_SECONDS = 1.4
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
 const HOME = WorldZones.POSITIONS[0]
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
@@ -16,6 +18,10 @@ var sortie_complete=false
 var survey_hold=0.
 var recovery_hold=0.
 var recovery_notice=0.
+var mistfall_crew:Node3D
+var mistfall_carrying=false
+var mistfall_hold=0.
+var mistfall_notice=0.
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
 var active_service=-1
@@ -415,7 +421,8 @@ func build_frontier_scenery():
   var marker=surface_point(center,Vector2(5.,5.))
   survey_beacon(site,marker)
   match rank:
-   11:
+   WorldZones.MISTFALL:
+    build_mistfall_station(site,center)
     var lookout=surface_point(center,Vector2(-17.,-8.))
     part(site,lookout+Vector3.UP*4.6,Vector3(4.2,9.2,4.2),"706756",2)
     part(site,lookout+Vector3.UP*9.2,Vector3(7.1,.6,6.5),"b39465")
@@ -459,6 +466,31 @@ func build_frontier_scenery():
       for level in range(3,int(h)-1,4):
        part(site,block+Vector3(0.,float(level),6.03),Vector3(8.9,.8,.13),"283b43")
       part(site,block+Vector3.UP*h,Vector3(11.6,.38,12.5),"918a76")
+
+func build_mistfall_station(site:Node3D,center:Vector3):
+ var station=surface_point(center,Vector2(-9.,11.))
+ part(site,station+Vector3.UP*1.1,Vector3(5.4,2.3,3.9),"8a7863")
+ part(site,station+Vector3.UP*2.3,Vector3(5.9,.26,4.35),"5a6763").rotation.z=.12
+ part(site,station+Vector3(0.,1.02,-1.99),Vector3(1.26,1.67,.16),"423e33")
+ part(site,station+Vector3(1.46,1.89,-2.03),Vector3(.77,.31,.17),"8ff6d7",0,true)
+ var ledge=Vector3(MISTFALL_PICKUP.x,height(MISTFALL_PICKUP.x,MISTFALL_PICKUP.y),MISTFALL_PICKUP.y)
+ var deck=ledge+Vector3.UP*.58
+ part(site,deck,Vector3(6.2,.27,4.5),"80684a")
+ for dx in [-2.67,2.67]:
+  for dz in [-1.81,1.81]:
+   var p=deck+Vector3(dx,0.,dz)
+   var footing_y=height(p.x,p.z)-.25
+   var span=maxf(.74,p.y-footing_y)
+   part(site,p-Vector3.UP*span*.5,Vector3(.28,span,.28),"57483b",2)
+ mistfall_crew=Node3D.new()
+ site.add_child(mistfall_crew)
+ mistfall_crew.position=deck+Vector3.UP*.14
+ for side in [-1.,1.]:
+  part(mistfall_crew,Vector3(side*.52,.54,.06),Vector3(.37,.82,.31),"ea7933")
+  part(mistfall_crew,Vector3(side*.52,1.08,.06),Vector3(.31,.32,.31),"f7d897",1)
+  part(mistfall_crew,Vector3(side*.52,.1,.06),Vector3(.36,.2,.29),"3b4e47")
+ part(site,deck+Vector3(2.42,.29,-1.12),Vector3(.35,.28,.4),"ffc052",0,true)
+ full_world.build_gorge_woodland(site,Vector2(center.x,center.z),MISTFALL_PICKUP)
 
 func add_wetland_boardwalk(site:Node3D,start:Vector3,end:Vector3,width:float):
  var displacement=end-start
@@ -886,12 +918,14 @@ func survey_rank() -> int:
  return WorldZones.FIRST_SURVEY+world_zones.surveyed
 
 func goal_rank() -> int:
+ if tracking_mistfall(): return WorldZones.MISTFALL
  if tracking_recovery(): return WorldZones.DUSTBOWL
  var survey=survey_rank()
  if survey>=0: return survey
  return 0 if stage==3 else stage+1
 
 func goal():
+ if tracking_mistfall(): return mistfall_target()
  if tracking_recovery(): return recorder.position
  var rank=goal_rank()
  var point:Vector3=WorldZones.POSITIONS[rank]
@@ -903,6 +937,23 @@ func tracking_recovery() -> bool:
   return false
  var delta=craft.position-recorder.position
  return Vector2(delta.x,delta.z).length()<14.
+
+func mistfall_available() -> bool:
+ return sortie_complete and world_zones.surveyed>=WorldZones.MISTFALL-WorldZones.FIRST_SURVEY and not world_zones.mistfall_rescued
+
+func tracking_mistfall() -> bool:
+ if not mistfall_available(): return false
+ if mistfall_carrying: return true
+ var center:Vector3=WorldZones.POSITIONS[WorldZones.MISTFALL]
+ var to_station=Vector2(craft.position.x-center.x,craft.position.z-center.z)
+ var to_crew=Vector2(craft.position.x-mistfall_crew.position.x,craft.position.z-mistfall_crew.position.z)
+ return to_station.length()<105. or to_crew.length()<54.
+
+func mistfall_target() -> Vector3:
+ if not mistfall_carrying: return mistfall_crew.position
+ var point:Vector3=WorldZones.POSITIONS[WorldZones.MISTFALL]
+ point.y=height(point.x,point.z)
+ return point
 
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
@@ -1064,6 +1115,9 @@ func restore_checkpoint():
  for gun in guns:
   if world_zones.destroyed.has(gun.id): show_emplacement_wreck(gun)
  recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
+ mistfall_crew.visible=not world_zones.mistfall_rescued
+ mistfall_carrying=false
+ mistfall_hold=0.
 
 func save_checkpoint():
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
@@ -1082,12 +1136,19 @@ func mission(dt):
   state="AIRCRAFT LOST"
   return
  if sortie_complete:
-  if tracking_recovery():
+  if tracking_mistfall():
+   survey_hold=0.
+   recovery_hold=0.
+   update_mistfall_rescue(dt)
+  elif tracking_recovery():
+   mistfall_hold=0.
    survey_hold=0.
    update_recovery(dt)
   else:
    recovery_hold=0.
+   mistfall_hold=0.
    update_survey(dt)
+  mistfall_notice=maxf(0.,mistfall_notice-dt)
   recovery_notice=maxf(0.,recovery_notice-dt)
   return
  if near(goal()) and clear_zone() and speed.length()<3:
@@ -1115,6 +1176,26 @@ func update_recovery(dt:float):
  recorder.hide()
  world_zones.discovered[WorldZones.DUSTBOWL]=true
  world_zones.collected_black_boxes[WorldZones.DUSTBOWL_RECORDER]=true
+ save_checkpoint()
+
+func update_mistfall_rescue(dt:float):
+ var delta:Vector3=craft.position-mistfall_target()
+ if Vector2(delta.x,delta.z).length()>5.1 or delta.y<1. or delta.y>9. or speed.length()>=3.:
+  mistfall_hold=0.
+  return
+ mistfall_hold+=dt
+ var required=MISTFALL_UNLOAD_SECONDS if mistfall_carrying else RECOVERY_SECONDS
+ if mistfall_hold<required: return
+ mistfall_hold=0.
+ if not mistfall_carrying:
+  mistfall_carrying=true
+  mistfall_crew.hide()
+  return
+ mistfall_carrying=false
+ mistfall_notice=4.
+ world_zones.mistfall_rescued=true
+ world_zones.discovered[WorldZones.MISTFALL]=true
+ if survey_rank()==WorldZones.MISTFALL: world_zones.surveyed+=1
  save_checkpoint()
 
 func update_survey(dt:float):
@@ -1148,11 +1229,14 @@ func _process(dt):
  update_view(dt)
 
 func update_view(dt):
- recovery_cable.visible=recovery_hold>0. and state!="AIRCRAFT LOST"
+ var gorge_winch=mistfall_hold>0. and not mistfall_carrying
+ recovery_cable.visible=(recovery_hold>0. or gorge_winch) and state!="AIRCRAFT LOST"
  if recovery_cable.visible:
   var hook=craft.to_global(Vector3(0,-.72,.18))
-  var deployed=clampf(recovery_hold/.65,0.,1.)
-  var cable=hook.lerp(recorder.position,deployed)-hook
+  var target:Vector3=mistfall_crew.position if gorge_winch else recorder.position
+  var progress=mistfall_hold if gorge_winch else recovery_hold
+  var deployed=clampf(progress/.65,0.,1.)
+  var cable=hook.lerp(target,deployed)-hook
   recovery_cable.position=hook+cable*.5
   recovery_cable.quaternion=Quaternion(Vector3.UP,cable.normalized())
   recovery_cable.scale.y=cable.length()
@@ -1229,21 +1313,26 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
+ var gorge=tracking_mistfall()
  var recovering=tracking_recovery()
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
- if recovering: task="RECOVER BLACK BOX"
+ if gorge: task="DELIVER CREW" if mistfall_carrying else "WINCH CREW"
+ elif recovering: task="RECOVER BLACK BOX"
  elif surveying: task="SURVEY BEACON"
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
  var status="CREWS    %d / 3"%stage
  if sortie_complete: status="SURVEYS    %d / %d"%[world_zones.surveyed,WorldZones.SURVEY_COUNT]
  if active_service>=0: status="PAD SERVICES ACTIVE"
- if recovering: status="HOVER OVER THE WRECK"
+ if gorge: status="HOVER AT THE RELAY PAD" if mistfall_carrying else "HOVER OVER THE RIVER PLATFORM"
+ elif mistfall_notice>0.: status="MISTFALL CREW DELIVERED"
+ elif recovering: status="HOVER OVER THE WRECK"
  elif recovery_notice>0.: status="FLIGHT RECORDER RECOVERED"
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
- if recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
+ if gorge: hold=mistfall_hold*1.65/(MISTFALL_UNLOAD_SECONDS if mistfall_carrying else RECOVERY_SECONDS)
+ elif recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
@@ -1364,6 +1453,7 @@ func travel_button_rect() -> Rect2:
 
 # The map and the actual jump share the same guard, including tap and gamepad.
 func travel_blocker(rank:int) -> String:
+ if mistfall_carrying: return "Deliver the Mistfall crew before travelling."
  if rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_HIGHLAND:
   return "Reach this survey beacon by flying."
  if not world_zones.pad_unlocked(rank,stage):
@@ -1454,12 +1544,17 @@ func display_world_map():
  if map_selection==WorldZones.DUSTBOWL and sortie_complete and known:
   var recorder_status="Flight recorder recovered" if world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER) else "Flight recorder at the wreck west of the runway"
   label(Vector2(chart.position.x+13.,card_y+57.),recorder_status,15.,BLUE)
+ if map_selection==WorldZones.MISTFALL and known:
+  var rescue_status="Ranger crew delivered" if world_zones.mistfall_rescued else "Rescue the ranger crew at the river platform"
+  label(Vector2(chart.position.x+13.,card_y+57.),rescue_status,15.,BLUE)
  var blocked=travel_blocker(map_selection)
  var detail="Travel is available." if blocked.is_empty() else blocked
  if map_selection>=WorldZones.FIRST_SURVEY:
   if not sortie_complete: detail="Complete the Kestrel Sound rescue to unlock surveys."
   elif map_selection==WorldZones.DUSTBOWL and tracking_recovery(): detail="Hover over the wreck to recover the flight recorder."
   elif map_selection<WorldZones.FIRST_HIGHLAND and map_selection<WorldZones.FIRST_SURVEY+world_zones.surveyed: detail="Survey logged."
+  elif map_selection==WorldZones.MISTFALL and mistfall_available():
+   detail="Return to the relay pad." if mistfall_carrying else "Winch the crew and return to the relay pad."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
  label(Vector2(chart.position.x+13.,card_y+106.),"Select a marker, use the D-pad, or press an arrow key.",14.,BLUE)
