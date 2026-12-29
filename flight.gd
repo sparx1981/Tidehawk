@@ -1,6 +1,7 @@
 extends Node3D
 
 const WorldZones = preload("res://world_zones.gd")
+const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
 const HOME = WorldZones.POSITIONS[0]
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
 var world_zones=WorldZones.new()
@@ -36,6 +37,7 @@ var elevation=Image.create(281,281,false,Image.FORMAT_R8)
 var surfaces = {}
 var guns = []
 var survivors = []
+var starter_landmarks:Array[Node3D]=[]
 var shots = []
 var speed = Vector3.ZERO
 var fuel = 100.
@@ -129,6 +131,9 @@ func height(x,z):
   var radius=d+coast*smoothstep(4.5,10.,d)
   h=max(h,1.22-2.6*smoothstep(5.,14.,radius)-4.6*smoothstep(11.,24.,radius))
  var n=noise.get_noise_2d(x,z)
+ var ridge=SITES[2]+LANDMARK_OFFSETS[2]
+ var spine=Vector2((x-ridge.x)*.65,z-ridge.z).length()
+ h+=1.47*(1.-smoothstep(.65,3.3,spine))
  return h+n*(.14 if h>1.19 else 1.2)+.12*noise.get_noise_2d(x*7,z*7)
 
 func terrain():
@@ -189,12 +194,15 @@ func terrain():
   cargo.set_shader_parameter("paint",Color(paint))
   cargo_materials.append(cargo)
  for center in SITES+[HOME]:
+  var site=SITES.find(center)
+  var landmark=center+LANDMARK_OFFSETS[site] if site>=0 else center
   for i in 12:
    var axis=Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)
    var anchor=center+axis*randf_range(6.,10.5)
    if anchor.z-center.z>3 and abs(anchor.x-center.x)<4: continue
    for j in 5:
     var p=anchor+Vector3(randf_range(-1.,1.),0,randf_range(-1.,1.))
+    if site>=0 and p.distance_to(landmark)<2.45: continue
     p.y=height(p.x,p.z)-.08
     var r=randf_range(1.,2.9) if j==0 else randf_range(.21,1.27)
     var rock=MeshInstance3D.new()
@@ -209,6 +217,7 @@ func terrain():
    var axis=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/10.+randf()*.33)
    var p=center+axis*randf_range(5.1,7.8)
    if p.z-center.z>3 and abs(p.x-center.x)<4: continue
+   if site>=0 and p.distance_to(landmark)<2.65: continue
    p.y=height(p.x,p.z)-.18
    if p.y<.12: continue
    contact.stamp(p,Vector2.ONE*.17,.72,.56)
@@ -234,7 +243,9 @@ func terrain():
    var beacon=base+Vector3.UP*.3+Vector3.RIGHT.rotated(Vector3.UP,j*PI/4.)*2.68
    part(self,beacon,Vector3(.105,.064,.105),"ffe1a2",2,true)
   base.y=1.37
-  if center!=HOME:
+  if site>=0:
+   landmark.y=maxf(.04,height(landmark.x,landmark.z))
+   starter_landmarks.append(build_starter_landmark(site,landmark))
    var group=Node3D.new()
    add_child(group)
    group.position=base
@@ -247,7 +258,7 @@ func terrain():
     add_child(gun)
     gun.position=center+Vector3(4*i,1.45,-1)
     contact.stamp(gun.position,Vector2.ONE*.94,.65,.6)
-    guns.append({"node":gun,"hp":6,"pending":0,"delay":randf()})
+    guns.append({"node":gun,"id":WorldZones.EMPLACEMENTS[site][0 if i<0 else 1],"hp":6,"pending":0,"delay":randf(),"wreck":null})
     part(gun,Vector3.ZERO,Vector3(2,.72,2),"312e29",2)
     part(gun,Vector3.UP*.64,Vector3(1.35,.88,1.65),"904532")
     part(gun,Vector3(0,.89,-1.12),Vector3(.21,.22,2),"302c29").rotation.x=.31
@@ -260,6 +271,52 @@ func terrain():
    for j in 9:
     part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
  land.material_override.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
+
+func build_starter_landmark(site:int,anchor:Vector3) -> Node3D:
+ # Keep navigational silhouettes distinct while sharing the existing part palette.
+ var landmark=Node3D.new()
+ landmark.position=anchor
+ add_child(landmark)
+ contact.stamp(anchor,Vector2(1.05,1.05),.55,.56)
+ match site:
+  0:
+   landmark.name="BeaconCayLighthouse"
+   part(landmark,Vector3(0,.19,0),Vector3(2.55,.42,2.55),"6f6759",2)
+   for level in 3:
+    var diameter=1.75-float(level)*.17
+    var wall=part(landmark,Vector3(0,.93+float(level)*1.23,0),Vector3(diameter,1.24,diameter),
+     "a84f36" if level==1 else "ded1b1",2)
+    wall.mesh.top_radius=.46
+   part(landmark,Vector3(0,3.93,0),Vector3(1.7,.28,1.7),"303a39",2)
+   part(landmark,Vector3(0,4.39,0),Vector3(.96,.68,.96),"ffe1a2",2,true)
+   for i in 4:
+    var corner=Vector3.RIGHT.rotated(Vector3.UP,TAU*float(i)/4.)*.46
+    part(landmark,corner+Vector3.UP*4.39,Vector3(.07,.69,.07),"303a39")
+   var roof=part(landmark,Vector3(0,4.93,0),Vector3(1.43,.44,1.43),"8a3e30",2)
+   roof.mesh.top_radius=.05
+  1:
+   landmark.name="SaltmarshBoathouse"
+   for x in [-1.23,1.23,2.8,4.]:
+    for z in [-.96,.96]:
+     part(landmark,Vector3(x,.15,z),Vector3(.17,1.24,.17),"59473a")
+   part(landmark,Vector3(.18,.72,0),Vector3(3.28,.18,2.38),"8c7251")
+   part(landmark,Vector3(0,1.46,0),Vector3(2.73,1.51,2.02),"7c8571")
+   part(landmark,Vector3(1.38,1.32,0),Vector3(.07,1.16,1.34),"34433c")
+   for side in [-1,1]:
+    part(landmark,Vector3(0,2.31,side*.53),Vector3(2.98,.12,1.28),"665448").rotation.x=side*.37
+   for plank in 9:
+    part(landmark,Vector3(1.72+float(plank)*.31,.73,0),Vector3(.29,.13,1.96),"9d8059")
+  2:
+   landmark.name="BreakerRidgeRadar"
+   part(landmark,Vector3(0,.16,0),Vector3(2.35,.38,2.13),"696b61")
+   part(landmark,Vector3(0,1.01,0),Vector3(1.61,1.38,1.51),"75786a")
+   part(landmark,Vector3(0,2.08,0),Vector3(.23,1.54,.23),"344243")
+   part(landmark,Vector3(0,2.77,0),Vector3(2.55,.15,.28),"35464a")
+   part(landmark,Vector3(0,3.15,0),Vector3(2.52,.87,.23),"9ca899").rotation.x=-.29
+   for i in 5:
+    part(landmark,Vector3(-1.+float(i)*.5,3.16,.14),Vector3(.046,.86,.043),"465750").rotation.x=-.29
+   part(landmark,Vector3(0,3.65,0),Vector3(.19,.17,.19),"ff9d51",1,true)
+ return landmark
 
 func aircraft():
  add_child(craft)
@@ -581,8 +638,9 @@ func resolve_impacts(dt):
    weapons.burst(shot.end,g.hp==0,false,true)
    if g.hp==0:
     atmosphere.ignite(g.node.position)
-    g.node.visible=false
-    part(self,g.node.position,Vector3(2,.38,2),"211e19",2)
+    show_emplacement_wreck(g)
+    world_zones.destroyed[g.id]=true
+    save_checkpoint()
 
 func free_aim():
  var ahead=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
@@ -693,6 +751,12 @@ func clear_zone():
  if stage==3: return true
  return guns[2*stage].hp<=0 and guns[2*stage+1].hp<=0
 
+func show_emplacement_wreck(g:Dictionary):
+ g.hp=0
+ g.node.hide()
+ if not is_instance_valid(g.wreck):
+  g.wreck=part(self,g.node.position,Vector3(2,.38,2),"211e19",2)
+
 func restore_checkpoint():
  var saved=world_zones.read_checkpoint(checkpoint_path)
  if saved.is_empty(): return
@@ -700,10 +764,8 @@ func restore_checkpoint():
  sortie_complete=saved.completed
  for i in stage:
   survivors[i].hide()
-  for j in 2:
-   var gun=guns[i*2+j]
-   gun.hp=0
-   gun.node.hide()
+ for gun in guns:
+  if world_zones.destroyed.has(gun.id): show_emplacement_wreck(gun)
 
 func save_checkpoint():
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)

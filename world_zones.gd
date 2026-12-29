@@ -9,6 +9,13 @@ const NAMES = ["Tidehawk Atoll", "Beacon Cay", "Saltmarsh Point", "Breaker Ridge
 const TERRITORY_BY_RANK = [0,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5]
 const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vector3(28,0,10)]
 
+const EMPLACEMENTS = [
+ ["beacon-cay/west","beacon-cay/east"],
+ ["saltmarsh-point/west","saltmarsh-point/east"],
+ ["breaker-ridge/west","breaker-ridge/east"]
+]
+
+var destroyed := {}
 var discovered := [true, false, false, false]
 
 func scan(point:Vector3) -> bool:
@@ -20,12 +27,12 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 1
+const SAVE_VERSION = 2
 
 func read_checkpoint(path:String) -> Dictionary:
  if path.is_empty() or not FileAccess.file_exists(path): return {}
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
- if not data is Dictionary or data.get("version")!=SAVE_VERSION: return {}
+ if not data is Dictionary or (data.get("version")!=1 and data.get("version")!=SAVE_VERSION): return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
@@ -34,6 +41,16 @@ func read_checkpoint(path:String) -> Dictionary:
  if not known is Array or known.size()!=POSITIONS.size(): return {}
  for flag in known:
   if not flag is bool: return {}
+ var saved_destroyed=data.get("destroyed",[])
+ if not saved_destroyed is Array: return {}
+ var restored_destroyed={}
+ for id in saved_destroyed:
+  if not id is String: return {}
+  # Only known IDs affect the current world. Future IDs can be read safely.
+  restored_destroyed[id]=true
+ for site in range(int(rescued)):
+  for id in EMPLACEMENTS[site]: restored_destroyed[id]=true
+ destroyed=restored_destroyed
  discovered=known.duplicate()
  discovered[0]=true
  for rank in range(1,int(rescued)+1): discovered[rank]=true
@@ -45,7 +62,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  var file=FileAccess.open(temporary,FileAccess.WRITE)
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
-  "completed":completed,"discovered":discovered}))
+  "completed":completed,"discovered":discovered,"destroyed":destroyed.keys()}))
  file.flush()
  var error=file.get_error()
  file.close()

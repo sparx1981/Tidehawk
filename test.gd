@@ -38,6 +38,9 @@ func simulate():
  game._input(start)
  assert(game.state=="")
  assert(game.WorldZones.NAMES.size()==16 and game.WorldZones.TERRITORIES.size()==6)
+ assert(game.starter_landmarks.size()==3)
+ for landmark in game.starter_landmarks:
+  assert(landmark.get_child_count()>=8 and landmark.position.y>=.04)
  var map=InputEventKey.new()
  map.keycode=KEY_M
  map.pressed=true
@@ -148,7 +151,7 @@ func simulate():
   assert(game.stage==i)
   game.mission(.7)
   assert(game.stage==i+1)
- assert(game.rockets==2)
+ assert(game.rockets==2 and game.world_zones.destroyed.size()==6)
  game.craft.position=game.SITES[0]+Vector3.UP*5
  game.hp=63.
  game.fuel=51.
@@ -221,6 +224,13 @@ func simulate():
  print("PASS projected wake, moving trail, altitude fade, rotor-driven smoke and plume lifetime")
  # A fresh session reads only the versioned checkpoint and restores its completed sites.
  var fixture="user://checkpoint-test-%d.json"%Time.get_ticks_usec()
+ var legacy=FileAccess.open(fixture,FileAccess.WRITE)
+ legacy.store_string('{"version":1,"rescued":1,"completed":false,"discovered":[true,false,false,false]}')
+ legacy.close()
+ var migration=game.WorldZones.new()
+ assert(migration.read_checkpoint(fixture)=={"rescued":1,"completed":false})
+ assert(migration.destroyed.size()==2)
+ game.world_zones.destroyed={game.guns[2].id:true}
  assert(game.world_zones.write_checkpoint(fixture,0,false)==OK)
  assert(game.world_zones.write_checkpoint(fixture,1,false)==OK)
  var reader=game.WorldZones.new()
@@ -231,15 +241,23 @@ func simulate():
  game.stage=0
  game.guns[0].hp=6
  game.guns[0].node.show()
+ game.guns[2].hp=6
+ game.guns[2].node.show()
+ game.guns[3].hp=6
+ game.guns[3].node.show()
  game.survivors[0].show()
  game.restore_checkpoint()
  assert(game.stage==1 and game.guns[0].hp==0 and not game.survivors[0].visible)
+ assert(game.guns[2].hp==0 and game.guns[2].wreck.visible and not game.guns[2].node.visible)
+ assert(game.guns[3].hp==6 and game.guns[3].node.visible)
+ game.guns[3].hp=0
+ game.guns[3].node.hide()
  var invalid=FileAccess.open(fixture,FileAccess.WRITE)
  invalid.store_string('{"version":1,"rescued":-1}')
  invalid.close()
  assert(reader.read_checkpoint(fixture).is_empty())
  DirAccess.remove_absolute(fixture)
- print("PASS checkpoint replace, restore, invalid data recovery and forward-pad services")
+ print("PASS checkpoint migration, individual wreck restoration, invalid data recovery and pad services")
  game.checkpoint_path=""
  game.hp=80.
  game.fuel=80.
