@@ -154,7 +154,7 @@ static func build_woodland(parent:Node3D,surface:Image,origin:Vector2i,contact):
  crown.radial_segments=8
  crown.rings=4
  var canopy=StandardMaterial3D.new()
- canopy.vertex_color_use_as_albedo=true
+ canopy.albedo_color=Color("445b37")
  canopy.roughness=.93
  var trunk=CylinderMesh.new()
  trunk.radial_segments=6
@@ -164,12 +164,9 @@ static func build_woodland(parent:Node3D,surface:Image,origin:Vector2i,contact):
  var bark=StandardMaterial3D.new()
  bark.albedo_color=Color("614a36")
  bark.roughness=.96
- var low=Color("40583a")
- var high=Color("7a8149")
  for z in range(-66,67,30):
   for x in range(-246,-40,30):
    var crowns:Array[Transform3D]=[]
-   var tints:Array[Color]=[]
    var stems:Array[Transform3D]=[]
    for row in 8:
     for col in 8:
@@ -189,25 +186,21 @@ static func build_woodland(parent:Node3D,surface:Image,origin:Vector2i,contact):
      var spread=rng.randf_range(.94,1.85)
      stems.append(Transform3D(Basis.from_scale(Vector3(.16,stem,.16)),tree+Vector3.UP*stem*.5))
      contact.stamp(tree,Vector2.ONE*spread*.22,.36,.44)
-     var tint=low.lerp(high,rng.randf_range(.08,.85))
      for lobe in 3:
       var angle=float(lobe)*TAU/3.+float(row)
       var offset=Vector3(cos(angle),.23*sin(angle),sin(angle))*spread*.47
       crowns.append(Transform3D(Basis.from_scale(Vector3(spread*1.12,spread*.86,spread*1.12)),tree+Vector3.UP*stem+offset))
-      tints.append(tint.lightened(rng.randf_range(.0,.12)))
    if crowns.is_empty(): continue
    draw_woodland_batch(parent,trunk,bark,stems)
-   draw_woodland_batch(parent,crown,canopy,crowns,tints)
+   draw_woodland_batch(parent,crown,canopy,crowns)
 
-static func draw_woodland_batch(parent:Node3D,mesh:Mesh,material:Material,transforms:Array[Transform3D],colors:Array[Color]=[]):
+static func draw_woodland_batch(parent:Node3D,mesh:Mesh,material:Material,transforms:Array[Transform3D]):
  var batch=MultiMesh.new()
  batch.transform_format=MultiMesh.TRANSFORM_3D
- batch.use_colors=not colors.is_empty()
  batch.mesh=mesh
  batch.instance_count=transforms.size()
  for i in transforms.size():
   batch.set_instance_transform(i,transforms[i])
-  if batch.use_colors: batch.set_instance_color(i,colors[i])
  var node=MultiMeshInstance3D.new()
  node.multimesh=batch
  node.material_override=material
