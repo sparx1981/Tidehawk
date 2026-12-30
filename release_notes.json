@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.34",
+      "build": 35,
+      "changes": [
+        "Chase and nose views now steer relative to the camera. Tactical stays north-up.",
+        "Turn with L and R on screen, the right stick or Q and E. Move sideways to strafe.",
+        "Select Grove Test on the title screen to compare the original forest with TreeGen on the same flight path.",
+        "Screenshot the results, then tap to compare both views. Regular missions keep the original vegetation."
+      ]
+    },
+    {
       "version": "0.33",
       "build": 34,
       "changes": [

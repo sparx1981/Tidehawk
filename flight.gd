@@ -1008,8 +1008,16 @@ func _exit_tree():
  engine.stop()
  for sound in weapons.sound_bank.values(): sound.stop()
 
+var benchmark
+
+func benchmark_rect():
+ return Rect2(hud.size.x-588.,hud.size.y-202.,234.,48.)
+
 func _notification(what):
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+  if benchmark and benchmark.phase<2:
+   benchmark.interrupted=true
+   hud.queue_redraw()
   fingers.clear()
   chart_touch=-1
   if state=="": state="PAUSED"
@@ -1017,6 +1025,14 @@ func _notification(what):
 func _input(e):
  if e is InputEventJoypadMotion or e is InputEventJoypadButton: pad=e.device
  var tap=e is InputEventScreenTouch and e.pressed
+ if benchmark:
+  benchmark.input(self,e,tap)
+  return
+ if state=="TIDEHAWK" and not changelog_open:
+  if (tap and benchmark_rect().has_point(e.position)) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X) or (e is InputEventKey and e.pressed and e.keycode==KEY_F8):
+   benchmark=preload("res://grove_benchmark.gd").new()
+   benchmark.begin(self)
+   return
  var map_key=(e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_M) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK)
  var close_map=e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
  if changelog_open:
@@ -1595,6 +1611,9 @@ func _physics_process(dt):
   if world_zones.scan(craft.position): save_checkpoint()
 
 func _process(dt):
+ if benchmark:
+  benchmark.tick(self)
+  return
  dt=min(dt,.066)
  if state=="WORLD MAP":
   move_chart_pointer(dt)
@@ -1713,6 +1732,9 @@ func ring(p,r,c):
  hud.draw_arc(p,r,0,TAU,64,c,2.5,true)
 
 func display():
+ if benchmark:
+  benchmark.draw(self)
+  return
  var w=hud.size.x
  var h=hud.size.y
  var dark=Color(.018,.055,.074,.77)
@@ -1728,6 +1750,9 @@ func display():
   hud.draw_rect(Rect2(0,h-217,w,217),dark)
   hud.draw_rect(Rect2(58,h-189,65,5),GOLD)
   label(Vector2(58,h-147),"KESTREL SOUND   /   "+release_label(0),19,BLUE)
+  if state=="TIDEHAWK":
+   hud.draw_rect(benchmark_rect(),Color("17404b"))
+   label(benchmark_rect().get_center()+Vector2(0,6),"GROVE TEST  /  X",18,GOLD,true)
   var notes=changelog_button_rect()
   hud.draw_rect(notes,Color("17404b"))
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
