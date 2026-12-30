@@ -14,11 +14,17 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 
 | Action | Touch | Android gamepad | Keyboard |
 | --- | --- | --- | --- |
-| Fly | Left stick | Left stick | Arrows |
+| Move and strafe | Left stick | Left stick | Arrows |
+| Turn | Right stick horizontally | Right stick horizontally | Q / E |
+| Climb and descend | Right stick vertically | Right stick vertically | W / S |
 | Cannon | Hold GUN | A, RB or RT | Space |
 | Rocket | RKT | B or LB | R |
 | Cycle camera | View | Right stick click (R3) | V |
 | Pause | II | Start | Esc |
+
+Both sticks work together. Movement follows the camera and keeps the aircraft heading until you turn or fire at a locked target. The altitude display shows metres above ground and the selected height adjustment. Releasing the stick holds that adjustment as terrain changes. The climb setting defaults to 8 m/s. Terrain preview, rooftop clearance and sling clearance can override a descent. Fast travel resets the adjustment.
+
+A connected gamepad hides the flight touch overlay. Disconnect the last controller to restore it. Open **Settings** from the title or pause screen with touch, LB or F2. Select graphics, audio or controls using a tab or LB/RB, then use the arrows or D-pad. B or Escape returns to the menu. Changes save automatically on the device.
 
 **Tactical** gives the original overhead view. **Chase** follows behind the helicopter as it turns, and **Nose** looks out from the front of the aircraft. Your chosen view is saved. Radar stays north-up and shows the helicopter's heading.
 

@@ -5,6 +5,7 @@ func _initialize():
 
 func simulate():
  var game=load("res://main.tscn").instantiate()
+ game.preferences.path=""
  game.checkpoint_path=""
  game.camera_settings_path=""
  root.add_child(game)
@@ -131,10 +132,10 @@ func simulate():
    var projected:Vector3=game.cam.global_basis.x*axis.x+game.cam.global_basis.z.slide(Vector3.UP).normalized()*axis.y
    assert(game.view_axis(axis).distance_to(Vector2(projected.x,projected.z))<.001)
   if mode!=game.CameraMode.TACTICAL:
-   game.fingers[28]=Vector2(157.,game.hud.size.y-55.)
+   game.capture_touch(28,game.stick_center(0)+Vector2.DOWN*88.)
    for tick in 10: game.controls(1./60.)
    assert(is_equal_approx(game.craft.rotation.y,PI/2.))
-   game.fingers[29]=game.turn_button(1.)
+   game.capture_touch(29,game.stick_center(1)+Vector2.RIGHT*88.)
    game.controls(1./60.)
    assert(game.craft.rotation.y<PI/2.)
    game.fingers.clear()
@@ -233,7 +234,7 @@ func simulate():
  print("PASS sparse propagation matches dense reference across grid shifts")
  var arm=game.weapons
  game.craft.rotation.y=PI*.5
- game.fingers[1]=game.hud.size-Vector2(272,106)
+ game.capture_touch(1,game.weapon_center(game.TouchRole.ROCKET))
  game.controls(.05)
  assert(arm.missiles.size()==1 and game.rockets==7)
  assert(not game.locked and game.aim_point.y==0.)
@@ -255,7 +256,7 @@ func simulate():
  game.craft.position=game.SITES[0]+Vector3(-10,5,-1)
  game.craft.rotation.y=-PI*.5
  game.cooldown=0
- game.fingers[1]=game.hud.size-Vector2(113,157)
+ game.capture_touch(1,game.weapon_center(game.TouchRole.GUN))
  game.controls(.05)
  var first=game.guns[0]
  assert(first.hp==6 and first.pending==1)
@@ -270,7 +271,7 @@ func simulate():
   game.craft.position=game.SITES[i]+Vector3.UP*5
   game.mission(2)
   assert(game.stage==i)
-  game.fingers[1]=game.hud.size-Vector2(272,106)
+  game.capture_touch(1,game.weapon_center(game.TouchRole.ROCKET))
   for j in 2:
    game.reload_time=0
    for n in 12:
@@ -858,7 +859,8 @@ func simulate():
    var offset:Vector3=target-game.craft.position
    var movement=Vector2(offset.x,offset.z)
    if movement.length()>2.2:
-    game.fingers[99]=Vector2(157.,game.hud.size.y-143.)+movement.normalized()*minf(86.,88.*pow(sqrt(56.*(movement.length()-2.))/64.,1./3.))
+    game.fingers.erase(99)
+    game.capture_touch(99,game.stick_center(0)+movement.normalized()*minf(86.,88.*pow(sqrt(56.*(movement.length()-2.))/64.,1./3.)))
    else:
     game.fingers.erase(99)
    game.controls(.05)

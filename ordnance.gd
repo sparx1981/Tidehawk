@@ -20,6 +20,7 @@ var flashes=[]
 var sheets=[]
 var batch:=MultiMesh.new()
 var sound_bank={}
+var effects_db=0.
 var random:=RandomNumberGenerator.new()
 var side:=1
 var geometry={}
@@ -62,7 +63,7 @@ func _ready():
 
 func sound(key,volume):
  var player=sound_bank[key]
- player.volume_db=volume
+ player.volume_db=volume+effects_db
  player.pitch_scale=random.randf_range(.93,1.07)
  player.play()
 

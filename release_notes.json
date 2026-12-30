@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.40",
+      "build": 41,
+      "changes": [
+        "Left stick moves and strafes. Right stick turns and adjusts altitude above terrain.",
+        "Flight touch controls hide when a gamepad connects and return on disconnect.",
+        "Open Settings from the title screen or pause menu to tune graphics, audio and controls.",
+        "Use LB and RB to change sections and the D-pad to adjust saved preferences."
+      ]
+    },
+    {
       "version": "0.39",
       "build": 40,
       "changes": [

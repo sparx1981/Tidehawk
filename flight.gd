@@ -128,6 +128,12 @@ var locked=false
 var engine = AudioStreamPlayer.new()
 var hit = 0.
 var pad = -1
+var preferences=preload("res://flight_settings.gd").new()
+var sun:DirectionalLight3D
+var environment:Environment
+var right_stick=Vector2.ZERO
+var altitude_trim=0.
+enum TouchRole {MOVE,LOOK,GUN,ROCKET}
 
 func material(code,light=false):
  var key = str(code)+str(light)
@@ -843,6 +849,7 @@ func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ra
 func lighting():
  var world=WorldEnvironment.new()
  var env=Environment.new()
+ environment=env
  env.background_mode=Environment.BG_SKY
  env.sky=Sky.new()
  var daylight=PanoramaSkyMaterial.new()
@@ -863,7 +870,7 @@ func lighting():
  env.glow_bloom=.005
  world.environment=env
  add_child(world)
- var sun=DirectionalLight3D.new()
+ sun=DirectionalLight3D.new()
  sun.rotation_degrees=Vector3(-32,-53,0)
  sun.light_energy=1.82
  sun.light_color=CoastalWeather.CLEAR_SUN
@@ -946,6 +953,9 @@ func _ready():
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
  engine.volume_db=-17
+ preferences.restore(self)
+ Input.joy_connection_changed.connect(controller_changed)
+ sync_controllers(Input.get_connected_joypads())
  engine.play()
  add_child(heat_haze)
  add_child(hud)
@@ -1024,12 +1034,40 @@ func _notification(what):
   chart_touch=-1
   if state=="": state="PAUSED"
 
+func controller_changed(_device,_connected):
+ sync_controllers(Input.get_connected_joypads())
+
+func sync_controllers(devices):
+ var active=pad if devices.has(pad) else (-1 if devices.is_empty() else devices[0])
+ if pad==active: return
+ pad=active
+ fingers.clear()
+ stick=Vector2.ZERO
+ right_stick=Vector2.ZERO
+ chart_touch=-1
+ trigger_buffer=0.
+ rocket_buffer=0.
+ cannon_held=false
+ rocket_held=false
+ hud.queue_redraw()
+
 func _input(e):
- if e is InputEventJoypadMotion or e is InputEventJoypadButton: pad=e.device
+ if e is InputEventJoypadButton and e.pressed and Input.get_connected_joypads().has(e.device):
+  sync_controllers([e.device])
  var tap=e is InputEventScreenTouch and e.pressed
  if benchmark:
   benchmark.input(self,e,tap)
   return
+ if preferences.opened:
+  preferences.handle(self,e,tap)
+  hud.queue_redraw()
+  return
+ if state in ["TIDEHAWK","PAUSED"] and not changelog_open:
+  var shortcut=e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_LEFT_SHOULDER
+  if shortcut or (tap and preferences.button(self).has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_F2):
+   preferences.opened=true
+   hud.queue_redraw()
+   return
  if state=="TIDEHAWK" and not changelog_open:
   if (tap and benchmark_rect().has_point(e.position)) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X) or (e is InputEventKey and e.pressed and e.keycode==KEY_F8):
    benchmark=preload("res://grove_benchmark.gd").new()
@@ -1060,6 +1098,7 @@ func _input(e):
  if state=="WORLD MAP":
   handle_chart_input(e,tap,map_key or close_map)
   return
+ if state=="" and pad>=0 and (e is InputEventScreenTouch or e is InputEventScreenDrag): return
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
   state="WORLD MAP"
   district_chart=false
@@ -1085,9 +1124,9 @@ func _input(e):
  elif (tap and camera_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_V) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_STICK):
   cycle_camera()
  elif e is InputEventScreenTouch:
-  if tap: fingers[e.index]=e.position
+  if tap: capture_touch(e.index,e.position)
   else: fingers.erase(e.index)
- elif e is InputEventScreenDrag and fingers.has(e.index): fingers[e.index]=e.position
+ elif e is InputEventScreenDrag and fingers.has(e.index): fingers[e.index].point=e.position
 
 func load_camera_mode():
  var settings=ConfigFile.new()
@@ -1312,7 +1351,9 @@ func advance_flight(axis:Vector2,dt:float):
  var velocity=Vector2(speed.x,speed.z)
  var clearance=4.85 if supply.carrying else 3.8
  clearance+=10.*smoothstep(8.,Motion.TOP_SPEED,velocity.length())
- var desired=maxf(5.,flight_surface(here)+clearance)
+ # Hold the chosen extra height without compromising terrain or sling clearance.
+ clearance+=maxf(0.,altitude_trim)
+ var desired=maxf(5.+altitude_trim,flight_surface(here)+clearance)
  # Progressive preview. A peak fades in at the far edge of the corridor.
  var ahead=velocity*1.4
  var count=clampi(ceili(ahead.length()/2.),1,45)
@@ -1323,8 +1364,24 @@ func advance_flight(axis:Vector2,dt:float):
   desired=maxf(desired,lerpf(surface+clearance,local,smoothstep(.44,1.,t)))
  craft.position.y=motion.follow(craft.position.y,desired,dt)
 
-func turn_button(side:float) -> Vector2:
- return Vector2(hud.size.x*.5+58.+side*48.,hud.size.y-64.)
+func stick_center(i):
+ return Vector2(157. if i==TouchRole.MOVE else hud.size.x-157.,hud.size.y-143.)
+
+func weapon_center(i):
+ return hud.size-Vector2(330.,218. if i==TouchRole.GUN else 85.)
+
+func capture_touch(index,point):
+ for role in [TouchRole.MOVE,TouchRole.LOOK,TouchRole.GUN,TouchRole.ROCKET]:
+  var center=stick_center(role) if role<=TouchRole.LOOK else weapon_center(role)
+  if point.distance_to(center)>(109. if role<=TouchRole.LOOK else 60.): continue
+  for finger in fingers.values():
+   if finger.role==role: return
+  fingers[index]={"role":role,"point":point}
+  return
+
+func filtered_axis(v:Vector2) -> Vector2:
+ var dead=preferences.values[2][3]*.01
+ return v.limit_length() if v.length()>dead else Vector2.ZERO
 
 func view_axis(axis:Vector2) -> Vector2:
  match camera_mode:
@@ -1333,7 +1390,8 @@ func view_axis(axis:Vector2) -> Vector2:
  return axis
 
 func controls(dt):
- var turn=float(Input.is_key_pressed(KEY_E))-float(Input.is_key_pressed(KEY_Q))
+ right_stick=Vector2(float(Input.is_key_pressed(KEY_E))-float(Input.is_key_pressed(KEY_Q)),
+  float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
  var primary=down(JOY_BUTTON_A)
  if not primary: suppress_map_confirm=false
  var cannon=(primary and not suppress_map_confirm) or down(JOY_BUTTON_RIGHT_SHOULDER) or Input.is_key_pressed(KEY_SPACE)
@@ -1341,23 +1399,23 @@ func controls(dt):
  stick=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  if pad>=0:
   var v=Vector2(Input.get_joy_axis(pad,JOY_AXIS_LEFT_X),Input.get_joy_axis(pad,JOY_AXIS_LEFT_Y))
-  if v.length()>.17: stick=v.limit_length()
-  var rudder=Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X)
-  if absf(rudder)>.18: turn=rudder
+  if v.length_squared()>0.: stick=filtered_axis(v)
+  var look=filtered_axis(Vector2(Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X),Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y)))
+  if look!=Vector2.ZERO: right_stick=look
   cannon=cannon or Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>.4
- for p in fingers.values():
-  if p.x<hud.size.x*.48: stick=((p-Vector2(157,hud.size.y-143))/88.).limit_length()
-  elif p.distance_to(hud.size-Vector2(272,106))<77: missile=true
-  elif p.distance_to(hud.size-Vector2(113,157))<105: cannon=true
-  elif camera_mode!=CameraMode.TACTICAL:
-   for side in [-1.,1.]:
-    if p.distance_to(turn_button(side))<45.: turn=side
- # Translation must not yaw a following camera back into the stick vector.
+ for finger in fingers.values():
+  match finger.role:
+   TouchRole.MOVE: stick=filtered_axis((finger.point-stick_center(TouchRole.MOVE))/88.)
+   TouchRole.LOOK: right_stick=filtered_axis((finger.point-stick_center(TouchRole.LOOK))/88.)
+   TouchRole.GUN: cannon=true
+   TouchRole.ROCKET: missile=true
+ var tuning=preferences.values[2]
+ var climb=right_stick.y*(1. if tuning[2] else -1.)
+ altitude_trim=clampf(altitude_trim+climb*tuning[1]*dt,-1.2,60.)
+ craft.rotation.y-=right_stick.x*dt*2.2*tuning[0]*.01
  var axis=view_axis(stick)
- var dir=Vector3(axis.x,0,axis.y)
- if camera_mode!=CameraMode.TACTICAL:
-  craft.rotation.y-=turn*dt*2.2
-  dir=Vector3.ZERO
+ # Only deliberate yaw and firing at a locked target may change heading.
+ var dir=Vector3.ZERO
  advance_flight(axis,dt)
  var target=null
  var distance=18.
@@ -1753,6 +1811,9 @@ func display():
  var h=hud.size.y
  var dark=Color(.018,.055,.074,.77)
  var mid=Vector2(w,h)/2
+ if preferences.opened:
+  preferences.draw(self)
+  return
  if changelog_open:
   display_changelog()
   return
@@ -1764,6 +1825,11 @@ func display():
   hud.draw_rect(Rect2(0,h-217,w,217),dark)
   hud.draw_rect(Rect2(58,h-189,65,5),GOLD)
   label(Vector2(58,h-147),"KESTREL SOUND   /   "+release_label(0),19,BLUE)
+  if state in ["TIDEHAWK","PAUSED"]:
+   var options=preferences.button(self)
+   hud.draw_rect(options,Color("12333e"))
+   hud.draw_rect(options,BLUE,false,2.)
+   label(options.get_center()+Vector2(0,7),"SETTINGS   /   LB",21,BLUE,true)
   if state=="TIDEHAWK":
    hud.draw_rect(benchmark_rect(),Color("17404b"))
    label(benchmark_rect().get_center()+Vector2(0,6),"GROVE TEST  /  X",18,GOLD,true)
@@ -1869,7 +1935,7 @@ func display():
  hud.draw_circle(radar,4,BLUE)
  var heading=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
  hud.draw_line(radar,radar+Vector2(heading.x,heading.z)*11.,BLUE,2.,true)
- label(Vector2(w-65,63),"II",30,Color.WHITE,true)
+ if pad<0: label(Vector2(w-65,63),"II",30,Color.WHITE,true)
  var dest=guide_position(goal()+Vector3.UP*1.6,Rect2(55.,154.,w-110.,h-224.))
  ring(dest,23+3*sin(timer*4),GOLD)
  label(dest+Vector2(0,6),"H" if goal_rank()==0 else "+",20,GOLD,true)
@@ -1894,23 +1960,26 @@ func display():
    for j in 4:
     var axis=Vector2.RIGHT.rotated(j*PI/2.)
     hud.draw_line(sight+axis*8,sight+axis*15,c,2.,true)
- var base=Vector2(157,h-143)
- hud.draw_circle(base,91,Color(.02,.07,.08,.38))
- ring(base,91,Color(1,1,1,.64))
- hud.draw_circle(base+stick*62,34,Color(.85,1,1,.62))
+ var agl=craft.position.y-atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))
+ hud.draw_rect(Rect2(32,153,211,36),dark)
+ label(Vector2(47,178),"AGL  %.1f m    %+.1f"%[agl,altitude_trim],17,BLUE)
+ if pad>=0:
+  label(Vector2(47,214),"ROCKETS  %d"%rockets,17,GOLD)
+  return
  for i in 2:
-  var p=hud.size-[Vector2(113,157),Vector2(272,106)][i]
-  var r=[76,58][i]
-  hud.draw_circle(p,r,dark)
-  ring(p,r,[BLUE,GOLD][i])
-  label(p+Vector2(0,0),["GUN","RKT  "+str(rockets)][i],21,Color.WHITE,true)
-  label(p+Vector2(0,26),["A  /  RT","B  /  LB"][i],16,[BLUE,GOLD][i],true)
- if camera_mode!=CameraMode.TACTICAL:
-  for side in [-1.,1.]:
-   var center=turn_button(side)
-   hud.draw_circle(center,40.,dark)
-   ring(center,40.,BLUE)
-   label(center+Vector2(0,7),"L" if side<0 else "R",21,Color.WHITE,true)
+  var base=stick_center(i)
+  var accent=BLUE if i==0 else GOLD
+  hud.draw_circle(base,91,Color(.02,.07,.08,.48))
+  ring(base,91,Color(accent,.72))
+  for axis in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+   hud.draw_line(base+axis*73.,base+axis*86.,accent,3.,true)
+  hud.draw_circle(base+(stick if i==0 else right_stick)*60.,30.,Color(accent,.72))
+  label(base+Vector2(0,122),["MOVE  /  STRAFE","TURN  /  ALTITUDE"][i],17,Color.WHITE,true)
+ for i in 2:
+  var p=weapon_center(TouchRole.GUN+i)
+  hud.draw_circle(p,54,dark)
+  ring(p,54,[BLUE,GOLD][i])
+  label(p+Vector2(0,7),["GUN","RKT  "+str(rockets)][i],19,Color.WHITE,true)
  var camera_button=camera_button_rect()
  hud.draw_rect(camera_button,dark)
  hud.draw_rect(camera_button,Color(.46,.98,.93,.6),false,1.5)
@@ -2208,6 +2277,7 @@ func travel_to(rank:int) -> bool:
  craft.rotation.x=0.
  craft.rotation.z=0.
  motion.vertical_speed=0.
+ altitude_trim=0.
  craft.reset_physics_interpolation()
  speed=Vector3.ZERO
  stick=Vector2.ZERO
