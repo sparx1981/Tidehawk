@@ -590,7 +590,47 @@ func simulate():
  game.restore_checkpoint()
  assert(cargo.crate.position==cargo.delivery and not game.supply_available())
  print("PASS Ironclad sling swing, stable delivery, retry recovery and persistent supplies")
- for rank in range(zones.IRONCLAD+1,zones.POSITIONS.size()):
+ assert(game.survey_rank()==zones.CLOUDSPIRE and game.cloudspire_available())
+ game.craft.position=game.cloudspire_gates[1].position
+ game.speed=Vector3.RIGHT*12.
+ game.mission(.05)
+ assert(game.world_zones.cloudspire_links==0)
+ game.craft.position=game.cloudspire_gates[0].position
+ game.speed=Vector3.ZERO
+ game.mission(.2)
+ assert(game.world_zones.cloudspire_links==0)
+ game.speed=Vector3.RIGHT*12.
+ game.craft.position.y+=12.
+ game.mission(.05)
+ assert(game.world_zones.cloudspire_links==0)
+ game.craft.position=game.cloudspire_gates[0].position
+ game.mission(.05)
+ assert(game.world_zones.cloudspire_links==1 and game.goal()==game.cloudspire_gates[1].position)
+ game.world_zones.cloudspire_links=0
+ game.restore_checkpoint()
+ assert(game.world_zones.cloudspire_links==1 and game.survey_rank()==zones.CLOUDSPIRE)
+ for rank in range(1,zones.CLOUDSPIRE_RELAY_COUNT):
+  game.craft.position=game.cloudspire_gates[rank].position
+  game.mission(.05)
+ assert(game.world_zones.cloudspire_links==zones.CLOUDSPIRE_RELAY_COUNT)
+ assert(not game.world_zones.pad_unlocked(zones.CLOUDSPIRE,3))
+ game.craft.position=game.cloudspire_station+Vector3.UP*4.
+ game.mission(.7)
+ assert(game.cloudspire_hold==0.)
+ game.speed=Vector3.ZERO
+ game.mission(.7)
+ assert(game.cloudspire_hold>0.)
+ game.craft.position.x+=10.
+ game.mission(.05)
+ assert(game.cloudspire_hold==0.)
+ game.craft.position=game.cloudspire_station+Vector3.UP*4.
+ game.mission(1.55)
+ assert(game.world_zones.cloudspire_links==zones.CLOUDSPIRE_ONLINE)
+ assert(game.survey_rank()==zones.FIRST_URBAN and game.world_zones.pad_unlocked(zones.CLOUDSPIRE,3))
+ game.restore_checkpoint()
+ assert(not game.cloudspire_available() and game.world_zones.cloudspire_links==zones.CLOUDSPIRE_ONLINE)
+ print("PASS ordered Cloudspire fly-throughs, altitude gate, checkpoint resume and summit activation")
+ for rank in range(zones.FIRST_URBAN,zones.POSITIONS.size()):
   var point:Vector3=zones.POSITIONS[rank]
   game.craft.position=point+Vector3.UP*(game.height(point.x,point.z)+5.)
   game.mission(1.7)

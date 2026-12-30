@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
 uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D wear : repeat_enable;
+uniform vec3 highland_station;
 #include "res://coast.gdshaderinc"
 
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
@@ -24,6 +25,9 @@ void fragment(){
   vec2 air=pos.xz+vec2(pos.y*.8+TIME*.48,0.);
   float cloud=textureLod(wear,air*.017,2.).a;
   float density=exp(-abs(pos.y-2.)*.26)*(.15+.85*cloud);
+  float highland=1.-smoothstep(130.,405.,length(pos.xz-highland_station.xz));
+  float band=highland_station.y+9.+sin((pos.x+pos.z)*.023+TIME*.12)*7.;
+  density+=highland*.48*exp(-abs(pos.y-band)*.115)*smoothstep(.21,.73,cloud);
   // Trace toward openings in a drifting cloud layer. Nearby opaque geometry
   // can block the shaft where its projected depth is available.
   float open_sky=clear_sky(pos);

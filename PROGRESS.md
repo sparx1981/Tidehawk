@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Cloudspire Peak has a three-gate relay route and a summit activation hover. Relay links autosave individually and activation can complete the Cloudspire survey. Ridge antennas, status lights and localized highland mist distinguish the summit.
+
 - Ironclad Pass has a sling-load supply run from the lower platform to the pass pad. The load swings under acceleration, limits cruise and blocks fast travel while aboard. A steady delivery persists and can log Ironclad as the active survey.
 
 - The world and regional charts support panning, zoom, centering on the helicopter and saved waypoints at sites or free positions. The purple flight guide is independent of the gold mission objective. Ironclad Pass has new roadside retaining walls and limestone outcrops.

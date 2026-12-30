@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.26",
+      "build": 26,
+      "changes": [
+        "Restore Cloudspire Peak by flying through three relay gates in order, then holding a steady hover over the summit pad.",
+        "Each linked relay autosaves. Activating the summit completes the Cloudspire survey if it is your current objective.",
+        "Cloudspire has new ridge antennas, status lights and wisps of highland mist."
+      ]
+    },
+    {
       "version": "0.25",
       "build": 25,
       "changes": [

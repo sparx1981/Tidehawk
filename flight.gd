@@ -11,6 +11,8 @@ const MISTFALL_PICKUP = Vector2(-1508.,-1476.)
 const MISTFALL_UNLOAD_SECONDS = 1.4
 const IRONCLAD_STAGING = Vector2(574.,-2806.)
 const SlingLoad=preload("res://sling_load.gd")
+const CLOUDSPIRE_OFFSETS=[Vector2(-168.,59.),Vector2(-58.,-87.),Vector2(128.,-146.)]
+const CLOUDSPIRE_TERMINAL_TIME=1.5
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
 const HOME = WorldZones.POSITIONS[0]
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
@@ -25,6 +27,12 @@ var mistfall_carrying=false
 var mistfall_hold=0.
 var mistfall_notice=0.
 var supply=SlingLoad.new()
+var cloudspire_gates:Array[MeshInstance3D]=[]
+var cloudspire_lamps:Array[MeshInstance3D]=[]
+var cloudspire_hold=0.
+var cloudspire_notice=0.
+var cloudspire_station:Vector3
+var mist_material:ShaderMaterial
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
 var active_service=-1
@@ -460,7 +468,8 @@ func build_frontier_scenery(stone:Material,shapes:Array):
      var p=surface_point(center,Vector2(-21.+i*4.3,12.8))
      part(site,p+Vector3.UP*.78,Vector3(4.29,2.,.75),"77786b")
      part(site,p+Vector3.UP*1.87,Vector3(4.32,.19,1.),"a59d86")
-   13:
+   WorldZones.CLOUDSPIRE:
+    build_cloudspire_relays(site,center)
     var station=surface_point(center,Vector2(17.,-14.))
     part(site,station+Vector3.UP*3.8,Vector3(8.3,8.,7.7),"b0ab97")
     part(site,station+Vector3.UP*13.8,Vector3(.6,13.,.63),"515c5c",2)
@@ -492,6 +501,44 @@ func build_frontier_scenery(stone:Material,shapes:Array):
       for level in range(3,int(h)-1,4):
        part(site,block+Vector3(0.,float(level),6.03),Vector3(8.9,.8,.13),"283b43")
       part(site,block+Vector3.UP*h,Vector3(11.6,.38,12.5),"918a76")
+
+func build_cloudspire_relays(site:Node3D,center:Vector3):
+ cloudspire_station=surface_point(center,Vector2.ZERO)
+ var ring_mesh=TorusMesh.new()
+ ring_mesh.inner_radius=10.8
+ ring_mesh.outer_radius=11.1
+ ring_mesh.rings=40
+ ring_mesh.ring_segments=7
+ var glow=StandardMaterial3D.new()
+ glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ glow.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ glow.cull_mode=BaseMaterial3D.CULL_DISABLED
+ glow.albedo_color=Color(1.,.66,.23,.62)
+ for index in CLOUDSPIRE_OFFSETS.size():
+  var platform=surface_point(center,CLOUDSPIRE_OFFSETS[index])
+  var next=surface_point(center,CLOUDSPIRE_OFFSETS[index+1]) if index+1<CLOUDSPIRE_OFFSETS.size() else cloudspire_station
+  var heading=Vector2(next.x-platform.x,next.z-platform.z).normalized()
+  var side=Vector2(-heading.y,heading.x)
+  var mast=surface_point(platform,side*13.5)
+  part(site,mast+Vector3.UP*.19,Vector3(5.3,.74,5.15),"817e72")
+  part(site,mast+Vector3.UP*3.41,Vector3(.63,6.8,.63),"555a54",2)
+  for foot in [-1.,1.]:
+   var brace=part(site,mast+Vector3(side.x*foot*.94,2.02,side.y*foot*.94),Vector3(.19,4.75,.21),"6c6860")
+   brace.rotation.z=foot*.35
+  var panel=part(site,mast+Vector3.UP*5.64,Vector3(3.15,1.42,.21),"c4c7bc")
+  panel.rotation.y=atan2(heading.x,heading.y)
+  part(site,mast+Vector3.UP*1.02,Vector3(.97,1.64,1.04),"767d72")
+  cloudspire_lamps.append(part(site,mast+Vector3.UP*6.86,Vector3(.55,.55,.55),"ff9c40",1,true))
+  var gate=MeshInstance3D.new()
+  gate.mesh=ring_mesh
+  gate.material_override=glow
+  gate.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  gate.position=platform+Vector3.UP*7.
+  gate.rotation=Vector3(PI*.5,atan2(heading.x,heading.y),0.)
+  site.add_child(gate)
+  gate.hide()
+  cloudspire_gates.append(gate)
+ mist_material.set_shader_parameter("highland_station",cloudspire_station)
 
 func build_ironclad_supply(site:Node3D,center:Vector3):
  var ground=height(IRONCLAD_STAGING.x,IRONCLAD_STAGING.y)
@@ -802,7 +849,8 @@ func lighting():
  fog.layers=2
  fog.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  fog.extra_cull_margin=200
- fog.material_override=shader(preload("res://mist.gdshader"))
+ mist_material=shader(preload("res://mist.gdshader"))
+ fog.material_override=mist_material
  fog.material_override.render_priority=5
  fog.material_override.set_shader_parameter("to_sun",sun.global_basis.z)
  cam.add_child(fog)
@@ -956,6 +1004,7 @@ func goal_rank() -> int:
  if tracking_supply(): return WorldZones.IRONCLAD
  if tracking_mistfall(): return WorldZones.MISTFALL
  if tracking_recovery(): return WorldZones.DUSTBOWL
+ if tracking_cloudspire(): return WorldZones.CLOUDSPIRE
  var survey=survey_rank()
  if survey>=0: return survey
  return 0 if stage==3 else stage+1
@@ -964,6 +1013,7 @@ func goal():
  if tracking_supply(): return supply.target()
  if tracking_mistfall(): return mistfall_target()
  if tracking_recovery(): return recorder.position
+ if tracking_cloudspire(): return cloudspire_target()
  var rank=goal_rank()
  var point:Vector3=WorldZones.POSITIONS[rank]
  if rank>=WorldZones.FIRST_SURVEY: point.y=height(point.x,point.z)
@@ -1002,6 +1052,38 @@ func tracking_supply() -> bool:
  var at_dispatch=position.distance_to(Vector2(supply.pickup.x,supply.pickup.z))<85.
  var at_relay=position.distance_to(Vector2(supply.delivery.x,supply.delivery.z))<105.
  return at_dispatch or at_relay
+
+func cloudspire_available() -> bool:
+ return sortie_complete and world_zones.surveyed>=WorldZones.CLOUDSPIRE-WorldZones.FIRST_SURVEY and world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_ONLINE
+
+func tracking_cloudspire() -> bool:
+ if not cloudspire_available() or supply.carrying or mistfall_carrying: return false
+ var offset=craft.position-cloudspire_station
+ return Vector2(offset.x,offset.z).length()<290.
+
+func cloudspire_target() -> Vector3:
+ var next=world_zones.cloudspire_links
+ return cloudspire_gates[next].position if next<WorldZones.CLOUDSPIRE_RELAY_COUNT else cloudspire_station
+
+func update_cloudspire(dt:float):
+ var linked=world_zones.cloudspire_links
+ var delta=craft.position-cloudspire_target()
+ var flat=Vector2(delta.x,delta.z).length()
+ if linked<WorldZones.CLOUDSPIRE_RELAY_COUNT:
+  if flat>11. or absf(delta.y)>9. or speed.length()<3.: return
+ else:
+  if flat>7.5 or delta.y<1. or delta.y>9. or speed.length()>=3.:
+   cloudspire_hold=0.
+   return
+  cloudspire_hold+=dt
+  if cloudspire_hold<CLOUDSPIRE_TERMINAL_TIME: return
+  cloudspire_hold=0.
+ world_zones.cloudspire_links+=1
+ world_zones.discovered[WorldZones.CLOUDSPIRE]=true
+ if world_zones.cloudspire_links==WorldZones.CLOUDSPIRE_ONLINE:
+  cloudspire_notice=4.
+  if survey_rank()==WorldZones.CLOUDSPIRE: world_zones.surveyed+=1
+ save_checkpoint()
 
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
@@ -1169,6 +1251,7 @@ func restore_checkpoint():
  mistfall_carrying=false
  mistfall_hold=0.
  supply.reset(world_zones.ironclad_supplied)
+ cloudspire_hold=0.
 
 func save_checkpoint():
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
@@ -1207,11 +1290,19 @@ func mission(dt):
    mistfall_hold=0.
    survey_hold=0.
    update_recovery(dt)
+  elif tracking_cloudspire():
+   supply.hold=0.
+   recovery_hold=0.
+   mistfall_hold=0.
+   survey_hold=0.
+   update_cloudspire(dt)
   else:
    supply.hold=0.
    recovery_hold=0.
    mistfall_hold=0.
    update_survey(dt)
+  if not tracking_cloudspire(): cloudspire_hold=0.
+  cloudspire_notice=maxf(0.,cloudspire_notice-dt)
   supply.notice=maxf(0.,supply.notice-dt)
   mistfall_notice=maxf(0.,mistfall_notice-dt)
   recovery_notice=maxf(0.,recovery_notice-dt)
@@ -1296,6 +1387,11 @@ func _process(dt):
  update_view(dt)
 
 func update_view(dt):
+ var linked=world_zones.cloudspire_links
+ var show_relays=tracking_cloudspire()
+ for i in cloudspire_gates.size():
+  cloudspire_gates[i].visible=show_relays and i==linked
+  cloudspire_lamps[i].material_override=material("59eac0" if i<linked else "ff9c40",true)
  supply.update_visual(dt if state=="" else 0.,craft,speed,full_world,state!="AIRCRAFT LOST")
  var gorge_winch=mistfall_hold>0. and not mistfall_carrying
  recovery_cable.visible=(recovery_hold>0. or gorge_winch) and state!="AIRCRAFT LOST"
@@ -1384,12 +1480,14 @@ func display():
  var supplying=tracking_supply()
  var gorge=tracking_mistfall()
  var recovering=tracking_recovery()
+ var relaying=tracking_cloudspire()
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
  if supplying: task="DELIVER SUPPLIES" if supply.carrying else "LIFT SUPPLIES"
  elif gorge: task="DELIVER CREW" if mistfall_carrying else "WINCH CREW"
  elif recovering: task="RECOVER BLACK BOX"
+ elif relaying: task="LINK RELAY" if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "ACTIVATE NETWORK"
  elif surveying: task="SURVEY BEACON"
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
  var status="CREWS    %d / 3"%stage
@@ -1401,11 +1499,16 @@ func display():
  elif mistfall_notice>0.: status="MISTFALL CREW DELIVERED"
  elif recovering: status="HOVER OVER THE WRECK"
  elif recovery_notice>0.: status="FLIGHT RECORDER RECOVERED"
+ elif relaying:
+  var count=world_zones.cloudspire_links
+  status="FLY THROUGH RELAY %d / %d"%[count+1,WorldZones.CLOUDSPIRE_RELAY_COUNT] if count<WorldZones.CLOUDSPIRE_RELAY_COUNT else "HOVER OVER THE SUMMIT PAD"
+ elif cloudspire_notice>0.: status="CLOUDSPIRE NETWORK ONLINE"
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
  if supplying: hold=supply.hold*1.65/supply.required_time()
  elif gorge: hold=mistfall_hold*1.65/(MISTFALL_UNLOAD_SECONDS if mistfall_carrying else RECOVERY_SECONDS)
  elif recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
+ elif relaying: hold=cloudspire_hold*1.65/CLOUDSPIRE_TERMINAL_TIME
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
@@ -1835,6 +1938,10 @@ func display_world_map():
  if map_selection==WorldZones.IRONCLAD and known:
   var supply_status="Supplies delivered" if world_zones.ironclad_supplied else "Sling the staging crate to the pass station"
   label(Vector2(chart.position.x+13.,card_y+57.),supply_status,15.,BLUE)
+ if map_selection==WorldZones.CLOUDSPIRE and known:
+  var links=world_zones.cloudspire_links
+  var relay_status="Relay network online" if links>=WorldZones.CLOUDSPIRE_ONLINE else "Relays linked  %d / %d"%[links,WorldZones.CLOUDSPIRE_RELAY_COUNT]
+  label(Vector2(chart.position.x+13.,card_y+57.),relay_status,15.,BLUE)
  var blocked=travel_blocker(map_selection)
  var detail="Travel is available." if blocked.is_empty() else blocked
  if map_selection>=WorldZones.FIRST_SURVEY:
@@ -1845,6 +1952,8 @@ func display_world_map():
    detail="Return to the relay pad." if mistfall_carrying else "Winch the crew and return to the relay pad."
   elif map_selection==WorldZones.IRONCLAD and supply_available():
    detail="Settle the load above the pass pad." if supply.carrying else "Fly southeast of the station to the staging platform."
+  elif map_selection==WorldZones.CLOUDSPIRE and cloudspire_available():
+   detail="Fly through the marked relay gates." if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "Hover over the summit pad to activate the network."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
  if world_zones.waypoint!=null:
