@@ -1,12 +1,15 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
+#include "res://flora/fade.gdshaderinc"
 varying float thin;
 void vertex() {
+ coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz),INSTANCE_CUSTOM.x);
  float phase = dot(MODEL_MATRIX[3].xz,vec2(.17,.09));
  VERTEX.xz += vec2(1.,.32)*UV.x*(.085*sin(TIME*1.8+phase)+.026*sin(4.2*TIME+VERTEX.z*3.));
  thin=UV.y;
 }
 void fragment() {
+ if(hidden_sample(FRAGCOORD.xy,coverage)) discard;
  ALBEDO=COLOR.rgb;
  ROUGHNESS=.91;
  if(!FRONT_FACING) NORMAL=-NORMAL;

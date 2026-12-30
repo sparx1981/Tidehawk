@@ -1,3 +1,48 @@
+# Subcraft and distance transitions • build 38
+
+Grove Test A uses the build 37 mesh materials and discrete LODs. B uses
+the Subcraft relief and complementary screen-space coverage. Both use the
+same mesh resources and placement. The original phone test on SM-S948B
+(Adreno 840) measured 115.11 FPS, 11.87 ms P95, 187 calls, 658370
+primitives and 1553449 resident foliage triangles for the build 37 mesh.
+This measurement does not establish performance on a mid-range phone.
+
+| Matched desktop flight frame | Calls | Primitives | Resident foliage triangles |
+| --- | ---: | ---: | ---: |
+| Build 37 | 165 | 641998 | 1568691 |
+| Blend | 169 | 877762 | 1836306 |
+
+These are single Godot Mobile renderer frames on llvmpipe. Overlapping meshes
+increase submission cost. Compare P95 and mean FPS on device before rollout.
+No changes to mission trees in this build.
+
+## Test the transitions
+
+Run Grove Test, screenshot the scorecard, then select Inspect. Use the
+right-side slider or the controller's left stick to move from 8 to 85 m.
+This releases the close-up detail lock for the selected tree. Leave the
+camera still and use Y or the centre button to compare A and B. Repeat
+at 20–33 m and 49–69 m in both directions. Check for flicker at blade
+edges, holes in crowns and sudden silhouette changes. The slider gives
+orbit radius. The shader uses the actual camera distance to the trunk.
+The outer tree transition spans 135–173 m and is visible on the hillside.
+Understory tiers overlap at 17–25 and 33–43 m and fade out at 55–71 m.
+Each tier is loaded 3 m early, matching the maximum travel between
+batch updates. The shader recalculates coverage each frame. A fixed
+pixel pattern avoids temporal noise but can look stippled while blending.
+
+## Editable texture source
+
+Open Botany.subcraft in Subcraft 0.8.4 to adjust the non-destructive layers.
+To rebuild, create /tmp/patina38/maps and run
+`blender -b -P tools/flora/relief.py` from the project root. Import
+/tmp/patina38/Botany.glb into Subcraft, run botany.rhai via Plugins and
+copy the BaseColor, Normal and ORM PNGs from the maps directory to
+materials/botany, dropping the Botany_Botany_ prefix. Keep mipmaps enabled.
+The left half is bark and the right half is leaf tissue. The shader uses
+the OpenGL normal and the AO and roughness channels of the packed map.
+Both surfaces are nonmetallic. The source project stays outside the APK.
+
 # Branch geometry • build 37
 
 The build 36 survey on SM-S948B / Adreno 840 measured the following.

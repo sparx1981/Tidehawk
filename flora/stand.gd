@@ -22,7 +22,13 @@ func accept(p:Vector2,r:float) -> bool:
 const Crowns=preload("res://flora/crowns.gd")
 const SPANS=[17.8,12.5,16.,15.,14.,18.]
 const TREE_COUNT=6
-var solid=false
+var blended=false
+var render_nodes=[]
+# Adjacent meshes share the same transition. Outside both ends the tier is opaque.
+const TREES=[Vector4(-2,-1,20,33),Vector4(20,33,49,69),Vector4(49,69,135,173),Vector4(135,173,5000,5100)]
+const SHRUBS=[Vector4(-2,-1,17,25),Vector4(17,25,33,43),Vector4(33,43,55,71)]
+const STEP=3.
+
 var tree_nodes=[]
 var pinned=Vector3.INF
 
@@ -32,7 +38,7 @@ var shade_index=0
 var patches=FastNoiseLite.new()
 
 func setup(world,center:Vector2,legacy=false):
- solid=not legacy
+ blended=not legacy
  patches.frequency=.014
  shade.begin(Mesh.PRIMITIVE_TRIANGLES)
  rng.seed=4235
@@ -48,9 +54,17 @@ func setup(world,center:Vector2,legacy=false):
    var m=MultiMesh.new()
    m.transform_format=MultiMesh.TRANSFORM_3D
    m.use_colors=true
-   if tree and solid and tier<2:
+   m.use_custom_data=true
+   if tree and tier<2:
     var mat=ShaderMaterial.new()
-    mat.shader=preload("res://flora/branch.gdshader")
+    if blended:
+     mat.shader=preload("res://flora/botany.gdshader")
+     mat.set_shader_parameter("pigment",preload("res://materials/botany/BaseColor.png"))
+     mat.set_shader_parameter("relief",preload("res://materials/botany/Normal.png"))
+     mat.set_shader_parameter("orm",preload("res://materials/botany/ORM.png"))
+     mat.set_shader_parameter("frond",float(species==1))
+    else:
+     mat.shader=preload("res://flora/branch.gdshader")
     m.mesh=load("res://flora/branch%d_%d.res"%[species,tier])
     mat.set_shader_parameter("height",m.mesh.get_aabb().size.y)
     node.material_override=mat
@@ -64,7 +78,10 @@ func setup(world,center:Vector2,legacy=false):
     m.mesh=Crowns.mesh(species,tier,SPANS[species])
    else:
     m.mesh=load("res://flora/plant%d_%d.res"%[species-TREE_COUNT+2,tier])
-    node.material_override=leaves
+    node.material_override=leaves.duplicate()
+   if blended:
+    node.material_override.set_shader_parameter("lod_band",TREES[tier] if tree else SHRUBS[tier])
+   render_nodes.append(node)
    if tree and tier<2: tree_nodes.append(node)
    node.multimesh=m
    add_child(node)
@@ -96,7 +113,7 @@ func setup(world,center:Vector2,legacy=false):
      item[1]=Color(warmth*brightness,brightness,(1.78-warmth)*brightness)
      item[0].basis.y*=rng.randf_range(.82,1.19)
      if range_m<145.: contact(world,p,[4.8,2.5,2.3,3.1,4.6,4.4][species]*factor)
-     if range_m>230: distant[species].append(item)
+     if range_m>300: distant[species].append(item)
      else: active.append(item)
      if range_m>108: continue
      var shape=CollisionShape3D.new()
@@ -168,20 +185,30 @@ static func lod(previous:int,d:float,small:bool,mesh_tree=false) -> int:
  while tier>0 and d<edges[tier-1]-(margin/1.32 if mesh_tree and tier<3 else margin): tier-=1
  return tier
 
+# Submit the next tier early. Camera travel inside STEP cannot expose an
+# unsubmitted mesh. The vertex shader updates coverage every rendered frame.
+static func resident(band:Vector4,d:float) -> bool:
+ return d>=band.x-STEP and d<=band.w+STEP
+
 func refresh(eye:Vector3,force=false):
- if not force and last.distance_squared_to(eye)<9.: return
+ if not force and last.distance_squared_to(eye)<STEP*STEP: return
  last=eye
  var buckets=[]
  for m in batches: buckets.append([])
  for item in active:
   var s=item[2]
   var distance=eye.distance_to(item[0].origin)
-  # Limit the two geometric tiers to roughly 28 and 58 metres.
-  var tier=lod(item[3],distance,s>=TREE_COUNT,solid and s<TREE_COUNT)
-  if item[0].origin==pinned: tier=0
-  item[3]=tier
-  if s>=TREE_COUNT and tier==3: continue
-  buckets[s*4+tier if s<TREE_COUNT else 4*TREE_COUNT+(s-TREE_COUNT)*3+tier].append(item)
+  var small=s>=TREE_COUNT
+  var base=4*TREE_COUNT+(s-TREE_COUNT)*3 if small else s*4
+  if item[0].origin==pinned:
+   buckets[base].append(item)
+  elif blended:
+   var bands=SHRUBS if small else TREES
+   for tier in bands.size():
+    if resident(bands[tier],distance): buckets[base+tier].append(item)
+  else:
+   item[3]=lod(item[3],distance,small,not small)
+   if not small or item[3]<3: buckets[base+item[3]].append(item)
  for i in batches.size():
   var m=batches[i]
   var fixed=distant[i/4] if i<TREE_COUNT*4 and i%4==3 else []
@@ -195,3 +222,4 @@ func refresh(eye:Vector3,force=false):
 func write(m,j,item):
  m.set_instance_transform(j,item[0])
  m.set_instance_color(j,item[1])
+ m.set_instance_custom_data(j,Color(float(item[0].origin==pinned),0.,0.))

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.37",
+      "build": 38,
+      "changes": [
+        "Grove Test compares build 37 with blended tree detail levels and new Subcraft materials.",
+        "Trees now blend as you approach or fly away. Smaller plants fade out with distance.",
+        "Inspect a tree. Drag the right slider or use the left stick to zoom. Show A and B compare the same angle.",
+        "This test stays on the survey hillside while we measure performance."
+      ]
+    },
+    {
       "version": "0.36",
       "build": 37,
       "changes": [

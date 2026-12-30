@@ -33,8 +33,8 @@ func begin(g):
 
 func candidate(g,legacy=false):
  if stand:
-  for tree in stand.tree_nodes:
-   alternate.append([tree.multimesh.mesh,tree.material_override])
+  for tree in stand.render_nodes:
+   alternate.append(tree.material_override)
   for n in stand.get_children(): groves.erase(n)
   stand.free()
  stand=Stand.new()
@@ -65,6 +65,9 @@ func grove_triangles():
 func tick(g):
  if inspecting and g.pad>=0:
   var axis=Vector2(Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_X),Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_Y))
+  var zoom=Input.get_joy_axis(g.pad,JOY_AXIS_LEFT_Y)
+  if absf(zoom)>.18:
+   set_radius(g,radius+zoom*28.*g.get_process_delta_time())
   if axis.length()>.18:
    angle-=axis.x*g.get_process_delta_time()*2.
    tilt=clampf(tilt+axis.y*g.get_process_delta_time(),-.24,1.38)
@@ -113,8 +116,23 @@ var tilt=.49
 var subject=Vector3.ZERO
 var radius=12.
 var drag_id=-1
+var zoom_id=-1
+const NEAR=8.
+const FAR=85.
+
+func set_radius(g,value):
+ radius=clampf(value,NEAR,FAR)
+ if stand.pinned!=Vector3.INF:
+  stand.pinned=Vector3.INF
+  stand.last=Vector3.INF
+ orbit(g)
+
+func slide(g,y):
+ set_radius(g,lerpf(FAR,NEAR,clampf((y-175.)/300.,0.,1.)))
 
 func select_tree(g,direction):
+ zoom_id=-1
+ drag_id=-1
  selected=posmod(selected+direction,SPECIES.size())
  var best=INF
  for item in stand.active:
@@ -146,15 +164,14 @@ func inspect_button(g):
 func compare_button(g):
  return Rect2(g.hud.size.x*.5-135.,574,270,66)
 
-# Swap the two near tiers in place, leaving the camera and transforms untouched.
+# Swap the material and transition policy in place, leaving the camera and transforms untouched.
 func compare(g):
- for i in stand.tree_nodes.size():
-  var tree=stand.tree_nodes[i]
-  var current=[tree.multimesh.mesh,tree.material_override]
-  tree.multimesh.mesh=alternate[i][0]
-  tree.material_override=alternate[i][1]
+ for i in stand.render_nodes.size():
+  var tree=stand.render_nodes[i]
+  var current=tree.material_override
+  tree.material_override=alternate[i]
   alternate[i]=current
- stand.solid=not stand.solid
+ stand.blended=not stand.blended
  stand.refresh(g.cam.position,true)
  g.hud.queue_redraw()
 
@@ -163,10 +180,11 @@ func inspection_input(g,e,tap,button,key):
   inspecting=not inspecting
   g.craft.visible=not inspecting
   drag_id=-1
+  zoom_id=-1
   if inspecting: select_tree(g,0)
   else:
    stand.pinned=Vector3.INF
-   if not stand.solid: compare(g)
+   if not stand.blended: compare(g)
    pose(g,0.)
   g.hud.queue_redraw()
   return true
@@ -178,8 +196,14 @@ func inspection_input(g,e,tap,button,key):
  elif (button and e.button_index==JOY_BUTTON_DPAD_RIGHT) or (key and e.keycode==KEY_RIGHT) or (tap and e.position.x>=216 and e.position.x<428 and e.position.y>554):
   select_tree(g,1)
  elif e is InputEventScreenTouch:
-  if tap: drag_id=e.index
+  if tap and e.position.x>=g.hud.size.x-148 and e.position.y>110 and e.position.y<548:
+   zoom_id=e.index
+   slide(g,e.position.y)
+  elif tap: drag_id=e.index
+  elif zoom_id==e.index: zoom_id=-1
   elif drag_id==e.index: drag_id=-1
+ elif e is InputEventScreenDrag and e.index==zoom_id:
+  slide(g,e.position.y)
  elif e is InputEventScreenDrag and e.index==drag_id:
   angle-=e.relative.x*.008
   tilt=clampf(tilt+e.relative.y*.005,-.24,1.38)
@@ -201,16 +225,22 @@ func draw(g):
  var ink=Color("0b2229")
  if inspecting:
   g.hud.draw_rect(Rect2(0,0,size.x,82),ink)
-  g.label(Vector2(50,51),"%s    •    %d / 6    %s     •     Drag or use right stick"%["B   MESH" if stand.solid else "A   BUILD 36",selected+1,SPECIES[selected]],24,g.BLUE)
+  g.label(Vector2(50,51),"%s    •    %d / 6    %s     •     Drag to orbit   /   Left stick to zoom"%["B   BLEND" if stand.blended else "A   BUILD 37",selected+1,SPECIES[selected]],24,g.BLUE)
+  var x=size.x-92.
+  g.hud.draw_rect(Rect2(x-52,111,104,430),ink)
+  g.label(Vector2(x,147),"FAR",18,g.BLUE,true)
+  g.hud.draw_line(Vector2(x,175),Vector2(x,475),g.BLUE,3.)
+  g.hud.draw_circle(Vector2(x,175.+300.*(FAR-radius)/(FAR-NEAR)),13,g.GOLD)
+  g.label(Vector2(x,520),"%d m"%roundi(radius),20,Color.WHITE,true)
   g.hud.draw_rect(Rect2(40,574,380,66),ink)
   g.label(Vector2(62,616),"<  PREVIOUS       NEXT  >",24,g.GOLD)
   g.hud.draw_rect(compare_button(g),ink)
-  g.label(compare_button(g).get_center()+Vector2(0,8),"SHOW A    /    Y" if stand.solid else "SHOW B    /    Y",22,g.BLUE,true)
+  g.label(compare_button(g).get_center()+Vector2(0,8),"SHOW A    /    Y" if stand.blended else "SHOW B    /    Y",22,g.BLUE,true)
   g.hud.draw_rect(inspect_button(g),ink)
   g.label(inspect_button(g).get_center()+Vector2(0,8),"RESULTS    /    X",23,g.GOLD,true)
  elif preview>=0:
   g.hud.draw_texture_rect(photos[preview],Rect2(Vector2.ZERO,size),false)
-  g.label(Vector2(48,51),["A    BUILD 36","B    MESH"][preview],24,g.GOLD)
+  g.label(Vector2(48,51),["A    BUILD 37","B    BLEND"][preview],24,g.GOLD)
  elif phase==2 or interrupted:
   g.hud.draw_rect(Rect2(Vector2.ZERO,size),ink)
   g.label(Vector2(72,100),"GROVE SURVEY    /    "+g.release_label(0),28,g.BLUE)
@@ -223,7 +253,7 @@ func draw(g):
     g.label(Vector2(xs[i],255),["FPS","P95 ms","Calls","Primitives","Flora tris"][i],22,g.BLUE)
    for j in 2:
     var y=323+j*75
-    g.label(Vector2(72,y),["A   Build 36","B   Mesh"][j],28,g.GOLD)
+    g.label(Vector2(72,y),["A   Build 37","B   Blend"][j],28,g.GOLD)
     for i in 5:
      g.label(Vector2(xs[i],y),"%.2f"%rows[j][i] if i<2 else str(rows[j][i]),25)
    g.label(Vector2(72,492),"Target   60 FPS    /    16.67 ms per frame      •      18 seconds per pass",23)
@@ -235,5 +265,5 @@ func draw(g):
   # Keep the comparison photo free of overlay labels at the identical start pose.
   if photos.size()==phase: return
   g.hud.draw_rect(Rect2(0,0,size.x,80),ink)
-  g.label(Vector2(45,51),["A    BUILD 36","B    MESH"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
+  g.label(Vector2(45,51),["A    BUILD 37","B    BLEND"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
  g.label(Vector2(size.x-155,51),"EXIT   /   B",22,g.GOLD)

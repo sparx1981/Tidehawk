@@ -30,6 +30,19 @@ func check():
  assert(b.stand.lod(0,40.,false)==0 and b.stand.lod(1,40.,false)==1)
  assert(b.stand.lod(3,147.,false)==2 and b.stand.lod(2,161.,false)==3)
  assert(b.stand.colliders.get_child_count()>0)
+ for bands in [b.stand.TREES,b.stand.SHRUBS]:
+  for i in range(1,bands.size()):
+   assert(bands[i-1].z==bands[i].x and bands[i-1].w==bands[i].y)
+  for j in 1901:
+   var distance=j*.1
+   for travel in [-2.99,0.,2.99]:
+    var total=0.
+    for band in bands:
+     if b.stand.resident(band,distance+travel):
+      total+=smoothstep(band.x,band.y,distance)-smoothstep(band.z,band.w,distance)
+    var expected=1. if bands.size()==4 else 1.-smoothstep(55.,71.,distance)
+    assert(is_equal_approx(total,expected))
+ print("PASS continuous coverage in both directions and gradual understory fade")
  var seen={}
  for i in 40:
   b.pose(game,i/40.)
@@ -50,17 +63,30 @@ func check():
   var camera=game.cam.global_transform
   var mesh=b.stand.tree_nodes[i*2].multimesh.mesh
   assert(mesh.surface_get_array_index_len(0)>45000)
+  var mat=b.stand.tree_nodes[i*2].material_override
+  assert(mat.get_shader_parameter("pigment")!=null)
   tap.position=b.compare_button(game).get_center()
   game._input(tap)
-  assert(not b.stand.solid and b.stand.tree_nodes[i*2].multimesh.mesh!=mesh)
+  assert(not b.stand.blended and b.stand.tree_nodes[i*2].material_override!=mat)
   game._input(tap)
-  assert(b.stand.solid and game.cam.global_transform.is_equal_approx(camera))
+  assert(b.stand.blended and game.cam.global_transform.is_equal_approx(camera))
   assert(b.stand.tree_nodes[i*2].multimesh.mesh==mesh)
   var next=InputEventJoypadButton.new()
   next.pressed=true
   next.button_index=JOY_BUTTON_DPAD_RIGHT
   game._input(next)
  assert(b.selected==0)
+ tap.position=Vector2(game.hud.size.x-92,175.)
+ game._input(tap)
+ assert(b.radius==85. and b.stand.pinned==Vector3.INF)
+ var scrub=InputEventScreenDrag.new()
+ scrub.position=Vector2(tap.position.x,475.)
+ for j in 78:
+  scrub.position.y=175.+300.*j/77.
+  game._input(scrub)
+  assert(is_equal_approx(b.radius,85.-j))
+ assert(b.rows.size()==2)
+ print("PASS interactive distance sweep from 85 m to 8 m")
  tap.position=b.inspect_button(game).get_center()
  game._input(tap)
  assert(not b.inspecting and game.craft.visible and b.rows.size()==2)

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
+#include "res://flora/fade.gdshaderinc"
 uniform sampler2D atlas : source_color, filter_linear_mipmap;
 uniform bool billboard=false;
 uniform float span;
@@ -7,6 +8,7 @@ varying float edge;
 varying vec3 canopy_normal;
 varying float ambient;
 void vertex(){
+ coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz),INSTANCE_CUSTOM.x);
  float scale_x=length(MODEL_MATRIX[0].xyz);
  if(billboard){
   vec3 right=normalize(vec3(INV_VIEW_MATRIX[0].x,0.,INV_VIEW_MATRIX[0].z));
@@ -24,6 +26,7 @@ void vertex(){
  if(NORMAL.y>.9) edge=.28*smoothstep(.55,.82,elevation);
 }
 void fragment(){
+ if(hidden_sample(FRAGCOORD.xy,coverage)) discard;
  vec4 c=texture(atlas,UV);
  ALPHA=c.a*smoothstep(.025,.24,edge);
  ALPHA_SCISSOR_THRESHOLD=.40;
