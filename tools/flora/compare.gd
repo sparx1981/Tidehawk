@@ -17,6 +17,16 @@ func capture():
   g.craft.visible=true
   await snap(bench,i,"flight")
   g.craft.visible=false
+  if "--sweep" in OS.get_cmdline_user_args():
+   bench.selected=5
+   bench.select_tree(g,0)
+   for d in [21,34,57,85]:
+    bench.set_radius(g,d)
+    await snap(bench,i,"zoom"+str(d))
+   bench.tilt=1.18
+   bench.set_radius(g,74.)
+   await snap(bench,i,"overhead")
+   continue
   for j in 6:
    bench.selected=j
    bench.select_tree(g,0)

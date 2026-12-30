@@ -22,7 +22,7 @@ func accept(p:Vector2,r:float) -> bool:
 const Crowns=preload("res://flora/crowns.gd")
 const SPANS=[17.8,12.5,16.,15.,14.,18.]
 const TREE_COUNT=6
-var blended=false
+var improved=false
 var render_nodes=[]
 # Adjacent meshes share the same transition. Outside both ends the tier is opaque.
 const TREES=[Vector4(-2,-1,20,33),Vector4(20,33,49,69),Vector4(49,69,135,173),Vector4(135,173,5000,5100)]
@@ -38,7 +38,7 @@ var shade_index=0
 var patches=FastNoiseLite.new()
 
 func setup(world,center:Vector2,legacy=false):
- blended=not legacy
+ improved=not legacy
  patches.frequency=.014
  shade.begin(Mesh.PRIMITIVE_TRIANGLES)
  rng.seed=4235
@@ -57,14 +57,16 @@ func setup(world,center:Vector2,legacy=false):
    m.use_custom_data=true
    if tree and tier<2:
     var mat=ShaderMaterial.new()
-    if blended:
-     mat.shader=preload("res://flora/botany.gdshader")
-     mat.set_shader_parameter("pigment",preload("res://materials/botany/BaseColor.png"))
-     mat.set_shader_parameter("relief",preload("res://materials/botany/Normal.png"))
-     mat.set_shader_parameter("orm",preload("res://materials/botany/ORM.png"))
-     mat.set_shader_parameter("frond",float(species==1))
+    if improved:
+     mat.shader=preload("res://flora/sprays.gdshader")
+     mat.set_shader_parameter("spray",load("res://flora/spray%d.res"%species))
+     mat.set_shader_parameter("leaf_tint",[Vector3(.94,1.,.87),Vector3(.9,.95,.95),Vector3(.79,.91,1.),Vector3.ONE,Vector3(.68,.84,.93),Vector3(.92,1.,.88)][species])
     else:
-     mat.shader=preload("res://flora/branch.gdshader")
+     mat.shader=preload("res://flora/botany.gdshader")
+     mat.set_shader_parameter("frond",float(species==1))
+    mat.set_shader_parameter("pigment",preload("res://materials/botany/BaseColor.png"))
+    mat.set_shader_parameter("relief",preload("res://materials/botany/Normal.png"))
+    mat.set_shader_parameter("orm",preload("res://materials/botany/ORM.png"))
     m.mesh=load("res://flora/branch%d_%d.res"%[species,tier])
     mat.set_shader_parameter("height",m.mesh.get_aabb().size.y)
     node.material_override=mat
@@ -75,12 +77,11 @@ func setup(world,center:Vector2,legacy=false):
     mat.set_shader_parameter("billboard",tier==3)
     mat.set_shader_parameter("span",SPANS[species])
     node.material_override=mat
-    m.mesh=Crowns.mesh(species,tier,SPANS[species])
+    m.mesh=Crowns.mesh(species,1 if improved and tier==2 else tier,SPANS[species])
    else:
     m.mesh=load("res://flora/plant%d_%d.res"%[species-TREE_COUNT+2,tier])
     node.material_override=leaves.duplicate()
-   if blended:
-    node.material_override.set_shader_parameter("lod_band",TREES[tier] if tree else SHRUBS[tier])
+   node.material_override.set_shader_parameter("lod_band",TREES[tier] if tree else SHRUBS[tier])
    render_nodes.append(node)
    if tree and tier<2: tree_nodes.append(node)
    node.multimesh=m
@@ -202,13 +203,10 @@ func refresh(eye:Vector3,force=false):
   var base=4*TREE_COUNT+(s-TREE_COUNT)*3 if small else s*4
   if item[0].origin==pinned:
    buckets[base].append(item)
-  elif blended:
+  else:
    var bands=SHRUBS if small else TREES
    for tier in bands.size():
     if resident(bands[tier],distance): buckets[base+tier].append(item)
-  else:
-   item[3]=lod(item[3],distance,small,not small)
-   if not small or item[3]<3: buckets[base+item[3]].append(item)
  for i in batches.size():
   var m=batches[i]
   var fixed=distant[i/4] if i<TREE_COUNT*4 and i%4==3 else []

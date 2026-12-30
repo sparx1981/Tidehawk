@@ -1,3 +1,34 @@
+# Species foliage and aerial canopy coverage • build 39
+
+Grove Test A reproduces build 38. B retains its TreeGen meshes, placement,
+Subcraft bark and leaf maps, wind, transition distances and ordered dither.
+One extra mipmapped lookup on the two closest tiers defines a different
+leaf arrangement per species. Run `godot --headless -s tools/flora/sprays.gd`
+to regenerate all six packed textures. The fold UV runs from −1 to 1
+across each blade and 0 to 1 along the stem. Red carries local shading
+and veins, green changes the leaf tint, blue changes the normal and alpha
+cuts out the shape. The cutoff relaxes at small projected sizes.
+
+The third tier uses the existing aerial atlas cell on two extra triangles
+per tree, in the same batch as the two upright planes. The crown shader
+suppresses this cap near the horizon. The final billboard stays unchanged.
+
+Run `godot --headless -s tools/flora/check.gd` for A/B and input checks.
+On a display, capture six species with
+`godot --fixed-fps 60 -s tools/flora/compare.gd -- /tmp/grove-`.
+Append `--sweep` to capture a kapok at 21, 34, 57 and 85 m and a steep
+74 m view instead. Both modes include a matching flight frame.
+
+| Matched flight frame (Godot Mobile on desktop llvmpipe) | Calls | Primitives | Resident foliage triangles |
+| --- | ---: | ---: | ---: |
+| A • build 38 | 169 | 877762 | 1836306 |
+| B • Sprays | 169 | 878706 | 1837250 |
+
+These counts describe a single frame. They cannot predict the shader cost
+on a phone. Capture the results screen on Android for mean FPS, P95,
+draw calls, primitives and resident foliage triangles. Keep the change
+confined to the survey until device performance and motion are verified.
+
 # Subcraft and distance transitions • build 38
 
 Grove Test A uses the build 37 mesh materials and discrete LODs. B uses

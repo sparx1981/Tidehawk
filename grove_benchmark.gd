@@ -17,6 +17,7 @@ var preview=-1
 var groves=[]
 var interrupted=false
 var alternate=[]
+var alternate_meshes=[]
 
 func begin(g):
  g.state="GROVE TEST"
@@ -35,6 +36,7 @@ func candidate(g,legacy=false):
  if stand:
   for tree in stand.render_nodes:
    alternate.append(tree.material_override)
+   alternate_meshes.append(tree.multimesh.mesh)
   for n in stand.get_children(): groves.erase(n)
   stand.free()
  stand=Stand.new()
@@ -164,14 +166,18 @@ func inspect_button(g):
 func compare_button(g):
  return Rect2(g.hud.size.x*.5-135.,574,270,66)
 
-# Swap the material and transition policy in place, leaving the camera and transforms untouched.
+# Swap the material and aerial crown geometry in place, leaving the camera and transforms untouched.
 func compare(g):
  for i in stand.render_nodes.size():
   var tree=stand.render_nodes[i]
   var current=tree.material_override
   tree.material_override=alternate[i]
   alternate[i]=current
- stand.blended=not stand.blended
+  if tree.multimesh.mesh!=alternate_meshes[i]:
+   var mesh=tree.multimesh.mesh
+   tree.multimesh.mesh=alternate_meshes[i]
+   alternate_meshes[i]=mesh
+ stand.improved=not stand.improved
  stand.refresh(g.cam.position,true)
  g.hud.queue_redraw()
 
@@ -184,7 +190,7 @@ func inspection_input(g,e,tap,button,key):
   if inspecting: select_tree(g,0)
   else:
    stand.pinned=Vector3.INF
-   if not stand.blended: compare(g)
+   if not stand.improved: compare(g)
    pose(g,0.)
   g.hud.queue_redraw()
   return true
@@ -225,7 +231,7 @@ func draw(g):
  var ink=Color("0b2229")
  if inspecting:
   g.hud.draw_rect(Rect2(0,0,size.x,82),ink)
-  g.label(Vector2(50,51),"%s    •    %d / 6    %s     •     Drag to orbit   /   Left stick to zoom"%["B   BLEND" if stand.blended else "A   BUILD 37",selected+1,SPECIES[selected]],24,g.BLUE)
+  g.label(Vector2(50,51),"%s    •    %d / 6    %s     •     Drag to orbit   /   Left stick to zoom"%["B   SPRAYS" if stand.improved else "A   BUILD 38",selected+1,SPECIES[selected]],24,g.BLUE)
   var x=size.x-92.
   g.hud.draw_rect(Rect2(x-52,111,104,430),ink)
   g.label(Vector2(x,147),"FAR",18,g.BLUE,true)
@@ -235,12 +241,12 @@ func draw(g):
   g.hud.draw_rect(Rect2(40,574,380,66),ink)
   g.label(Vector2(62,616),"<  PREVIOUS       NEXT  >",24,g.GOLD)
   g.hud.draw_rect(compare_button(g),ink)
-  g.label(compare_button(g).get_center()+Vector2(0,8),"SHOW A    /    Y" if stand.blended else "SHOW B    /    Y",22,g.BLUE,true)
+  g.label(compare_button(g).get_center()+Vector2(0,8),"SHOW A    /    Y" if stand.improved else "SHOW B    /    Y",22,g.BLUE,true)
   g.hud.draw_rect(inspect_button(g),ink)
   g.label(inspect_button(g).get_center()+Vector2(0,8),"RESULTS    /    X",23,g.GOLD,true)
  elif preview>=0:
   g.hud.draw_texture_rect(photos[preview],Rect2(Vector2.ZERO,size),false)
-  g.label(Vector2(48,51),["A    BUILD 37","B    BLEND"][preview],24,g.GOLD)
+  g.label(Vector2(48,51),["A    BUILD 38","B    SPRAYS"][preview],24,g.GOLD)
  elif phase==2 or interrupted:
   g.hud.draw_rect(Rect2(Vector2.ZERO,size),ink)
   g.label(Vector2(72,100),"GROVE SURVEY    /    "+g.release_label(0),28,g.BLUE)
@@ -253,7 +259,7 @@ func draw(g):
     g.label(Vector2(xs[i],255),["FPS","P95 ms","Calls","Primitives","Flora tris"][i],22,g.BLUE)
    for j in 2:
     var y=323+j*75
-    g.label(Vector2(72,y),["A   Build 37","B   Blend"][j],28,g.GOLD)
+    g.label(Vector2(72,y),["A   Build 38","B   Sprays"][j],28,g.GOLD)
     for i in 5:
      g.label(Vector2(xs[i],y),"%.2f"%rows[j][i] if i<2 else str(rows[j][i]),25)
    g.label(Vector2(72,492),"Target   60 FPS    /    16.67 ms per frame      •      18 seconds per pass",23)
@@ -265,5 +271,5 @@ func draw(g):
   # Keep the comparison photo free of overlay labels at the identical start pose.
   if photos.size()==phase: return
   g.hud.draw_rect(Rect2(0,0,size.x,80),ink)
-  g.label(Vector2(45,51),["A    BUILD 37","B    BLEND"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
+  g.label(Vector2(45,51),["A    BUILD 38","B    SPRAYS"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
  g.label(Vector2(size.x-155,51),"EXIT   /   B",22,g.GOLD)
