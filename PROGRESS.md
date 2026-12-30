@@ -2,6 +2,9 @@
 
 ## Current milestone
 
+- Android launcher art uses the original cardboard badge with its exterior matte removed and a deep teal adaptive background. The badge stays readable under round and rounded-square masks.
+- HQ now receives the completed mainland survey. Hover over the Tidehawk Atoll pad to hand over the log and unlock the saved debrief. The operations hut has a status lamp for the handover.
+
 - Citadel Core has a terrain-following street network, sidewalks and a paved civic square linked to the road from Port Sovereign. The district map uses the same street and building positions as the flight view and supports precise rooftop waypoints.
 
 - Citadel Core closes the mainland survey with three roof scans and a return to the civic helipad. Building heights feed automatic flight clearance, the camera and rotor wash. The chart follows the next scan target and completed stops persist.

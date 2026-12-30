@@ -17,6 +17,8 @@ const CLOUDSPIRE_OFFSETS=[Vector2(-168.,59.),Vector2(-58.,-87.),Vector2(128.,-14
 const CLOUDSPIRE_TERMINAL_TIME=1.5
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
 const HOME = WorldZones.POSITIONS[0]
+const HQ_OPERATIONS_OFFSET=Vector2(5.5,3.6)
+const SURVEY_HANDOVER_SECONDS=1.65
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
 var world_zones=WorldZones.new()
 var checkpoint_path="user://kestrel-checkpoint.json"
@@ -40,6 +42,8 @@ var port_moving=false
 var citadel=CitadelDistrict.new()
 var citadel_hold=0.
 var citadel_notice=0.
+var survey_handover_hold=0.
+var hq_operations_lamp:MeshInstance3D
 var mist_material:ShaderMaterial
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
@@ -257,6 +261,7 @@ func terrain():
    if anchor.z-center.z>3 and abs(anchor.x-center.x)<4: continue
    for j in 5:
     var p=anchor+Vector3(randf_range(-1.,1.),0,randf_range(-1.,1.))
+    if site<0 and Vector2(p.x-center.x,p.z-center.z).distance_to(HQ_OPERATIONS_OFFSET)<2.5: continue
     if site>=0 and p.distance_to(landmark)<2.45: continue
     p.y=height(p.x,p.z)-.08
     var r=randf_range(1.,2.9) if j==0 else randf_range(.21,1.27)
@@ -272,6 +277,7 @@ func terrain():
    var axis=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/10.+randf()*.33)
    var p=center+axis*randf_range(5.1,7.8)
    if p.z-center.z>3 and abs(p.x-center.x)<4: continue
+   if site<0 and Vector2(p.x-center.x,p.z-center.z).distance_to(HQ_OPERATIONS_OFFSET)<2.8: continue
    if site>=0 and p.distance_to(landmark)<2.65: continue
    p.y=height(p.x,p.z)-.18
    if p.y<.12: continue
@@ -325,6 +331,7 @@ func terrain():
    part(self,q,Vector3(1.8,1.45,3.4),color).material_override=cargo_materials[i]
    for j in 9:
     part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
+ build_hq_operations()
  build_agricultural_scenery(stone,shapes)
  Terrain.build_road(self,terrain_surface,origin,Terrain.ROAD)
  Terrain.build_road(self,terrain_surface,origin,Terrain.WETLAND_ROAD)
@@ -339,6 +346,22 @@ func surface_point(center:Vector3,offset:Vector2) -> Vector3:
  var point=center+Vector3(offset.x,0,offset.y)
  point.y=height(point.x,point.z)
  return point
+
+func build_hq_operations():
+ var station=Node3D.new()
+ station.name="HqOperations"
+ add_child(station)
+ var floor_point=surface_point(HOME,HQ_OPERATIONS_OFFSET)
+ contact.stamp(floor_point,Vector2(1.9,1.4),.46,.56)
+ part(station,floor_point+Vector3.UP*.075,Vector3(3.65,.31,2.65),"858475")
+ part(station,floor_point+Vector3.UP*.91,Vector3(3.10,1.75,2.15),"7e8b85")
+ part(station,floor_point+Vector3.UP*1.84,Vector3(3.44,.18,2.61),"5f655d")
+ part(station,floor_point+Vector3(0.,1.48,-1.11),Vector3(2.26,.31,.07),"183544")
+ part(station,floor_point+Vector3(-.79,.59,-1.11),Vector3(.67,1.10,.09),"344e4a")
+ part(station,floor_point+Vector3(.58,1.03,-1.31),Vector3(1.09,.105,.62),"8c7352")
+ part(station,floor_point+Vector3(1.29,2.46,.36),Vector3(.087,1.18,.09),"585d54",2)
+ part(station,floor_point+Vector3(1.29,2.85,.36),Vector3(.79,.10,.085),"bab29b").rotation.y=.68
+ hq_operations_lamp=part(station,floor_point+Vector3(.54,1.11,-1.64),Vector3(.30,.136,.14),"af9878",1,true)
 
 func survey_beacon(site:Node3D,marker:Vector3):
  contact.stamp(marker,Vector2.ONE*1.1,.52,.54)
@@ -1022,7 +1045,7 @@ func _input(e):
   trigger_buffer=0.
   rocket_buffer=0.
   if tap or confirm:
-   if state in ["TIDEHAWK","PAUSED","CREW RECOVERED"]: state=""
+   if state in ["TIDEHAWK","PAUSED","CREW RECOVERED","SURVEY DELIVERED"]: state=""
    else: get_tree().reload_current_scene()
   return
  if (tap and e.position.y<90 and e.position.x>hud.size.x-98) or (confirm and not (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A)):
@@ -1075,6 +1098,7 @@ func goal():
  if tracking_cloudspire(): return cloudspire_target()
  if tracking_port(): return harbor_launch.position+Vector3.UP
  if tracking_citadel(): return citadel_target()
+ if survey_handover_ready(): return HOME+Vector3.UP*1.46
  var rank=goal_rank()
  var point:Vector3=WorldZones.POSITIONS[rank]
  if rank>=WorldZones.FIRST_SURVEY: point.y=height(point.x,point.z)
@@ -1191,6 +1215,22 @@ func update_citadel(dt:float):
  if world_zones.citadel_stops==WorldZones.CITADEL_COMPLETE:
   citadel_notice=5.
   if survey_rank()==WorldZones.CITADEL: world_zones.surveyed+=1
+ save_checkpoint()
+
+func survey_handover_ready() -> bool:
+ return sortie_complete and world_zones.surveyed==WorldZones.SURVEY_COUNT and not world_zones.survey_delivered
+
+func update_survey_handover(dt:float):
+ var offset=craft.position-HOME
+ if Vector2(offset.x,offset.z).length()>3.1 or offset.y<3.0 or offset.y>8.5 or speed.length()>=2.6:
+  survey_handover_hold=0.
+  return
+ survey_handover_hold+=dt
+ if survey_handover_hold<SURVEY_HANDOVER_SECONDS: return
+ survey_handover_hold=0.
+ world_zones.survey_delivered=true
+ fingers.clear()
+ state="SURVEY DELIVERED"
  save_checkpoint()
 
 func resolve_impacts(dt):
@@ -1373,6 +1413,7 @@ func restore_checkpoint():
  supply.reset(world_zones.ironclad_supplied)
  cloudspire_hold=0.
  citadel_hold=0.
+ survey_handover_hold=0.
  harbor_launch.restore(world_zones.port_legs)
  port_moving=false
 
@@ -1393,6 +1434,7 @@ func mission(dt):
  if hp<=0 or fuel<=0:
   if supply.carrying or supply.hold>0.: supply.reset(world_zones.ironclad_supplied)
   if harbor_launch.travelled>0.: harbor_launch.restore(world_zones.port_legs)
+  survey_handover_hold=0.
   state="AIRCRAFT LOST"
   return
  if sortie_complete:
@@ -1433,6 +1475,8 @@ func mission(dt):
    mistfall_hold=0.
    survey_hold=0.
    update_citadel(dt)
+  elif survey_handover_ready():
+   update_survey_handover(dt)
   else:
    supply.hold=0.
    recovery_hold=0.
@@ -1527,6 +1571,8 @@ func _process(dt):
  update_view(dt)
 
 func update_view(dt):
+ var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
+ hq_operations_lamp.material_override=material(hq_light,true)
  var linked=world_zones.cloudspire_links
  var show_relays=tracking_cloudspire()
  for i in cloudspire_gates.size():
@@ -1655,11 +1701,13 @@ func display():
   var prompt="Clear the guns. Hover over each crew. Return to base."
   if state=="AIRCRAFT LOST": prompt="Restart at Tidehawk Atoll from your last checkpoint."
   elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Follow the gold marker to continue the surveys."
-  elif sortie_complete: prompt="Mainland surveys complete. Continue in free flight."
+  elif state=="SURVEY DELIVERED": prompt="%d survey sites logged. %d Kestrel crews home."%[world_zones.surveyed,stage]
+  elif survey_handover_ready(): prompt="Return to Tidehawk Atoll to hand over the mainland survey."
+  elif sortie_complete: prompt="Mainland survey on file. Continue in free flight."
   label(Vector2(58,h-34),prompt,21)
   var button=Rect2(w-337,h-140,278,78)
   hud.draw_rect(button,GOLD)
-  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"LAUNCH    /    A" if state=="TIDEHAWK" else ("CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED"] else "RETRY    /    A"),HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
+  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"LAUNCH    /    A" if state=="TIDEHAWK" else ("CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED"] else "RETRY    /    A"),HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
   return
  if hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit))
  hud.draw_rect(Rect2(32,24,314,86),dark)
@@ -1676,6 +1724,7 @@ func display():
  var relaying=tracking_cloudspire()
  var escorting=tracking_port()
  var scanning=tracking_citadel()
+ var handing_over=survey_handover_ready()
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
@@ -1686,6 +1735,7 @@ func display():
  elif escorting: task="ESCORT SURVEY LAUNCH"
  elif scanning: task="SCAN ROOFTOP" if world_zones.citadel_stops<WorldZones.CITADEL_ROOF_COUNT else "SUBMIT SURVEY"
  elif surveying: task="SURVEY BEACON"
+ elif handing_over: task="DELIVER SURVEY"
  var objective="%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())]
  var title_width=ThemeDB.fallback_font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
  var title_size=mini(24,floori(maxf(220.,w-720.)*24./maxf(1.,title_width)))
@@ -1711,6 +1761,7 @@ func display():
   var next=world_zones.citadel_stops
   status="HOVER OVER "+CitadelDistrict.ROOF_NAMES[next].to_upper()+"   /   %d OF %d"%[next+1,WorldZones.CITADEL_ROOF_COUNT] if next<WorldZones.CITADEL_ROOF_COUNT else "HOVER OVER THE CIVIC PAD"
  elif citadel_notice>0.: status="CITADEL SURVEY COMPLETE"
+ elif handing_over: status="HOVER OVER THE HQ PAD TO HAND OVER THE SURVEY"
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
  if supplying: hold=supply.hold*1.65/supply.required_time()
@@ -1719,6 +1770,7 @@ func display():
  elif relaying: hold=cloudspire_hold*1.65/CLOUDSPIRE_TERMINAL_TIME
  elif escorting: hold=1.65*harbor_launch.travelled/harbor_launch.leg_lengths[harbor_launch.leg]
  elif scanning: hold=1.65*citadel_hold/CitadelDistrict.HOVER_SECONDS
+ elif handing_over: hold=1.65*survey_handover_hold/SURVEY_HANDOVER_SECONDS
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
@@ -2201,6 +2253,9 @@ func display_world_map():
  var known=map_selection>=0 and (map_selection<=stage or world_zones.discovered[map_selection] or map_selection==goal_rank())
  var title="Map location" if map_selection<0 else (WorldZones.NAMES[map_selection] if known else "Undiscovered site")
  label(Vector2(chart.position.x+13.,card_y+32.),title,20.)
+ if map_selection==0 and (survey_handover_ready() or world_zones.survey_delivered):
+  var hq_status="Mainland survey on file" if world_zones.survey_delivered else "Ready for survey handover"
+  label(Vector2(chart.position.x+13.,card_y+57.),hq_status,15.,BLUE)
  if map_selection==WorldZones.DUSTBOWL and sortie_complete and known:
   var recorder_status="Flight recorder recovered" if world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER) else "Flight recorder at the wreck west of the runway"
   label(Vector2(chart.position.x+13.,card_y+57.),recorder_status,15.,BLUE)

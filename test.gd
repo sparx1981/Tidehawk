@@ -847,7 +847,40 @@ func simulate():
  assert(game.travel_to(zones.FIRST_URBAN))
  assert(game.craft.position.y>=game.height(port.x,port.z)+4.9)
  assert(logged.read_checkpoint(fixture).completed and logged.surveyed==zones.SURVEY_COUNT)
- assert(game.survey_rank()==-1 and game.goal()==game.HOME)
+ assert(game.survey_rank()==-1 and game.goal_rank()==0 and game.survey_handover_ready())
+ var previous_survey=JSON.parse_string(FileAccess.get_file_as_string(fixture))
+ previous_survey.erase("survey_delivered")
+ var previous_checkpoint=FileAccess.open(fixture,FileAccess.WRITE)
+ previous_checkpoint.store_string(JSON.stringify(previous_survey))
+ previous_checkpoint.close()
+ game.restore_checkpoint()
+ assert(game.survey_handover_ready() and not game.world_zones.survey_delivered)
+ game.state="WORLD MAP"
+ assert(game.travel_to(0) and game.craft.position.distance_to(game.HOME)<5.1)
+ game.craft.position=game.HOME+Vector3.UP*9.
+ game.mission(.5)
+ assert(game.survey_handover_hold==0.)
+ game.craft.position=game.HOME+Vector3.UP*5.
+ game.speed=Vector3.RIGHT*4.
+ game.mission(.5)
+ assert(game.survey_handover_hold==0.)
+ game.speed=Vector3.ZERO
+ game.mission(.8)
+ assert(game.survey_handover_hold>0.)
+ game.craft.position.x+=4.
+ game.mission(.1)
+ assert(game.survey_handover_hold==0.)
+ game.craft.position=game.HOME+Vector3.UP*5.
+ game.mission(1.7)
+ assert(game.state=="SURVEY DELIVERED" and game.world_zones.survey_delivered and game.goal()==game.HOME)
+ game._input(start)
+ assert(game.state=="")
+ game.world_zones.survey_delivered=false
+ game.restore_checkpoint()
+ assert(game.world_zones.survey_delivered and not game.survey_handover_ready())
+ game.mission(2.)
+ assert(game.state=="")
+ print("PASS mainland handover on an older save, altitude and motion checks, and persistent debrief")
  DirAccess.remove_absolute(fixture)
  print("PASS regional saves, connected wetlands, full-scale terrain streaming and remote pad travel")
  game.set_process_input(false)

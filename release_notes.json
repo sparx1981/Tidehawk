@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.31",
+      "build": 32,
+      "changes": [
+        "The Android launcher icon now uses a larger cutout of the supplied artwork on a deep teal background. The white surround is gone.",
+        "After logging all mainland survey sites, return to Tidehawk Atoll and hold a steady hover over the HQ pad to hand over the survey.",
+        "The HQ operations hut marks the final handover. The debrief saves when you complete it, including surveys completed in earlier builds."
+      ]
+    },
+    {
       "version": "0.30",
       "build": 31,
       "changes": [

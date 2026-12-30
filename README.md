@@ -46,6 +46,8 @@ At Port Sovereign, follow the gold marker to the harbor launch. Stay low and clo
 
 At Citadel Core, follow the gold marker to the South Annex, Civic Tower and North Observatory. Hold a steady hover over each marked roof for 1.65 seconds. Return to the civic helipad to submit the survey and unlock pad services. Each stop autosaves. Selecting Citadel Core on the map moves the waypoint cursor to the next stop.
 
+After logging all 12 mainland sites, return to Tidehawk Atoll and hold a steady hover over the HQ pad to deliver the survey. The debrief autosaves. You can complete the handover with an earlier save that has all 12 sites logged.
+
 With Citadel Core selected on the world map, tap **District**, click the left stick (**L3**), or press **D** to see its streets, building footprints, and scan roofs. Tap a roof marker to place the map cursor on it, then use the usual Waypoint control. The same District control returns you to the world view.
 
 Connect USB or pair Bluetooth through Android first. Mappings depend on the Android driver. Press A to activate a connected pad.

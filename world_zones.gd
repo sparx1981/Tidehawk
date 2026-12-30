@@ -49,6 +49,7 @@ var ironclad_supplied := false
 var cloudspire_links := 0
 var port_legs := 0
 var citadel_stops := 0
+var survey_delivered := false
 var waypoint:Variant=null
 var collected_black_boxes := {}
 
@@ -112,6 +113,8 @@ func read_checkpoint(path:String) -> Dictionary:
  var district=data.get("citadel_stops",0)
  if not (district is float or district is int) or district<0 or district>CITADEL_COMPLETE or district!=floor(district): return {}
  if district>0 and not completed: return {}
+ var delivery=data.get("survey_delivered",false)
+ if not delivery is bool or (delivery and (not completed or logged!=SURVEY_COUNT)): return {}
  var saved_destroyed=data.get("destroyed",[])
  if not saved_destroyed is Array: return {}
  var saved_boxes=data.get("collected_black_boxes",[])
@@ -136,6 +139,7 @@ func read_checkpoint(path:String) -> Dictionary:
  cloudspire_links=int(network)
  port_legs=int(harbor)
  citadel_stops=int(district)
+ survey_delivered=delivery
  waypoint=decode_waypoint(data.get("waypoint"))
  discovered=known.duplicate()
  for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
@@ -154,7 +158,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
   "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,"port_legs":port_legs,
-  "citadel_stops":citadel_stops,
+  "citadel_stops":citadel_stops,"survey_delivered":survey_delivered,
   "waypoint":[waypoint.x,waypoint.y] if waypoint is Vector2 else null}))
  file.flush()
  var error=file.get_error()
