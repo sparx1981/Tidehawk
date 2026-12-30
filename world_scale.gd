@@ -2,6 +2,7 @@ extends Node3D
 
 const Terrain=preload("res://mainland.gd")
 const Zones=preload("res://world_zones.gd")
+const CitadelStreets=preload("res://citadel_streets.gd")
 const CELL=Terrain.CELL*35.
 const SIZE=Vector2i(557,404)
 const DETAIL_CELLS=Rect2i(265,341,18,16)
@@ -19,7 +20,8 @@ const FRONTIER_ROADS=[
   Vector2(-1450,-2510),Vector2(-1070,-2760),Vector2(-580,-2910),Vector2(-40,-2960),Vector2(460,-2830)],
  [Vector2(460,-2830),Vector2(820,-3110),Vector2(1190,-3260),Vector2(1515,-3560),Vector2(2150,-4010)],
  [Vector2(460,-2830),Vector2(1210,-2560),Vector2(1680,-2250),Vector2(2310,-2060),
-  Vector2(2910,-2190),Vector2(3400,-2440),PORT,Vector2(3920,-2560),Vector2(4100,-2820),CITADEL]
+  Vector2(2910,-2190),Vector2(3400,-2440),PORT,Vector2(3920,-2560),Vector2(4100,-2820),
+  CITADEL+CitadelStreets.APPROACH+Vector2(-22.,0.),CITADEL+CitadelStreets.APPROACH]
 ]
 var elevations:=PackedFloat32Array()
 var depths:Image
@@ -151,6 +153,7 @@ func build_roads():
  gravel.roughness=.96
  gravel.cull_mode=BaseMaterial3D.CULL_DISABLED
  for route in FRONTIER_ROADS:
+  var joins_citadel=route.back()==CITADEL+CitadelStreets.APPROACH
   var curve=Curve2D.new()
   for i in route.size():
    var tangent:Vector2=(route[mini(i+1,route.size()-1)]-route[maxi(i-1,0)])/6.
@@ -162,12 +165,13 @@ func build_roads():
   var previous_wet=true
   for i in points.size():
    var p=points[i]
+   var lift=lerpf(.14,.42,smoothstep(0.,18.,p.distance_to(route.back()))) if joins_citadel else .42
    var side=(points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]).normalized().orthogonal()*3.1
    var wet=false
    for edge in [p-side,p,p+side]:
     var height=height_at(edge)
     wet=wet or height<.35
-    tool.add_vertex(Vector3(edge.x,height+.42,edge.y))
+    tool.add_vertex(Vector3(edge.x,height+lift,edge.y))
    if i>0 and not previous_wet and not wet:
     var j=i*3
     for strip in 2:

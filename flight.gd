@@ -46,6 +46,7 @@ var recovery_cable:MeshInstance3D
 var active_service=-1
 var map_selection=0
 var regional_chart=true
+var district_chart=false
 var chart_zoom=1.
 var chart_pan=Vector2.ZERO
 var chart_cursor=Vector2.ZERO
@@ -1007,6 +1008,7 @@ func _input(e):
   return
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
   state="WORLD MAP"
+  district_chart=false
   var current_pad=world_zones.service_pad_at(craft.position,stage)
   map_selection=current_pad if current_pad>=0 else maxi(goal_rank(),0)
   regional_chart=map_selection<WorldZones.FIRST_HIGHLAND and FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
@@ -1831,7 +1833,14 @@ func map_chart_rect() -> Rect2:
 func chart_toggle_rect() -> Rect2:
  return Rect2(hud.size.x-415.,40,208.,58.)
 
+func district_toggle_rect() -> Rect2:
+ return Rect2(hud.size.x-596.,40.,168.,58.)
+
+func district_chart_available() -> bool:
+ return district_chart or (not regional_chart and map_selection==WorldZones.CITADEL and (world_zones.discovered[WorldZones.CITADEL] or citadel_available()))
+
 func map_rank_visible(rank:int) -> bool:
+ if district_chart: return rank==WorldZones.CITADEL
  return (rank<WorldZones.FIRST_HIGHLAND) if regional_chart else (rank==0 or rank>=WorldZones.FIRST_HIGHLAND)
 
 func handle_chart_input(event:InputEvent,tap:bool,close:bool):
@@ -1842,7 +1851,13 @@ func handle_chart_input(event:InputEvent,tap:bool,close:bool):
   state=""
   return
  if key==KEY_TAB or button==JOY_BUTTON_Y or (tap and chart_toggle_rect().has_point(event.position)):
+  district_chart=false
   regional_chart=not regional_chart
+  reset_chart_view()
+  return
+ if district_chart_available() and (key==KEY_D or button==JOY_BUTTON_LEFT_STICK or (tap and district_toggle_rect().has_point(event.position))):
+  district_chart=not district_chart
+  select_chart_rank(WorldZones.CITADEL)
   reset_chart_view()
   return
  if key==KEY_W or button==JOY_BUTTON_X or (tap and waypoint_button_rect().has_point(event.position)):
@@ -1913,7 +1928,14 @@ func select_chart_point(position:Vector2):
   if world_zones.waypoint!=null and chart_screen(world_zones.waypoint).distance_to(position)<12.:
    chart_cursor=world_zones.waypoint
   else:
-   chart_cursor=chart_world(position).clamp(WorldZones.FOOTPRINT.position,WorldZones.FOOTPRINT.end)
+   var bounds=chart_bounds().intersection(WorldZones.FOOTPRINT) if district_chart else WorldZones.FOOTPRINT
+   chart_cursor=chart_world(position).clamp(bounds.position,bounds.end)
+   if district_chart:
+    for roof in citadel.rooftops:
+     var roof_point=Vector2(roof.x,roof.z)
+     if chart_screen(roof_point).distance_to(position)<11.:
+      chart_cursor=roof_point
+      break
 
 func move_map_selection(delta:int):
  var selected=map_selection if map_selection>=0 else 0
@@ -1934,6 +1956,7 @@ func move_chart_pointer(dt:float):
  reveal_chart_cursor()
 
 func chart_bounds() -> Rect2:
+ if district_chart: return Rect2(citadel.center+CitadelDistrict.CHART_EXTENT.position,CitadelDistrict.CHART_EXTENT.size)
  if regional_chart: return Rect2(MAP_CENTER-MAP_SPAN*.5,MAP_SPAN)
  return WorldZones.FOOTPRINT.grow(80.)
 
@@ -1981,6 +2004,8 @@ func zoom_chart(direction:int):
 func center_chart_on_craft():
  var point=Vector2(craft.position.x,craft.position.z)
  if not chart_bounds().has_point(point):
+  if district_chart: chart_zoom=1.
+  district_chart=false
   regional_chart=false
  chart_pan=point-chart_bounds().get_center()
  bound_chart_pan()
@@ -2095,19 +2120,52 @@ func draw_chart_terrain(chart:Rect2):
   for point:Vector2 in route: road.append(chart_screen(point))
   for segment in Geometry2D.intersect_polyline_with_polygon(road,outline):
    hud.draw_polyline(segment,Color("bfac82"),1.4,true)
+ if not regional_chart and (district_chart or chart_zoom>=3.375) and (world_zones.discovered[WorldZones.CITADEL] or citadel_available()):
+  draw_citadel_chart(chart)
+
+func draw_citadel_chart(chart:Rect2):
+ var area=Rect2(citadel.center+CitadelDistrict.CHART_EXTENT.position,CitadelDistrict.CHART_EXTENT.size)
+ var scale=chart_scale(chart)
+ if not Rect2(chart_screen(area.position),area.size*scale).intersects(chart): return
+ for street in citadel.streets.roadways:
+  draw_chart_surface(street.grow(citadel.Streets.SIDEWALK_WIDTH),chart,scale,Color("a3a092"))
+ draw_chart_surface(citadel.streets.plaza,chart,scale,Color("ada897"))
+ for street in citadel.streets.roadways:
+  draw_chart_surface(street,chart,scale,Color("465451"))
+ for block in citadel.buildings:
+  var footprint=Rect2(Vector2(block.position.x,block.position.z),Vector2(block.size.x,block.size.z))
+  draw_chart_surface(footprint,chart,scale,Color("b5bcaf"))
+ if not district_chart: return
+ for index in citadel.rooftops.size():
+  var roof:Vector3=citadel.rooftops[index]
+  var position=chart_screen(Vector2(roof.x,roof.z))
+  if not chart.grow(-12.).has_point(position): continue
+  var color=BLUE if index<world_zones.citadel_stops else (GOLD if index==world_zones.citadel_stops else Color("cad2c8"))
+  hud.draw_circle(position,9.,Color("162f39"))
+  ring(position,9.,color)
+  label(position+Vector2(0.,4.),str(index+1),12,color,true)
+
+func draw_chart_surface(footprint:Rect2,chart:Rect2,scale:float,color:Color):
+ var clipped=Rect2(chart_screen(footprint.position),footprint.size*scale).intersection(chart)
+ if clipped.has_area(): hud.draw_rect(clipped,color)
 
 func display_world_map():
  var w=hud.size.x
  var h=hud.size.y
  hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.024,.071,.096,.97))
  label(Vector2(44,81),"WORLD MAP",40)
- label(Vector2(46,117),"KESTREL SOUND  /  SOUTH MAINLAND" if regional_chart else "TIDEHAWK  /  88 km²",18,BLUE)
+ var chart_name="CITADEL CORE  /  DISTRICT" if district_chart else ("KESTREL SOUND  /  SOUTH MAINLAND" if regional_chart else "TIDEHAWK  /  88 km²")
+ label(Vector2(46,117),chart_name,18,BLUE)
  var close=map_close_rect()
  hud.draw_rect(close,Color("17404b"))
  label(close.get_center()+Vector2(0,6),"BACK  /  M",17,Color.WHITE,true)
  var toggle=chart_toggle_rect()
  hud.draw_rect(toggle,Color("17404b"))
  label(toggle.get_center()+Vector2(0,6),"WORLD VIEW  /  Y" if regional_chart else "REGIONAL VIEW  /  Y",16,Color.WHITE,true)
+ if district_chart_available():
+  var detail_button=district_toggle_rect()
+  hud.draw_rect(detail_button,Color("17404b"))
+  label(detail_button.get_center()+Vector2(0.,6.),"WORLD  /  L3" if district_chart else "DISTRICT  /  L3",16.,Color.WHITE,true)
  var chart=map_chart_rect()
  hud.draw_rect(chart,Color("0d2936"))
  draw_chart_terrain(chart)

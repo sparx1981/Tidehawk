@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Citadel Core has a terrain-following street network, sidewalks and a paved civic square linked to the road from Port Sovereign. The district map uses the same street and building positions as the flight view and supports precise rooftop waypoints.
+
 - Citadel Core closes the mainland survey with three roof scans and a return to the civic helipad. Building heights feed automatic flight clearance, the camera and rotor wash. The chart follows the next scan target and completed stops persist.
 
 - Tactical, Chase and Nose views cycle through one touch control, R3 or V. The chosen view persists across sessions. In-flight guides follow the camera, while the radar stays north-up and shows the aircraft heading. The water mesh follows the aircraft so reflections, waves and wakes render in the distant regions.

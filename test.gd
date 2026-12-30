@@ -732,6 +732,51 @@ func simulate():
  assert(game.survey_rank()==zones.CITADEL and game.citadel_available())
  var district=game.citadel
  var first_roof:Vector3=district.rooftops[0]
+ assert(district.streets.mesh.get_surface_count()==1 and district.streets.roadways.size()==8)
+ var approach:Vector2=game.FullWorld.FRONTIER_ROADS.back().back()
+ var town_entry:Rect2=district.streets.roadways[3]
+ assert(approach.x==town_entry.position.x and approach.y==town_entry.get_center().y)
+ for block in district.buildings:
+  var footprint=Rect2(Vector2(block.position.x,block.position.z),Vector2(block.size.x,block.size.z))
+  for street in district.streets.roadways: assert(not footprint.intersects(street))
+  assert(not footprint.intersects(district.streets.plaza))
+ var previous_pin:Variant=game.world_zones.waypoint
+ game.state="WORLD MAP"
+ game.regional_chart=false
+ game.select_chart_rank(zones.CITADEL)
+ game.reset_chart_view()
+ var district_tap=InputEventScreenTouch.new()
+ district_tap.pressed=true
+ district_tap.position=game.district_toggle_rect().get_center()
+ game._input(district_tap)
+ assert(game.district_chart and game.map_rank_visible(zones.CITADEL) and not game.map_rank_visible(zones.PORT_SOVEREIGN))
+ var scale_before:float=game.chart_scale(game.map_chart_rect())
+ var roof_xy=Vector2(first_roof.x,first_roof.z)
+ assert(game.chart_world(game.chart_screen(roof_xy)).distance_to(roof_xy)<.01)
+ game.select_chart_point(game.chart_screen(roof_xy)+Vector2(4.,3.))
+ assert(game.chart_cursor==roof_xy and game.map_selection==-1)
+ game.zoom_chart(1)
+ assert(game.chart_scale(game.map_chart_rect())>scale_before)
+ game.set_chart_waypoint()
+ game.restore_checkpoint()
+ assert(game.world_zones.waypoint==roof_xy)
+ var district_pad=InputEventJoypadButton.new()
+ district_pad.button_index=JOY_BUTTON_LEFT_STICK
+ district_pad.pressed=true
+ game._input(district_pad)
+ assert(not game.district_chart and game.map_selection==zones.CITADEL)
+ var district_key=InputEventKey.new()
+ district_key.pressed=true
+ district_key.keycode=KEY_D
+ game._input(district_key)
+ assert(game.district_chart)
+ game.craft.position=game.HOME+Vector3.UP*5.
+ game.center_chart_on_craft()
+ assert(not game.district_chart and not game.regional_chart)
+ game.world_zones.waypoint=previous_pin
+ game.save_checkpoint()
+ game.state=""
+ print("PASS joined urban streets, district map inputs, camera centering and precise rooftop waypoints")
  game.speed=Vector3.ZERO
  game.craft.position=district.plaza+Vector3.UP*4.
  game.mission(1.9)

@@ -5,6 +5,8 @@ const ROOF_OFFSETS=[Vector2(-35.,37.),Vector2(26.,-23.),Vector2(-26.,-54.)]
 const ROOF_HEIGHTS=[12.,21.,30.]
 const ROOF_SIZES=[Vector2(17.,16.),Vector2(19.,17.),Vector2(19.,18.)]
 const COLORS=[Color("969083"),Color("657075"),Color("aaa391"),Color("7a7970")]
+const Streets=preload("res://citadel_streets.gd")
+const CHART_EXTENT=Rect2(-110.,-98.,220.,196.)
 const HOVER_SECONDS=1.65
 const ROTOR_MARGIN=4.7
 
@@ -13,27 +15,33 @@ var plaza:=Vector3.ZERO
 var rooftops:Array[Vector3]=[]
 var buildings:Array[AABB]=[]
 var beacons:Array[MeshInstance3D]=[]
+var streets=Streets.new()
 
 func build(pad:Vector3,height_at:Callable,part:Callable,facade:ShaderMaterial):
  center=Vector2(pad.x,pad.z)
  plaza=pad+Vector3.UP*.63
+ add_child(streets)
+ streets.build(center,height_at)
  for index in ROOF_NAMES.size():
   var roof=build_block(ROOF_OFFSETS[index],ROOF_SIZES[index],ROOF_HEIGHTS[index],COLORS[index],height_at,part,facade)
   rooftops.append(roof)
   mark_roof(roof,part)
 
- for row in 5:
-  for column in 6:
-   var offset=Vector2(-75.+column*30.,-64.+row*31.)
-   if absf(offset.x)<34. and absf(offset.y)<25.: continue
+ var blocks_x=[-79.,-43.,-22.,23.,42.,79.]
+ var blocks_z=[-61.,-21.,1.,40.,58.,81.]
+ for row in blocks_z.size():
+  for column in blocks_x.size():
+   var offset=Vector2(blocks_x[column],blocks_z[row])
    var overlaps_scan_roof=false
    for point in ROOF_OFFSETS:
     if offset.distance_to(point)<23.: overlaps_scan_roof=true
    if overlaps_scan_roof: continue
    var width=12.+float((row*7+column*3)%6)
    var length=11.+float((row*3+column*5)%7)
+   var size=Vector2(width,length)
+   if streets.reserves(Rect2(center+offset-size*.5,size).grow(.4)): continue
    var top=7.+float((row*11+column*7)%16)
-   build_block(offset,Vector2(width,length),top,COLORS[(row+column)%COLORS.size()],height_at,part,facade)
+   build_block(offset,size,top,COLORS[(row+column)%COLORS.size()],height_at,part,facade)
  build_plaza(height_at,part)
 
 func build_block(offset:Vector2,size:Vector2,levels:float,tint:Color,height_at:Callable,part:Callable,facade:ShaderMaterial) -> Vector3:
@@ -68,19 +76,28 @@ func mark_roof(roof:Vector3,part:Callable):
  beacons.append(part.call(self,roof+Vector3(5.9,.73,4.8),Vector3(.56,.22,.56),"e0a955",1,true))
 
 func build_plaza(height_at:Callable,part:Callable):
- for row in range(-2,3):
-  for col in range(-2,3):
-   if abs(row)<=1 and abs(col)<=1: continue
-   var point=center+Vector2(col,row)*5.6
-   var ground:float=height_at.call(point.x,point.y)
-   part.call(self,Vector3(point.x,ground+.03,point.y),Vector3(5.54,.32,5.54),"767b73")
  for side in [-1.,1.]:
-  for z in [-16.,-9.,9.,16.]:
+  for z in [-11.,10.]:
+   var point=center+Vector2(side*14.6,z)
+   var ground:float=height_at.call(point.x,point.y)
+   var footing=Vector3(point.x,ground+.14,point.y)
+   part.call(self,footing+Vector3.UP*.29,Vector3(4.3,.58,2.68),"a6a193")
+   part.call(self,footing+Vector3.UP*.58,Vector3(3.79,.16,2.19),"4f4640")
+   for shrub in [-1.,1.]:
+    part.call(self,footing+Vector3(shrub*.92,.99,0.),Vector3(1.69,1.02,1.64),"536649",1)
+   part.call(self,footing+Vector3(-side*2.2,.36,0.),Vector3(.61,.14,2.13),"8c7154")
+  for z in [-11.,-7.,7.,11.]:
    var point=center+Vector2(side*9.7,z)
    var ground:float=height_at.call(point.x,point.y)
-   var foot=Vector3(point.x,ground,point.y)
-   part.call(self,foot+Vector3.UP*1.64,Vector3(.33,3.3,.33),"5c625d",2)
-   part.call(self,foot+Vector3.UP*3.3,Vector3(.61,.20,.39),"eedfbc",0,true)
+   var foot=Vector3(point.x,ground+.14,point.y)
+   part.call(self,foot+Vector3.UP*.42,Vector3(.35,.84,.35),"777c73",2)
+   part.call(self,foot+Vector3.UP*.85,Vector3(.39,.12,.39),"e4d3ab",2)
+  for z in [-57.,-18.,4.,41.,56.]:
+   var point=center+Vector2(side*55.1,z)
+   var foot=Vector3(point.x,height_at.call(point.x,point.y)+.14,point.y)
+   part.call(self,foot+Vector3.UP*1.66,Vector3(.25,3.32,.25),"5c625d",2)
+   part.call(self,foot+Vector3(side*.49,3.25,0.),Vector3(1.13,.14,.24),"707a75")
+   part.call(self,foot+Vector3(side*.86,3.15,0.),Vector3(.46,.13,.34),"eedfbc",0,true)
  beacons.append(part.call(self,plaza+Vector3(4.6,.19,-3.2),Vector3(.47,.24,.47),"e0a955",1,true))
 
 func roof_at(point:Vector2,margin:float=0.) -> AABB:
