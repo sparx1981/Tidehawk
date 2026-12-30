@@ -1418,6 +1418,14 @@ func update_view(dt):
  if state=="TIDEHAWK":
   offset=Vector3(7,7.6,-10)
   focus=craft.position
+ elif outside:
+  focus.y=maxf(focus.y,height(focus.x,focus.z)+.8)
+  # Keep the sightline above ridges between the aircraft and the chase camera.
+  for sample in range(1,7):
+   var fraction=float(sample)/6.
+   var point=focus+offset*fraction
+   var clearance=height(point.x,point.z)+.8-point.y
+   offset.y+=maxf(0.,clearance/fraction)
  cam.position=focus+offset
  cam.look_at(focus)
  reflected.position=cam.position*Vector3(1,-1,1)

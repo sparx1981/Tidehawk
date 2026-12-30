@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "version": "0.26.1",
+      "build": 27,
+      "changes": [
+        "The chase camera rises above terrain that would block the view on steep approaches, including the Cloudspire summit pad."
+      ]
+    },
+    {
       "version": "0.26",
       "build": 26,
       "changes": [

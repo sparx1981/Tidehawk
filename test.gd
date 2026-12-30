@@ -614,7 +614,21 @@ func simulate():
   game.mission(.05)
  assert(game.world_zones.cloudspire_links==zones.CLOUDSPIRE_RELAY_COUNT)
  assert(not game.world_zones.pad_unlocked(zones.CLOUDSPIRE,3))
+ game.speed=Vector3.ZERO
+ var lifted_camera=false
+ for offset in [Vector3.ZERO,Vector3.LEFT*7.,Vector3.FORWARD*7.]:
+  var point:Vector3=game.cloudspire_station+offset
+  point.y=game.height(point.x,point.z)+3.8
+  game.craft.position=point
+  game.update_view(.016)
+  var focus=point-Vector3.UP*2.3
+  for sample in range(1,7):
+   var sight=focus.lerp(game.cam.position,float(sample)/6.)
+   assert(sight.y>=game.height(sight.x,sight.z)+.79)
+  lifted_camera=lifted_camera or game.cam.position.y>focus.y+24.1
+ assert(lifted_camera)
  game.craft.position=game.cloudspire_station+Vector3.UP*4.
+ game.speed=Vector3.RIGHT*12.
  game.mission(.7)
  assert(game.cloudspire_hold==0.)
  game.speed=Vector3.ZERO
