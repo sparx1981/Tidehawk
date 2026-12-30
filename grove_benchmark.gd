@@ -16,6 +16,7 @@ var triangles=0.
 var preview=-1
 var groves=[]
 var interrupted=false
+var alternate=[]
 
 func begin(g):
  g.state="GROVE TEST"
@@ -32,6 +33,8 @@ func begin(g):
 
 func candidate(g,legacy=false):
  if stand:
+  for tree in stand.tree_nodes:
+   alternate.append([tree.multimesh.mesh,tree.material_override])
   for n in stand.get_children(): groves.erase(n)
   stand.free()
  stand=Stand.new()
@@ -120,11 +123,13 @@ func select_tree(g,direction):
   var distance=Vector2(trunk.x,trunk.z).distance_squared_to(CENTER)
   if distance>=best: continue
   best=distance
+  stand.pinned=trunk
   var height=Stand.SPANS[selected]*item[0].basis.y.length()*[.54,.93,.95,.95,.51,.80][selected]
   subject=trunk+Vector3.UP*height*.6
   radius=maxf(9.,height*1.18)
  angle=0.
  tilt=.49
+ stand.last=Vector3.INF
  orbit(g)
 
 func orbit(g):
@@ -138,17 +143,37 @@ func orbit(g):
 func inspect_button(g):
  return Rect2(g.hud.size.x-306,574,234,66)
 
+func compare_button(g):
+ return Rect2(g.hud.size.x*.5-135.,574,270,66)
+
+# Swap the two near tiers in place, leaving the camera and transforms untouched.
+func compare(g):
+ for i in stand.tree_nodes.size():
+  var tree=stand.tree_nodes[i]
+  var current=[tree.multimesh.mesh,tree.material_override]
+  tree.multimesh.mesh=alternate[i][0]
+  tree.material_override=alternate[i][1]
+  alternate[i]=current
+ stand.solid=not stand.solid
+ stand.refresh(g.cam.position,true)
+ g.hud.queue_redraw()
+
 func inspection_input(g,e,tap,button,key):
  if (button and e.button_index==JOY_BUTTON_X) or (key and e.keycode==KEY_I) or (tap and inspect_button(g).has_point(e.position)):
   inspecting=not inspecting
   g.craft.visible=not inspecting
   drag_id=-1
   if inspecting: select_tree(g,0)
-  else: pose(g,0.)
+  else:
+   stand.pinned=Vector3.INF
+   if not stand.solid: compare(g)
+   pose(g,0.)
   g.hud.queue_redraw()
   return true
  if not inspecting: return false
- if (button and e.button_index==JOY_BUTTON_DPAD_LEFT) or (key and e.keycode==KEY_LEFT) or (tap and e.position.x<216 and e.position.y>554):
+ if (button and e.button_index==JOY_BUTTON_Y) or (key and e.keycode==KEY_C) or (tap and compare_button(g).has_point(e.position)):
+  compare(g)
+ elif (button and e.button_index==JOY_BUTTON_DPAD_LEFT) or (key and e.keycode==KEY_LEFT) or (tap and e.position.x<216 and e.position.y>554):
   select_tree(g,-1)
  elif (button and e.button_index==JOY_BUTTON_DPAD_RIGHT) or (key and e.keycode==KEY_RIGHT) or (tap and e.position.x>=216 and e.position.x<428 and e.position.y>554):
   select_tree(g,1)
@@ -176,14 +201,16 @@ func draw(g):
  var ink=Color("0b2229")
  if inspecting:
   g.hud.draw_rect(Rect2(0,0,size.x,82),ink)
-  g.label(Vector2(50,51),"%d / 6    %s     •     Drag or use the right stick to orbit"%[selected+1,SPECIES[selected]],24,g.BLUE)
+  g.label(Vector2(50,51),"%s    •    %d / 6    %s     •     Drag or use right stick"%["B   MESH" if stand.solid else "A   BUILD 36",selected+1,SPECIES[selected]],24,g.BLUE)
   g.hud.draw_rect(Rect2(40,574,380,66),ink)
   g.label(Vector2(62,616),"<  PREVIOUS       NEXT  >",24,g.GOLD)
+  g.hud.draw_rect(compare_button(g),ink)
+  g.label(compare_button(g).get_center()+Vector2(0,8),"SHOW A    /    Y" if stand.solid else "SHOW B    /    Y",22,g.BLUE,true)
   g.hud.draw_rect(inspect_button(g),ink)
   g.label(inspect_button(g).get_center()+Vector2(0,8),"RESULTS    /    X",23,g.GOLD,true)
  elif preview>=0:
   g.hud.draw_texture_rect(photos[preview],Rect2(Vector2.ZERO,size),false)
-  g.label(Vector2(48,51),["A    BUILD 35","B    MIXED"][preview],24,g.GOLD)
+  g.label(Vector2(48,51),["A    BUILD 36","B    MESH"][preview],24,g.GOLD)
  elif phase==2 or interrupted:
   g.hud.draw_rect(Rect2(Vector2.ZERO,size),ink)
   g.label(Vector2(72,100),"GROVE SURVEY    /    "+g.release_label(0),28,g.BLUE)
@@ -196,7 +223,7 @@ func draw(g):
     g.label(Vector2(xs[i],255),["FPS","P95 ms","Calls","Primitives","Flora tris"][i],22,g.BLUE)
    for j in 2:
     var y=323+j*75
-    g.label(Vector2(72,y),["A   Build 35","B   Mixed"][j],28,g.GOLD)
+    g.label(Vector2(72,y),["A   Build 36","B   Mesh"][j],28,g.GOLD)
     for i in 5:
      g.label(Vector2(xs[i],y),"%.2f"%rows[j][i] if i<2 else str(rows[j][i]),25)
    g.label(Vector2(72,492),"Target   60 FPS    /    16.67 ms per frame      •      18 seconds per pass",23)
@@ -208,5 +235,5 @@ func draw(g):
   # Keep the comparison photo free of overlay labels at the identical start pose.
   if photos.size()==phase: return
   g.hud.draw_rect(Rect2(0,0,size.x,80),ink)
-  g.label(Vector2(45,51),["A    BUILD 35","B    MIXED"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
+  g.label(Vector2(45,51),["A    BUILD 36","B    MESH"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
  g.label(Vector2(size.x-155,51),"EXIT   /   B",22,g.GOLD)

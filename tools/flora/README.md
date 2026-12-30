@@ -1,3 +1,47 @@
+# Branch geometry • build 37
+
+The build 36 survey on SM-S948B / Adreno 840 measured the following.
+
+| Pass | FPS | P95 ms | Calls | Primitives | Loaded flora triangles |
+|---|---:|---:|---:|---:|---:|
+| Build 35 | 115.90 | 10.88 | 171 | 954645 | 1874203 |
+| Mixed | 112.28 | 14.59 | 188 | 550658 | 1441523 |
+
+The mixed version reduced geometry but raised frame time. The device
+screenshots showed doubled trunk edges and planar foliage intersections.
+This run does not establish mid-range performance.
+
+Build 37 replays the mixed version as A. B uses the same seeded transforms
+and camera path. Within roughly 27 m, each tree uses 17,069–20,981 triangles.
+A reduced mesh with 2,686–2,710 triangles extends to roughly 59 m. These
+two thresholds have 4.55 m hysteresis on either side. More distant tiers
+use the original crossed cards and billboard. The selected tree in Inspect
+stays at the highest tier. Show A / Show B (Y or C) swaps both nearby tiers
+without changing the orbit or timed scores. Cutout leaves increase both
+geometry and fragment cost. Compare the Android P95 as well as mean FPS.
+
+## Regenerating nearby trees
+
+Follow the native importer preparation in the original bake instructions below.
+Use the same ProcThreeTree checkout with meshoptimizer 0.25.0 installed in
+addition to three. Run from the project root.
+
+```sh
+cp tools/flora/branches.mjs "$TREEGEN/"
+cp tools/flora/branches.gd "$TREEGEN/plugins/godot/"
+node "$TREEGEN/branches.mjs"
+godot --headless --path "$TREEGEN/plugins/godot" -s branches.gd -- "$PWD/flora"
+godot --headless --import
+godot --headless -s tools/flora/check.gd
+godot --audio-driver Dummy --fixed-fps 60 -s tools/flora/compare.gd -- /tmp/tree-view-
+```
+
+The bake simplifies each generated woody skeleton using MeshoptSimplifier.
+Leaf sampling retains whole six-vertex folds and enlarges the retained
+leaves to recover crown coverage. This is a mobile approximation. Some fine
+twigs can be pruned. The near surface contains both wood and leaves in one
+instanced draw per species and tier. No Meshy models are used.
+
 # Mixed grove • build 36
 
 The build 35 phone result (SM-S948B, Adreno 840) for the old TreeGen candidate

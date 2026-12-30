@@ -16,6 +16,7 @@ func check():
  var b=game.benchmark
  assert(b and game.state=="GROVE TEST" and not game.is_physics_processing())
  var pose=game.cam.global_transform
+ var positions=b.stand.active.map(func(t): return t[0])
  var a=b.grove_triangles()
  assert(a>0)
  b.pose(game,.5)
@@ -23,6 +24,9 @@ func check():
  b.finish(.067)
  b.candidate(game)
  assert(game.cam.global_transform.is_equal_approx(pose))
+ assert(positions==b.stand.active.map(func(t): return t[0]))
+ assert(b.stand.lod(0,31.,false,true)==0 and b.stand.lod(0,32.,false,true)==1)
+ assert(b.stand.lod(1,65.,false,true)==2 and b.stand.lod(2,54.,false,true)==1)
  assert(b.stand.lod(0,40.,false)==0 and b.stand.lod(1,40.,false)==1)
  assert(b.stand.lod(3,147.,false)==2 and b.stand.lod(2,161.,false)==3)
  assert(b.stand.colliders.get_child_count()>0)
@@ -43,11 +47,21 @@ func check():
  assert(b.inspecting and not game.craft.visible)
  for i in 6:
   assert(b.selected==i and b.subject.distance_to(game.cam.position)>=8.)
+  var camera=game.cam.global_transform
+  var mesh=b.stand.tree_nodes[i*2].multimesh.mesh
+  assert(mesh.surface_get_array_index_len(0)>45000)
+  tap.position=b.compare_button(game).get_center()
+  game._input(tap)
+  assert(not b.stand.solid and b.stand.tree_nodes[i*2].multimesh.mesh!=mesh)
+  game._input(tap)
+  assert(b.stand.solid and game.cam.global_transform.is_equal_approx(camera))
+  assert(b.stand.tree_nodes[i*2].multimesh.mesh==mesh)
   var next=InputEventJoypadButton.new()
   next.pressed=true
   next.button_index=JOY_BUTTON_DPAD_RIGHT
   game._input(next)
  assert(b.selected==0)
+ tap.position=b.inspect_button(game).get_center()
  game._input(tap)
  assert(not b.inspecting and game.craft.visible and b.rows.size()==2)
  print("PASS six species inspection and scorecard return")

@@ -21,22 +21,26 @@ func accept(p:Vector2,r:float) -> bool:
 
 const Crowns=preload("res://flora/crowns.gd")
 const SPANS=[17.8,12.5,16.,15.,14.,18.]
-var tree_count=6
+const TREE_COUNT=6
+var solid=false
+var tree_nodes=[]
+var pinned=Vector3.INF
+
 var distant=[]
 var shade=SurfaceTool.new()
 var shade_index=0
 var patches=FastNoiseLite.new()
 
 func setup(world,center:Vector2,legacy=false):
- tree_count=2 if legacy else 6
+ solid=not legacy
  patches.frequency=.014
  shade.begin(Mesh.PRIMITIVE_TRIANGLES)
  rng.seed=4235
  add_child(colliders)
  var leaves=ShaderMaterial.new()
  leaves.shader=preload("res://flora/leaf.gdshader")
- for species in tree_count+3:
-  var tree=species<tree_count
+ for species in TREE_COUNT+3:
+  var tree=species<TREE_COUNT
   distant.append([])
   for tier in (4 if tree else 3):
    var node=MultiMeshInstance3D.new()
@@ -44,7 +48,13 @@ func setup(world,center:Vector2,legacy=false):
    var m=MultiMesh.new()
    m.transform_format=MultiMesh.TRANSFORM_3D
    m.use_colors=true
-   if tree and not legacy:
+   if tree and solid and tier<2:
+    var mat=ShaderMaterial.new()
+    mat.shader=preload("res://flora/branch.gdshader")
+    m.mesh=load("res://flora/branch%d_%d.res"%[species,tier])
+    mat.set_shader_parameter("height",m.mesh.get_aabb().size.y)
+    node.material_override=mat
+   elif tree:
     var mat=ShaderMaterial.new()
     mat.shader=preload("res://flora/crown.gdshader")
     mat.set_shader_parameter("atlas",load("res://flora/crown%d.png"%species))
@@ -52,18 +62,10 @@ func setup(world,center:Vector2,legacy=false):
     mat.set_shader_parameter("span",SPANS[species])
     node.material_override=mat
     m.mesh=Crowns.mesh(species,tier,SPANS[species])
-   elif tier==3:
-    var card=QuadMesh.new()
-    card.size=Vector2.ONE*[18.,12.][species]
-    card.center_offset=Vector3.UP*card.size.y*.5
-    m.mesh=card
-    var mat=ShaderMaterial.new()
-    mat.shader=preload("res://flora/card.gdshader")
-    mat.set_shader_parameter("crown",load("res://flora/card%d.png"%species))
-    node.material_override=mat
    else:
-    m.mesh=load("res://flora/plant%d_%d.res"%[species-tree_count+2,tier])
+    m.mesh=load("res://flora/plant%d_%d.res"%[species-TREE_COUNT+2,tier])
     node.material_override=leaves
+   if tree and tier<2: tree_nodes.append(node)
    node.multimesh=m
    add_child(node)
    batches.append(m)
@@ -82,18 +84,18 @@ func setup(world,center:Vector2,legacy=false):
      var p=world.ORIGIN+(Vector2(cell)+Vector2(rng.randf(),rng.randf()))*world.CELL
      var y=world.height_at(p)
      if y<3. or not accept(p,7.2 if y<65 else 9.): continue
-     var species=int(y<38 or rng.randf()<.12)
+     # Preserve the build 36 random stream so both runs have identical trees.
+     if y>=38.: rng.randf()
      var range_m=p.distance_to(center)
-     var item=plant(p,y,species,rng.randf_range(.66,1.04))
-     if not legacy:
-      species=choose(p,y,rng.randf())
-      var factor=rng.randf_range(.63,1.13)
-      item=plant(p,y,species,factor)
-      var warmth=rng.randf_range(.76,1.18)
-      var brightness=rng.randf_range(.65,1.02)
-      item[1]=Color(warmth*brightness,brightness,(1.78-warmth)*brightness)
-      item[0].basis.y*=rng.randf_range(.82,1.19)
-      if range_m<145.: contact(world,p,[4.8,2.5,2.3,3.1,4.6,4.4][species]*factor)
+     for skip in 3: rng.randf()
+     var species=choose(p,y,rng.randf())
+     var factor=rng.randf_range(.63,1.13)
+     var item=plant(p,y,species,factor)
+     var warmth=rng.randf_range(.76,1.18)
+     var brightness=rng.randf_range(.65,1.02)
+     item[1]=Color(warmth*brightness,brightness,(1.78-warmth)*brightness)
+     item[0].basis.y*=rng.randf_range(.82,1.19)
+     if range_m<145.: contact(world,p,[4.8,2.5,2.3,3.1,4.6,4.4][species]*factor)
      if range_m>230: distant[species].append(item)
      else: active.append(item)
      if range_m>108: continue
@@ -112,7 +114,7 @@ func setup(world,center:Vector2,legacy=false):
    var p=Vector2(base.x,base.z)+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1.,6.)
    var c=Vector2i(((p-world.ORIGIN)/world.CELL).floor())
    if world.network.density[c.y*world.SIZE.x+c.x]<30 or not accept(p,2.1): continue
-   active.append(plant(p,world.height_at(p),rng.randi_range(tree_count,tree_count+2),rng.randf_range(.7,1.3)))
+   active.append(plant(p,world.height_at(p),rng.randi_range(TREE_COUNT,TREE_COUNT+2),rng.randf_range(.7,1.3)))
  grid.clear()
  if shade_index:
   var shadows=MeshInstance3D.new()
@@ -158,12 +160,12 @@ func plant(p,y,s,scale_factor):
  var tint=rng.randf_range(.72,1.16)
  return [Transform3D(basis,Vector3(p.x,y-.08,p.y)),Color(tint,tint,.84*tint),s,-1]
 
-static func lod(previous:int,d:float,small:bool) -> int:
- var edges=[21.,38.,63.] if small else [36.,78.,154.]
+static func lod(previous:int,d:float,small:bool,mesh_tree=false) -> int:
+ var edges=[21.,38.,63.] if small else ([27.27,59.09,154.] if mesh_tree else [36.,78.,154.])
  var tier=maxi(0,previous)
  var margin=0. if previous<0 else (3. if small else 6.)
- while tier<3 and d>edges[tier]+margin: tier+=1
- while tier>0 and d<edges[tier-1]-margin: tier-=1
+ while tier<3 and d>edges[tier]+(margin/1.32 if mesh_tree and tier<2 else margin): tier+=1
+ while tier>0 and d<edges[tier-1]-(margin/1.32 if mesh_tree and tier<3 else margin): tier-=1
  return tier
 
 func refresh(eye:Vector3,force=false):
@@ -173,13 +175,16 @@ func refresh(eye:Vector3,force=false):
  for m in batches: buckets.append([])
  for item in active:
   var s=item[2]
-  var tier=lod(item[3],eye.distance_to(item[0].origin),s>=tree_count)
+  var distance=eye.distance_to(item[0].origin)
+  # Limit the two geometric tiers to roughly 28 and 58 metres.
+  var tier=lod(item[3],distance,s>=TREE_COUNT,solid and s<TREE_COUNT)
+  if item[0].origin==pinned: tier=0
   item[3]=tier
-  if s>=tree_count and tier==3: continue
-  buckets[s*4+tier if s<tree_count else 4*tree_count+(s-tree_count)*3+tier].append(item)
+  if s>=TREE_COUNT and tier==3: continue
+  buckets[s*4+tier if s<TREE_COUNT else 4*TREE_COUNT+(s-TREE_COUNT)*3+tier].append(item)
  for i in batches.size():
   var m=batches[i]
-  var fixed=distant[i/4] if i<tree_count*4 and i%4==3 else []
+  var fixed=distant[i/4] if i<TREE_COUNT*4 and i%4==3 else []
   var n=fixed.size()+buckets[i].size()
   if m.instance_count<n:
    m.instance_count=n+32

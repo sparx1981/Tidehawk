@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.36",
+      "build": 37,
+      "changes": [
+        "Grove Test compares build 36 with 3D trunks, branches and folded leaves on six nearby tree species.",
+        "Choose Inspect after the flight. Use Show A or Show B to switch trees without moving the camera.",
+        "Drag or use the right stick to orbit. Switch species with Previous, Next or the D-pad.",
+        "The new trees are limited to the survey while Android performance is measured."
+      ]
+    },
+    {
       "version": "0.35",
       "build": 36,
       "changes": [
