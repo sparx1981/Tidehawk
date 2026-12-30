@@ -20,6 +20,8 @@ uniform float plume_stir;
 uniform vec3 to_sun;
 uniform float age;
 uniform bool smoke;
+uniform float wash_roof_height;
+uniform vec4 wash_roof_bounds;
 varying vec3 front;
 void vertex(){
  front=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -85,6 +87,10 @@ void fragment(){
    } else {
     vec2 coarse=((p.xz-world_origin)/world_cell+.5)/vec2(textureSize(world_terrain_height,0));
     ground=textureLod(world_terrain_height,coarse,0.).r;
+   }
+   if(wash_roof_height>ground && wash_roof_height>0. &&
+    all(greaterThanEqual(p.xz,wash_roof_bounds.xy)) && all(lessThanEqual(p.xz,wash_roof_bounds.zw))){
+    ground=wash_roof_height;
    }
    float water=1.-smoothstep(-.08,.16,ground);
    float h=p.y-max(ground,0.);

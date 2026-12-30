@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Citadel Core closes the mainland survey with three roof scans and a return to the civic helipad. Building heights feed automatic flight clearance, the camera and rotor wash. The chart follows the next scan target and completed stops persist.
+
 - Tactical, Chase and Nose views cycle through one touch control, R3 or V. The chosen view persists across sessions. In-flight guides follow the camera, while the radar stays north-up and shows the aircraft heading. The water mesh follows the aircraft so reflections, waves and wakes render in the distant regions.
 
 - Port Sovereign has a three-leg harbor survey with a sounding launch, channel buoys and a wake on the water. Cruise speed drops near the launch for finer positioning. The launch waits for the helicopter to return to formation and resumes from the last buoy after a retry.

@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.29",
+      "build": 30,
+      "changes": [
+        "At Citadel Core, hover over three marked roofs in order, then return to the civic pad to submit the mainland survey. Each stop autosaves.",
+        "The helicopter gains clearance over the city blocks. Rotor wash follows rooftops, and beacon lights show your next stop.",
+        "Select Citadel Core on the world map to see your progress and put the map cursor on the next stop for waypoint placement."
+      ]
+    },
+    {
       "version": "0.28",
       "build": 29,
       "changes": [

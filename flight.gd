@@ -12,6 +12,7 @@ const MISTFALL_UNLOAD_SECONDS = 1.4
 const IRONCLAD_STAGING = Vector2(574.,-2806.)
 const SlingLoad=preload("res://sling_load.gd")
 const HarborLaunch=preload("res://harbor_launch.gd")
+const CitadelDistrict=preload("res://citadel_district.gd")
 const CLOUDSPIRE_OFFSETS=[Vector2(-168.,59.),Vector2(-58.,-87.),Vector2(128.,-146.)]
 const CLOUDSPIRE_TERMINAL_TIME=1.5
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
@@ -36,6 +37,9 @@ var cloudspire_station:Vector3
 var harbor_launch=HarborLaunch.new()
 var port_notice=0.
 var port_moving=false
+var citadel=CitadelDistrict.new()
+var citadel_hold=0.
+var citadel_notice=0.
 var mist_material:ShaderMaterial
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
@@ -500,18 +504,10 @@ func build_frontier_scenery(stone:Material,shapes:Array):
     part(site,crane+Vector3(0.,15.4,0.),Vector3(16.,.72,.69),"ad793e")
     part(site,crane+Vector3(0.,11.7,0.),Vector3(.18,7.3,.2),"574a3d")
     build_harbor_launch(site,center)
-   15:
-    for row in 4:
-     for column in 5:
-      var dx=-40.+column*20.
-      var dz=-38.+row*22.
-      if absf(dx)<13. and absf(dz)<19.: continue
-      var block=surface_point(center,Vector2(dx,dz))
-      var h=9.+float((row*11+column*7)%19)
-      part(site,block+Vector3.UP*h*.5,Vector3(11.,h,12.),"625d54" if column%2 else "727879")
-      for level in range(3,int(h)-1,4):
-       part(site,block+Vector3(0.,float(level),6.03),Vector3(8.9,.8,.13),"283b43")
-      part(site,block+Vector3.UP*h,Vector3(11.6,.38,12.5),"918a76")
+   WorldZones.CITADEL:
+    site.add_child(citadel)
+    var facade=shader(preload("res://citadel_facade.gdshader"))
+    citadel.build(pad_center,height,part,facade)
 
 func build_harbor_launch(site:Node3D,center:Vector3):
  site.add_child(harbor_launch)
@@ -907,6 +903,7 @@ func _ready():
  camera_heading=craft.rotation.y
  add_child(atmosphere)
  atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN,full_world)
+ atmosphere.roof_at=citadel.roof_at
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -1064,6 +1061,7 @@ func goal_rank() -> int:
  if tracking_recovery(): return WorldZones.DUSTBOWL
  if tracking_cloudspire(): return WorldZones.CLOUDSPIRE
  if tracking_port(): return WorldZones.PORT_SOVEREIGN
+ if tracking_citadel(): return WorldZones.CITADEL
  var survey=survey_rank()
  if survey>=0: return survey
  return 0 if stage==3 else stage+1
@@ -1074,6 +1072,7 @@ func goal():
  if tracking_recovery(): return recorder.position
  if tracking_cloudspire(): return cloudspire_target()
  if tracking_port(): return harbor_launch.position+Vector3.UP
+ if tracking_citadel(): return citadel_target()
  var rank=goal_rank()
  var point:Vector3=WorldZones.POSITIONS[rank]
  if rank>=WorldZones.FIRST_SURVEY: point.y=height(point.x,point.z)
@@ -1165,6 +1164,33 @@ func update_port(dt:float):
   if survey_rank()==WorldZones.PORT_SOVEREIGN: world_zones.surveyed+=1
  save_checkpoint()
 
+func citadel_available() -> bool:
+ return sortie_complete and world_zones.surveyed>=WorldZones.CITADEL-WorldZones.FIRST_SURVEY and world_zones.citadel_stops<WorldZones.CITADEL_COMPLETE
+
+func tracking_citadel() -> bool:
+ if not citadel_available() or supply.carrying or mistfall_carrying: return false
+ return Vector2(craft.position.x,craft.position.z).distance_squared_to(citadel.center)<260.*260.
+
+func citadel_target() -> Vector3:
+ var next=world_zones.citadel_stops
+ return citadel.rooftops[next] if next<WorldZones.CITADEL_ROOF_COUNT else citadel.plaza
+
+func update_citadel(dt:float):
+ var delta=craft.position-citadel_target()
+ var altitude_ok=delta.y>=2.8 and delta.y<=8.4
+ if Vector2(delta.x,delta.z).length()>5.6 or not altitude_ok or speed.length()>=2.6:
+  citadel_hold=0.
+  return
+ citadel_hold+=dt
+ if citadel_hold<CitadelDistrict.HOVER_SECONDS: return
+ citadel_hold=0.
+ world_zones.citadel_stops+=1
+ world_zones.discovered[WorldZones.CITADEL]=true
+ if world_zones.citadel_stops==WorldZones.CITADEL_COMPLETE:
+  citadel_notice=5.
+  if survey_rank()==WorldZones.CITADEL: world_zones.surveyed+=1
+ save_checkpoint()
+
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
   var g=shot.target
@@ -1216,6 +1242,8 @@ func controls(dt):
    var point:Vector3=WorldZones.POSITIONS[rank]
    nearest=minf(nearest,here.distance_to(Vector2(point.x,point.z)))
   throttle=lerpf(12.,92.,smoothstep(34.,180.,nearest))
+  var district_distance=here.distance_to(citadel.center)
+  throttle=minf(throttle,lerpf(16.,92.,smoothstep(102.,183.,district_distance)))
  if supply.carrying: throttle=minf(throttle,SlingLoad.LOAD_SPEED)
  if expedition and port_available():
   var launch_offset=craft.position-harbor_launch.position
@@ -1231,9 +1259,15 @@ func controls(dt):
  if craft.position.x<-31. or not FullWorld.contains_detail(here):
   var ahead=here+Vector2(speed.x,speed.z)*(.76 if expedition else .47)
   var ground=atmosphere.ground_at(here)
+  var advance_surface=atmosphere.ground_at(ahead)
+  if here.distance_squared_to(citadel.center)<170.*170.:
+   ground=maxf(ground,citadel.surface_y(here,CitadelDistrict.ROTOR_MARGIN))
+   for index in range(1,5):
+    var sample=here.lerp(ahead,float(index)/4.)
+    advance_surface=maxf(advance_surface,citadel.surface_y(sample,CitadelDistrict.ROTOR_MARGIN))
   var height_buffer=3.8+11.*smoothstep(12.,92.,speed.length())
   if supply.carrying: height_buffer=maxf(height_buffer,4.85)
-  var ground_target=maxf(cruise,maxf(ground,atmosphere.ground_at(ahead))+height_buffer)
+  var ground_target=maxf(cruise,maxf(ground,advance_surface)+height_buffer)
   craft.position.y=maxf(ground+2.9,move_toward(craft.position.y,ground_target,dt*(43. if expedition else 8.)))
  else:
   craft.position.y=cruise
@@ -1336,6 +1370,7 @@ func restore_checkpoint():
  mistfall_hold=0.
  supply.reset(world_zones.ironclad_supplied)
  cloudspire_hold=0.
+ citadel_hold=0.
  harbor_launch.restore(world_zones.port_legs)
  port_moving=false
 
@@ -1390,14 +1425,22 @@ func mission(dt):
    mistfall_hold=0.
    survey_hold=0.
    update_port(dt)
+  elif tracking_citadel():
+   supply.hold=0.
+   recovery_hold=0.
+   mistfall_hold=0.
+   survey_hold=0.
+   update_citadel(dt)
   else:
    supply.hold=0.
    recovery_hold=0.
    mistfall_hold=0.
    update_survey(dt)
   if not tracking_cloudspire(): cloudspire_hold=0.
+  if not tracking_citadel(): citadel_hold=0.
   cloudspire_notice=maxf(0.,cloudspire_notice-dt)
   port_notice=maxf(0.,port_notice-dt)
+  citadel_notice=maxf(0.,citadel_notice-dt)
   supply.notice=maxf(0.,supply.notice-dt)
   mistfall_notice=maxf(0.,mistfall_notice-dt)
   recovery_notice=maxf(0.,recovery_notice-dt)
@@ -1491,6 +1534,10 @@ func update_view(dt):
  for i in harbor_launch.lamps.size():
   var lamp="54d6a3" if i<world_zones.port_legs else ("ffbb5d" if i==world_zones.port_legs and show_launch else "ba7a36")
   harbor_launch.lamps[i].material_override=material(lamp,true)
+ var show_citadel=tracking_citadel()
+ for i in citadel.beacons.size():
+  var lamp="54d6a3" if i<world_zones.citadel_stops else ("ffbb5d" if i==world_zones.citadel_stops and show_citadel else "b38b53")
+  citadel.beacons[i].material_override=material(lamp,true)
  supply.update_visual(dt if state=="" else 0.,craft,speed,full_world,state!="AIRCRAFT LOST")
  var gorge_winch=mistfall_hold>0. and not mistfall_carrying
  recovery_cable.visible=(recovery_hold>0. or gorge_winch) and state!="AIRCRAFT LOST"
@@ -1543,17 +1590,19 @@ func update_camera(dt:float):
   offset=Vector3.UP*(5.4+3.*cruise_scale)-forward*(13.5+11.*cruise_scale)
  elif mode==CameraMode.NOSE:
   var nose=craft.to_global(Vector3(0.,.22,-2.64))
-  nose.y=maxf(nose.y,maxf(0.,height(nose.x,nose.z))+1.1)
+  nose.y=maxf(nose.y,maxf(citadel.surface_y(Vector2(nose.x,nose.z)),height(nose.x,nose.z))+1.1)
   var forward=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
   focus=nose+forward*22.-Vector3.UP*5.1
   offset=nose-focus
  if state!="TIDEHAWK" and mode!=CameraMode.NOSE and (outside or forward_view):
-  focus.y=maxf(focus.y,height(focus.x,focus.z)+.8)
+  var under_focus=maxf(height(focus.x,focus.z),citadel.surface_y(Vector2(focus.x,focus.z)))
+  focus.y=maxf(focus.y,under_focus+.8)
   # Keep the sightline above ridges between the aircraft and the camera.
   for sample in range(1,7):
    var fraction=float(sample)/6.
    var point=focus+offset*fraction
-   var clearance=height(point.x,point.z)+.8-point.y
+   var surface=maxf(height(point.x,point.z),citadel.surface_y(Vector2(point.x,point.z)))
+   var clearance=surface+.8-point.y
    offset.y+=maxf(0.,clearance/fraction)
  cam.position=focus+offset
  cam.look_at(focus)
@@ -1624,6 +1673,7 @@ func display():
  var recovering=tracking_recovery()
  var relaying=tracking_cloudspire()
  var escorting=tracking_port()
+ var scanning=tracking_citadel()
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
@@ -1632,6 +1682,7 @@ func display():
  elif recovering: task="RECOVER BLACK BOX"
  elif relaying: task="LINK RELAY" if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "ACTIVATE NETWORK"
  elif escorting: task="ESCORT SURVEY LAUNCH"
+ elif scanning: task="SCAN ROOFTOP" if world_zones.citadel_stops<WorldZones.CITADEL_ROOF_COUNT else "SUBMIT SURVEY"
  elif surveying: task="SURVEY BEACON"
  var objective="%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())]
  var title_width=ThemeDB.fallback_font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
@@ -1654,6 +1705,10 @@ func display():
   status="HOLD FORMATION" if harbor_launch.in_formation(craft.position) else "FLY CLOSE ABOVE THE LAUNCH"
   status+="   /   LEG %d OF %d"%[world_zones.port_legs+1,WorldZones.PORT_LEG_COUNT]
  elif port_notice>0.: status="HARBOR SURVEY COMPLETE"
+ elif scanning:
+  var next=world_zones.citadel_stops
+  status="HOVER OVER "+CitadelDistrict.ROOF_NAMES[next].to_upper()+"   /   %d OF %d"%[next+1,WorldZones.CITADEL_ROOF_COUNT] if next<WorldZones.CITADEL_ROOF_COUNT else "HOVER OVER THE CIVIC PAD"
+ elif citadel_notice>0.: status="CITADEL SURVEY COMPLETE"
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
  if supplying: hold=supply.hold*1.65/supply.required_time()
@@ -1661,6 +1716,7 @@ func display():
  elif recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
  elif relaying: hold=cloudspire_hold*1.65/CLOUDSPIRE_TERMINAL_TIME
  elif escorting: hold=1.65*harbor_launch.travelled/harbor_launch.leg_lengths[harbor_launch.leg]
+ elif scanning: hold=1.65*citadel_hold/CitadelDistrict.HOVER_SECONDS
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
@@ -1836,6 +1892,7 @@ func reset_chart_view():
 func select_chart_rank(rank:int):
  map_selection=rank
  var point:Vector3=WorldZones.POSITIONS[rank]
+ if rank==WorldZones.CITADEL and citadel_available(): point=citadel_target()
  chart_cursor=Vector2(point.x,point.z)
 
 func select_chart_point(position:Vector2):
@@ -2102,6 +2159,10 @@ func display_world_map():
  if map_selection==WorldZones.PORT_SOVEREIGN and known:
   var survey_status="Harbor survey complete" if world_zones.port_legs==WorldZones.PORT_LEG_COUNT else "Channel legs surveyed  %d / %d"%[world_zones.port_legs,WorldZones.PORT_LEG_COUNT]
   label(Vector2(chart.position.x+13.,card_y+57.),survey_status,15.,BLUE)
+ if map_selection==WorldZones.CITADEL and known:
+  var stops=world_zones.citadel_stops
+  var survey_status="District survey submitted" if stops==WorldZones.CITADEL_COMPLETE else "Roofs scanned  %d / %d"%[stops,WorldZones.CITADEL_ROOF_COUNT]
+  label(Vector2(chart.position.x+13.,card_y+57.),survey_status,15.,BLUE)
  var blocked=travel_blocker(map_selection)
  var detail="Travel is available." if blocked.is_empty() else blocked
  if map_selection>=WorldZones.FIRST_SURVEY:
@@ -2116,6 +2177,9 @@ func display_world_map():
    detail="Fly through the marked relay gates." if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "Hover over the summit pad to activate the network."
   elif map_selection==WorldZones.PORT_SOVEREIGN and port_available():
    detail="Stay close above the launch as it surveys the harbor."
+  elif map_selection==WorldZones.CITADEL and citadel_available():
+   var next=world_zones.citadel_stops
+   detail="Hover over "+CitadelDistrict.ROOF_NAMES[next]+"." if next<WorldZones.CITADEL_ROOF_COUNT else "Return to the civic pad to submit the survey."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
  if world_zones.waypoint!=null:

@@ -44,6 +44,8 @@ After returning the starter crews to HQ, follow the gold survey marker west. Slo
 
 At Port Sovereign, follow the gold marker to the harbor launch. Stay low and close while it passes three channel buoys. The launch waits when you leave formation. Completed legs autosave, and the map card shows your progress.
 
+At Citadel Core, follow the gold marker to the South Annex, Civic Tower and North Observatory. Hold a steady hover over each marked roof for 1.65 seconds. Return to the civic helipad to submit the survey and unlock pad services. Each stop autosaves. Selecting Citadel Core on the map moves the waypoint cursor to the next stop.
+
 Connect USB or pair Bluetooth through Android first. Mappings depend on the Android driver. Press A to activate a connected pad.
 
 ## Rendering

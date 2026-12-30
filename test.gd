@@ -729,11 +729,56 @@ func simulate():
   assert(launch.leg==leg+1 and launch.travelled==0. and launch.position==launch.route[leg+1])
  assert(not game.port_available() and game.world_zones.pad_unlocked(zones.PORT_SOVEREIGN,3))
  print("PASS launch formation, wake, water clearance, mooring resume and harbor survey")
- for rank in range(zones.PORT_SOVEREIGN+1,zones.POSITIONS.size()):
-  var point:Vector3=zones.POSITIONS[rank]
-  game.craft.position=point+Vector3.UP*(game.height(point.x,point.z)+5.)
-  game.mission(1.7)
-  assert(game.world_zones.pad_unlocked(rank,3))
+ assert(game.survey_rank()==zones.CITADEL and game.citadel_available())
+ var district=game.citadel
+ var first_roof:Vector3=district.rooftops[0]
+ game.speed=Vector3.ZERO
+ game.craft.position=district.plaza+Vector3.UP*4.
+ game.mission(1.9)
+ assert(game.world_zones.citadel_stops==0 and game.goal()==first_roof)
+ game.craft.position=first_roof+Vector3.UP*1.5
+ game.mission(.5)
+ assert(game.citadel_hold==0.)
+ game.craft.position=first_roof+Vector3.UP*4.
+ game.speed=Vector3.RIGHT*4.
+ game.mission(.5)
+ assert(game.citadel_hold==0.)
+ game.speed=Vector3.ZERO
+ game.mission(.5)
+ assert(game.citadel_hold>0.)
+ game.craft.position.x+=8.
+ game.mission(.05)
+ assert(game.citadel_hold==0.)
+ game.craft.position=district.plaza+Vector3.UP*4.
+ game.fingers.clear()
+ for stop in zones.CITADEL_COMPLETE:
+  var target:Vector3=game.citadel_target()
+  game.select_chart_rank(zones.CITADEL)
+  assert(game.chart_cursor==Vector2(target.x,target.z))
+  for tick in 300:
+   if game.world_zones.citadel_stops!=stop: break
+   var offset:Vector3=target-game.craft.position
+   var movement=Vector2(offset.x,offset.z)
+   if movement.length()>2.2:
+    game.fingers[99]=Vector2(157.,game.hud.size.y-143.)+movement.limit_length(1.)*86.
+   else:
+    game.fingers.erase(99)
+   game.controls(.05)
+   game.mission(.05)
+   var position:Vector3=game.craft.position
+   var below:float=district.surface_y(Vector2(position.x,position.z),district.ROTOR_MARGIN)
+   assert(position.y>=below+2.89)
+  assert(game.world_zones.citadel_stops==stop+1)
+  game.fingers.clear()
+  if stop==0:
+   game.update_view(.016)
+   assert(game.atmosphere.wash.position.y>first_roof.y+2.)
+   assert(is_equal_approx(game.atmosphere.wash.material_override.get_shader_parameter("wash_roof_height"),first_roof.y))
+  game.restore_checkpoint()
+  assert(game.world_zones.citadel_stops==stop+1 and game.citadel_hold==0.)
+  assert(game.world_zones.pad_unlocked(zones.CITADEL,3)==(stop==zones.CITADEL_COMPLETE-1))
+ assert(not game.citadel_available() and game.survey_rank()==-1)
+ print("PASS rooftop approach clearance, interrupted hover, roof wash, map target and Citadel checkpoint resume")
  assert(zones.FOOTPRINT.get_area()==88000000.)
  assert(game.height(2130.,-4270.)>200.)
  assert(game.height(-5300.,800.)<0.)

@@ -24,6 +24,7 @@ var wash_offset:=Vector2.ZERO
 var previous_aircraft:=Vector2.ZERO
 var previous_emission:=0.
 var have_footprint:=false
+var roof_at:Callable
 
 const COAST_WIND:=Vector2(.48,-.28)
 const ROTOR_HEIGHT:=1.23
@@ -111,7 +112,8 @@ func update_effects(dt,craft,velocity):
  var here=Vector2(p.x,p.z)
  var v=Vector2(velocity.x,velocity.z)
  var rotor_up:Vector3=craft.basis.y.normalized()
- var clearance=maxf(.5,p.y+rotor_up.y*ROTOR_HEIGHT-ground_at(here))
+ var roof:AABB=roof_at.call(here) if roof_at.is_valid() else AABB()
+ var clearance=maxf(.5,p.y+rotor_up.y*ROTOR_HEIGHT-maxf(roof.end.y,ground_at(here)))
  var lean=Vector2(rotor_up.x,rotor_up.z)/maxf(.5,rotor_up.y)
  var drift=(COAST_WIND-v*.13)*.32
  var radius=clampf(2.55+clearance*.16,2.75,5.2)
@@ -153,11 +155,14 @@ func update_effects(dt,craft,velocity):
  ocean.set_shader_parameter("wash_advection",wash_advection)
  ocean.set_shader_parameter("phase",elapsed)
  ocean.set_shader_parameter("since_sample",sample_clock)
- wash.position=Vector3(center.x,2.94+ground_at(center),center.y)
+ var wash_roof:AABB=roof_at.call(center) if roof_at.is_valid() else AABB()
+ wash.position=Vector3(center.x,2.94+maxf(wash_roof.end.y,ground_at(center)),center.y)
  beam.position=craft.to_global(Vector3(0,-.74,-1.58))
  var aim=(craft.basis*Vector3(0,-1,-.54)).normalized()
  beam.look_at(beam.global_position+aim,Vector3.FORWARD)
  var mat=wash.material_override
+ mat.set_shader_parameter("wash_roof_height",wash_roof.end.y)
+ mat.set_shader_parameter("wash_roof_bounds",Vector4(wash_roof.position.x,wash_roof.position.z,wash_roof.end.x,wash_roof.end.z))
  mat.set_shader_parameter("wash_frame",wash_frame)
  mat.set_shader_parameter("wash_flow",wash_flow)
  mat.set_shader_parameter("wash_advection",wash_advection)
