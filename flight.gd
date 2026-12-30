@@ -1305,7 +1305,17 @@ func advance_flight(axis:Vector2,dt:float):
   desired=maxf(desired,lerpf(surface+clearance,local,smoothstep(.44,1.,t)))
  craft.position.y=motion.follow(craft.position.y,desired,dt)
 
+func turn_button(side:float) -> Vector2:
+ return Vector2(hud.size.x*.5+58.+side*48.,hud.size.y-64.)
+
+func view_axis(axis:Vector2) -> Vector2:
+ match camera_mode:
+  CameraMode.CHASE: return axis.rotated(-camera_heading)
+  CameraMode.NOSE: return axis.rotated(-craft.rotation.y)
+ return axis
+
 func controls(dt):
+ var turn=float(Input.is_key_pressed(KEY_E))-float(Input.is_key_pressed(KEY_Q))
  var primary=down(JOY_BUTTON_A)
  if not primary: suppress_map_confirm=false
  var cannon=(primary and not suppress_map_confirm) or down(JOY_BUTTON_RIGHT_SHOULDER) or Input.is_key_pressed(KEY_SPACE)
@@ -1314,13 +1324,23 @@ func controls(dt):
  if pad>=0:
   var v=Vector2(Input.get_joy_axis(pad,JOY_AXIS_LEFT_X),Input.get_joy_axis(pad,JOY_AXIS_LEFT_Y))
   if v.length()>.17: stick=v.limit_length()
+  var rudder=Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X)
+  if absf(rudder)>.18: turn=rudder
   cannon=cannon or Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>.4
  for p in fingers.values():
   if p.x<hud.size.x*.48: stick=((p-Vector2(157,hud.size.y-143))/88.).limit_length()
   elif p.distance_to(hud.size-Vector2(272,106))<77: missile=true
   elif p.distance_to(hud.size-Vector2(113,157))<105: cannon=true
- var dir=Vector3(stick.x,0,stick.y)
- advance_flight(stick,dt)
+  elif camera_mode!=CameraMode.TACTICAL:
+   for side in [-1.,1.]:
+    if p.distance_to(turn_button(side))<45.: turn=side
+ # Translation must not yaw a following camera back into the stick vector.
+ var axis=view_axis(stick)
+ var dir=Vector3(axis.x,0,axis.y)
+ if camera_mode!=CameraMode.TACTICAL:
+  craft.rotation.y-=turn*dt*2.2
+  dir=Vector3.ZERO
+ advance_flight(axis,dt)
  var target=null
  var distance=18.
  for g in guns:
@@ -1846,6 +1866,12 @@ func display():
   ring(p,r,[BLUE,GOLD][i])
   label(p+Vector2(0,0),["GUN","RKT  "+str(rockets)][i],21,Color.WHITE,true)
   label(p+Vector2(0,26),["A  /  RT","B  /  LB"][i],16,[BLUE,GOLD][i],true)
+ if camera_mode!=CameraMode.TACTICAL:
+  for side in [-1.,1.]:
+   var center=turn_button(side)
+   hud.draw_circle(center,40.,dark)
+   ring(center,40.,BLUE)
+   label(center+Vector2(0,7),"L" if side<0 else "R",21,Color.WHITE,true)
  var camera_button=camera_button_rect()
  hud.draw_rect(camera_button,dark)
  hud.draw_rect(camera_button,Color(.46,.98,.93,.6),false,1.5)

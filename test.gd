@@ -121,6 +121,30 @@ func simulate():
  game.craft.rotation.y=original_yaw
  game.update_camera(.016)
  print("PASS three camera modes, touch capture, keyboard, R3, saved view, reflection and guide projection")
+ # Project physical input against the screen axes, including chase lag.
+ for mode in [game.CameraMode.TACTICAL,game.CameraMode.CHASE,game.CameraMode.NOSE]:
+  game.camera_mode=mode
+  game.craft.rotation.y=PI/2.
+  game.camera_heading=-PI/4.
+  game.update_camera(.016)
+  for axis in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2(.5,-.5)]:
+   var projected:Vector3=game.cam.global_basis.x*axis.x+game.cam.global_basis.z.slide(Vector3.UP).normalized()*axis.y
+   assert(game.view_axis(axis).distance_to(Vector2(projected.x,projected.z))<.001)
+  if mode!=game.CameraMode.TACTICAL:
+   game.fingers[28]=Vector2(157.,game.hud.size.y-55.)
+   for tick in 10: game.controls(1./60.)
+   assert(is_equal_approx(game.craft.rotation.y,PI/2.))
+   game.fingers[29]=game.turn_button(1.)
+   game.controls(1./60.)
+   assert(game.craft.rotation.y<PI/2.)
+   game.fingers.clear()
+   game.speed=Vector3.ZERO
+   game.motion.vertical_speed=0.
+ game.camera_mode=game.CameraMode.TACTICAL
+ game.craft.position=original_position
+ game.craft.rotation=Vector3(0.,original_yaw,0.)
+ game.update_camera(.016)
+ print("PASS view-relative movement, reverse without spinning and touch yaw")
  var weather=game.weather
  assert(weather.strength_at(Vector2(game.HOME.x,game.HOME.z))==0. and not weather.rain.visible)
  var front_center:Vector2=weather.center
