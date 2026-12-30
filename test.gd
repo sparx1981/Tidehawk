@@ -696,7 +696,8 @@ func simulate():
  assert(not game.world_zones.pad_unlocked(zones.CLOUDSPIRE,3))
  game.speed=Vector3.ZERO
  var lifted_camera=false
- for offset in [Vector3.ZERO,Vector3.LEFT*7.,Vector3.FORWARD*7.]:
+ # The station now sits on a graded shelf. Also probe the northern caldera wall.
+ for offset in [Vector3.ZERO,Vector3.LEFT*7.,Vector3.FORWARD*7.,Vector3(50.,0.,-420.)]:
   var point:Vector3=game.cloudspire_station+offset
   point.y=game.height(point.x,point.z)+3.8
   game.craft.position=point

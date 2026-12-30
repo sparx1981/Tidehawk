@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-- Version 0.32 includes the first BlenderGIS pass, nine depot buildings, a ravine crossing and a new Subcraft basalt material. See tools/valley for sources and tests. Terrain outside the pass still uses the original generator.
+- Version 0.33 expands the BlenderGIS terrain workflow to the world grid and adds 16 settlements, 181 buildings and 39 km of roads. See tools/island for data sources, rebuild steps and tests. The freight pass GLB retains its own higher resolution and shares the Subcraft cliff material with the mainland.
 - Flight now uses a 60 Hz controller with cubic stick response. Verify low-speed approaches and turns on Android with both touch and physical controllers.
 
 - A moving coastal squall at Port Sovereign ties 3D rain, mist, softer daylight, foliage, wet terrain, rotor-wash drift and harbor chop to the same world-space weather field. The world chart draws the current rain area.

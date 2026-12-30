@@ -233,7 +233,7 @@ func terrain():
  Scenery.maps(ground,"grass","aerial_grass_rock")
  Scenery.maps(ground,"rock","coast_land_rocks_01")
  Terrain.build_meshes(self,ground,values,size,origin)
- full_world.terrain_material=ground
+ full_world.terrain_material=FullWorld.Pass.basalt(ground)
  full_world.refresh(HOME,25)
  full_world.build_roads()
  var stone=Scenery.pbr("coast_land_rocks_01")
@@ -537,6 +537,7 @@ func build_frontier_scenery(stone:Material,shapes:Array,red_cargo:Material):
     var facade=shader(preload("res://citadel_facade.gdshader"))
     citadel.build(pad_center,height,part,facade)
     full_world.district.depot(height,part,facade,red_cargo)
+    full_world.network.build(height,part,facade,red_cargo)
 
 func build_harbor_launch(site:Node3D,center:Vector3):
  site.add_child(harbor_launch)
@@ -938,7 +939,7 @@ func _ready():
  camera_heading=craft.rotation.y
  add_child(atmosphere)
  atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN,full_world)
- atmosphere.roof_at=citadel.roof_at
+ atmosphere.roof_at=roof_at
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -1272,10 +1273,15 @@ func free_aim():
    return point
  return craft.position+ahead*15.-Vector3.UP*craft.position.y
 
+func roof_at(p:Vector2,margin:float=0.) -> AABB:
+ if p.distance_squared_to(citadel.center)<170.*170.: return citadel.roof_at(p,margin)
+ if p.distance_squared_to(full_world.district.center)<120.*120.:
+  return full_world.district.roof_at(p,margin)
+ return full_world.network.roof_at(p,margin)
+
 func flight_surface(p:Vector2) -> float:
  var ground=atmosphere.ground_at(p)
- if p.distance_squared_to(citadel.center)<170.*170.:
-  ground=maxf(ground,citadel.surface_y(p,CitadelDistrict.ROTOR_MARGIN))
+ ground=maxf(ground,roof_at(p,CitadelDistrict.ROTOR_MARGIN).end.y)
  return maxf(ground,full_world.pass_roof(p))
 
 func advance_flight(axis:Vector2,dt:float):
@@ -1646,18 +1652,18 @@ func update_camera(dt:float):
   offset=Vector3.UP*(5.4+3.*cruise_scale)-forward*(13.5+11.*cruise_scale)
  elif mode==CameraMode.NOSE:
   var nose=pose*Vector3(0.,.22,-2.64)
-  nose.y=maxf(nose.y,maxf(citadel.surface_y(Vector2(nose.x,nose.z)),height(nose.x,nose.z))+1.1)
+  nose.y=maxf(nose.y,maxf(roof_at(Vector2(nose.x,nose.z)).end.y,height(nose.x,nose.z))+1.1)
   var forward=Vector3.FORWARD.rotated(Vector3.UP,heading)
   focus=nose+forward*22.-Vector3.UP*5.1
   offset=nose-focus
  if state!="TIDEHAWK" and mode!=CameraMode.NOSE and (outside or forward_view):
-  var under_focus=maxf(height(focus.x,focus.z),citadel.surface_y(Vector2(focus.x,focus.z)))
+  var under_focus=maxf(height(focus.x,focus.z),roof_at(Vector2(focus.x,focus.z)).end.y)
   focus.y=maxf(focus.y,under_focus+.8)
   # Keep the sightline above ridges between the aircraft and the camera.
   for sample in range(1,7):
    var fraction=float(sample)/6.
    var point=focus+offset*fraction
-   var surface=maxf(height(point.x,point.z),citadel.surface_y(Vector2(point.x,point.z)))
+   var surface=maxf(height(point.x,point.z),roof_at(Vector2(point.x,point.z)).end.y)
    var clearance=surface+.8-point.y
    offset.y+=maxf(0.,clearance/fraction)
  cam.position=focus+offset
@@ -2179,13 +2185,17 @@ func draw_chart_terrain(chart:Rect2):
   hud.draw_texture_rect_region(texture,visible,source)
  var outline=PackedVector2Array([chart.position,Vector2(chart.end.x,chart.position.y),
   chart.end,Vector2(chart.position.x,chart.end.y)])
- var routes=[Terrain.ROAD,Terrain.WETLAND_ROAD] if regional_chart else FullWorld.FRONTIER_ROADS
+ var routes=[Terrain.ROAD,Terrain.WETLAND_ROAD] if regional_chart else full_world.routes
  for route in routes:
   var road=PackedVector2Array()
   for point:Vector2 in route: road.append(chart_screen(point))
   for segment in Geometry2D.intersect_polyline_with_polygon(road,outline):
    hud.draw_polyline(segment,Color("bfac82"),1.4,true)
  if not regional_chart and not district_chart:
+  for town in full_world.network.towns:
+   var centre=chart_screen(town.center)
+   if chart.grow(-6.).has_point(centre):
+    hud.draw_rect(Rect2(centre-Vector2.ONE*3.,Vector2.ONE*6.),Color("edd4a6"))
   for range_fraction in [.97,.74]:
    var front=PackedVector2Array()
    for i in 40:

@@ -16,13 +16,16 @@ const PORT=Vector2(3700.,-2420.)
 const CITADEL=Vector2(4320.,-3070.)
 const Pass=preload("res://pass_district.gd")
 var district=Pass.new()
+var network=preload("res://island_network.gd").new()
+var routes=[]
+var erosion:PackedFloat32Array
 const FRONTIER_ROADS=[
  [Vector2(-185,-214),Vector2(-189,-410),Vector2(-426,-720),Vector2(-865,-1010),
   Vector2(-1220,-1290),Vector2(-1580,-1450),Vector2(-1830,-1710),Vector2(-1810,-2120),
   Vector2(-1450,-2510),Vector2(-1070,-2760),Vector2(-580,-2910),Vector2(-40,-2960),Vector2(460,-2830)],
  [Vector2(460,-2830),Vector2(820,-3110),Vector2(970,-3195),Vector2(1100,-3220),Vector2(1190,-3260),Vector2(1290,-3345),Vector2(1380,-3460),Vector2(1515,-3560),Vector2(2150,-4010)],
  Pass.SPUR,
- [Vector2(460,-2830),Vector2(1210,-2560),Vector2(1680,-2250),Vector2(2310,-2060),
+ [Vector2(460,-2830),Vector2(496,-2710),Vector2(675,-2640),Vector2(1210,-2560),Vector2(1680,-2250),Vector2(2310,-2060),
   Vector2(2910,-2190),Vector2(3400,-2440),PORT,Vector2(3920,-2560),Vector2(4100,-2820),
   CITADEL+CitadelStreets.APPROACH+Vector2(-22.,0.),CITADEL+CitadelStreets.APPROACH]
 ]
@@ -38,19 +41,19 @@ var pending:Array[Vector2i]=[]
 func prepare():
  add_child(district)
  district.prepare(ORIGIN+Vector2(Pass.GRID)*CELL)
- var noise=FastNoiseLite.new()
- noise.seed=17497
- noise.frequency=.0018
- elevations.resize(SIZE.x*SIZE.y)
+ add_child(network)
+ network.prepare()
+ routes=FRONTIER_ROADS+network.routes
+ elevations=FileAccess.get_file_as_bytes("res://island.f32").to_float32_array()
+ erosion=FileAccess.get_file_as_bytes("res://erosion.f32").to_float32_array()
  var water=PackedByteArray()
  water.resize(elevations.size())
  var paper=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RGB8)
  for row in SIZE.y:
   for col in SIZE.x:
-   var p=ORIGIN+Vector2(col,row)*CELL
    var i=row*SIZE.x+col
    var uv=Vector2i(col,row)-Pass.GRID
-   var y=district.field.get_pixelv(uv*4).r if Rect2i(0,0,41,41).has_point(uv) else profile(p,noise)
+   var y=district.field.get_pixelv(uv*4).r if Rect2i(0,0,41,41).has_point(uv) else elevations[i]
    elevations[i]=y
    water[i]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
    var pixel=Color("123447").lerp(Color("34767e"),smoothstep(-28.,0.,y))
@@ -62,7 +65,7 @@ func prepare():
    paper.set_pixel(col,row,pixel)
  depths=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_R8,water)
  surface=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_RF,elevations.to_byte_array())
- surface.convert(Image.FORMAT_RH)
+
  chart=ImageTexture.create_from_image(paper)
 
 static func profile(p:Vector2,noise:FastNoiseLite) -> float:
@@ -125,6 +128,9 @@ static func sample_height(image:Image,coord:Vector2) -> float:
 
 func blend_detail(p:Vector2,detail:float) -> float:
  var edge=minf(minf(p.x-DETAIL_MIN.x,DETAIL_MAX.x-p.x),minf(p.y-DETAIL_MIN.y,DETAIL_MAX.y-p.y))
+ # Apply the fine volcanic residual away from the waterline and pad elevations.
+ var pixel=Vector2i((p-DETAIL_MIN)/(DETAIL_MAX-DETAIL_MIN)*Vector2(SIZE-Vector2i.ONE))
+ detail+=erosion[pixel.y*SIZE.x+pixel.x]*smoothstep(.92,2.8,detail)*.88
  if edge>=24.: return detail
  if p.y<-169.:
   var bridge=(1.-smoothstep(15.,43.,absf(p.x+185.)))*(1.-smoothstep(-192.,-169.,p.y))
@@ -157,6 +163,8 @@ func refresh(point:Vector3,budget:int=2):
   if mesh==null: continue
   add_child(mesh)
   tiles[key]=mesh
+  mesh.create_trimesh_collision()
+  network.grove(mesh,self,key*TILE)
 
 
 func build_roads():
@@ -166,14 +174,15 @@ func build_roads():
  gravel.albedo_color=Color("8c785b")
  gravel.roughness=.96
  gravel.cull_mode=BaseMaterial3D.CULL_DISABLED
- for route in FRONTIER_ROADS:
+ for route in routes:
+  var local_road=route not in FRONTIER_ROADS
   var joins_citadel=route.back()==CITADEL+CitadelStreets.APPROACH
   var curve=Curve2D.new()
   for i in route.size():
    var tangent:Vector2=(route[mini(i+1,route.size()-1)]-route[maxi(i-1,0)])/6.
-   if route==Pass.SPUR: tangent=Vector2.ZERO
+   if route==Pass.SPUR or route.size()==2: tangent=Vector2.ZERO
    curve.add_point(route[i],-tangent,tangent)
-  curve.bake_interval=2.
+  curve.bake_interval=4. if local_road else 2.
   var points=curve.get_baked_points()
   var tool=SurfaceTool.new()
   tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -182,6 +191,9 @@ func build_roads():
    var p=points[i]
    var lift=lerpf(.14,.42,smoothstep(0.,18.,p.distance_to(route.back()))) if joins_citadel else .42
    var side=(points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]).normalized().orthogonal()*3.1
+   if local_road:
+    side*=.84
+    lift=.29
    var wet=false
    for edge in [p-side,p,p+side]:
     var height=height_at(edge)
@@ -199,6 +211,7 @@ func build_roads():
   var road=MeshInstance3D.new()
   road.mesh=tool.commit()
   road.material_override=gravel
+  road.visibility_range_end=1550. if local_road else 0.
   road.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   add_child(road)
 

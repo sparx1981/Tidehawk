@@ -4,6 +4,8 @@ An original isometric helicopter game for Android, built in Godot 4.7.2. The gam
 
 ## Fly
 
+On the world map, gold squares mark 16 new settlements. Place a waypoint on a square and follow the roads through the [island terrain](tools/island/README.md). The western junction at (-2850, -3500) is a useful first stop.
+
 Follow the Ironclad–Cloudspire road to the [freight pass](tools/valley/README.md). Flight runs at 60 Hz. Full stick in any direction gives 64 m/s, half stick gives 8 m/s, including near pads and with cargo. Acceleration is 32 m/s², braking is 48 m/s² and opposing input blends up to 72 m/s². A critically damped altitude spring uses 6 rad/s climbing and 3 rad/s descending with 1.4 seconds of preview.
 
 The title and pause menus show the version and Android build number. Tap **Changelog**, press controller **Y**, or press **C** to read changes and find recently added locations. Use the arrow buttons, D-pad, or left/right keys to page through releases.

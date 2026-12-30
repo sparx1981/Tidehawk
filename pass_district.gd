@@ -21,14 +21,17 @@ func add_landscape(ground:Material):
  add_child(landscape)
  landscape.position=Vector3(origin.x,0.,origin.y)
  var terrain:MeshInstance3D=landscape.find_children("*","MeshInstance3D")[0]
+ terrain.material_override=ground
+ terrain.create_trimesh_collision()
+
+static func basalt(ground:Material) -> Material:
  var volcanic=ground.duplicate()
  volcanic.set_shader_parameter("rock_color",preload("res://materials/basalt/BaseColor.png"))
  volcanic.set_shader_parameter("rock_normal",preload("res://materials/basalt/Normal.png"))
  volcanic.set_shader_parameter("rock_orm",preload("res://materials/basalt/ORM.png"))
  # Match the surrounding outcrop albedo in linear colour space.
  volcanic.set_shader_parameter("rock_tint",Vector3(.305,.243,.19))
- terrain.material_override=volcanic
- terrain.create_trimesh_collision()
+ return volcanic
 
 func depot(height_at:Callable,part:Callable,facade:ShaderMaterial,cargo:Material):
  # Service sheds face the switchback. Keep the ravine and bridge landings open.

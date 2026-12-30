@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.33",
+      "build": 34,
+      "changes": [
+        "Fly the rebuilt mainland from the western valleys to Cloudspire. The ridges combine elevation cuts from Madeira, Tenerife and Maui.",
+        "Explore 16 new settlements and 39 km of connecting roads. Small gold squares mark the towns on the world map.",
+        "The helicopter looks ahead for new roofs and mountain slopes. Full stick stays at 64 m/s.",
+        "Terrain from Mapzen Terrain Tiles. Street references © OpenStreetMap contributors (openstreetmap.org/copyright)."
+      ]
+    },
+    {
       "version": "0.32",
       "build": 33,
       "changes": [

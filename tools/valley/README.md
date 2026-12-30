@@ -1,6 +1,8 @@
 # Ironclad freight pass
 
-This first 798 m square replaces four coarse tiles between Ironclad Pass and Cloudspire Peak. Head for (1145, -3280) on the eastern highlands road. The other regions still use their existing terrain.
+For current builds follow the [island rebuild](../island/README.md). The following historical 0.32 instructions describe the first pass.
+
+This first 798 m square replaces four coarse tiles between Ironclad Pass and Cloudspire Peak. Head for (1145, -3280) on the eastern highlands road. Version 0.33 extends the workflow to the rest of the world.
 
 ## Provenance and rebuild
 

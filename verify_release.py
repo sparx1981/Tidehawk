@@ -51,8 +51,10 @@ def main():
         if apk.read("assets/release_notes.json") != notes:
             parser.error("the APK contains a different changelog from the current checkout")
 
-        if "assets/pass.f32" not in apk.namelist() or apk.read("assets/pass.f32") != (root / "pass.f32").read_bytes():
-            parser.error("the APK is missing the matching highland flight surface")
+        for field in ("pass.f32", "island.f32", "erosion.f32", "network.json", "forest.u8"):
+            path = f"assets/{field}"
+            if path not in apk.namelist() or apk.read(path) != (root / field).read_bytes():
+                parser.error(f"the APK has missing or stale map data in {field}")
         if not any("pass.glb-" in name and name.endswith(".scn") for name in apk.namelist()):
             parser.error("the APK is missing the imported highland terrain")
 

@@ -44,7 +44,45 @@ func run():
   ["urban",Vector2(4040,-3093),Vector2.RIGHT],
   ["diagonal",Vector2(810,-3730),Vector2.ONE],
   ["reverse ridge",Vector2(1710,-3460),Vector2.LEFT]]
- var failed=false
+ var net=game.full_world.network
+ assert(net.towns.size()==16)
+ var count=0
+ var worst=0.
+ var roads=0.
+ for line in net.routes:
+  var curve=Curve2D.new()
+  for i in line.size():
+   var tangent:Vector2=(line[mini(i+1,line.size()-1)]-line[maxi(i-1,0)])/6.
+   if line.size()==2: tangent=Vector2.ZERO
+   curve.add_point(line[i],-tangent,tangent)
+  curve.bake_interval=4.
+  var road=curve.get_baked_points()
+  for i in range(1,road.size()):
+   var start=road[i-1]
+   var end=road[i]
+   var length=start.distance_to(end)
+   if length<.01: continue
+   roads+=length
+   var h=game.full_world.height_at(end)
+   var side=start.direction_to(end).orthogonal()*2.604
+   for p in [end-side,end,end+side]:
+    assert(game.full_world.height_at(p)>.35)
+   worst=maxf(worst,absf(h-game.full_world.height_at(start))/length)
+ for town in net.towns:
+  assert(town.buildings.size()>0)
+  for block in town.buildings:
+   var c=block.get_center()
+   var point=Vector2(c.x,c.z)
+   assert(game.flight_surface(point)>=block.end.y-.01)
+   count+=1
+  var start=town.center-Vector2(410.,19.2)
+  runs.append(["town "+str(town.center),start,Vector2.RIGHT])
+ runs.append(["volcano",Vector2(1690,-4270),Vector2.RIGHT])
+ runs.append(["north shore",Vector2(880,-6500),Vector2.DOWN])
+ runs.append(["wetland",Vector2(-185,-600),Vector2.DOWN])
+ runs.append(["starter",Vector2(-385,-12),Vector2.RIGHT])
+ print("Network ",count," roofs, ",roads," m of roads, max grade ",worst)
+ var failed=worst>.15
  for run in runs:
   var start:Vector2=run[1]
   game.craft.position=Vector3(start.x,game.flight_surface(start)+5.,start.y)
