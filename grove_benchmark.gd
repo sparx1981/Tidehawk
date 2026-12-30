@@ -52,7 +52,7 @@ func pose(g,t):
  g.update_view(0.)
  if stand:
   stand.refresh(g.cam.position)
-  g.vegetation(g.craft.position+g.rotor.position,1. if stand.improved else -1.,g.craft.position,25 if t==0. else 1)
+  g.vegetation(g.craft.position+g.rotor.position,1.,g.craft.position,25 if t==0. else 1)
 
 # Triangle budget for resident foliage, before frustum culling and shadow passes.
 func grove_triangles():
@@ -174,11 +174,11 @@ func compare_button(g):
 # without the helicopter blocking the camera.
 func inspect_air(g):
  var hub=subject+Vector3(3.5,7.,1.)
- g.vegetation(hub,(1. if hover else 0.) if stand.improved else -1.,subject,25)
+ g.vegetation(hub,1. if hover else 0.,subject,25)
 
 func compare(g):
- stand.improved=not stand.improved
- inspect_air(g)
+ stand.swap_variant()
+ if inspecting: inspect_air(g)
  g.hud.queue_redraw()
 
 const GROUND_BUTTON=Rect2(40,182,240,60)
@@ -202,7 +202,7 @@ func inspection_input(g,e,tap,button,key):
  elif (button and e.button_index==JOY_BUTTON_LEFT_SHOULDER) or (key and e.keycode==KEY_G) or (tap and GROUND_BUTTON.has_point(e.position)):
   ground_view=not ground_view
   select_tree(g,0)
- elif stand.improved and ((button and e.button_index==JOY_BUTTON_A) or (key and e.keycode==KEY_W) or (tap and WASH_BUTTON.has_point(e.position))):
+ elif ((button and e.button_index==JOY_BUTTON_A) or (key and e.keycode==KEY_W) or (tap and WASH_BUTTON.has_point(e.position))):
   hover=not hover
   inspect_air(g)
   g.hud.queue_redraw()
@@ -240,10 +240,9 @@ func draw(g):
  var ink=Color("0b2229")
  if inspecting:
   g.hud.draw_rect(Rect2(0,0,size.x,82),ink)
-  g.label(Vector2(50,51),"%s    •    %d / 6    %s     •     Drag to orbit   /   Left stick to zoom"%["B   WIND" if stand.improved else "A   BUILD 39",selected+1,SPECIES[selected]],24,g.BLUE)
-  if stand.improved:
-   g.hud.draw_rect(WASH_BUTTON,ink)
-   g.label(WASH_BUTTON.get_center()+Vector2(0,8),"WASH ON   /   A" if hover else "WIND ONLY   /   A",22,g.GOLD,true)
+  g.label(Vector2(50,51),"%s    •    %d / 6    %s     •     Drag to orbit   /   Left stick to zoom"%["B   FRONDS" if stand.improved else "A   BUILD 41",selected+1,SPECIES[selected]],24,g.BLUE)
+  g.hud.draw_rect(WASH_BUTTON,ink)
+  g.label(WASH_BUTTON.get_center()+Vector2(0,8),"WASH ON   /   A" if hover else "WIND ONLY   /   A",22,g.GOLD,true)
   g.hud.draw_rect(GROUND_BUTTON,ink)
   g.label(GROUND_BUTTON.get_center()+Vector2(0,8),"CANOPY   /   LB" if ground_view else "GRASS   /   LB",22,g.BLUE,true)
   var x=size.x-92.
@@ -260,7 +259,7 @@ func draw(g):
   g.label(inspect_button(g).get_center()+Vector2(0,8),"RESULTS    /    X",23,g.GOLD,true)
  elif preview>=0:
   g.hud.draw_texture_rect(photos[preview],Rect2(Vector2.ZERO,size),false)
-  g.label(Vector2(48,51),["A    BUILD 39","B    WIND"][preview],24,g.GOLD)
+  g.label(Vector2(48,51),["A    BUILD 41","B    FRONDS"][preview],24,g.GOLD)
  elif phase==2 or interrupted:
   g.hud.draw_rect(Rect2(Vector2.ZERO,size),ink)
   g.label(Vector2(72,100),"GROVE SURVEY    /    "+g.release_label(0),28,g.BLUE)
@@ -273,7 +272,7 @@ func draw(g):
     g.label(Vector2(xs[i],255),["FPS","P95 ms","Calls","Primitives","Flora tris"][i],22,g.BLUE)
    for j in 2:
     var y=323+j*75
-    g.label(Vector2(72,y),["A   Build 39","B   Wind"][j],28,g.GOLD)
+    g.label(Vector2(72,y),["A   Build 41","B   Fronds"][j],28,g.GOLD)
     for i in 5:
      g.label(Vector2(xs[i],y),"%.2f"%rows[j][i] if i<2 else str(rows[j][i]),25)
    g.label(Vector2(72,492),"Target   60 FPS    /    16.67 ms per frame      •      18 seconds per pass",23)
@@ -285,5 +284,5 @@ func draw(g):
   # Keep the comparison photo free of overlay labels at the identical start pose.
   if photos.size()==phase: return
   g.hud.draw_rect(Rect2(0,0,size.x,80),ink)
-  g.label(Vector2(45,51),["A    BUILD 39","B    WIND"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
+  g.label(Vector2(45,51),["A    BUILD 41","B    FRONDS"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
  g.label(Vector2(size.x-155,51),"EXIT   /   B",22,g.GOLD)

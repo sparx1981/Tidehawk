@@ -23,6 +23,21 @@ const Crowns=preload("res://flora/crowns.gd")
 const SPANS=[17.8,12.5,16.,15.,14.,18.]
 const TREE_COUNT=6
 var improved=false
+const PALM=1
+var alternate=[]
+
+# Preserve both survey variants so a zoom comparison changes only rendering.
+func swap_variant():
+ for entry in alternate:
+  var node=entry[0]
+  var mesh=node.multimesh.mesh
+  var material=node.material_override
+  node.multimesh.mesh=entry[1]
+  node.material_override=entry[2]
+  entry[1]=mesh
+  entry[2]=material
+ improved=not improved
+
 var render_nodes=[]
 # Adjacent meshes share the same transition. Outside both ends the tier is opaque.
 const TREES=[Vector4(-2,-1,20,33),Vector4(20,33,49,69),Vector4(49,69,135,173),Vector4(135,173,5000,5100)]
@@ -38,7 +53,7 @@ var shade_index=0
 var patches=FastNoiseLite.new()
 
 func setup(world,center:Vector2,legacy=false):
- improved=not legacy
+ improved=false
  patches.frequency=.014
  shade.begin(Mesh.PRIMITIVE_TRIANGLES)
  rng.seed=4235
@@ -78,11 +93,25 @@ func setup(world,center:Vector2,legacy=false):
     m.mesh=load("res://flora/plant%d_%d.res"%[species-TREE_COUNT+2,tier])
     node.material_override=leaves.duplicate()
    node.material_override.set_shader_parameter("lod_band",TREES[tier] if tree else SHRUBS[tier])
+   if species==PALM and tier<3:
+    var palm=tree_nodes[PALM*2].material_override.duplicate() if tier>0 else node.material_override.duplicate()
+    var mesh=m.mesh if tier==0 else (preload("res://flora/palm_mid.res") if tier==1 else preload("res://flora/palm_far.res"))
+    palm.set_shader_parameter("leaf_tint",Vector3(.60,.76,.88))
+    palm.set_shader_parameter("height",11.65655)
+    palm.set_shader_parameter("lod_band",TREES[tier])
+    if tier>0: palm.set_shader_parameter("spray",preload("res://flora/palm_rank.res"))
+    else: palm.set_shader_parameter("palm_blade",true)
+    alternate.append([node,mesh,palm])
+   elif tree and tier==2:
+    var crown=node.material_override.duplicate()
+    crown.set_shader_parameter("cap_start",.22)
+    alternate.append([node,m.mesh,crown])
    render_nodes.append(node)
    if tree and tier<2: tree_nodes.append(node)
    node.multimesh=m
    add_child(node)
    batches.append(m)
+ if not legacy: swap_variant()
  var focus=Vector2i(((center-world.ORIGIN)/(world.CELL*world.TILE)).floor())
  for key in world.tiles:
   var delta=(key-focus).abs()

@@ -5,6 +5,7 @@ uniform sampler2D pigment : source_color,filter_linear_mipmap,repeat_disable;
 uniform sampler2D relief : hint_normal,filter_linear_mipmap,repeat_disable;
 uniform sampler2D orm : filter_linear_mipmap,repeat_disable;
 uniform float height;
+uniform bool palm_blade=false;
 uniform sampler2D spray : filter_linear_mipmap,repeat_disable;
 uniform vec3 leaf_tint;
 varying vec3 local;
@@ -25,6 +26,10 @@ void vertex(){
   flow.y+=.085*sin(TIME*4.4+phase+VERTEX.z*2.);
   VERTEX+=local_air(mat3(MODEL_MATRIX),flow)*h*h*(.88+.16*thin*UV.y);
  }
+ if(palm_blade && thin>.5){
+  float ripple=sin(TIME*5.2+phase+dot(local,vec3(1.3,2.,1.8)));
+  VERTEX.y+=UV.y*(.046*ripple-.055);
+ }
  vec3 radial=normalize(vec3(local.x,.22*height,local.z));
  NORMAL=normalize(mix(NORMAL,radial,.6*thin));
  tone=.91+.11*sin(dot(local,vec3(3.9,2.7,4.5))+phase);
@@ -42,6 +47,12 @@ void fragment(){
  vec2 sheet=vec2(.5+.5*UV.x,UV.y);
  vec4 detail=texture(spray,sheet);
  float footprint=max(fwidth(sheet.x),fwidth(sheet.y));
+ if(palm_blade){
+  // Taper the individual pinnae without making distant blade tips flicker.
+  float opening=1.-smoothstep(.08,.27,footprint);
+  detail.a*=1.-opening*smoothstep(.77-.36*UV.y,.97-.36*UV.y,abs(UV.x));
+  detail.r+=.09*sin(dot(local,vec3(6.,2.,3.)))+.055*UV.x;
+ }
  ALPHA=mix(1.,detail.a,thin);
  ALPHA_SCISSOR_THRESHOLD=mix(.48,.25,smoothstep(.015,.095,footprint));
  float fleck=clamp((dye.g-.375)*1.8,-.35,.48);

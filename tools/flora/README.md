@@ -1,3 +1,38 @@
+# Coconut palm distance comparison • build 42
+
+Grove Test A renders the build 41 canopy. B uses the same seeded TreeGen
+coconut palm, with a tapered leaflet cutout close up and curved fronds
+at intermediate distances. Wind, simulated rotor position, undergrowth,
+terrain, camera, density, and grass are shared. For the other five
+species the overhead atlas slice starts to appear at a shallower angle
+to reduce the X-shaped silhouette. The final billboard remains unchanged.
+
+Run `godot --headless -s tools/flora/palm.gd` after regenerating the
+TreeGen sources. The bake expects Coconut Palm seed 1066 with 25 fronds
+and 68 pairs of pinnae per frond. It reads the paired folded blade
+anchors and tips, retains the reduced wooden skeleton and creates two
+curved wings per frond with a mipmapped leaflet mask. The medium tier
+uses 2030 triangles instead of 2710. The outer tier costs 1130 triangles
+instead of the original six. Both use the existing MultiMesh slots.
+
+Capture the zoom sweep on a display with
+`godot --fixed-fps 60 -s tools/flora/compare.gd -- /tmp/palm- --palm`.
+On Android, capture the scorecard, select Inspect, advance to Coconut
+palm and sweep the right slider in both directions. Compare with Y while
+stationary at 26, 36 and 55 m. Look for gaps between the two sides of
+the frond, noisy tips or sudden changes in brightness. Manual zoom
+releases the initial full-detail lock. The distances shown are camera
+orbit radii. The renderer uses distances to the tree base.
+
+| Matched desktop flight frame | Calls | Primitives | Resident foliage triangles |
+| --- | ---: | ---: | ---: |
+| A • Build 41 | 184 | 968022 | 1986074 |
+| B • Fronds | 184 | 993402 | 2011454 |
+
+Godot Mobile renderer on desktop llvmpipe, one frame per variant.
+No device frame timing was available for this comparison. These meshes
+remain in the survey until Android testing confirms the cost in motion.
+
 # Wind, rotor wash and procedural grass • build 40
 
 Mission trees and grass sample a world-space flow field. The base direction

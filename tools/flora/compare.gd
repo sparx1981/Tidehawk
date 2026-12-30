@@ -17,6 +17,13 @@ func capture():
   g.craft.visible=true
   await snap(bench,i,"flight")
   g.craft.visible=false
+  if "--palm" in OS.get_cmdline_user_args():
+   bench.selected=1
+   bench.select_tree(g,0)
+   for d in [10,26,36,55,80]:
+    bench.set_radius(g,d)
+    await snap(bench,i,"palm"+str(d))
+   continue
   if "--wind" in OS.get_cmdline_user_args():
    bench.selected=5
    bench.ground_view=false

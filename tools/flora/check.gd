@@ -19,7 +19,7 @@ func check():
  var positions=b.stand.active.map(func(t): return t[0])
  var a=b.grove_triangles()
  assert(a>0)
- assert(not game.meadow.visible and game.air_strength<0.)
+ assert(game.meadow.visible and game.air_strength==1.)
  b.pose(game,.5)
  b.samples=[16.,16.,17.,18.]
  b.finish(.067)
@@ -27,7 +27,17 @@ func check():
  assert(game.cam.global_transform.is_equal_approx(pose))
  assert(game.meadow.visible and game.air_strength==1.)
  assert(game.meadow.cells.size()==25 and game.meadow.pool.is_empty())
- assert(b.grove_triangles()>a)
+ assert(b.stand.improved)
+ var mid=b.stand.batches[5].mesh
+ var far=b.stand.batches[6].mesh
+ assert(mid.surface_get_array_index_len(0)==2030*3 and far.surface_get_array_index_len(0)==1130*3)
+ assert(b.stand.render_nodes[5].material_override.get_shader_parameter("spray").get_image().has_mipmaps())
+ b.compare(game)
+ assert(not b.stand.improved and b.stand.batches[5].mesh!=mid and b.stand.batches[6].mesh!=far)
+ assert(b.grove_triangles()==a)
+ b.compare(game)
+ assert(b.stand.batches[5].mesh==mid and b.stand.batches[6].mesh==far)
+ print("PASS palm frond tiers and reversible A/B with identical terrain, grass and airflow")
  var first=game.meadow.center
  var count=game.meadow.cells[first].multimesh.visible_instance_count
  var location=game.meadow.cells[first].multimesh.get_instance_transform(0)
@@ -81,8 +91,8 @@ func check():
   assert(mat.get_shader_parameter("spray").get_image().has_mipmaps())
   tap.position=b.compare_button(game).get_center()
   game._input(tap)
-  assert(not game.meadow.visible and game.air_strength<0.)
-  assert(not b.stand.improved and b.stand.tree_nodes[i*2].material_override==mat)
+  assert(game.meadow.visible and game.air_strength==1.)
+  assert(not b.stand.improved and (b.stand.tree_nodes[i*2].material_override!=mat)==(i==1))
   game._input(tap)
   assert(game.meadow.visible and game.air_strength==1.)
   assert(b.stand.improved and game.cam.global_transform.is_equal_approx(camera))

@@ -4,6 +4,7 @@ render_mode cull_disabled, specular_disabled;
 uniform sampler2D atlas : source_color, filter_linear_mipmap;
 uniform bool billboard=false;
 uniform float span;
+uniform float cap_start=.55;
 varying float edge;
 varying vec3 canopy_normal;
 varying float ambient;
@@ -31,7 +32,7 @@ void vertex(){
  canopy_normal=mat3(VIEW_MATRIX)*normalize(mat3(MODEL_MATRIX)*vec3(VERTEX.x/span, .32, VERTEX.z/span));
  ambient=mix(.42,.86,smoothstep(.04,.68,VERTEX.y/span));
  edge=abs(dot(normalize(mat3(MODELVIEW_MATRIX)*NORMAL),normalize(-(MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz)));
- if(NORMAL.y>.9) edge=.28*smoothstep(.55,.82,elevation);
+ if(NORMAL.y>.9) edge=.28*smoothstep(cap_start,cap_start+.27,elevation);
 }
 void fragment(){
  if(hidden_sample(FRAGCOORD.xy,coverage)) discard;
