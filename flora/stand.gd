@@ -19,19 +19,40 @@ func accept(p:Vector2,r:float) -> bool:
  grid[key].append([p,r])
  return true
 
-func setup(world,center:Vector2):
+const Crowns=preload("res://flora/crowns.gd")
+const SPANS=[17.8,12.5,16.,15.,14.,18.]
+var tree_count=6
+var distant=[]
+var shade=SurfaceTool.new()
+var shade_index=0
+var patches=FastNoiseLite.new()
+
+func setup(world,center:Vector2,legacy=false):
+ tree_count=2 if legacy else 6
+ patches.frequency=.014
+ shade.begin(Mesh.PRIMITIVE_TRIANGLES)
  rng.seed=4235
  add_child(colliders)
  var leaves=ShaderMaterial.new()
  leaves.shader=preload("res://flora/leaf.gdshader")
- for species in 5:
-  for tier in (4 if species<2 else 3):
+ for species in tree_count+3:
+  var tree=species<tree_count
+  distant.append([])
+  for tier in (4 if tree else 3):
    var node=MultiMeshInstance3D.new()
    node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
    var m=MultiMesh.new()
    m.transform_format=MultiMesh.TRANSFORM_3D
    m.use_colors=true
-   if tier==3:
+   if tree and not legacy:
+    var mat=ShaderMaterial.new()
+    mat.shader=preload("res://flora/crown.gdshader")
+    mat.set_shader_parameter("atlas",load("res://flora/crown%d.png"%species))
+    mat.set_shader_parameter("billboard",tier==3)
+    mat.set_shader_parameter("span",SPANS[species])
+    node.material_override=mat
+    m.mesh=Crowns.mesh(species,tier,SPANS[species])
+   elif tier==3:
     var card=QuadMesh.new()
     card.size=Vector2.ONE*[18.,12.][species]
     card.center_offset=Vector3.UP*card.size.y*.5
@@ -41,12 +62,11 @@ func setup(world,center:Vector2):
     mat.set_shader_parameter("crown",load("res://flora/card%d.png"%species))
     node.material_override=mat
    else:
-    m.mesh=load("res://flora/plant%d_%d.res"%[species,tier])
+    m.mesh=load("res://flora/plant%d_%d.res"%[species-tree_count+2,tier])
     node.material_override=leaves
    node.multimesh=m
    add_child(node)
    batches.append(m)
- var fixed=[[],[]]
  var focus=Vector2i(((center-world.ORIGIN)/(world.CELL*world.TILE)).floor())
  for key in world.tiles:
   var delta=(key-focus).abs()
@@ -65,7 +85,16 @@ func setup(world,center:Vector2):
      var species=int(y<38 or rng.randf()<.12)
      var range_m=p.distance_to(center)
      var item=plant(p,y,species,rng.randf_range(.66,1.04))
-     if range_m>230: fixed[species].append(item)
+     if not legacy:
+      species=choose(p,y,rng.randf())
+      var factor=rng.randf_range(.63,1.13)
+      item=plant(p,y,species,factor)
+      var warmth=rng.randf_range(.76,1.18)
+      var brightness=rng.randf_range(.65,1.02)
+      item[1]=Color(warmth*brightness,brightness,(1.78-warmth)*brightness)
+      item[0].basis.y*=rng.randf_range(.82,1.19)
+      if range_m<145.: contact(world,p,[4.8,2.5,2.3,3.1,4.6,4.4][species]*factor)
+     if range_m>230: distant[species].append(item)
      else: active.append(item)
      if range_m>108: continue
      var shape=CollisionShape3D.new()
@@ -83,11 +112,46 @@ func setup(world,center:Vector2):
    var p=Vector2(base.x,base.z)+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1.,6.)
    var c=Vector2i(((p-world.ORIGIN)/world.CELL).floor())
    if world.network.density[c.y*world.SIZE.x+c.x]<30 or not accept(p,2.1): continue
-   active.append(plant(p,world.height_at(p),rng.randi_range(2,4),rng.randf_range(.7,1.3)))
+   active.append(plant(p,world.height_at(p),rng.randi_range(tree_count,tree_count+2),rng.randf_range(.7,1.3)))
  grid.clear()
- distant=fixed
+ if shade_index:
+  var shadows=MeshInstance3D.new()
+  shadows.mesh=shade.commit()
+  var mat=StandardMaterial3D.new()
+  mat.vertex_color_use_as_albedo=true
+  mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+  mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+  mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+  shadows.material_override=mat
+  shadows.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  add_child(shadows)
 
-var distant=[[],[]]
+func choose(p:Vector2,y:float,roll:float) -> int:
+ var patch=patches.get_noise_2dv(p)
+ if y<38.: return 1 if roll<.68 else 0 if roll<.86 else 5
+ if roll<.045: return 1
+ if patch>.21: return 2 if roll<.74 else 3
+ if patch<-.2: return 4 if roll<.64 else 0
+ if roll<.29: return 0
+ if roll<.48: return 3
+ if roll<.63: return 4
+ if roll<.79: return 2
+ return 5
+
+# Soft terrain-conforming canopy shade. No additional shadow-map pass.
+func contact(world,p:Vector2,r:float):
+ for ring in [0.,.3,.72,1.]:
+  for i in 10:
+   var offset=Vector2.from_angle(TAU*i/10.)*r*ring
+   var q=p+offset+Vector2(.42,-.30)*r*ring
+   shade.set_color(Color(.009,.017,.012,.55*pow(1.-ring,1.15)))
+   shade.add_vertex(Vector3(q.x,world.height_at(q)+.075,q.y))
+ for ring in 3:
+  for i in 10:
+   var a=shade_index+ring*10+i
+   var b=shade_index+ring*10+(i+1)%10
+   for j in [a,b,b+10,a,b+10,a+10]: shade.add_index(j)
+ shade_index+=40
 
 func plant(p,y,s,scale_factor):
  var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*scale_factor)
@@ -109,13 +173,13 @@ func refresh(eye:Vector3,force=false):
  for m in batches: buckets.append([])
  for item in active:
   var s=item[2]
-  var tier=lod(item[3],eye.distance_to(item[0].origin),s>=2)
+  var tier=lod(item[3],eye.distance_to(item[0].origin),s>=tree_count)
   item[3]=tier
-  if s>=2 and tier==3: continue
-  buckets[s*4+tier if s<2 else 8+(s-2)*3+tier].append(item)
+  if s>=tree_count and tier==3: continue
+  buckets[s*4+tier if s<tree_count else 4*tree_count+(s-tree_count)*3+tier].append(item)
  for i in batches.size():
   var m=batches[i]
-  var fixed=distant[i/4] if i==3 or i==7 else []
+  var fixed=distant[i/4] if i<tree_count*4 and i%4==3 else []
   var n=fixed.size()+buckets[i].size()
   if m.instance_count<n:
    m.instance_count=n+32

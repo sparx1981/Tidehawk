@@ -28,12 +28,15 @@ func begin(g):
  for tile in g.full_world.tiles.values():
   for n in tile.get_children():
    if n is MultiMeshInstance3D: groves.append(n)
- started=Time.get_ticks_usec()
+ candidate(g,true)
 
-func candidate(g):
+func candidate(g,legacy=false):
+ if stand:
+  for n in stand.get_children(): groves.erase(n)
+  stand.free()
  stand=Stand.new()
  g.full_world.add_child(stand)
- stand.setup(g.full_world,CENTER)
+ stand.setup(g.full_world,CENTER,legacy)
  pose(g,0.)
  for n in stand.get_children():
   if n is MultiMeshInstance3D: groves.append(n)
@@ -57,6 +60,12 @@ func grove_triangles():
  return total
 
 func tick(g):
+ if inspecting and g.pad>=0:
+  var axis=Vector2(Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_X),Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_Y))
+  if axis.length()>.18:
+   angle-=axis.x*g.get_process_delta_time()*2.
+   tilt=clampf(tilt+axis.y*g.get_process_delta_time(),-.24,1.38)
+   orbit(g)
  if interrupted or phase>=2: return
  var now=Time.get_ticks_usec()
  var elapsed=(now-started)*.000001
@@ -93,11 +102,71 @@ func finish(elapsed):
  last=0
  samples.clear()
 
+const SPECIES=["Moreton Bay fig","Coconut palm","Norfolk Island pine","Rainbow eucalyptus","Flat-top acacia","Kapok"]
+var inspecting=false
+var selected=0
+var angle=0.
+var tilt=.49
+var subject=Vector3.ZERO
+var radius=12.
+var drag_id=-1
+
+func select_tree(g,direction):
+ selected=posmod(selected+direction,SPECIES.size())
+ var best=INF
+ for item in stand.active:
+  if item[2]!=selected: continue
+  var trunk=item[0].origin
+  var distance=Vector2(trunk.x,trunk.z).distance_squared_to(CENTER)
+  if distance>=best: continue
+  best=distance
+  var height=Stand.SPANS[selected]*item[0].basis.y.length()*[.54,.93,.95,.95,.51,.80][selected]
+  subject=trunk+Vector3.UP*height*.6
+  radius=maxf(9.,height*1.18)
+ angle=0.
+ tilt=.49
+ orbit(g)
+
+func orbit(g):
+ var offset=Vector3(0.,sin(tilt),cos(tilt)).rotated(Vector3.UP,angle)*radius
+ g.cam.position=subject+offset
+ g.cam.position.y=maxf(g.cam.position.y,g.full_world.height_at(Vector2(g.cam.position.x,g.cam.position.z))+1.6)
+ g.cam.look_at(subject)
+ stand.refresh(g.cam.position)
+ g.hud.queue_redraw()
+
+func inspect_button(g):
+ return Rect2(g.hud.size.x-306,574,234,66)
+
+func inspection_input(g,e,tap,button,key):
+ if (button and e.button_index==JOY_BUTTON_X) or (key and e.keycode==KEY_I) or (tap and inspect_button(g).has_point(e.position)):
+  inspecting=not inspecting
+  g.craft.visible=not inspecting
+  drag_id=-1
+  if inspecting: select_tree(g,0)
+  else: pose(g,0.)
+  g.hud.queue_redraw()
+  return true
+ if not inspecting: return false
+ if (button and e.button_index==JOY_BUTTON_DPAD_LEFT) or (key and e.keycode==KEY_LEFT) or (tap and e.position.x<216 and e.position.y>554):
+  select_tree(g,-1)
+ elif (button and e.button_index==JOY_BUTTON_DPAD_RIGHT) or (key and e.keycode==KEY_RIGHT) or (tap and e.position.x>=216 and e.position.x<428 and e.position.y>554):
+  select_tree(g,1)
+ elif e is InputEventScreenTouch:
+  if tap: drag_id=e.index
+  elif drag_id==e.index: drag_id=-1
+ elif e is InputEventScreenDrag and e.index==drag_id:
+  angle-=e.relative.x*.008
+  tilt=clampf(tilt+e.relative.y*.005,-.24,1.38)
+  orbit(g)
+ return true
+
 func input(g,e,tap):
  var button=e is InputEventJoypadButton and e.pressed
  var key=e is InputEventKey and e.pressed and not e.echo
  if (tap and e.position.x>g.hud.size.x-185 and e.position.y<90) or (key and e.keycode==KEY_ESCAPE) or (button and e.button_index==JOY_BUTTON_B):
   g.get_tree().reload_current_scene.call_deferred()
+ elif phase==2 and preview<0 and inspection_input(g,e,tap,button,key): return
  elif phase==2 and (tap or (button and e.button_index==JOY_BUTTON_A) or (key and e.keycode==KEY_SPACE)):
   preview=(preview+2)%3-1
   g.hud.queue_redraw()
@@ -105,8 +174,16 @@ func input(g,e,tap):
 func draw(g):
  var size=g.hud.size
  var ink=Color("0b2229")
- if preview>=0:
+ if inspecting:
+  g.hud.draw_rect(Rect2(0,0,size.x,82),ink)
+  g.label(Vector2(50,51),"%d / 6    %s     •     Drag or use the right stick to orbit"%[selected+1,SPECIES[selected]],24,g.BLUE)
+  g.hud.draw_rect(Rect2(40,574,380,66),ink)
+  g.label(Vector2(62,616),"<  PREVIOUS       NEXT  >",24,g.GOLD)
+  g.hud.draw_rect(inspect_button(g),ink)
+  g.label(inspect_button(g).get_center()+Vector2(0,8),"RESULTS    /    X",23,g.GOLD,true)
+ elif preview>=0:
   g.hud.draw_texture_rect(photos[preview],Rect2(Vector2.ZERO,size),false)
+  g.label(Vector2(48,51),["A    BUILD 35","B    MIXED"][preview],24,g.GOLD)
  elif phase==2 or interrupted:
   g.hud.draw_rect(Rect2(Vector2.ZERO,size),ink)
   g.label(Vector2(72,100),"GROVE SURVEY    /    "+g.release_label(0),28,g.BLUE)
@@ -119,15 +196,17 @@ func draw(g):
     g.label(Vector2(xs[i],255),["FPS","P95 ms","Calls","Primitives","Flora tris"][i],22,g.BLUE)
    for j in 2:
     var y=323+j*75
-    g.label(Vector2(72,y),["A   Original","B   TreeGen"][j],28,g.GOLD)
+    g.label(Vector2(72,y),["A   Build 35","B   Mixed"][j],28,g.GOLD)
     for i in 5:
      g.label(Vector2(xs[i],y),"%.2f"%rows[j][i] if i<2 else str(rows[j][i]),25)
    g.label(Vector2(72,492),"Target   60 FPS    /    16.67 ms per frame      •      18 seconds per pass",23)
    g.label(Vector2(72,537),"Calls and primitives are frame averages. Flora triangles count loaded batches before culling.",19,g.BLUE)
-   g.label(Vector2(72,625),"Screenshot the results. Tap or press A to compare both views and return.",24,g.GOLD)
+   g.label(Vector2(72,616),"Screenshot results. Tap or press A to compare the views.",23,g.GOLD)
+   g.hud.draw_rect(inspect_button(g),Color("17404b"))
+   g.label(inspect_button(g).get_center()+Vector2(0,8),"INSPECT    /    X",23,g.GOLD,true)
  else:
   # Keep the comparison photo free of overlay labels at the identical start pose.
   if photos.size()==phase: return
   g.hud.draw_rect(Rect2(0,0,size.x,80),ink)
-  g.label(Vector2(45,51),["A    ORIGINAL","B    TREEGEN"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
+  g.label(Vector2(45,51),["A    BUILD 35","B    MIXED"][phase]+"     /     "+("Warming up" if last==0 else "%d s remaining"%ceili(DURATION-(last-started)*.000001)),24)
  g.label(Vector2(size.x-155,51),"EXIT   /   B",22,g.GOLD)

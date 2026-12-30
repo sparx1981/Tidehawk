@@ -1,3 +1,40 @@
+# Mixed grove • build 36
+
+The build 35 phone result (SM-S948B, Adreno 840) for the old TreeGen candidate
+was 116.33 FPS, 10.88 ms P95, 171 calls, 954,549 primitives and 1,874,211
+loaded flora triangles. The original pass was 119.95 FPS, 8.62 ms P95, 173
+calls, 4,688,829 primitives and 2,617,116 loaded flora triangles. This is one
+device measurement. The new forest still needs an Android run.
+
+Grove Test now uses that earlier TreeGen candidate as A and the mixed forest
+as B. The same timed chase route and camera settings are used. Distribution,
+species, materials, grounding and geometry vary together in B. The flora
+triangle estimate counts instanced meshes. The single static ground shade
+mesh is included only in whole-scene primitives. Both variants remain
+isolated from missions. Inspect (X or I) on the results page selects one
+example of each species. Use the D-pad or Next and Previous to switch and
+drag or use right stick to orbit. Return to results with X, I or Results.
+
+## Rebuilding the mixed canopies
+
+Keep the original bake below for the baseline and understory. With the same
+TreeGen checkout and dependencies, from the Tidehawk project root run
+
+```sh
+cp tools/flora/crowns.mjs "$TREEGEN/"
+node "$TREEGEN/crowns.mjs"
+python tools/flora/bounds.py
+godot --headless --import
+godot --headless -s tools/flora/check.gd
+```
+
+The full-resolution procedural geometry is rasterized into depth slices from
+two directions plus an overhead cap. Close trees have up to nine cropped
+planes. Mid-distance trees have three, then two. The last tier faces the
+camera. These approximations can reveal flat sections at grazing angles.
+The canopy shade follows the sampled terrain, with no new sun shadow passes.
+The mixed bake does not require satellite imagery or Meshy.
+
 # Grove survey • build 35
 
 Select Grove Test on the title screen (X on a controller, F8 on desktop).

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.35",
+      "build": 36,
+      "changes": [
+        "Grove Test compares build 35 with a mixed forest of figs, palms, island pines, eucalyptus, acacias and kapok.",
+        "Layered branches, varied canopy heights and soft ground shading replace the angular test trees.",
+        "Choose Inspect after the test. Drag to orbit each tree or use the D-pad and right stick.",
+        "This preview covers the survey hillside. Missions keep their current trees pending mobile testing."
+      ]
+    },
+    {
       "version": "0.34",
       "build": 35,
       "changes": [
