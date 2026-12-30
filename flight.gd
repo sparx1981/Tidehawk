@@ -59,6 +59,7 @@ var chart_cursor=Vector2.ZERO
 var chart_touch=-1
 var chart_touch_start=Vector2.ZERO
 var chart_dragged=false
+var meadow=preload("res://flora/meadow.gd").new()
 var full_world=FullWorld.new()
 var suppress_map_confirm=false
 const GOLD = Color("ffbc59")
@@ -235,7 +236,7 @@ func terrain():
  Terrain.build_meshes(self,ground,values,size,origin)
  full_world.terrain_material=FullWorld.Pass.basalt(ground)
  full_world.refresh(HOME,25)
- full_world.build_roads()
+ full_world.build_roads(meadow)
  var stone=Scenery.pbr("coast_land_rocks_01")
  stone.uv1_triplanar=true
  stone.uv1_world_triplanar=true
@@ -337,8 +338,8 @@ func terrain():
     part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
  build_hq_operations()
  build_agricultural_scenery(stone,shapes)
- Terrain.build_road(self,terrain_surface,origin,Terrain.ROAD)
- Terrain.build_road(self,terrain_surface,origin,Terrain.WETLAND_ROAD)
+ Terrain.build_road(self,terrain_surface,origin,Terrain.ROAD,meadow)
+ Terrain.build_road(self,terrain_surface,origin,Terrain.WETLAND_ROAD,meadow)
  build_wetland_scenery()
  build_frontier_scenery(stone,shapes,red_cargo)
  Terrain.build_mangroves(self,terrain_surface,origin,contact)
@@ -940,6 +941,7 @@ func _ready():
  add_child(atmosphere)
  atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN,full_world)
  atmosphere.roof_at=roof_at
+ add_child(meadow)
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -1619,6 +1621,15 @@ func _process(dt):
   move_chart_pointer(dt)
  update_view(dt)
 
+var air_strength=0.
+func vegetation(hub:Vector3,strength:float,focus:Vector3,budget=1):
+ air_strength=strength
+ RenderingServer.global_shader_parameter_set("rotor_air",Vector4(hub.x,hub.y,hub.z,strength))
+ var wind=atmosphere.COAST_WIND.normalized()+atmosphere.weather_wind.limit_length(1.25)
+ RenderingServer.global_shader_parameter_set("coastal_air",wind)
+ meadow.visible=strength>=0.
+ if meadow.visible: meadow.stream(self,focus,budget)
+
 func update_view(dt):
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
  hq_operations_lamp.material_override=material(hq_light,true)
@@ -1654,6 +1665,9 @@ func update_view(dt):
  update_camera(dt)
  weather.advance(dt if state=="" else 0.,craft.position,cam.position)
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24
+ var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
+ var strength=0. if state=="AIRCRAFT LOST" else 1.
+ if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin)
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed)
  harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.update_effects(cam,craft,speed,atmosphere.plumes,atmosphere.elapsed)

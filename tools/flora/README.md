@@ -1,3 +1,41 @@
+# Wind, rotor wash and procedural grass • build 40
+
+Mission trees and grass sample a world-space flow field. The base direction
+comes from the coastal wind and weather. Two travelling waves modulate
+gusts. Rotor position comes from the interpolated aircraft transform and
+rotor hub, independent of camera mode. Wash pushes vegetation down and
+outward, with slight swirl. It tapers from 5 to 30 m below the hub and
+from a 4 m core to a radius of 13 m plus a quarter of the vertical gap.
+This vertex approximation has no persistent turbulence simulation.
+
+Grass uses 25 recycled MultiMeshes around the aircraft, with one new 15 m
+cell populated per mission frame. Each cell has at most 300 tufts of nine
+tapered blades, with no dynamic shadows or collisions. Noise breaks up
+coverage. A deterministic seed per cell preserves placement on return.
+Grass rejects low or steep ground, mapped roads, Citadel streets, roofs
+and the immediate vicinity of zone markers. Decorative props without
+footprint data can still overlap grass.
+
+Grove Test A uses the build 39 survey sway without grass. B uses the new
+airflow and grass. Both use build 39 species meshes. The flight measures
+the full vegetation pass, including grass streaming. Inspect hides the
+aircraft and simulates a hub 7 m above the focus and 3.5 m east, 1 m south.
+Use Grass / LB for ground level, Wash / A to toggle wind only and Y to
+compare with A. Standing still should show moving gusts even with wash off.
+Use `godot --fixed-fps 60 -s tools/flora/compare.gd -- /tmp/grove- --wind`
+for matching flight, kapok and ground stills. Record the phone scorecard
+and fly a low pass in a mission to judge motion and frame pacing.
+
+| Matched desktop flight frame | Calls | Primitives | Resident foliage triangles |
+| --- | ---: | ---: | ---: |
+| A • build 39 survey | 169 | 878706 | 1837250 |
+| B • Wind | 184 | 968022 | 1986074 |
+
+These are single-frame Godot Mobile counts on llvmpipe. The 148824
+extra resident triangles represent 5512 tufts before culling. This
+comparison does not establish FPS on a phone. Grove Test retains the
+six detailed species. Missions retain their existing tree geometry.
+
 # Species foliage and aerial canopy coverage • build 39
 
 Grove Test A reproduces build 38. B retains its TreeGen meshes, placement,

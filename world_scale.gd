@@ -167,7 +167,7 @@ func refresh(point:Vector3,budget:int=2):
   network.grove(mesh,self,key*TILE)
 
 
-func build_roads():
+func build_roads(meadow=null):
  district.add_landscape(terrain_material)
  build_gorge_woodland(district,Pass.YARD,Pass.YARD,true)
  var gravel=StandardMaterial3D.new()
@@ -184,6 +184,7 @@ func build_roads():
    curve.add_point(route[i],-tangent,tangent)
   curve.bake_interval=4. if local_road else 2.
   var points=curve.get_baked_points()
+  if meadow: meadow.reserve(points,4.2)
   var tool=SurfaceTool.new()
   tool.begin(Mesh.PRIMITIVE_TRIANGLES)
   var previous_wet=true

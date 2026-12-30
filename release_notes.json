@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.39",
+      "build": 40,
+      "changes": [
+        "Wind moves across trees and new procedural grass during missions.",
+        "Hover low to push branches outward and flatten grass under the rotor.",
+        "Grove Test compares build 39 with wind, rotor wash and grass.",
+        "In Inspect, use Grass / LB to look down and Wash / A to toggle a simulated hover."
+      ]
+    },
+    {
       "version": "0.38",
       "build": 39,
       "changes": [

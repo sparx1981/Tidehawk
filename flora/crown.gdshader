@@ -7,6 +7,7 @@ uniform float span;
 varying float edge;
 varying vec3 canopy_normal;
 varying float ambient;
+#include "res://flora/air.gdshaderinc"
 void vertex(){
  coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz),INSTANCE_CUSTOM.x);
  float scale_x=length(MODEL_MATRIX[0].xyz);
@@ -16,7 +17,14 @@ void vertex(){
  }
  float phase=dot(MODEL_MATRIX[3].xz,vec2(.17,.092));
  float sway=clamp(VERTEX.y/span*1.45,0.,1.);
- VERTEX.x+=sway*sway*(.135*sin(TIME*1.68+phase)+.04*sin(TIME*3.5+phase+VERTEX.x));
+ if(rotor_air.w<0.) {
+  VERTEX.x+=sway*sway*(.135*sin(TIME*1.68+phase)+.04*sin(TIME*3.5+phase+VERTEX.x));
+ } else {
+  vec3 point=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+  vec3 flow=airflow(point,TIME);
+  flow.y+=.085*sin(TIME*4.4+phase+VERTEX.z*2.);
+  VERTEX+=local_air(mat3(MODEL_MATRIX),flow)*sway*sway*.91;
+ }
  // Suppress horizontal crown slices at low angles where their rims look like ledges.
  vec3 eye=INV_VIEW_MATRIX[3].xyz-MODEL_MATRIX[3].xyz;
  float elevation=abs(normalize(eye).y);

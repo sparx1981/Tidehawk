@@ -8,7 +8,7 @@ var lots=[]
 var blocks={}
 var density:PackedByteArray
 var tree_mesh:ArrayMesh
-var tree_material=StandardMaterial3D.new()
+var tree_material=ShaderMaterial.new()
 
 func prepare():
  var data=JSON.parse_string(FileAccess.get_file_as_string("res://network.json"))
@@ -30,9 +30,9 @@ func prepare():
     blocks[key]=town
  density=FileAccess.get_file_as_bytes("res://forest.u8")
  tree_mesh=canopy()
- tree_material.vertex_color_use_as_albedo=true
- tree_material.albedo_color=Color("39482b")
- tree_material.roughness=.98
+ tree_material.shader=preload("res://flora/woodland.gdshader")
+ tree_material.set_shader_parameter("whole",true)
+ tree_material.set_shader_parameter("pigment",Color("39482b"))
 
 # A tapered stem and three overlapping crowns share a single instanced mesh.
 func canopy() -> ArrayMesh:

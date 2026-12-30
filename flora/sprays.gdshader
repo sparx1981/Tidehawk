@@ -10,13 +10,21 @@ uniform vec3 leaf_tint;
 varying vec3 local;
 varying float thin;
 varying float tone;
+#include "res://flora/air.gdshaderinc"
 void vertex(){
  coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz),INSTANCE_CUSTOM.x);
  local=VERTEX;
  thin=step(-.5,UV.y);
  float phase=dot(MODEL_MATRIX[3].xz,vec2(.17,.092));
  float h=clamp(VERTEX.y/height,0.,1.);
- VERTEX.xz+=vec2(1.,.37)*h*h*(.12*sin(TIME*1.68+phase)+.013*thin*UV.y*sin(TIME*4.1+VERTEX.z*2.));
+ if(rotor_air.w<0.) {
+  VERTEX.xz+=vec2(1.,.37)*h*h*(.12*sin(TIME*1.68+phase)+.013*thin*UV.y*sin(TIME*4.1+VERTEX.z*2.));
+ } else {
+  vec3 point=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+  vec3 flow=airflow(point,TIME);
+  flow.y+=.085*sin(TIME*4.4+phase+VERTEX.z*2.);
+  VERTEX+=local_air(mat3(MODEL_MATRIX),flow)*h*h*(.88+.16*thin*UV.y);
+ }
  vec3 radial=normalize(vec3(local.x,.22*height,local.z));
  NORMAL=normalize(mix(NORMAL,radial,.6*thin));
  tone=.91+.11*sin(dot(local,vec3(3.9,2.7,4.5))+phase);

@@ -17,6 +17,19 @@ func capture():
   g.craft.visible=true
   await snap(bench,i,"flight")
   g.craft.visible=false
+  if "--wind" in OS.get_cmdline_user_args():
+   bench.selected=5
+   bench.ground_view=false
+   bench.select_tree(g,0)
+   await snap(bench,i,"kapok")
+   bench.ground_view=true
+   bench.select_tree(g,0)
+   await snap(bench,i,"ground")
+   if i:
+    bench.hover=false
+    bench.inspect_air(g)
+    await snap(bench,i,"breeze")
+   continue
   if "--sweep" in OS.get_cmdline_user_args():
    bench.selected=5
    bench.select_tree(g,0)

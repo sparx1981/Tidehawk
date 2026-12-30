@@ -57,13 +57,9 @@ func setup(world,center:Vector2,legacy=false):
    m.use_custom_data=true
    if tree and tier<2:
     var mat=ShaderMaterial.new()
-    if improved:
-     mat.shader=preload("res://flora/sprays.gdshader")
-     mat.set_shader_parameter("spray",load("res://flora/spray%d.res"%species))
-     mat.set_shader_parameter("leaf_tint",[Vector3(.94,1.,.87),Vector3(.9,.95,.95),Vector3(.79,.91,1.),Vector3.ONE,Vector3(.68,.84,.93),Vector3(.92,1.,.88)][species])
-    else:
-     mat.shader=preload("res://flora/botany.gdshader")
-     mat.set_shader_parameter("frond",float(species==1))
+    mat.shader=preload("res://flora/sprays.gdshader")
+    mat.set_shader_parameter("spray",load("res://flora/spray%d.res"%species))
+    mat.set_shader_parameter("leaf_tint",[Vector3(.94,1.,.87),Vector3(.9,.95,.95),Vector3(.79,.91,1.),Vector3.ONE,Vector3(.68,.84,.93),Vector3(.92,1.,.88)][species])
     mat.set_shader_parameter("pigment",preload("res://materials/botany/BaseColor.png"))
     mat.set_shader_parameter("relief",preload("res://materials/botany/Normal.png"))
     mat.set_shader_parameter("orm",preload("res://materials/botany/ORM.png"))
@@ -77,7 +73,7 @@ func setup(world,center:Vector2,legacy=false):
     mat.set_shader_parameter("billboard",tier==3)
     mat.set_shader_parameter("span",SPANS[species])
     node.material_override=mat
-    m.mesh=Crowns.mesh(species,1 if improved and tier==2 else tier,SPANS[species])
+    m.mesh=Crowns.mesh(species,1 if tier==2 else tier,SPANS[species])
    else:
     m.mesh=load("res://flora/plant%d_%d.res"%[species-TREE_COUNT+2,tier])
     node.material_override=leaves.duplicate()

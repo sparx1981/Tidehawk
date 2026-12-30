@@ -3,6 +3,7 @@ render_mode cull_disabled;
 uniform sampler2D wear : repeat_enable;
 #include "res://coast.gdshaderinc"
 #include "res://downwash.gdshaderinc"
+#include "res://flora/air.gdshaderinc"
 uniform vec2 wash_lean;
 uniform float wash_time;
 varying float thickness;
@@ -22,6 +23,7 @@ void vertex(){
  p.y+=tip*(.094*sin(phase+1.)+flutter*.48-rotor*(.38+flutter*2.));
  p.xz+=tip*gust*vec2(-.31,-.20);
  p.y-=tip*gust*.10;
+ p+=tip*.61*airflow(p,TIME);
  world=p;
  VERTEX=transpose(mat3(MODEL_MATRIX))*(p-pivot)/dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz);
 }

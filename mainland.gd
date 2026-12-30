@@ -143,7 +143,7 @@ static func surface_y(image:Image,origin:Vector2i,p:Vector2) -> float:
  var south=lerpf(image.get_pixelv(i+Vector2i.DOWN).r,image.get_pixelv(i+Vector2i.ONE).r,fraction.x)
  return lerpf(north,south,fraction.y)
 
-static func build_road(parent:Node3D,surface:Image,origin:Vector2i,route:Array):
+static func build_road(parent:Node3D,surface:Image,origin:Vector2i,route:Array,meadow=null):
  var track=Curve2D.new()
  for i in route.size():
   var before:Vector2=route[maxi(0,i-1)]
@@ -152,6 +152,7 @@ static func build_road(parent:Node3D,surface:Image,origin:Vector2i,route:Array):
   track.add_point(route[i],-tangent,tangent)
  track.bake_interval=.65
  var points=track.get_baked_points()
+ if meadow: meadow.reserve(points,1.78)
  var tool=SurfaceTool.new()
  tool.begin(Mesh.PRIMITIVE_TRIANGLES)
  for i in points.size():
@@ -235,7 +236,13 @@ static func draw_woodland_batch(parent:Node3D,mesh:Mesh,material:Material,transf
   batch.set_instance_transform(i,transforms[i])
  var node=MultiMeshInstance3D.new()
  node.multimesh=batch
- node.material_override=material
+ if mesh is SphereMesh:
+  var wind=ShaderMaterial.new()
+  wind.shader=preload("res://flora/woodland.gdshader")
+  wind.set_shader_parameter("pigment",material.albedo_color)
+  node.material_override=wind
+ else:
+  node.material_override=material
  parent.add_child(node)
 
 static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact):
