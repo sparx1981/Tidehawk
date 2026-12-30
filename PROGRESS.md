@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Port Sovereign has a three-leg harbor survey with a sounding launch, channel buoys and a wake on the water. Cruise speed drops near the launch for finer positioning. The launch waits for the helicopter to return to formation and resumes from the last buoy after a retry.
+
 - The chase camera checks the line to the aircraft against the streamed terrain. It rises above ridges on steep approaches such as the Cloudspire summit pad.
 
 - Cloudspire Peak has a three-gate relay route and a summit activation hover. Relay links autosave individually and activation can complete the Cloudspire survey. Ridge antennas, status lights and localized highland mist distinguish the summit.

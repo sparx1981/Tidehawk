@@ -23,6 +23,8 @@ const CLOUDSPIRE = IRONCLAD+1
 const CLOUDSPIRE_RELAY_COUNT = 3
 const CLOUDSPIRE_ONLINE = CLOUDSPIRE_RELAY_COUNT+1
 const FIRST_URBAN = 14
+const PORT_SOVEREIGN = FIRST_URBAN
+const PORT_LEG_COUNT = 3
 const SURVEY_COUNT = 12
 const FOOTPRINT=Rect2(-5500.,-7000.,11000.,8000.)
 const DUSTBOWL = FIRST_WETLAND-1
@@ -42,6 +44,7 @@ var surveyed := 0
 var mistfall_rescued := false
 var ironclad_supplied := false
 var cloudspire_links := 0
+var port_legs := 0
 var waypoint:Variant=null
 var collected_black_boxes := {}
 
@@ -99,6 +102,9 @@ func read_checkpoint(path:String) -> Dictionary:
  var network=data.get("cloudspire_links",0)
  if not (network is float or network is int) or network<0 or network>CLOUDSPIRE_ONLINE or network!=floor(network): return {}
  if network>0 and not completed: return {}
+ var harbor=data.get("port_legs",0)
+ if not (harbor is float or harbor is int) or harbor<0 or harbor>PORT_LEG_COUNT or harbor!=floor(harbor): return {}
+ if harbor>0 and not completed: return {}
  var saved_destroyed=data.get("destroyed",[])
  if not saved_destroyed is Array: return {}
  var saved_boxes=data.get("collected_black_boxes",[])
@@ -121,6 +127,7 @@ func read_checkpoint(path:String) -> Dictionary:
  mistfall_rescued=gorge_complete
  ironclad_supplied=cargo_complete
  cloudspire_links=int(network)
+ port_legs=int(harbor)
  waypoint=decode_waypoint(data.get("waypoint"))
  discovered=known.duplicate()
  for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
@@ -138,7 +145,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
-  "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,
+  "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,"port_legs":port_legs,
   "waypoint":[waypoint.x,waypoint.y] if waypoint is Vector2 else null}))
  file.flush()
  var error=file.get_error()

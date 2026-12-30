@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.27",
+      "build": 28,
+      "changes": [
+        "Escort a sounding launch through three marked stretches of Port Sovereign harbor. Stay close above it to keep the survey moving.",
+        "Each surveyed stretch autosaves at its buoy. Completing the route logs Port Sovereign and unlocks its service pad when this is your active survey.",
+        "Look for the launch's working lights, moving wake and the channel buoys. The world map shows how many legs you have surveyed."
+      ]
+    },
+    {
       "version": "0.26.1",
       "build": 27,
       "changes": [

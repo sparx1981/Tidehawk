@@ -644,7 +644,40 @@ func simulate():
  game.restore_checkpoint()
  assert(not game.cloudspire_available() and game.world_zones.cloudspire_links==zones.CLOUDSPIRE_ONLINE)
  print("PASS ordered Cloudspire fly-throughs, altitude gate, checkpoint resume and summit activation")
- for rank in range(zones.FIRST_URBAN,zones.POSITIONS.size()):
+ var launch=game.harbor_launch
+ assert(game.survey_rank()==zones.PORT_SOVEREIGN and game.port_available())
+ for leg in zones.PORT_LEG_COUNT:
+  for sample in range(11):
+   var water:Vector3=launch.route[leg].lerp(launch.route[leg+1],float(sample)/10.)
+   assert(game.height(water.x,water.z)<-3.)
+ game.craft.position=launch.position+Vector3.UP*27.
+ game.speed=Vector3.ZERO
+ game.mission(.5)
+ assert(launch.travelled==0. and game.goal_rank()==zones.PORT_SOVEREIGN)
+ game.craft.position=launch.position+Vector3.UP*6.+Vector3.BACK*26.
+ game.mission(.5)
+ assert(launch.travelled==0.)
+ game.craft.position=launch.position+Vector3.UP*6.
+ game.mission(.5)
+ game.update_view(.016)
+ assert(launch.travelled>0. and launch.wake_strength>0.)
+ assert(game.sea_material.get_shader_parameter("harbor_wake_strength")>0.)
+ var launched_at:Vector3=launch.position
+ game.craft.position=launched_at+Vector3.UP*6.+Vector3.BACK*30.
+ game.mission(.5)
+ game.update_view(.016)
+ assert(launch.position==launched_at and not game.port_moving)
+ for leg in zones.PORT_LEG_COUNT:
+  for tick in 48:
+   if launch.leg!=leg: break
+   game.craft.position=launch.position+Vector3.UP*6.
+   game.mission(.25)
+  assert(game.world_zones.port_legs==leg+1 and launch.position==launch.route[leg+1])
+  game.restore_checkpoint()
+  assert(launch.leg==leg+1 and launch.travelled==0. and launch.position==launch.route[leg+1])
+ assert(not game.port_available() and game.world_zones.pad_unlocked(zones.PORT_SOVEREIGN,3))
+ print("PASS launch formation, wake, water clearance, mooring resume and harbor survey")
+ for rank in range(zones.PORT_SOVEREIGN+1,zones.POSITIONS.size()):
   var point:Vector3=zones.POSITIONS[rank]
   game.craft.position=point+Vector3.UP*(game.height(point.x,point.z)+5.)
   game.mission(1.7)

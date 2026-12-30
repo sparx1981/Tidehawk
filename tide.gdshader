@@ -27,6 +27,9 @@ float marsh_shelter(vec2 p){
  return max(channel*inland*smoothstep(-242.,-218.,p.x),basin);
 }
 uniform vec4 wake[8];
+uniform vec4 harbor_wake_segments[3];
+uniform vec3 harbor_wake_distances;
+uniform float harbor_wake_strength;
 uniform float wake_interval;
 uniform float phase;
 uniform float since_sample;
@@ -41,6 +44,29 @@ float gorge_channel(vec2 p){
  float axis=-1370.-sin(p.y*.004)*136.;
  float banks=1.-smoothstep(92.,156.,abs(p.x-axis));
  return banks*(1.-smoothstep(210.,675.,abs(p.y+1620.)));
+}
+
+float launch_wake(vec2 p, float grain){
+ float foam=0.;
+ for(int i=0;i<3;i++){
+  vec4 section=harbor_wake_segments[i];
+  vec2 course=section.zw-section.xy;
+  float length_squared=dot(course,course);
+  if(length_squared<.01 || harbor_wake_distances[i]>24.) continue;
+  vec2 offset=p-section.xy;
+  float progress=dot(offset,course)/length_squared;
+  if(progress<0. || progress>1.) continue;
+  float span=sqrt(length_squared);
+  float behind=harbor_wake_distances[i]+(1.-progress)*span;
+  if(behind>24.) continue;
+  float lateral=abs(course.x*offset.y-course.y*offset.x)/span;
+  float ripple=abs(lateral-(.85+behind*.175));
+  float shoulder=exp(-ripple*(3.1-behind*.076));
+  float turbulence=exp(-lateral*lateral/(.57+behind*.08));
+  float life=smoothstep(2.9,4.6,behind)*(1.-smoothstep(11.,24.,behind));
+  foam=max(foam,life*(shoulder*.48+turbulence*.42));
+ }
+ return harbor_wake_strength*foam*smoothstep(.16,.77,grain);
 }
 
 vec3 swell_train(vec2 shore_point,vec2 outward,vec2 direction,float distance,float period_speed,float wave_number){
@@ -184,6 +210,7 @@ void fragment(){
  vec3 through=exp(-mix(vec3(.93,.52,.44),vec3(1.16,1.05,1.79),shelter)*travel);
  float grain=texture(wear,p*.19+slope*.08-t*.025).a;
  float foam=max(0.,froth)*smoothstep(.17,.68,grain);
+ if(harbor_wake_strength>.001) foam+=launch_wake(p,grain);
  if(coast.y<8. && coast.y>-.6){
   float lace=texture(wear,p*.55+slope*.31-t*.031).a;
   float shallow=smoothstep(.02,.25,coast.x)*(1.-smoothstep(.8,1.85,coast.x));

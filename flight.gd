@@ -11,6 +11,7 @@ const MISTFALL_PICKUP = Vector2(-1508.,-1476.)
 const MISTFALL_UNLOAD_SECONDS = 1.4
 const IRONCLAD_STAGING = Vector2(574.,-2806.)
 const SlingLoad=preload("res://sling_load.gd")
+const HarborLaunch=preload("res://harbor_launch.gd")
 const CLOUDSPIRE_OFFSETS=[Vector2(-168.,59.),Vector2(-58.,-87.),Vector2(128.,-146.)]
 const CLOUDSPIRE_TERMINAL_TIME=1.5
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
@@ -32,6 +33,9 @@ var cloudspire_lamps:Array[MeshInstance3D]=[]
 var cloudspire_hold=0.
 var cloudspire_notice=0.
 var cloudspire_station:Vector3
+var harbor_launch=HarborLaunch.new()
+var port_notice=0.
+var port_moving=false
 var mist_material:ShaderMaterial
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
@@ -475,7 +479,7 @@ func build_frontier_scenery(stone:Material,shapes:Array):
     part(site,station+Vector3.UP*13.8,Vector3(.6,13.,.63),"515c5c",2)
     part(site,station+Vector3.UP*17.8,Vector3(7.,3.,.8),"dfd0ad").rotation.y=.7
     part(site,station+Vector3.UP*20.6,Vector3(.45,.45,.45),"ff714a",1,true)
-   14:
+   WorldZones.PORT_SOVEREIGN:
     for row in 3:
      for bay in 4:
       var shed=surface_point(center,Vector2(16.+bay*14.,-29.+row*16.))
@@ -489,6 +493,7 @@ func build_frontier_scenery(stone:Material,shapes:Array):
      part(site,crane+Vector3(side*6.,7.8,0.),Vector3(.74,15.9,.82),"9a663a")
     part(site,crane+Vector3(0.,15.4,0.),Vector3(16.,.72,.69),"ad793e")
     part(site,crane+Vector3(0.,11.7,0.),Vector3(.18,7.3,.2),"574a3d")
+    build_harbor_launch(site,center)
    15:
     for row in 4:
      for column in 5:
@@ -501,6 +506,34 @@ func build_frontier_scenery(stone:Material,shapes:Array):
       for level in range(3,int(h)-1,4):
        part(site,block+Vector3(0.,float(level),6.03),Vector3(8.9,.8,.13),"283b43")
       part(site,block+Vector3.UP*h,Vector3(11.6,.38,12.5),"918a76")
+
+func build_harbor_launch(site:Node3D,center:Vector3):
+ site.add_child(harbor_launch)
+ harbor_launch.setup(center)
+ var body=harbor_launch.body
+ Scenery.loft(body,[[-4.1,.06,.24,.47],[-3.25,.78,.55,.36],[-2.05,1.42,.71,.3],
+  [.1,1.48,.75,.25],[3.52,1.34,.63,.18],[3.61,.06,.08,.25]],material("344f62"))
+ part(body,Vector3(0.,.93,.79),Vector3(2.38,.17,4.87),"585e5e")
+ part(body,Vector3(0.,1.32,-.59),Vector3(1.93,.74,2.62),"efdfc8")
+ part(body,Vector3(0.,1.91,-.66),Vector3(1.87,.65,2.34),"183544")
+ part(body,Vector3(0.,2.27,-.65),Vector3(2.16,.16,2.61),"ece2ce")
+ part(body,Vector3(0.,2.86,-.16),Vector3(.09,1.12,.09),"555e59",2)
+ part(body,Vector3(0.,3.44,-.16),Vector3(.25,.21,.25),"ffe2a6",1,true)
+ part(body,Vector3(0.,1.09,2.27),Vector3(.88,.29,.89),"bc7852")
+ for side in [-1.,1.]:
+  var lamp="fa6043" if side<0. else "54d6a3"
+  part(body,Vector3(side*.97,2.21,-.7),Vector3(.16,.15,.19),lamp,1,true)
+  part(body,Vector3(side*1.15,1.21,1.75),Vector3(.07,.06,3.02),"929a94")
+  for z in [.27,1.71,3.18]:
+   part(body,Vector3(side*1.15,1.05,z),Vector3(.065,.34,.065),"929a94",2)
+ for index in WorldZones.PORT_LEG_COUNT:
+  var direction=(harbor_launch.route[index+1]-harbor_launch.route[index]).normalized()
+  var side=Vector3(direction.z,0.,-direction.x)
+  var mark=harbor_launch.route[index+1]+side*7.
+  part(site,mark+Vector3.UP*.08,Vector3(1.58,.59,1.58),"994d34",2)
+  part(site,mark+Vector3.UP*.79,Vector3(.34,1.48,.34),"d17c44",2)
+  part(site,mark+Vector3.UP*1.38,Vector3(.61,.22,.61),"e5cf9b",2)
+  harbor_launch.lamps.append(part(site,mark+Vector3.UP*1.67,Vector3(.41,.37,.41),"ba7a36",1,true))
 
 func build_cloudspire_relays(site:Node3D,center:Vector3):
  cloudspire_station=surface_point(center,Vector2.ZERO)
@@ -1005,6 +1038,7 @@ func goal_rank() -> int:
  if tracking_mistfall(): return WorldZones.MISTFALL
  if tracking_recovery(): return WorldZones.DUSTBOWL
  if tracking_cloudspire(): return WorldZones.CLOUDSPIRE
+ if tracking_port(): return WorldZones.PORT_SOVEREIGN
  var survey=survey_rank()
  if survey>=0: return survey
  return 0 if stage==3 else stage+1
@@ -1014,6 +1048,7 @@ func goal():
  if tracking_mistfall(): return mistfall_target()
  if tracking_recovery(): return recorder.position
  if tracking_cloudspire(): return cloudspire_target()
+ if tracking_port(): return harbor_launch.position+Vector3.UP
  var rank=goal_rank()
  var point:Vector3=WorldZones.POSITIONS[rank]
  if rank>=WorldZones.FIRST_SURVEY: point.y=height(point.x,point.z)
@@ -1085,6 +1120,26 @@ func update_cloudspire(dt:float):
   if survey_rank()==WorldZones.CLOUDSPIRE: world_zones.surveyed+=1
  save_checkpoint()
 
+func port_available() -> bool:
+ return sortie_complete and world_zones.surveyed>=WorldZones.PORT_SOVEREIGN-WorldZones.FIRST_SURVEY and world_zones.port_legs<WorldZones.PORT_LEG_COUNT
+
+func tracking_port() -> bool:
+ if not port_available() or supply.carrying or mistfall_carrying: return false
+ var port:Vector3=WorldZones.POSITIONS[WorldZones.PORT_SOVEREIGN]
+ var approach=Vector2(craft.position.x-port.x,craft.position.z-port.z)
+ var launch_offset=craft.position-harbor_launch.position
+ return approach.length()<195. or Vector2(launch_offset.x,launch_offset.z).length()<120.
+
+func update_port(dt:float):
+ port_moving=harbor_launch.in_formation(craft.position)
+ if not harbor_launch.advance(dt,craft.position): return
+ world_zones.port_legs=harbor_launch.leg
+ world_zones.discovered[WorldZones.PORT_SOVEREIGN]=true
+ if world_zones.port_legs==WorldZones.PORT_LEG_COUNT:
+  port_notice=4.
+  if survey_rank()==WorldZones.PORT_SOVEREIGN: world_zones.surveyed+=1
+ save_checkpoint()
+
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
   var g=shot.target
@@ -1137,6 +1192,10 @@ func controls(dt):
    nearest=minf(nearest,here.distance_to(Vector2(point.x,point.z)))
   throttle=lerpf(12.,92.,smoothstep(34.,180.,nearest))
  if supply.carrying: throttle=minf(throttle,SlingLoad.LOAD_SPEED)
+ if expedition and port_available():
+  var launch_offset=craft.position-harbor_launch.position
+  var launch_distance=Vector2(launch_offset.x,launch_offset.z).length()
+  throttle=minf(throttle,lerpf(12.,92.,smoothstep(25.,90.,launch_distance)))
  speed=speed.move_toward(dir*throttle,dt*(53. if expedition else 24.))
  craft.position+=speed*dt
  var bounds=WorldZones.FOOTPRINT
@@ -1252,12 +1311,15 @@ func restore_checkpoint():
  mistfall_hold=0.
  supply.reset(world_zones.ironclad_supplied)
  cloudspire_hold=0.
+ harbor_launch.restore(world_zones.port_legs)
+ port_moving=false
 
 func save_checkpoint():
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
  if error!=OK: push_warning("Could not save Tidehawk checkpoint: "+error_string(error))
 
 func mission(dt):
+ port_moving=false
  var away=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
  var burn=.12+speed.length()*.0025 if sortie_complete and away else .35+speed.length()*.032
  fuel-=dt*burn
@@ -1268,6 +1330,7 @@ func mission(dt):
   rockets=8
  if hp<=0 or fuel<=0:
   if supply.carrying or supply.hold>0.: supply.reset(world_zones.ironclad_supplied)
+  if harbor_launch.travelled>0.: harbor_launch.restore(world_zones.port_legs)
   state="AIRCRAFT LOST"
   return
  if sortie_complete:
@@ -1296,6 +1359,12 @@ func mission(dt):
    mistfall_hold=0.
    survey_hold=0.
    update_cloudspire(dt)
+  elif tracking_port():
+   supply.hold=0.
+   recovery_hold=0.
+   mistfall_hold=0.
+   survey_hold=0.
+   update_port(dt)
   else:
    supply.hold=0.
    recovery_hold=0.
@@ -1303,6 +1372,7 @@ func mission(dt):
    update_survey(dt)
   if not tracking_cloudspire(): cloudspire_hold=0.
   cloudspire_notice=maxf(0.,cloudspire_notice-dt)
+  port_notice=maxf(0.,port_notice-dt)
   supply.notice=maxf(0.,supply.notice-dt)
   mistfall_notice=maxf(0.,mistfall_notice-dt)
   recovery_notice=maxf(0.,recovery_notice-dt)
@@ -1392,6 +1462,10 @@ func update_view(dt):
  for i in cloudspire_gates.size():
   cloudspire_gates[i].visible=show_relays and i==linked
   cloudspire_lamps[i].material_override=material("59eac0" if i<linked else "ff9c40",true)
+ var show_launch=tracking_port()
+ for i in harbor_launch.lamps.size():
+  var lamp="54d6a3" if i<world_zones.port_legs else ("ffbb5d" if i==world_zones.port_legs and show_launch else "ba7a36")
+  harbor_launch.lamps[i].material_override=material(lamp,true)
  supply.update_visual(dt if state=="" else 0.,craft,speed,full_world,state!="AIRCRAFT LOST")
  var gorge_winch=mistfall_hold>0. and not mistfall_carrying
  recovery_cable.visible=(recovery_hold>0. or gorge_winch) and state!="AIRCRAFT LOST"
@@ -1431,6 +1505,7 @@ func update_view(dt):
  reflected.position=cam.position*Vector3(1,-1,1)
  reflected.look_at(focus*Vector3(1,-1,1))
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed)
+ harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.update_effects(cam,craft,speed,atmosphere.plumes,atmosphere.elapsed)
  leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)
  leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
@@ -1489,6 +1564,7 @@ func display():
  var gorge=tracking_mistfall()
  var recovering=tracking_recovery()
  var relaying=tracking_cloudspire()
+ var escorting=tracking_port()
  var surveying=survey_rank()>=0
  var zone=WorldZones.NAMES[goal_rank()]
  var task="FREE FLIGHT" if sortie_complete else ("RETURN TO BASE" if stage==3 else ("HOVER OVER CREW" if clear_zone() else "CLEAR GUNS"))
@@ -1496,6 +1572,7 @@ func display():
  elif gorge: task="DELIVER CREW" if mistfall_carrying else "WINCH CREW"
  elif recovering: task="RECOVER BLACK BOX"
  elif relaying: task="LINK RELAY" if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "ACTIVATE NETWORK"
+ elif escorting: task="ESCORT SURVEY LAUNCH"
  elif surveying: task="SURVEY BEACON"
  label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
  var status="CREWS    %d / 3"%stage
@@ -1511,12 +1588,17 @@ func display():
   var count=world_zones.cloudspire_links
   status="FLY THROUGH RELAY %d / %d"%[count+1,WorldZones.CLOUDSPIRE_RELAY_COUNT] if count<WorldZones.CLOUDSPIRE_RELAY_COUNT else "HOVER OVER THE SUMMIT PAD"
  elif cloudspire_notice>0.: status="CLOUDSPIRE NETWORK ONLINE"
+ elif escorting:
+  status="HOLD FORMATION" if harbor_launch.in_formation(craft.position) else "FLY CLOSE ABOVE THE LAUNCH"
+  status+="   /   LEG %d OF %d"%[world_zones.port_legs+1,WorldZones.PORT_LEG_COUNT]
+ elif port_notice>0.: status="HARBOR SURVEY COMPLETE"
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
  if supplying: hold=supply.hold*1.65/supply.required_time()
  elif gorge: hold=mistfall_hold*1.65/(MISTFALL_UNLOAD_SECONDS if mistfall_carrying else RECOVERY_SECONDS)
  elif recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
  elif relaying: hold=cloudspire_hold*1.65/CLOUDSPIRE_TERMINAL_TIME
+ elif escorting: hold=1.65*harbor_launch.travelled/harbor_launch.leg_lengths[harbor_launch.leg]
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
  hud.draw_circle(radar,78,dark)
@@ -1950,6 +2032,9 @@ func display_world_map():
   var links=world_zones.cloudspire_links
   var relay_status="Relay network online" if links>=WorldZones.CLOUDSPIRE_ONLINE else "Relays linked  %d / %d"%[links,WorldZones.CLOUDSPIRE_RELAY_COUNT]
   label(Vector2(chart.position.x+13.,card_y+57.),relay_status,15.,BLUE)
+ if map_selection==WorldZones.PORT_SOVEREIGN and known:
+  var survey_status="Harbor survey complete" if world_zones.port_legs==WorldZones.PORT_LEG_COUNT else "Channel legs surveyed  %d / %d"%[world_zones.port_legs,WorldZones.PORT_LEG_COUNT]
+  label(Vector2(chart.position.x+13.,card_y+57.),survey_status,15.,BLUE)
  var blocked=travel_blocker(map_selection)
  var detail="Travel is available." if blocked.is_empty() else blocked
  if map_selection>=WorldZones.FIRST_SURVEY:
@@ -1962,6 +2047,8 @@ func display_world_map():
    detail="Settle the load above the pass pad." if supply.carrying else "Fly southeast of the station to the staging platform."
   elif map_selection==WorldZones.CLOUDSPIRE and cloudspire_available():
    detail="Fly through the marked relay gates." if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "Hover over the summit pad to activate the network."
+  elif map_selection==WorldZones.PORT_SOVEREIGN and port_available():
+   detail="Stay close above the launch as it surveys the harbor."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
  if world_zones.waypoint!=null:
