@@ -6,6 +6,7 @@ uniform sampler2D sand_orm : repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_color : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_normal : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D grass_orm : repeat_enable,filter_linear_mipmap;
+uniform vec3 rock_tint=vec3(1.);
 uniform sampler2D rock_color : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D rock_normal : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D rock_orm : repeat_enable,filter_linear_mipmap;
@@ -83,7 +84,7 @@ void fragment(){
   detail-=ground_normal*dot(detail,ground_normal);
   vec3 tilted=mat3(VIEW_MATRIX)*normalize(ground_normal+detail*.68);
   vec2 rock_normal_rg=.5+.5*vec2(dot(TANGENT,tilted),dot(BINORMAL,tilted));
-  base=mix(base,rock*vec3(1.06,1.01,.91),exposed);
+  base=mix(base,rock*rock_tint*vec3(1.06,1.01,.91),exposed);
   properties=mix(properties,rock_properties,exposed);
   surface_normal=mix(surface_normal,rock_normal_rg,exposed);
  }
@@ -97,9 +98,10 @@ void fragment(){
  base*=mix(vec3(1.),vec3(.74,.92,.71),gorge*.55);
  base*=shade*sunlight;
  base*=1.-.32*exp(-abs(h-.35)*14.)*fine.g;
- ALBEDO=base*mix(.56,1.,dry)*COLOR.r*(.76+.44*broad.a);
+ float wetting=squall_strength(p)*mix(.62,.95,1.-turf)*smoothstep(.12,.64,h);
+ ALBEDO=base*mix(.56,1.,dry)*COLOR.r*(.76+.44*broad.a)*(1.-.28*wetting);
  AO=properties.r*COLOR.r*shade;
- ROUGHNESS=mix(mix(.29,.38,exposed),properties.g,dry);
+ ROUGHNESS=mix(mix(mix(.29,.38,exposed),properties.g,dry),.32,wetting*.56);
  NORMAL_MAP=vec3(surface_normal,1.);
  NORMAL_MAP_DEPTH=.83;
  // Intersect two scales of focused rays, then attenuate below the surface.

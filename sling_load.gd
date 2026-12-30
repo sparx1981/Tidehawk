@@ -4,7 +4,6 @@ const PICKUP_TIME=2.
 const DELIVERY_TIME=1.65
 const CABLE_LENGTH=2.65
 const MAX_SWAY=1.35
-const LOAD_SPEED=23.
 
 var pickup:Vector3
 var delivery:Vector3

@@ -17,6 +17,7 @@ var world_heights:ImageTexture
 var waves=preload("res://waves.gd").new()
 var wash_frame:=Vector4(0.,0.,3.45,0.)
 var wash_flow:=Vector2.ZERO
+var weather_wind:=Vector2.ZERO
 var wash_advection:=Vector2.ZERO
 var wash_lean:=Vector2.ZERO
 var sunlight:=Vector3.UP
@@ -115,7 +116,8 @@ func update_effects(dt,craft,velocity):
  var roof:AABB=roof_at.call(here) if roof_at.is_valid() else AABB()
  var clearance=maxf(.5,p.y+rotor_up.y*ROTOR_HEIGHT-maxf(roof.end.y,ground_at(here)))
  var lean=Vector2(rotor_up.x,rotor_up.z)/maxf(.5,rotor_up.y)
- var drift=(COAST_WIND-v*.13)*.32
+ var wind=COAST_WIND+weather_wind
+ var drift=(wind-v*.13)*.32
  var radius=clampf(2.55+clearance*.16,2.75,5.2)
  var power=(1.-smoothstep(4.2,17.,clearance))*(1.-.52*smoothstep(0.,12.,v.length()))
  var target=(Vector2(rotor_up.x,rotor_up.z)*ROTOR_HEIGHT+(drift-lean)*clearance).limit_length(1.2)
@@ -123,7 +125,7 @@ func update_effects(dt,craft,velocity):
  # The hub follows position immediately. Only the airflow offset relaxes.
  var blend=1. if reset else 1.-exp(-maxf(0.,dt)*7.5)
  wash_offset=wash_offset.lerp(target,blend)
- wash_flow=wash_flow.lerp((COAST_WIND-v*.125).limit_length(.72),blend)
+ wash_flow=wash_flow.lerp((wind-v*.125).limit_length(.72),blend)
  wash_lean=wash_lean.lerp(lean-drift,blend)
  # Integrate drift over time so changing speed cannot jump the noise phase.
  wash_advection+=wash_flow*maxf(0.,dt)

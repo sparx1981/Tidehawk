@@ -2,6 +2,11 @@
 
 ## Current milestone
 
+- Version 0.32 includes the first BlenderGIS pass, nine depot buildings, a ravine crossing and a new Subcraft basalt material. See tools/valley for sources and tests. Terrain outside the pass still uses the original generator.
+- Flight now uses a 60 Hz controller with cubic stick response. Verify low-speed approaches and turns on Android with both touch and physical controllers.
+
+- A moving coastal squall at Port Sovereign ties 3D rain, mist, softer daylight, foliage, wet terrain, rotor-wash drift and harbor chop to the same world-space weather field. The world chart draws the current rain area.
+
 - Android launcher art uses the original cardboard badge with its exterior matte removed and a deep teal adaptive background. The badge stays readable under round and rounded-square masks.
 - HQ now receives the completed mainland survey. Hover over the Tidehawk Atoll pad to hand over the log and unlock the saved debrief. The operations hut has a status lamp for the handover.
 
@@ -11,7 +16,7 @@
 
 - Tactical, Chase and Nose views cycle through one touch control, R3 or V. The chosen view persists across sessions. In-flight guides follow the camera, while the radar stays north-up and shows the aircraft heading. The water mesh follows the aircraft so reflections, waves and wakes render in the distant regions.
 
-- Port Sovereign has a three-leg harbor survey with a sounding launch, channel buoys and a wake on the water. Cruise speed drops near the launch for finer positioning. The launch waits for the helicopter to return to formation and resumes from the last buoy after a retry.
+- Port Sovereign has a three-leg harbor survey with a sounding launch, channel buoys and a wake on the water. Use a partial stick for formation flying. The launch waits for the helicopter to return to formation and resumes from the last buoy after a retry.
 
 - The chase camera checks the line to the aircraft against the streamed terrain. It rises above ridges on steep approaches such as the Cloudspire summit pad.
 

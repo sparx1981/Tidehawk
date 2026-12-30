@@ -17,8 +17,11 @@ void vertex(){
  float rotor=wash_frame.w*(1.-smoothstep(wash_frame.z*.6,wash_frame.z+3.2,length(footprint)));
  rotor*=.47+.53*wash_gust(footprint,wash_time);
  float flutter=sin(phase*4.+TIME*16.)*.048;
+ float gust=squall_strength(p.xz)*(.58+.42*sin(dot(p.xz,vec2(.055,.029))+squall_field.w*1.8));
  p.xz+=tip*(vec2(.093,.024)*sin(phase)+d/max(length(d),.1)*rotor*(.25+flutter));
  p.y+=tip*(.094*sin(phase+1.)+flutter*.48-rotor*(.38+flutter*2.));
+ p.xz+=tip*gust*vec2(-.31,-.20);
+ p.y-=tip*gust*.10;
  world=p;
  VERTEX=transpose(mat3(MODEL_MATRIX))*(p-pivot)/dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz);
 }

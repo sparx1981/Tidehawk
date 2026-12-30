@@ -13,6 +13,7 @@ const IRONCLAD_STAGING = Vector2(574.,-2806.)
 const SlingLoad=preload("res://sling_load.gd")
 const HarborLaunch=preload("res://harbor_launch.gd")
 const CitadelDistrict=preload("res://citadel_district.gd")
+const CoastalWeather=preload("res://coastal_weather.gd")
 const CLOUDSPIRE_OFFSETS=[Vector2(-168.,59.),Vector2(-58.,-87.),Vector2(128.,-146.)]
 const CLOUDSPIRE_TERMINAL_TIME=1.5
 const LANDMARK_OFFSETS = [Vector3(-1.4,0,-7.1),Vector3(6.9,0,-3.4),Vector3(.4,0,-7.2)]
@@ -45,6 +46,7 @@ var citadel_notice=0.
 var survey_handover_hold=0.
 var hq_operations_lamp:MeshInstance3D
 var mist_material:ShaderMaterial
+var weather=CoastalWeather.new()
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
 var active_service=-1
@@ -97,6 +99,8 @@ var guns = []
 var survivors = []
 var starter_landmarks:Array[Node3D]=[]
 var shots = []
+const Motion=preload("res://flight_motion.gd")
+var motion=Motion.new()
 var speed = Vector3.ZERO
 var fuel = 100.
 var hp = 100.
@@ -336,7 +340,7 @@ func terrain():
  Terrain.build_road(self,terrain_surface,origin,Terrain.ROAD)
  Terrain.build_road(self,terrain_surface,origin,Terrain.WETLAND_ROAD)
  build_wetland_scenery()
- build_frontier_scenery(stone,shapes)
+ build_frontier_scenery(stone,shapes,red_cargo)
  Terrain.build_mangroves(self,terrain_surface,origin,contact)
  Terrain.build_woodland(self,terrain_surface,origin,contact)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
@@ -462,7 +466,7 @@ func build_wetland_scenery():
     part(site,tower+Vector3.UP*1.27,Vector3(1.23,2.55,1.47),"6a6e60")
     part(site,tower+Vector3.UP*2.63,Vector3(1.62,.36,1.75),"8a7659")
 
-func build_frontier_scenery(stone:Material,shapes:Array):
+func build_frontier_scenery(stone:Material,shapes:Array,red_cargo:Material):
  for rank in range(WorldZones.FIRST_HIGHLAND,WorldZones.POSITIONS.size()):
   var center:Vector3=WorldZones.POSITIONS[rank]
   var site=Node3D.new()
@@ -532,6 +536,7 @@ func build_frontier_scenery(stone:Material,shapes:Array):
     site.add_child(citadel)
     var facade=shader(preload("res://citadel_facade.gdshader"))
     citadel.build(pad_center,height,part,facade)
+    full_world.district.depot(height,part,facade,red_cargo)
 
 func build_harbor_launch(site:Node3D,center:Vector3):
  site.add_child(harbor_launch)
@@ -859,7 +864,7 @@ func lighting():
  var sun=DirectionalLight3D.new()
  sun.rotation_degrees=Vector3(-32,-53,0)
  sun.light_energy=1.82
- sun.light_color=Color("ffe3c1")
+ sun.light_color=CoastalWeather.CLEAR_SUN
  sun.shadow_enabled=true
  sun.shadow_blur=1.94
  sun.shadow_bias=.035
@@ -872,6 +877,9 @@ func lighting():
  sun.directional_shadow_max_distance=62
  add_child(sun)
  sun_vector=sun.global_basis.z
+ add_child(weather)
+ var port:Vector3=WorldZones.POSITIONS[WorldZones.PORT_SOVEREIGN]
+ weather.setup(sun,Vector2(port.x,port.z))
  # Cool skylight from the seaward side to lift the shaded canopy and tail.
  var fill=DirectionalLight3D.new()
  fill.rotation_degrees=Vector3(-29,137,0)
@@ -916,6 +924,7 @@ func lighting():
  fog.position.z=-1
 
 func _ready():
+ physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
  var manifest=JSON.parse_string(FileAccess.get_file_as_string("res://release_notes.json"))
  if manifest is Dictionary and manifest.get("releases") is Array:
   release_history=manifest.releases
@@ -924,6 +933,8 @@ func _ready():
  lighting()
  terrain()
  aircraft()
+ craft.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_ON
+ craft.reset_physics_interpolation()
  camera_heading=craft.rotation.y
  add_child(atmosphere)
  atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN,full_world)
@@ -942,6 +953,7 @@ func _ready():
  if capturing:
   checkpoint_path=""
   set_process(false)
+  set_physics_process(false)
   await capture_effects()
   get_tree().quit()
 
@@ -1260,6 +1272,33 @@ func free_aim():
    return point
  return craft.position+ahead*15.-Vector3.UP*craft.position.y
 
+func flight_surface(p:Vector2) -> float:
+ var ground=atmosphere.ground_at(p)
+ if p.distance_squared_to(citadel.center)<170.*170.:
+  ground=maxf(ground,citadel.surface_y(p,CitadelDistrict.ROTOR_MARGIN))
+ return maxf(ground,full_world.pass_roof(p))
+
+func advance_flight(axis:Vector2,dt:float):
+ speed=Motion.horizontal(speed,axis,dt)
+ craft.position+=speed*dt
+ var bounds=WorldZones.FOOTPRINT
+ craft.position.x=clampf(craft.position.x,bounds.position.x,bounds.end.x)
+ craft.position.z=clampf(craft.position.z,bounds.position.y,bounds.end.y)
+ var here=Vector2(craft.position.x,craft.position.z)
+ var velocity=Vector2(speed.x,speed.z)
+ var clearance=4.85 if supply.carrying else 3.8
+ clearance+=10.*smoothstep(8.,Motion.TOP_SPEED,velocity.length())
+ var desired=maxf(5.,flight_surface(here)+clearance)
+ # Progressive preview. A peak fades in at the far edge of the corridor.
+ var ahead=velocity*1.4
+ var count=clampi(ceili(ahead.length()/2.),1,45)
+ var local=desired
+ for i in range(1,count+1):
+  var t=float(i)/count
+  var surface=flight_surface(here+ahead*t)
+  desired=maxf(desired,lerpf(surface+clearance,local,smoothstep(.44,1.,t)))
+ craft.position.y=motion.follow(craft.position.y,desired,dt)
+
 func controls(dt):
  var primary=down(JOY_BUTTON_A)
  if not primary: suppress_map_confirm=false
@@ -1275,44 +1314,7 @@ func controls(dt):
   elif p.distance_to(hud.size-Vector2(272,106))<77: missile=true
   elif p.distance_to(hud.size-Vector2(113,157))<105: cannon=true
  var dir=Vector3(stick.x,0,stick.y)
- var here=Vector2(craft.position.x,craft.position.z)
- var expedition=sortie_complete and not FullWorld.contains_detail(here)
- var throttle=12.
- if expedition:
-  var nearest=INF
-  for rank in WorldZones.POSITIONS.size():
-   var point:Vector3=WorldZones.POSITIONS[rank]
-   nearest=minf(nearest,here.distance_to(Vector2(point.x,point.z)))
-  throttle=lerpf(12.,92.,smoothstep(34.,180.,nearest))
-  var district_distance=here.distance_to(citadel.center)
-  throttle=minf(throttle,lerpf(16.,92.,smoothstep(102.,183.,district_distance)))
- if supply.carrying: throttle=minf(throttle,SlingLoad.LOAD_SPEED)
- if expedition and port_available():
-  var launch_offset=craft.position-harbor_launch.position
-  var launch_distance=Vector2(launch_offset.x,launch_offset.z).length()
-  throttle=minf(throttle,lerpf(12.,92.,smoothstep(25.,90.,launch_distance)))
- speed=speed.move_toward(dir*throttle,dt*(53. if expedition else 24.))
- craft.position+=speed*dt
- var bounds=WorldZones.FOOTPRINT
- craft.position.x=clampf(craft.position.x,bounds.position.x,bounds.end.x)
- craft.position.z=clampf(craft.position.z,bounds.position.y,bounds.end.y)
- var cruise=5.+sin(timer*2.8)*.16
- here=Vector2(craft.position.x,craft.position.z)
- if craft.position.x<-31. or not FullWorld.contains_detail(here):
-  var ahead=here+Vector2(speed.x,speed.z)*(.76 if expedition else .47)
-  var ground=atmosphere.ground_at(here)
-  var advance_surface=atmosphere.ground_at(ahead)
-  if here.distance_squared_to(citadel.center)<170.*170.:
-   ground=maxf(ground,citadel.surface_y(here,CitadelDistrict.ROTOR_MARGIN))
-   for index in range(1,5):
-    var sample=here.lerp(ahead,float(index)/4.)
-    advance_surface=maxf(advance_surface,citadel.surface_y(sample,CitadelDistrict.ROTOR_MARGIN))
-  var height_buffer=3.8+11.*smoothstep(12.,92.,speed.length())
-  if supply.carrying: height_buffer=maxf(height_buffer,4.85)
-  var ground_target=maxf(cruise,maxf(ground,advance_surface)+height_buffer)
-  craft.position.y=maxf(ground+2.9,move_toward(craft.position.y,ground_target,dt*(43. if expedition else 8.)))
- else:
-  craft.position.y=cruise
+ advance_flight(stick,dt)
  var target=null
  var distance=18.
  for g in guns:
@@ -1553,8 +1555,7 @@ func update_survey(dt:float):
   world_zones.surveyed+=1
   save_checkpoint()
 
-func _process(dt):
- dt=min(dt,.066)
+func _physics_process(dt):
  if state=="":
   timer+=dt
   cooldown-=dt
@@ -1566,7 +1567,10 @@ func _process(dt):
   combat(dt)
   mission(dt)
   if world_zones.scan(craft.position): save_checkpoint()
- elif state=="WORLD MAP":
+
+func _process(dt):
+ dt=min(dt,.066)
+ if state=="WORLD MAP":
   move_chart_pointer(dt)
  update_view(dt)
 
@@ -1603,6 +1607,8 @@ func update_view(dt):
  rotor.rotation.y+=dt*MAIN_ROTOR_SPEED
  tail.rotation.x+=dt*TAIL_ROTOR_SPEED
  update_camera(dt)
+ weather.advance(dt if state=="" else 0.,craft.position,cam.position)
+ atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed)
  harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.update_effects(cam,craft,speed,atmosphere.plumes,atmosphere.elapsed)
@@ -1613,7 +1619,9 @@ func update_view(dt):
  hud.queue_redraw()
 
 func update_camera(dt:float):
- var outside=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
+ var pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
+ var heading=pose.basis.get_euler().y
+ var outside=not FullWorld.contains_detail(Vector2(pose.origin.x,pose.origin.z))
  var mode=CameraMode.TACTICAL if state=="TIDEHAWK" else camera_mode
  var forward_view=mode!=CameraMode.TACTICAL
  cam.fov=[32.,52.,63.][mode]
@@ -1623,23 +1631,23 @@ func update_camera(dt:float):
  var reflection_size=Vector2i(get_viewport().get_visible_rect().size/2.5)
  if mirror.size!=reflection_size: mirror.size=reflection_size
  # Move the water's mesh bounds with the aircraft while sampling waves in world space.
- sea.position=Vector3(craft.position.x,0.,craft.position.z)
+ sea.position=Vector3(pose.origin.x,0.,pose.origin.z)
  sea_material.set_shader_parameter("outer_span",820. if forward_view else (580. if outside else 110.))
- var cruise_scale=smoothstep(12.,92.,speed.length())
- var focus=craft.position+speed.limit_length(26.)*.29-Vector3.UP*2.3
+ var cruise_scale=smoothstep(12.,Motion.TOP_SPEED,speed.length())
+ var focus=pose.origin+speed.limit_length(26.)*.29-Vector3.UP*2.3
  var offset=Vector3(0.,24.,27.)*(1.+cruise_scale*.75)
  if state=="TIDEHAWK":
-  focus=craft.position
+  focus=pose.origin
   offset=Vector3(7.,7.6,-10.)
  elif mode==CameraMode.CHASE:
-  camera_heading=lerp_angle(camera_heading,craft.rotation.y,1.-exp(-dt*8.))
+  camera_heading=lerp_angle(camera_heading,heading,1.-exp(-dt*8.))
   var forward=Vector3.FORWARD.rotated(Vector3.UP,camera_heading)
-  focus=craft.position+forward*(3.1+4.*cruise_scale)+Vector3.UP*.25
+  focus=pose.origin+forward*(3.1+4.*cruise_scale)+Vector3.UP*.25
   offset=Vector3.UP*(5.4+3.*cruise_scale)-forward*(13.5+11.*cruise_scale)
  elif mode==CameraMode.NOSE:
-  var nose=craft.to_global(Vector3(0.,.22,-2.64))
+  var nose=pose*Vector3(0.,.22,-2.64)
   nose.y=maxf(nose.y,maxf(citadel.surface_y(Vector2(nose.x,nose.z)),height(nose.x,nose.z))+1.1)
-  var forward=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
+  var forward=Vector3.FORWARD.rotated(Vector3.UP,heading)
   focus=nose+forward*22.-Vector3.UP*5.1
   offset=nose-focus
  if state!="TIDEHAWK" and mode!=CameraMode.NOSE and (outside or forward_view):
@@ -1718,6 +1726,9 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
+ if weather.intensity>.28:
+  hud.draw_rect(Rect2(32.,115.,168.,30.),dark)
+  label(Vector2(46.,137.),"COASTAL SQUALL",15,BLUE)
  var supplying=tracking_supply()
  var gorge=tracking_mistfall()
  var recovering=tracking_recovery()
@@ -2125,6 +2136,8 @@ func travel_to(rank:int) -> bool:
  full_world.refresh(craft.position,25)
  craft.rotation.x=0.
  craft.rotation.z=0.
+ motion.vertical_speed=0.
+ craft.reset_physics_interpolation()
  speed=Vector3.ZERO
  stick=Vector2.ZERO
  fingers.clear()
@@ -2172,6 +2185,14 @@ func draw_chart_terrain(chart:Rect2):
   for point:Vector2 in route: road.append(chart_screen(point))
   for segment in Geometry2D.intersect_polyline_with_polygon(road,outline):
    hud.draw_polyline(segment,Color("bfac82"),1.4,true)
+ if not regional_chart and not district_chart:
+  for range_fraction in [.97,.74]:
+   var front=PackedVector2Array()
+   for i in 40:
+    var point=weather.center+Vector2.from_angle(TAU*float(i)/40.)*CoastalWeather.FRONT_EXTENT*range_fraction
+    front.append(chart_screen(point))
+   for visible_part in Geometry2D.intersect_polygons(front,outline):
+    hud.draw_colored_polygon(visible_part,Color(.48,.73,.92,.16))
  if not regional_chart and (district_chart or chart_zoom>=3.375) and (world_zones.discovered[WorldZones.CITADEL] or citadel_available()):
   draw_citadel_chart(chart)
 
@@ -2271,6 +2292,8 @@ func display_world_map():
   label(Vector2(chart.position.x+13.,card_y+57.),relay_status,15.,BLUE)
  if map_selection==WorldZones.PORT_SOVEREIGN and known:
   var survey_status="Harbor survey complete" if world_zones.port_legs==WorldZones.PORT_LEG_COUNT else "Channel legs surveyed  %d / %d"%[world_zones.port_legs,WorldZones.PORT_LEG_COUNT]
+  var port:Vector3=WorldZones.POSITIONS[WorldZones.PORT_SOVEREIGN]
+  if weather.strength_at(Vector2(port.x,port.z))>.28: survey_status+="   /   Coastal squall"
   label(Vector2(chart.position.x+13.,card_y+57.),survey_status,15.,BLUE)
  if map_selection==WorldZones.CITADEL and known:
   var stops=world_zones.citadel_stops

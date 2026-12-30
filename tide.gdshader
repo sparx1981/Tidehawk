@@ -85,6 +85,20 @@ void wave(vec2 p,vec2 k,float amplitude,float speed,inout float level,inout vec2
  level+=amplitude*(sin(theta)-.12*cos(theta*2.));
  gradient+=k*amplitude*(cos(theta)+.24*sin(theta*2.));
 }
+
+vec2 rain_ring(vec2 point,float clock){
+ vec2 grid=point*1.83;
+ vec2 cell=floor(grid);
+ vec3 random=fract(sin(vec3(dot(cell,vec2(19.17,81.23)),dot(cell,vec2(57.41,38.23)),dot(cell,vec2(47.27,65.81))))*43758.54);
+ vec2 offset=fract(grid)-mix(vec2(.26),vec2(.74),random.xy);
+ float radius=length(offset);
+ float age=fract(clock*mix(1.6,2.4,random.x)+random.z);
+ float ridge=radius-age*.27;
+ float fading=smoothstep(.04,.12,age)*(1.-smoothstep(.54,.98,age));
+ float wavelet=exp(-abs(ridge)*22.)*sin(ridge*67.)*fading;
+ return offset/max(radius,.01)*wavelet;
+}
+
 void vertex(){
  // Concentrate mesh detail near the active wave field and spread the
  // outer vertices across the full coast. The wave texture stays world aligned.
@@ -108,6 +122,7 @@ void vertex(){
  wave(p,vec2(.94,.45),.046,3.2,level,gradient);
  wave(p,vec2(-.32,1.6),.023,4.0,level,gradient);
  wave(p,vec2(1.48,1.95),.013,4.9,level,gradient);
+ wave(p,vec2(-.65,-.42),.048*squall_strength(p),4.7,level,gradient);
  float shoal=1.-smoothstep(.7,4.4,coast.x);
  float shelter=max(marsh_shelter(p),gorge_channel(p)*.82);
  float swell_amplitude=mix(1.,.24,shoal)*(1.-.76*shelter);
@@ -142,6 +157,11 @@ void fragment(){
  vec3 a=texture(swell,uv-vec2(.031,.052)*t).rgb;
  vec3 b=texture(swell,uv.yx*1.87-vec2(.068,.019)*t).rgb;
  vec2 slope=swell_slope+((a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19))*(1.-.64*shelter);
+ float storm=squall_strength(p);
+ if(storm>.001){
+  float near_rain=1.-smoothstep(13.,29.,length(p-aircraft));
+  slope+=storm*(vec2(b.r-.5,a.g-.5)*.31+rain_ring(p,squall_field.w)*near_rain*.12);
+ }
  // Directional riffles follow the confined channel and leave the outer ocean unchanged.
  float ribbons=0.;
  float eddy=0.;
@@ -225,6 +245,7 @@ void fragment(){
  vec3 rippled=normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y);
  float edge=pow(1.-clamp(dot(rippled,VIEW),0.,1.),5.);
  vec3 reflected=texture(mirror,vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+slope*.042).rgb;
+ reflected=mix(reflected,vec3(.23,.31,.37),storm*.72);
  float deep=smoothstep(.28,6.6,travel+.43*grain);
  float sun=.63+.37*clear_sky(world);
  vec3 water=mix(vec3(.003,.154,.145),vec3(.001,.029,.055),deep);
@@ -233,7 +254,7 @@ void fragment(){
  float reflection=.074+.79*edge;
  ALBEDO=sun*mix(water*fraction,vec3(.66,.78,.73),foam);
  NORMAL_MAP=vec3(.5+clamp(slope,vec2(-.45),vec2(.45)),.98);
- ROUGHNESS=.13+foam*.4+wash*.115;
+ ROUGHNESS=.13+foam*.4+wash*.115+storm*.14;
  SPECULAR=.37;
  EMISSION=(reflected*reflection+seabed*through*(1.-reflection)+water*fraction*.23)*(1.-foam);
  ALPHA=1.;

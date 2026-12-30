@@ -51,6 +51,11 @@ def main():
         if apk.read("assets/release_notes.json") != notes:
             parser.error("the APK contains a different changelog from the current checkout")
 
+        if "assets/pass.f32" not in apk.namelist() or apk.read("assets/pass.f32") != (root / "pass.f32").read_bytes():
+            parser.error("the APK is missing the matching highland flight surface")
+        if not any("pass.glb-" in name and name.endswith(".scn") for name in apk.namelist()):
+            parser.error("the APK is missing the imported highland terrain")
+
     print(f"APK and in-game changelog match version {expected[0]}, build {expected[1]}")
 
 

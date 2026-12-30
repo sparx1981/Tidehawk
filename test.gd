@@ -9,6 +9,7 @@ func simulate():
  game.camera_settings_path=""
  root.add_child(game)
  game.set_process(false)
+ game.set_physics_process(false)
  # A static footprint should have a smooth falloff and leave distant soil alone.
  var contact=load("res://contact.gd").new()
  contact.stamp(Vector3.ZERO,Vector2.ONE,1.,.6)
@@ -120,6 +121,29 @@ func simulate():
  game.craft.rotation.y=original_yaw
  game.update_camera(.016)
  print("PASS three camera modes, touch capture, keyboard, R3, saved view, reflection and guide projection")
+ var weather=game.weather
+ assert(weather.strength_at(Vector2(game.HOME.x,game.HOME.z))==0. and not weather.rain.visible)
+ var front_center:Vector2=weather.center
+ var leading_edge:float=weather.strength_at(front_center+Vector2(375.,0.))
+ assert(leading_edge>0. and leading_edge<weather.strength_at(front_center))
+ assert(weather.strength_at(front_center+Vector2(525.,0.))==0.)
+ game.craft.position=Vector3(front_center.x,10.,front_center.y)
+ game.update_view(.05)
+ assert(weather.rain.visible and weather.intensity>.7 and weather.sun.light_energy<1.15)
+ assert(weather.rain.multimesh.instance_count==weather.RAIN_COUNT)
+ assert(weather.rain.position.is_equal_approx(game.cam.position) and game.atmosphere.weather_wind.length()>1.)
+ var rain_time:float=weather.elapsed
+ var rain_center:Vector2=weather.center
+ game.state="WORLD MAP"
+ game.update_view(.05)
+ assert(weather.elapsed==rain_time and weather.center==rain_center)
+ game.state=""
+ game.craft.position=original_position
+ game.update_view(.05)
+ assert(weather.elapsed>rain_time and weather.center.distance_to(rain_center)>0.)
+ assert(weather.intensity==0. and not weather.rain.visible and is_equal_approx(weather.sun.light_energy,1.82))
+ assert(game.atmosphere.weather_wind==Vector2.ZERO)
+ print("PASS moving squall, spatial falloff, lighting, bounded rain, wind and map pause")
  assert(game.WorldZones.NAMES.size()==16 and game.WorldZones.TERRITORIES.size()==6)
  assert(game.starter_landmarks.size()==3)
  for landmark in game.starter_landmarks:
@@ -482,6 +506,10 @@ func simulate():
  var ridge=Vector2(-155,-39)
  assert(fx.ground_at(ridge)>8.)
  game.craft.position=Vector3(ridge.x,5.,ridge.y)
+ game.motion.vertical_speed=0.
+ game.advance_flight(Vector2.ZERO,1./60.)
+ assert(game.craft.position.y>5. and game.craft.position.y<5.5)
+ for i in 90: game.advance_flight(Vector2.ZERO,1./60.)
  game.controls(.05)
  assert(game.craft.position.y>=fx.ground_at(ridge)+2.89)
  game.craft.position=far_west+Vector3.UP*5.
@@ -805,7 +833,7 @@ func simulate():
    var offset:Vector3=target-game.craft.position
    var movement=Vector2(offset.x,offset.z)
    if movement.length()>2.2:
-    game.fingers[99]=Vector2(157.,game.hud.size.y-143.)+movement.limit_length(1.)*86.
+    game.fingers[99]=Vector2(157.,game.hud.size.y-143.)+movement.normalized()*minf(86.,88.*pow(sqrt(56.*(movement.length()-2.))/64.,1./3.))
    else:
     game.fingers.erase(99)
    game.controls(.05)

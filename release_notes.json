@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.32",
+      "build": 33,
+      "changes": [
+        "Follow the road from Ironclad to Cloudspire to find a new highland freight depot, ravine bridge and weathered basalt slopes.",
+        "Full stick now gives 64 m/s in every direction. Use half stick for an 8 m/s approach. Terrain and roofs trigger gradual climbs.",
+        "A moving blue squall on the Port Sovereign chart brings rain, haze, gusts and choppy reflections.",
+        "Elevation from Mapzen Terrain Tiles. Street references © OpenStreetMap contributors (openstreetmap.org/copyright)."
+      ]
+    },
+    {
       "version": "0.31",
       "build": 32,
       "changes": [

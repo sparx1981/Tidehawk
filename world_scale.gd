@@ -14,11 +14,14 @@ const TILE=20
 const RADIUS=2
 const PORT=Vector2(3700.,-2420.)
 const CITADEL=Vector2(4320.,-3070.)
+const Pass=preload("res://pass_district.gd")
+var district=Pass.new()
 const FRONTIER_ROADS=[
  [Vector2(-185,-214),Vector2(-189,-410),Vector2(-426,-720),Vector2(-865,-1010),
   Vector2(-1220,-1290),Vector2(-1580,-1450),Vector2(-1830,-1710),Vector2(-1810,-2120),
   Vector2(-1450,-2510),Vector2(-1070,-2760),Vector2(-580,-2910),Vector2(-40,-2960),Vector2(460,-2830)],
- [Vector2(460,-2830),Vector2(820,-3110),Vector2(1190,-3260),Vector2(1515,-3560),Vector2(2150,-4010)],
+ [Vector2(460,-2830),Vector2(820,-3110),Vector2(970,-3195),Vector2(1100,-3220),Vector2(1190,-3260),Vector2(1290,-3345),Vector2(1380,-3460),Vector2(1515,-3560),Vector2(2150,-4010)],
+ Pass.SPUR,
  [Vector2(460,-2830),Vector2(1210,-2560),Vector2(1680,-2250),Vector2(2310,-2060),
   Vector2(2910,-2190),Vector2(3400,-2440),PORT,Vector2(3920,-2560),Vector2(4100,-2820),
   CITADEL+CitadelStreets.APPROACH+Vector2(-22.,0.),CITADEL+CitadelStreets.APPROACH]
@@ -33,6 +36,8 @@ var tile_focus:=Vector2i(-1,-1)
 var pending:Array[Vector2i]=[]
 
 func prepare():
+ add_child(district)
+ district.prepare(ORIGIN+Vector2(Pass.GRID)*CELL)
  var noise=FastNoiseLite.new()
  noise.seed=17497
  noise.frequency=.0018
@@ -44,7 +49,8 @@ func prepare():
   for col in SIZE.x:
    var p=ORIGIN+Vector2(col,row)*CELL
    var i=row*SIZE.x+col
-   var y=profile(p,noise)
+   var uv=Vector2i(col,row)-Pass.GRID
+   var y=district.field.get_pixelv(uv*4).r if Rect2i(0,0,41,41).has_point(uv) else profile(p,noise)
    elevations[i]=y
    water[i]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
    var pixel=Color("123447").lerp(Color("34767e"),smoothstep(-28.,0.,y))
@@ -98,7 +104,12 @@ static func profile(p:Vector2,noise:FastNoiseLite) -> float:
 static func contains_detail(p:Vector2) -> bool:
  return p.x>=DETAIL_MIN.x and p.y>=DETAIL_MIN.y and p.x<=DETAIL_MAX.x and p.y<=DETAIL_MAX.y
 
+func pass_roof(p:Vector2) -> float:
+ return district.clearance(p)
+
 func height_at(p:Vector2) -> float:
+ if Rect2(district.origin,Vector2.ONE*798.).has_point(p):
+  return sample_height(district.field,(p-district.origin)/Pass.STEP)
  return sample_height(surface,(p-ORIGIN)/CELL)
 
 static func sample_height(image:Image,coord:Vector2) -> float:
@@ -123,6 +134,7 @@ func blend_detail(p:Vector2,detail:float) -> float:
 func refresh(point:Vector3,budget:int=2):
  var grid=(Vector2(point.x,point.z)-ORIGIN)/(CELL*TILE)
  var focus=Vector2i(grid.floor())
+ district.visible=Rect2(district.origin,Vector2.ONE*798.).grow(1500.).has_point(Vector2(point.x,point.z))
  if focus!=tile_focus:
   tile_focus=focus
   pending.clear()
@@ -138,7 +150,7 @@ func refresh(point:Vector3,budget:int=2):
      var key=focus+Vector2i(x,z)
      var start=key*TILE
      if start.x<0 or start.y<0 or start.x>=SIZE.x-1 or start.y>=SIZE.y-1 or tiles.has(key): continue
-     pending.append(key)
+     if not Rect2i(16,8,2,2).has_point(key): pending.append(key)
  for i in mini(budget,pending.size()):
   var key=pending.pop_front()
   var mesh=Terrain.make_tile(terrain_material,elevations,SIZE,ORIGIN,key*TILE,TILE,CELL,DETAIL_CELLS)
@@ -148,6 +160,8 @@ func refresh(point:Vector3,budget:int=2):
 
 
 func build_roads():
+ district.add_landscape(terrain_material)
+ build_gorge_woodland(district,Pass.YARD,Pass.YARD,true)
  var gravel=StandardMaterial3D.new()
  gravel.albedo_color=Color("8c785b")
  gravel.roughness=.96
@@ -157,6 +171,7 @@ func build_roads():
   var curve=Curve2D.new()
   for i in route.size():
    var tangent:Vector2=(route[mini(i+1,route.size()-1)]-route[maxi(i-1,0)])/6.
+   if route==Pass.SPUR: tangent=Vector2.ZERO
    curve.add_point(route[i],-tangent,tangent)
   curve.bake_interval=2.
   var points=curve.get_baked_points()
@@ -170,6 +185,7 @@ func build_roads():
    var wet=false
    for edge in [p-side,p,p+side]:
     var height=height_at(edge)
+    if route==Pass.SPUR and absf(p.y+3330.)<.05 and absf(p.x-1145.)<27.: height=35.
     wet=wet or height<.35
     tool.add_vertex(Vector3(edge.x,height+lift,edge.y))
    if i>0 and not previous_wet and not wet:
@@ -186,12 +202,12 @@ func build_roads():
   road.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   add_child(road)
 
-func build_gorge_woodland(parent:Node3D,station:Vector2,landing:Vector2):
+func build_gorge_woodland(parent:Node3D,station:Vector2,landing:Vector2,highlands:bool=false):
  var rng=RandomNumberGenerator.new()
  rng.seed=28467
  var coverage=FastNoiseLite.new()
  coverage.seed=1973
- coverage.frequency=.034
+ coverage.frequency=.014 if highlands else .034
  var canopy=SphereMesh.new()
  canopy.radial_segments=8
  canopy.rings=4
@@ -209,26 +225,42 @@ func build_gorge_woodland(parent:Node3D,station:Vector2,landing:Vector2):
  var exposed=StandardMaterial3D.new()
  exposed.albedo_color=Color("617f4e")
  exposed.roughness=.92
- for corner in [Vector2(-1730,-1550),Vector2(-1600,-1560),Vector2(-1730,-1430),Vector2(-1600,-1430)]:
+ var corners=[Vector2(-1730,-1550),Vector2(-1600,-1560),Vector2(-1730,-1430),Vector2(-1600,-1430)]
+ if highlands:
+  corners.clear()
+  for i in 4:
+   for j in 4: corners.append(Vector2(965,-3550)+Vector2(i,j)*122.)
+ if highlands:
+  deep.albedo_color=Color("313f2a")
+  exposed.albedo_color=Color("52623b")
+ var route=FRONTIER_ROADS[1 if highlands else 0]
+ for corner in corners:
   var stems:Array[Transform3D]=[]
   var inner:Array[Transform3D]=[]
   var bright:Array[Transform3D]=[]
-  for row in 11:
-   for col in 11:
+  var samples=17 if highlands else 11
+  for row in samples:
+   for col in samples:
     var p:Vector2=corner+Vector2(col,row)*11.+Vector2(rng.randf_range(-3.5,3.5),rng.randf_range(-3.5,3.5))
     if p.distance_squared_to(station)<23.*23. or p.distance_squared_to(landing)<12.*12.: continue
+    if highlands:
+     p=corner+Vector2(rng.randf()*122.,rng.randf()*122.)
+     var edge=maxf(absf(p.x-1209.),absf(p.y+3306.))
+     if coverage.get_noise_2dv(p)<.07+smoothstep(168.,245.,edge)*.58: continue
+    if highlands and Rect2(1055,-3350,180,153).has_point(p): continue
     var y=height_at(p)
     var slope=maxf(absf(height_at(p+Vector2(3.,0.))-y),absf(height_at(p+Vector2(0.,3.))-y))
     if y<1. or slope>1.58 or coverage.get_noise_2dv(p)<-.23: continue
     var by_road=false
-    for i in range(1,FRONTIER_ROADS[0].size()):
-     if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,FRONTIER_ROADS[0][i-1],FRONTIER_ROADS[0][i]))<43.:
+    for i in range(1,route.size()):
+     if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,route[i-1],route[i]))<43.:
       by_road=true
       break
     if by_road: continue
     var base=Vector3(p.x,y-.12,p.y)
     var height=rng.randf_range(2.8,6.8)
     var radius=rng.randf_range(1.85,3.48)
+    if highlands: radius*=1.38
     var crown=base+Vector3.UP*height
     stems.append(Transform3D(Basis.from_scale(Vector3(.31,height,.31)),base+Vector3.UP*height*.5))
     for lobe in 3:

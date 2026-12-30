@@ -19,3 +19,13 @@ renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+
+[shader_globals]
+squall_field={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
+[physics]
+common/physics_ticks_per_second=60
+common/physics_interpolation=true

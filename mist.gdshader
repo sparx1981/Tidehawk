@@ -13,10 +13,14 @@ void fragment(){
  #endif
  vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
  vec3 ray=(INV_VIEW_MATRIX*vec4(view.xyz/view.w,0.)).xyz;
- float span=min(length(ray),68.);
+ float ray_length=length(ray);
+ float span=min(ray_length,68.);
  vec3 direction=normalize(ray);
  // Stop at the water surface instead of accumulating airborne haze below sea level.
- if(direction.y<-.001)span=min(span,-CAMERA_POSITION_WORLD.y/direction.y);
+ if(direction.y<-.001){
+  ray_length=min(ray_length,-CAMERA_POSITION_WORLD.y/direction.y);
+  span=min(span,ray_length);
+ }
  float haze=0.;
  float light=0.;
  float jitter=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.00584))));
@@ -45,6 +49,19 @@ void fragment(){
   light+=density*open_sky;
  }
  float scatter=.48+1.5*pow(max(dot(to_sun,direction),0.),3.);
- ALBEDO=mix(vec3(.45,.59,.73),vec3(1.45,1.05,.63),light/max(.001,haze));
- ALPHA=1.-exp(-span*(haze*.00029+light*.00092*scatter));
+ vec3 mist_color=mix(vec3(.45,.59,.73),vec3(1.45,1.05,.63),light/max(.001,haze));
+ float mist_opacity=1.-exp(-span*(haze*.00029+light*.00092*scatter));
+ float rain_opacity=0.;
+ if(squall_field.z>.01 && distance(CAMERA_POSITION_WORLD.xz,squall_field.xy)<940.){
+  float rain_span=min(ray_length,415.);
+  float rain=0.;
+  for(int i=0;i<4;i++){
+   vec3 sample_pos=CAMERA_POSITION_WORLD+direction*rain_span*(float(i)+.5)*.25;
+   float layer=exp(-max(0.,sample_pos.y-12.)*.022);
+   rain+=squall_strength(sample_pos.xz)*layer;
+  }
+  rain_opacity=1.-exp(-rain_span*rain*.0039);
+ }
+ ALPHA=rain_opacity+mist_opacity*(1.-rain_opacity);
+ ALBEDO=(vec3(.245,.317,.38)*rain_opacity+mist_color*mist_opacity*(1.-rain_opacity))/max(ALPHA,.00001);
 }
