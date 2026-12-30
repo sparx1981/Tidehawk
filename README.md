@@ -13,7 +13,10 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 | Fly | Left stick | Left stick | Arrows |
 | Cannon | Hold GUN | A, RB or RT | Space |
 | Rocket | RKT | B or LB | R |
+| Cycle camera | View | Right stick click (R3) | V |
 | Pause | II | Start | Esc |
+
+**Tactical** gives the original overhead view. **Chase** follows behind the helicopter as it turns, and **Nose** looks out from the front of the aircraft. Your chosen view is saved. Radar stays north-up and shows the helicopter's heading.
 
 Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss, retry starts at Tidehawk Atoll. Individual destroyed emplacements remain as wrecks even if their crew has yet to be rescued. Older checkpoints are supported. From a slow hover over HQ or a liberated pad, select a marker by touch, D-pad or arrow keys, then choose Travel or press A or Enter. Travel runs between HQ and liberated pads and pauses the mission only while the map is open. Hostile guns in range, shots in flight or an active winch block travel. Use **World View** and **Regional View** in the chart to switch between the full 88 km² footprint and the detailed southern provinces. Press **Y** or **Tab** to switch views.
 

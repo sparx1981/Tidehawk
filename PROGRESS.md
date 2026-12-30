@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+- Tactical, Chase and Nose views cycle through one touch control, R3 or V. The chosen view persists across sessions. In-flight guides follow the camera, while the radar stays north-up and shows the aircraft heading. The water mesh follows the aircraft so reflections, waves and wakes render in the distant regions.
+
 - Port Sovereign has a three-leg harbor survey with a sounding launch, channel buoys and a wake on the water. Cruise speed drops near the launch for finer positioning. The launch waits for the helicopter to return to formation and resumes from the last buoy after a retry.
 
 - The chase camera checks the line to the aircraft against the streamed terrain. It rises above ridges on steep approaches such as the Cloudspire summit pad.

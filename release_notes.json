@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.28",
+      "build": 29,
+      "changes": [
+        "Tap View, click the right stick (R3), or press V to switch between Tactical, Chase and Nose cameras in flight. The game remembers your selection.",
+        "The flight guides follow the selected view. The north-up radar shows the aircraft heading.",
+        "Fixed distant water dropping out of view. Port Sovereign now displays the sea surface and the launch's wake throughout the channel."
+      ]
+    },
+    {
       "version": "0.27",
       "build": 28,
       "changes": [

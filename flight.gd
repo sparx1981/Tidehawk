@@ -57,18 +57,24 @@ const PIN = Color("eba3fb")
 const MAIN_ROTOR_SPEED = 24.
 const TAIL_ROTOR_SPEED = 32.
 const ROTOR_SHUTTER_SECONDS = 1. / 42.
+enum CameraMode { TACTICAL, CHASE, NOSE }
+const CAMERA_NAMES=["TACTICAL","CHASE","NOSE"]
 const WEAR = preload("res://wear.png")
 const RELIEF = preload("res://relief.png")
 var craft = Node3D.new()
 var rotor = Node3D.new()
 var tail = Node3D.new()
 var cam = Camera3D.new()
+var camera_mode:int=CameraMode.TACTICAL
+var camera_heading=0.
+var camera_settings_path="user://flight-view.cfg"
 var reflected = Camera3D.new()
 var mirror = SubViewport.new()
 var hud = Control.new()
 var noise = FastNoiseLite.new()
 const Scenery=preload("res://scenery.gd")
 var sea_material
+var sea=MeshInstance3D.new()
 var leaves
 var sun_vector=Vector3.UP
 var contact=preload("res://contact.gd").new()
@@ -864,12 +870,12 @@ func lighting():
  reflected.fov=cam.fov
  reflected.cull_mask=1
  reflected.far=140
- var sea=MeshInstance3D.new()
  sea.mesh=PlaneMesh.new()
  sea.mesh.size=Vector2(168,168)
  sea.mesh.subdivide_width=191
  sea.mesh.subdivide_depth=191
- sea.extra_cull_margin=105.
+ # The shader spreads the outer mesh vertices when a forward view shows the horizon.
+ sea.custom_aabb=AABB(Vector3(-850.,-1.,-850.),Vector3(1700.,2.,1700.))
  sea.layers=2
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  sea.material_override=shader(preload("res://tide.gdshader"))
@@ -893,10 +899,12 @@ func _ready():
  var manifest=JSON.parse_string(FileAccess.get_file_as_string("res://release_notes.json"))
  if manifest is Dictionary and manifest.get("releases") is Array:
   release_history=manifest.releases
+ load_camera_mode()
  seed(92)
  lighting()
  terrain()
  aircraft()
+ camera_heading=craft.rotation.y
  add_child(atmosphere)
  atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN,full_world)
  add_child(weapons)
@@ -1021,10 +1029,27 @@ func _input(e):
  if (tap and e.position.y<90 and e.position.x>hud.size.x-98) or (confirm and not (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A)):
   state="PAUSED"
   fingers.clear()
+ elif (tap and camera_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_V) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_STICK):
+  cycle_camera()
  elif e is InputEventScreenTouch:
   if tap: fingers[e.index]=e.position
   else: fingers.erase(e.index)
  elif e is InputEventScreenDrag and fingers.has(e.index): fingers[e.index]=e.position
+
+func load_camera_mode():
+ var settings=ConfigFile.new()
+ if camera_settings_path.is_empty() or settings.load(camera_settings_path)!=OK: return
+ var saved=settings.get_value("flight","camera",CameraMode.TACTICAL)
+ if saved is int and saved>=0 and saved<CAMERA_NAMES.size(): camera_mode=saved
+
+func cycle_camera():
+ camera_mode=(camera_mode+1)%CAMERA_NAMES.size()
+ camera_heading=craft.rotation.y
+ if camera_settings_path.is_empty(): return
+ var settings=ConfigFile.new()
+ settings.set_value("flight","camera",camera_mode)
+ var error=settings.save(camera_settings_path)
+ if error!=OK: push_warning("Could not save Tidehawk camera preference: "+error_string(error))
 
 func down(button):
  return pad>=0 and Input.is_joy_button_pressed(pad,button)
@@ -1482,28 +1507,7 @@ func update_view(dt):
  engine.pitch_scale=.88+minf(speed.length(),34.)*.023
  rotor.rotation.y+=dt*MAIN_ROTOR_SPEED
  tail.rotation.x+=dt*TAIL_ROTOR_SPEED
- var outside=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
- var cruise_scale=smoothstep(12.,92.,speed.length())
- var focus=craft.position+speed.limit_length(26.)*.29-Vector3.UP*2.3
- var offset=Vector3(0,24,27)*(1.+cruise_scale*.75)
- cam.far=780. if outside else 140.
- reflected.far=420. if outside else 140.
- sea_material.set_shader_parameter("outer_span",580. if outside else 110.)
- if state=="TIDEHAWK":
-  offset=Vector3(7,7.6,-10)
-  focus=craft.position
- elif outside:
-  focus.y=maxf(focus.y,height(focus.x,focus.z)+.8)
-  # Keep the sightline above ridges between the aircraft and the chase camera.
-  for sample in range(1,7):
-   var fraction=float(sample)/6.
-   var point=focus+offset*fraction
-   var clearance=height(point.x,point.z)+.8-point.y
-   offset.y+=maxf(0.,clearance/fraction)
- cam.position=focus+offset
- cam.look_at(focus)
- reflected.position=cam.position*Vector3(1,-1,1)
- reflected.look_at(focus*Vector3(1,-1,1))
+ update_camera(dt)
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed)
  harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.update_effects(cam,craft,speed,atmosphere.plumes,atmosphere.elapsed)
@@ -1512,6 +1516,61 @@ func update_view(dt):
  leaves.set_shader_parameter("wash_lean",atmosphere.wash_lean)
  leaves.set_shader_parameter("wash_time",atmosphere.elapsed)
  hud.queue_redraw()
+
+func update_camera(dt:float):
+ var outside=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
+ var mode=CameraMode.TACTICAL if state=="TIDEHAWK" else camera_mode
+ var forward_view=mode!=CameraMode.TACTICAL
+ cam.fov=[32.,52.,63.][mode]
+ cam.far=780. if outside or forward_view else 140.
+ reflected.fov=cam.fov
+ reflected.far=420. if outside or forward_view else 140.
+ var reflection_size=Vector2i(get_viewport().get_visible_rect().size/2.5)
+ if mirror.size!=reflection_size: mirror.size=reflection_size
+ # Move the water's mesh bounds with the aircraft while sampling waves in world space.
+ sea.position=Vector3(craft.position.x,0.,craft.position.z)
+ sea_material.set_shader_parameter("outer_span",820. if forward_view else (580. if outside else 110.))
+ var cruise_scale=smoothstep(12.,92.,speed.length())
+ var focus=craft.position+speed.limit_length(26.)*.29-Vector3.UP*2.3
+ var offset=Vector3(0.,24.,27.)*(1.+cruise_scale*.75)
+ if state=="TIDEHAWK":
+  focus=craft.position
+  offset=Vector3(7.,7.6,-10.)
+ elif mode==CameraMode.CHASE:
+  camera_heading=lerp_angle(camera_heading,craft.rotation.y,1.-exp(-dt*8.))
+  var forward=Vector3.FORWARD.rotated(Vector3.UP,camera_heading)
+  focus=craft.position+forward*(3.1+4.*cruise_scale)+Vector3.UP*.25
+  offset=Vector3.UP*(5.4+3.*cruise_scale)-forward*(13.5+11.*cruise_scale)
+ elif mode==CameraMode.NOSE:
+  var nose=craft.to_global(Vector3(0.,.22,-2.64))
+  nose.y=maxf(nose.y,maxf(0.,height(nose.x,nose.z))+1.1)
+  var forward=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
+  focus=nose+forward*22.-Vector3.UP*5.1
+  offset=nose-focus
+ if state!="TIDEHAWK" and mode!=CameraMode.NOSE and (outside or forward_view):
+  focus.y=maxf(focus.y,height(focus.x,focus.z)+.8)
+  # Keep the sightline above ridges between the aircraft and the camera.
+  for sample in range(1,7):
+   var fraction=float(sample)/6.
+   var point=focus+offset*fraction
+   var clearance=height(point.x,point.z)+.8-point.y
+   offset.y+=maxf(0.,clearance/fraction)
+ cam.position=focus+offset
+ cam.look_at(focus)
+ var across_water=Vector3(1.,-1.,1.)
+ reflected.position=cam.position*across_water
+ reflected.look_at(focus*across_water)
+
+func camera_button_rect() -> Rect2:
+ return Rect2(hud.size.x-274.,244.,168.,62.)
+
+func guide_position(point:Vector3,limits:Rect2) -> Vector2:
+ var projected=cam.unproject_position(point)
+ if cam.is_position_behind(point):
+  var relative=cam.to_local(point)
+  var horizontal=clampf(relative.x/maxf(8.,relative.z),-1.,1.)
+  projected=Vector2(limits.get_center().x+horizontal*limits.size.x*.5,limits.end.y)
+ return projected.clamp(limits.position,limits.end)
 
 func label(p,t,size=20,color=Color.WHITE,center=false):
  var font=ThemeDB.fallback_font
@@ -1574,7 +1633,10 @@ func display():
  elif relaying: task="LINK RELAY" if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "ACTIVATE NETWORK"
  elif escorting: task="ESCORT SURVEY LAUNCH"
  elif surveying: task="SURVEY BEACON"
- label(Vector2(mid.x,50),"%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())],24,GOLD,true)
+ var objective="%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())]
+ var title_width=ThemeDB.fallback_font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+ var title_size=mini(24,floori(maxf(220.,w-720.)*24./maxf(1.,title_width)))
+ label(Vector2(mid.x,50),objective,title_size,GOLD,true)
  var status="CREWS    %d / 3"%stage
  if sortie_complete: status="SURVEYS    %d / %d"%[world_zones.surveyed,WorldZones.SURVEY_COUNT]
  if active_service>=0: status="PAD SERVICES ACTIVE"
@@ -1619,26 +1681,26 @@ func display():
   draw_waypoint_pin(radar+pin_offset,6.)
   label(radar+Vector2(0,124),"WAYPOINT  "+distance_text(relative.length()),15,PIN,true)
  hud.draw_circle(radar,4,BLUE)
+ var heading=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
+ hud.draw_line(radar,radar+Vector2(heading.x,heading.z)*11.,BLUE,2.,true)
  label(Vector2(w-65,63),"II",30,Color.WHITE,true)
- var dest=cam.unproject_position(goal()+Vector3.UP*1.6)
- if cam.is_position_behind(goal()): dest=Vector2(mid.x+(goal().x-craft.position.x)*10,h+10)
- dest=dest.clamp(Vector2(55,154),Vector2(w-55,h-70))
+ var dest=guide_position(goal()+Vector3.UP*1.6,Rect2(55.,154.,w-110.,h-224.))
  ring(dest,23+3*sin(timer*4),GOLD)
  label(dest+Vector2(0,6),"H" if goal_rank()==0 else "+",20,GOLD,true)
  if world_zones.waypoint!=null:
   var pin:Vector2=world_zones.waypoint
   var projected=Vector3(pin.x,maxf(0.,height(pin.x,pin.y))+1.5,pin.y)
-  var hud_pin=cam.unproject_position(projected)
-  if cam.is_position_behind(projected): hud_pin=Vector2(mid.x+(pin.x-craft.position.x)*10.,h+10.)
-  hud_pin=hud_pin.clamp(Vector2(48.,154.),Vector2(w-48.,h-86.))
+  var hud_pin=guide_position(projected,Rect2(48.,154.,w-96.,h-240.))
   # Keep the objective readable when both guides point to the same site.
   if hud_pin.distance_to(dest)<32.:
    hud_pin.y=dest.y-35. if dest.y>189. else dest.y+35.
   draw_waypoint_pin(hud_pin,11.)
  for g in guns:
   if g.hp>0 and craft.position.distance_to(g.node.position)<18:
-   var pos=cam.unproject_position(g.node.position+Vector3.UP*2)
-   hud.draw_rect(Rect2(pos.x-21,pos.y,g.hp*7,5),RED)
+   var marker:Vector3=g.node.position+Vector3.UP*2
+   if not cam.is_position_behind(marker):
+    var pos=cam.unproject_position(marker)
+    hud.draw_rect(Rect2(pos.x-21,pos.y,g.hp*7,5),RED)
  if not cam.is_position_behind(aim_point):
   var sight=cam.unproject_position(aim_point)
   if sight.y>115 and sight.y<h-52 and sight.x>70 and sight.x<w-70:
@@ -1657,6 +1719,11 @@ func display():
   ring(p,r,[BLUE,GOLD][i])
   label(p+Vector2(0,0),["GUN","RKT  "+str(rockets)][i],21,Color.WHITE,true)
   label(p+Vector2(0,26),["A  /  RT","B  /  LB"][i],16,[BLUE,GOLD][i],true)
+ var camera_button=camera_button_rect()
+ hud.draw_rect(camera_button,dark)
+ hud.draw_rect(camera_button,Color(.46,.98,.93,.6),false,1.5)
+ label(camera_button.get_center()+Vector2(0.,-7.),"VIEW  /  R3",14.,BLUE,true)
+ label(camera_button.get_center()+Vector2(0.,17.),CAMERA_NAMES[camera_mode],19.,Color.WHITE,true)
 
 func release_label(page:int) -> String:
  if release_history.is_empty(): return "BUILD UNKNOWN"

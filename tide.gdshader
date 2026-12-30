@@ -89,8 +89,8 @@ void vertex(){
  // Concentrate mesh detail near the active wave field and spread the
  // outer vertices across the full coast. The wave texture stays world aligned.
  vec2 grid=VERTEX.xz/84.;
- VERTEX.xz=aircraft+grid*(26.+grid*grid*outer_span);
- vec2 p=VERTEX.xz;
+ VERTEX.xz=grid*(26.+grid*grid*outer_span);
+ vec2 p=VERTEX.xz+MODEL_MATRIX[3].xz;
  vec2 shore_uv=profile_uv(p);
  vec4 shore;
  if(all(greaterThanEqual(shore_uv,vec2(0.))) && all(lessThanEqual(shore_uv,vec2(1.)))){

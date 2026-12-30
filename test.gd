@@ -6,6 +6,7 @@ func _initialize():
 func simulate():
  var game=load("res://main.tscn").instantiate()
  game.checkpoint_path=""
+ game.camera_settings_path=""
  root.add_child(game)
  game.set_process(false)
  # A static footprint should have a smooth falloff and leave distant soil alone.
@@ -68,6 +69,57 @@ func simulate():
  assert(game.state=="PAUSED" and not game.changelog_open)
  game.state=""
  print("PASS version label, changelog paging, touch, keyboard and controller menu input")
+ var saved_view="user://tidehawk-test-flight-view.cfg"
+ game.camera_settings_path=saved_view
+ var original_position:Vector3=game.craft.position
+ var original_yaw:float=game.craft.rotation.y
+ var camera_port:Vector3=game.WorldZones.POSITIONS[game.WorldZones.PORT_SOVEREIGN]+Vector3(151.,6.,112.)
+ game.craft.position=camera_port
+ game.craft.rotation.y=PI*.5
+ var camera_tap=InputEventScreenTouch.new()
+ camera_tap.pressed=true
+ camera_tap.position=game.camera_button_rect().get_center()
+ game._input(camera_tap)
+ assert(game.camera_mode==game.CameraMode.CHASE and game.state=="" and game.fingers.is_empty())
+ var camera_drag=InputEventScreenDrag.new()
+ camera_drag.position=Vector2(151.,580.)
+ game._input(camera_drag)
+ assert(game.fingers.is_empty())
+ game.update_camera(.016)
+ assert(game.cam.position.x>camera_port.x+8. and game.cam.position.y>camera_port.y)
+ assert(game.reflected.fov==game.cam.fov and game.reflected.position==game.cam.position*Vector3(1.,-1.,1.))
+ assert(game.sea.position==Vector3(camera_port.x,0.,camera_port.z))
+ var camera_key=InputEventKey.new()
+ camera_key.keycode=KEY_V
+ camera_key.pressed=true
+ game._input(camera_key)
+ game.update_camera(.016)
+ assert(game.camera_mode==game.CameraMode.NOSE and game.cam.position.x<camera_port.x-2.)
+ assert(game.cam.fov>52. and game.cam.global_basis.z.x>.9)
+ var edges=Rect2(50.,150.,1180.,500.)
+ var behind:Vector2=game.guide_position(camera_port+Vector3(12.,0.,-15.),edges)
+ assert(behind.y==edges.end.y and behind.x>edges.get_center().x)
+ camera_key.echo=true
+ game._input(camera_key)
+ assert(game.camera_mode==game.CameraMode.NOSE)
+ game.camera_mode=game.CameraMode.TACTICAL
+ game.load_camera_mode()
+ assert(game.camera_mode==game.CameraMode.NOSE)
+ var camera_button=InputEventJoypadButton.new()
+ camera_button.button_index=JOY_BUTTON_RIGHT_STICK
+ camera_button.pressed=true
+ game.state="WORLD MAP"
+ game._input(camera_button)
+ assert(game.camera_mode==game.CameraMode.NOSE and game.state=="WORLD MAP")
+ game.state=""
+ game._input(camera_button)
+ assert(game.camera_mode==game.CameraMode.TACTICAL)
+ DirAccess.remove_absolute(saved_view)
+ game.camera_settings_path=""
+ game.craft.position=original_position
+ game.craft.rotation.y=original_yaw
+ game.update_camera(.016)
+ print("PASS three camera modes, touch capture, keyboard, R3, saved view, reflection and guide projection")
  assert(game.WorldZones.NAMES.size()==16 and game.WorldZones.TERRITORIES.size()==6)
  assert(game.starter_landmarks.size()==3)
  for landmark in game.starter_landmarks:
