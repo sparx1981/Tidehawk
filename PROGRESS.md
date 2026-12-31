@@ -2,14 +2,18 @@
 
 ## Current milestone
 
+- Version 0.49 (50) adapts the supplied cardboard diorama artwork for loading and the title menu. Shared art keeps the Polymorphic Studio credit, helicopter and title framed on wide displays. The title footer has Launch, HQ Hangar, Settings, Grove Test, Changelog and the version number.
+- Startup loads the flight scene in the background. Progress then updates as terrain, flight systems and vegetation are prepared. The artwork stays visible until checkpoint restoration and flight setup are complete. Touching the artwork leaves the title open. The Launch button and controller confirmation start the game.
+- Run `godot --headless -s tools/title/check.gd` to check startup and title navigation. Run the same script with a display and an output prefix after `--` to capture both screens. Actual startup time on physical Android remains to be measured.
+
+## Previous milestones
+
 - Version 0.48 (49) adds Heron Run, the first Blueprint Run from world design sections 11–13. Open the regional chart and tap Blueprint Run, press R3 or use T. Set a waypoint with X or the Waypoint button. Approach the first ring from the east. Pass through all eight rings westbound in 18 seconds to unlock High Ground. The start is near Heron Delta. The finish is at Sunken Lock.
 - The run follows the generated tidal channel. Two shadowless rings mark the current and following gates. Gate tests use the helicopter’s swept segment at 60 Hz. Leaving the current leg by more than 32 m starts a three-second grace period. Timeout, loss, travel and leaving the course reset the attempt. Replay improves a personal best without generating repeat credit rewards. The chart and pause menu freeze the timer.
 - The hangar retains ownership separately from the chosen cannon perk. At HQ, switch for free between purchased Fast cooling and unlocked High Ground. High Ground doubles cannon damage against an emplacement when firing at least 8 m above its base. Rockets and armor are unchanged. Save v8 retains the best time in milliseconds and the selected perk. Pre-v8 pilots keep Fast cooling selected if owned.
 - The matched aerial and Nose camera comparisons used Build 48’s packaged scene and the updated scene with `tools/blueprint/views.gd`. Vulkan software rendering measured 294 → 296 draws and 1,099,575 → 1,101,111 primitives aerially, 819 → 821 draws and 2,556,820 → 2,558,356 primitives in Nose. These are frame samples on desktop. Physical Android timing and triangle counts are still pending.
 - All 35 test groups passed against 260 assets extracted from the signed APK on desktop. The new 60 Hz controller test cleared the route in 9.676 seconds. Other checks include v7 migration, timeout, a missed gate, perk swaps, ammunition damage and the existing hangar and campaign regressions. Reproduce with `godot --headless -s tools/blueprint/check.gd`, `godot --headless -s tools/hangar/check.gd` and `godot --headless -s test.gd`.
 - Next, verify the cyan start ring in sunlight, controller steering and timing on Android. Try an update over 0.47 with Fast cooling purchased. Check the best time survives app restart. If the route and phone performance hold up, add a second course with vertical gates in Mistfall Gorge.
-
-## Previous milestones
 
 - Version 0.47 (48) adds the first economy and upgrade loop from world design sections 11–13. Open HQ Hangar from the title or pause screen with RB, H or touch. Purchases require a slow hover over the Atoll pad outside combat. Confirm a second time to spend. Fast cooling costs 600 credits and changes the cannon interval from 130 to 90 ms. Composite armor costs 1,200 credits and one blueprint and reduces flak damage from 8 to 6.
 - Search Cane Valley, Red Barn Flats and the marsh maintenance yard. Within 20 m the crate is logged. Cycle discovered caches with Caches, L3 or L on the regional chart, then use Waypoint or X. Hold within 2.3 m at 8 m AGL or lower and under 3 m/s for 1.65 s. Recovery pays 350 credits and one blueprint once. The beacon at Red Barn Flats moved 5 m off the road, including a matching legacy waypoint.

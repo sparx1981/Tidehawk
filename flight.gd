@@ -947,7 +947,15 @@ func lighting():
  cam.add_child(fog)
  fog.position.z=-1
 
+var startup
+var title_art=preload("res://title_art.gd").new()
+
 func _ready():
+ if startup:
+  set_process(false)
+  set_physics_process(false)
+  set_process_input(false)
+  await startup.stage(.24,"BUILDING TERRAIN AND SHORELINES")
  physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
  var manifest=JSON.parse_string(FileAccess.get_file_as_string("res://release_notes.json"))
  if manifest is Dictionary and manifest.get("releases") is Array:
@@ -956,6 +964,7 @@ func _ready():
  seed(92)
  lighting()
  terrain()
+ if startup: await startup.stage(.64,"PREPARING AIRCRAFT AND FLIGHT SYSTEMS")
  aircraft()
  craft.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_ON
  craft.reset_physics_interpolation()
@@ -965,6 +974,7 @@ func _ready():
  atmosphere.roof_at=roof_at
  add_child(meadow)
  add_child(forest)
+ if startup: await startup.stage(.80,"PREPARING VEGETATION AND WORLD DETAIL")
  forest.prepare()
  add_child(weapons)
  add_child(engine)
@@ -980,6 +990,13 @@ func _ready():
  hud.draw.connect(display)
  var capturing=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args()
  if not capturing: restore_checkpoint()
+ if startup:
+  await startup.stage(1.,"FLIGHT CHECK COMPLETE")
+  startup.finish()
+  startup=null
+  set_process(true)
+  set_physics_process(true)
+  set_process_input(true)
  if capturing:
   checkpoint_path=""
   set_process(false)
@@ -1040,6 +1057,7 @@ func _exit_tree():
 var benchmark
 
 func benchmark_rect():
+ if state=="TIDEHAWK": return title_button(3)
  return Rect2(hud.size.x-588.,hud.size.y-202.,234.,48.)
 
 func _notification(what):
@@ -1084,12 +1102,12 @@ func _input(e):
   hud.queue_redraw()
   return
  if state in ["TIDEHAWK","PAUSED"] and not changelog_open:
-  if (tap and hangar.button().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_H) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_SHOULDER):
+  if (tap and hangar_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_H) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_SHOULDER):
    hangar.opened=true
    hud.queue_redraw()
    return
   var shortcut=e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_LEFT_SHOULDER
-  if shortcut or (tap and preferences.button(self).has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_F2):
+  if shortcut or (tap and settings_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_F2):
    preferences.opened=true
    hud.queue_redraw()
    return
@@ -1139,7 +1157,7 @@ func _input(e):
  if state!="":
   trigger_buffer=0.
   rocket_buffer=0.
-  if tap or confirm:
+  if confirm or (tap and (state!="TIDEHAWK" or title_button(0).has_point(e.position))):
    if state in ["TIDEHAWK","PAUSED","CREW RECOVERED","SURVEY DELIVERED"]: state=""
    else: get_tree().reload_current_scene()
   return
@@ -1911,6 +1929,27 @@ func label(p,t,size=20,color=Color.WHITE,center=false):
 func ring(p,r,c):
  hud.draw_arc(p,r,0,TAU,64,c,2.5,true)
 
+func title_button(index:int) -> Rect2:
+ var widths=[232.,192.,186.,184.,192.]
+ var left=(hud.size.x-1034.)*.5
+ for previous in index: left+=widths[previous]+12.
+ return Rect2(left,hud.size.y-91.,widths[index],53.)
+
+func hangar_button_rect() -> Rect2:
+ return title_button(1) if state=="TIDEHAWK" else hangar.button()
+
+func settings_button_rect() -> Rect2:
+ return title_button(2) if state=="TIDEHAWK" else preferences.button(self)
+
+func draw_title():
+ title_art.backdrop(hud)
+ var area=Rect2((hud.size.x-1090.)*.5,hud.size.y-114.,1090.,114.)
+ title_art.paper(hud,area)
+ var captions=["LAUNCH  /  A","HQ HANGAR  /  RB","SETTINGS  /  LB","GROVE TEST  /  X","CHANGELOG  /  Y"]
+ for index in captions.size():
+  title_art.button(hud,title_button(index),captions[index],index==0)
+ title_art.caption(hud,area.position+Vector2(0.,100.),release_label(0),16,area.size.x)
+
 func display():
  if benchmark:
   benchmark.draw(self)
@@ -1931,12 +1970,15 @@ func display():
  if state=="WORLD MAP":
   display_world_map()
   return
+ if state=="TIDEHAWK":
+  draw_title()
+  return
  if state!="":
   hud.draw_rect(Rect2(0,0,w,h),Color(.01,.04,.065,.25))
   hud.draw_rect(Rect2(0,h-217,w,217),dark)
   hud.draw_rect(Rect2(58,h-189,65,5),GOLD)
   label(Vector2(58,h-147),"KESTREL SOUND   /   "+release_label(0),19,BLUE)
-  if state in ["TIDEHAWK","PAUSED"]:
+  if state=="PAUSED":
    var service=hangar.button()
    hud.draw_rect(service,Color("12333e"))
    hud.draw_rect(service,GOLD,false,2.)
@@ -1945,9 +1987,6 @@ func display():
    hud.draw_rect(options,Color("12333e"))
    hud.draw_rect(options,BLUE,false,2.)
    label(options.get_center()+Vector2(0,7),"SETTINGS   /   LB",21,BLUE,true)
-  if state=="TIDEHAWK":
-   hud.draw_rect(benchmark_rect(),Color("17404b"))
-   label(benchmark_rect().get_center()+Vector2(0,6),"GROVE TEST  /  X",18,GOLD,true)
   var notes=changelog_button_rect()
   hud.draw_rect(notes,Color("17404b"))
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
@@ -1961,7 +2000,7 @@ func display():
   label(Vector2(58,h-34),prompt,21)
   var button=Rect2(w-337,h-140,278,78)
   hud.draw_rect(button,GOLD)
-  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"LAUNCH    /    A" if state=="TIDEHAWK" else ("CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED"] else "RETRY    /    A"),HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
+  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED"] else "RETRY    /    A",HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
   return
  if hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit))
  hud.draw_rect(Rect2(32,24,314,86),dark)
@@ -2114,6 +2153,7 @@ func change_changelog_page(delta:int):
  changelog_page=clampi(changelog_page+delta,0,release_history.size()-1)
 
 func changelog_button_rect() -> Rect2:
+ if state=="TIDEHAWK": return title_button(4)
  return Rect2(hud.size.x-337.,hud.size.y-202.,278.,48.)
 
 func changelog_close_rect() -> Rect2:

@@ -1,9 +1,9 @@
 config_version=5
 [application]
 config/name="Tidehawk"
-run/main_scene="res://main.tscn"
+run/main_scene="res://startup.tscn"
 config/icon="res://branding/launcher.png"
-boot_splash/bg_color=Color(0.03,0.08,0.1,1)
+boot_splash/bg_color=Color(0.21,0.13,0.09,1)
 boot_splash/show_image=false
 [display]
 window/size/viewport_width=1280
