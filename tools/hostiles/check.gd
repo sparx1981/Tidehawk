@@ -573,7 +573,7 @@ func liberation():
   assert(z.contested(rank) and not z.pad_unlocked(rank,3) and z.service_pad_at(over,3)==-1)
   g.craft.position=over
   assert(g.travel_blocker(rank)=="Destroy every target here to open this pad.")
-  assert(h.summary(g,rank)=="   /   %d of %d hostile targets left"%[h.total(rank),h.total(rank)])
+  assert(g.atlas.site_facts(g,rank,[]).chip=="HELD   %d OF %d TARGETS LEFT"%[h.total(rank),h.total(rank)] or g.atlas.status(g,rank)=="unseen")
   var before:int=z.credits(3)
   var worth=0
   for id in z.Strongholds.targets(rank): worth+=z.Strongholds.price(id)
@@ -584,7 +584,7 @@ func liberation():
   assert(z.liberated.has(rank) and h.remaining(rank,g)==0 and not z.contested(rank))
   assert(z.credits(3)==before+worth+Zones[rank].reward)
   assert(z.pad_unlocked(rank,3) and z.service_pad_at(over,3)==rank)
-  assert(h.marks(g).all(func(u): return not u in site.units) and h.summary(g,rank)=="   /   Liberated")
+  assert(h.marks(g).all(func(u): return not u in site.units) and g.atlas.site_facts(g,rank,[]).chip=="FREED")
   if rank<g.WorldZones.FIRST_HIGHLAND: assert(h.pads.has(rank))
   # Survivors hold fire. The pad repairs, and travel links it to HQ.
   for i in 90: h.advance(g,STEP)

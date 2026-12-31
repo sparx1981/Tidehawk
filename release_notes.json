@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.54",
+      "build": 55,
+      "changes": [
+        "The world map now fills the screen as one map. Pinch or tap + to zoom from the whole island to city streets.",
+        "Zones have clear borders and colours: red is held, green is freed and grey is not found yet.",
+        "Tap a place to see its reward, boss, enemies, distance and fuel use, with a warning when fuel is too low.",
+        "Next goal, a list of places and a symbol key are each one tap away."
+      ]
+    },
+    {
       "version": "0.53",
       "build": 54,
       "changes": [

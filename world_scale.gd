@@ -32,7 +32,6 @@ const FRONTIER_ROADS=[
 var elevations:=PackedFloat32Array()
 var depths:Image
 var surface:Image
-var chart:ImageTexture
 var terrain_material:Material
 var tiles={}
 var tile_focus:=Vector2i(-1,-1)
@@ -48,7 +47,6 @@ func prepare():
  erosion=FileAccess.get_file_as_bytes("res://erosion.f32").to_float32_array()
  var water=PackedByteArray()
  water.resize(elevations.size())
- var paper=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RGB8)
  for row in SIZE.y:
   for col in SIZE.x:
    var i=row*SIZE.x+col
@@ -56,17 +54,8 @@ func prepare():
    var y=district.field.get_pixelv(uv*4).r if Rect2i(0,0,41,41).has_point(uv) else elevations[i]
    elevations[i]=y
    water[i]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
-   var pixel=Color("123447").lerp(Color("34767e"),smoothstep(-28.,0.,y))
-   if y>=0.:
-    pixel=Color("a6aa79").lerp(Color("45674d"),smoothstep(0.,29.,y))
-    pixel=pixel.lerp(Color("887c65"),smoothstep(69.,365.,y))
-    if col>0:
-     pixel*=clampf(1.+(elevations[i-1]-y)*.017,.62,1.24)
-   paper.set_pixel(col,row,pixel)
  depths=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_R8,water)
  surface=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_RF,elevations.to_byte_array())
-
- chart=ImageTexture.create_from_image(paper)
 
 static func profile(p:Vector2,noise:FastNoiseLite) -> float:
  # The central landmass includes a low south cape and a large eastern harbor.

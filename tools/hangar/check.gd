@@ -61,14 +61,13 @@ func run():
   g.mission(.1)
   g.speed=Vector3.ZERO
   assert(h.hold==0.)
-  g.state="WORLD MAP"
-  g.regional_chart=true
-  g.reset_chart_view()
+  g.atlas.open(g)
   for j in i+1: press(g,JOY_BUTTON_LEFT_STICK)
-  assert(g.chart_cursor==q and h.selected_cache(g)==i)
-  g.select_chart_rank(0)
-  tap(g,g.chart_screen(q))
-  assert(g.chart_cursor==q)
+  assert(g.atlas.cursor==q and h.selected_cache(g)==i)
+  g.atlas.settle()
+  g.atlas.select(g,0)
+  tap(g,g.atlas.screen(g,q))
+  assert(g.atlas.cursor==q)
   press(g,JOY_BUTTON_X)
   assert(z.waypoint==q)
   if i==1: z.waypoint=Vector2.ONE
@@ -141,7 +140,7 @@ func run():
  g.update_survey(2.)
  assert(z.surveyed==1)
  var point=g.goal()
- assert(point.x==-110. and point.z==19. and g.map_marker(5)==g.chart_screen(Vector2(-110,19)))
+ assert(point.x==-110. and point.z==19. and g.atlas.marker(g,5)==g.atlas.screen(g,Vector2(-110,19)))
  assert(g.get_node("RedBarnFlats").get_child(0).position.is_equal_approx(point+Vector3.UP*.08))
  g.craft.position=point+Vector3.UP*5.
  g.update_survey(2.)

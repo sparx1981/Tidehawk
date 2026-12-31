@@ -40,16 +40,28 @@ func run():
  g.restore_checkpoint()
  assert(z.credits(g.stage)==1400 and z.cannon_perk=="cooling" and z.run_best_ms==0)
  assert(h.blocked(g,"high_ground")=="WIN HERON RUN")
- g.state="WORLD MAP"
- g.regional_chart=true
- press(g,JOY_BUTTON_RIGHT_STICK)
- assert(t.selected(g) and g.chart_zoom==2.5)
- g.select_chart_rank(0)
- tap(g,t.button(g).get_center())
+ g.atlas.open(g)
+ var focus_key=InputEventKey.new()
+ focus_key.pressed=true
+ focus_key.keycode=KEY_T
+ g._input(focus_key)
+ assert(t.selected(g))
+ g.atlas.settle()
+ for i in t.COUNT: assert(g.hud.get_rect().has_point(g.atlas.screen(g,Vector2(t.centers[i].x,t.centers[i].z))))
+ # The list row and the symbol on the map lead to the same place.
+ g.atlas.select(g,0)
+ g.atlas.panel="places"
+ for row in g.atlas.places():
+  if row.get("extra","")=="run": tap(g,row.rect.get_center())
+ assert(t.selected(g) and g.atlas.panel=="")
+ g.atlas.settle()
+ g.atlas.select(g,0)
+ tap(g,g.atlas.screen(g,t.start()))
+ assert(t.selected(g))
  press(g,JOY_BUTTON_X)
  assert(z.waypoint==t.start())
  g.state=""
- print("PASS v7 perk migration, locked reward and chart focus via R3, touch and waypoint")
+ print("PASS v7 perk migration, locked reward and map focus by key, list, touch and waypoint")
  var gate=t.centers[0]
  var normal=t.normals[0]
  assert(t.crossing(gate+normal,gate-normal)<0.)

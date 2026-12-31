@@ -52,22 +52,6 @@ static func height_at(p:Vector2,noise:FastNoiseLite,coast:float) -> float:
  if p.y < -24.: return maxf(upland,wetland_height(p,noise,coast))
  return upland
 
-static func chart(values:PackedFloat32Array,size:Vector2i) -> Image:
- var map_size=Vector2i((size.x+1)>>1,(size.y+1)>>1)
- var map=Image.create(map_size.x,map_size.y,false,Image.FORMAT_RGB8)
- for row in map_size.y:
-  for col in map_size.x:
-   var index=(row*2)*size.x+col*2
-   var y=values[index]
-   var color=Color("102a36").lerp(Color("27616a"),smoothstep(-5.,0.,y))
-   if y>=0.:
-    color=Color("afab78").lerp(Color("42694c"),smoothstep(0.,3.5,y))
-    color=color.lerp(Color("8c8b70"),smoothstep(4.,15.,y))
-    var west=values[maxi(0,index-2)]
-    color*=clampf(1.+(west-y)*.18,.68,1.18)
-   map.set_pixel(col,row,color)
- return map
-
 static func build_meshes(parent:Node3D,material:Material,values:PackedFloat32Array,size:Vector2i,origin:Vector2i):
  # Chunk bounds let the camera cull distant land. Gradients use the full
  # height grid so duplicated vertices at tile edges share the same normal.

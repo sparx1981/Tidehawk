@@ -1,0 +1,996 @@
+extends RefCounted
+
+# The world map. One chart zooms from the whole island to a city street, so a
+# place never sits on a view the player is not looking at. The shader draws the
+# land and zones. This file draws symbols and panels, and owns map input.
+const Zones=preload("res://world_zones.gd")
+const Strongholds=Zones.Strongholds
+const Terrain=preload("res://mainland.gd")
+const FullWorld=preload("res://world_scale.gd")
+const Citadel=preload("res://citadel_district.gd")
+const INK=Color(.024,.063,.086,.93)
+const EDGE=Color(.31,.45,.51,.55)
+const SOFT=Color("a9bdc4")
+const HELD=Color("ff5440")
+const FREED=Color("5fe0bd")
+const HOME=Color("7fd0ff")
+const UNSEEN=Color("8b9aa2")
+const SAND=Color("e6d3a3")
+const BAR=76.              # Height of the top bar.
+const MAX_ZOOM=6.
+const NEAR=.45             # From this zoom up, the southern sites are apart.
+const TOUCH=27.            # Finger reach around a symbol.
+const DASHES=30
+const DASH_STEPS=5
+const SOUTH=Vector2(-90.,-62.)
+const LAND=Vector2(-150.,-3130.)   # Middle of all land, with room below for the southern symbol.
+# Where territory names have room, by territory.
+const TITLES=[Vector2(2.,44.),Vector2(12.,-45.),Vector2(-160.,62.),Vector2(-232.,-150.),Vector2(-700.,-4550.),Vector2(3250.,-1330.)]
+# Straight flight at a normal pace. The coast is a short, slow hop. The frontier is a cruise.
+const BURN_NEAR=.050
+const BURN_FAR=.0052
+const THREATS=[["siege","heavy tanks"],["tank","tanks"],["sam","guided missiles"],["gunship","attack gunships"],
+ ["bunker","bunkers"],["flak","flak guns"],["hangar","attack aircraft"],["boat","patrol boats"],["spotter","mortar spotters"],
+ ["technical","gun trucks"],["tower","snipers"],["elite","special forces"],["rocketeer","rocket troops"],["scout","scout helicopters"],
+ ["incendiary","firebomb troops"],["gunner","heavy gunners"]]
+const COMPASS=["north","north-east","east","south-east","south","south-west","west","north-west"]
+const SYMBOLS=[["held","Held by enemies. The number is its danger rank"],["boss","Has a boss"],
+ ["freed","Freed. Repair, refuel and fast travel"],["unseen","Not found yet"],["home","Tidehawk Atoll, your base"],
+ ["goal","Your next goal"],["camp","Field camp. Repair and refuel"],["cache","Supply cache"],["run","Heron Run time trial"],
+ ["pin","Your waypoint"],["craft","You"],["storm","Coastal squall. Poor visibility"]]
+
+var selection=0            # Chosen site rank, or -1 for any other spot.
+var cursor:=Vector2.ZERO   # Chosen world point. The waypoint button uses it.
+var focus:=Vector2.ZERO    # World point at the center of the screen.
+var zoom=.1                # Pixels per metre.
+var glide_focus:=Vector2.ZERO
+var glide_zoom=.1
+var gliding=false
+var panel=""               # "", "places" or "symbols".
+var touches={}
+var press:=Vector2.ZERO
+var dragged=false
+var steering=false
+var clock=0.
+var rise=1.                # The card slides up as the selection changes.
+var shown=null
+var covering=false
+var paper:=ColorRect.new()
+var ink:=ShaderMaterial.new()
+var lanes:=Control.new()
+var paint:=ShaderMaterial.new()
+var dash_shape:PackedVector2Array
+var dash_index:PackedInt32Array
+var dash_colors:PackedColorArray
+var idle=0.
+var drawn=[]
+var bold:=FontVariation.new()
+var spaced:=FontVariation.new()
+var labels:Array[Rect2]=[]
+
+func setup(g):
+ bold.base_font=ThemeDB.fallback_font
+ bold.variation_embolden=.55
+ spaced.base_font=ThemeDB.fallback_font
+ spaced.variation_embolden=.7
+ spaced.spacing_glyph=5
+ ink.shader=preload("res://atlas.gdshader")
+ var far:Image=g.full_world.surface.duplicate()
+ far.convert(Image.FORMAT_RH)
+ var near:Image=g.terrain_surface.duplicate()
+ far.generate_mipmaps()
+ near.generate_mipmaps()
+ ink.set_shader_parameter("coarse",ImageTexture.create_from_image(far))
+ ink.set_shader_parameter("detail",ImageTexture.create_from_image(near))
+ var cell:float=FullWorld.CELL
+ var start:Vector2=FullWorld.ORIGIN-Vector2.ONE*cell*.5
+ ink.set_shader_parameter("coarse_rect",Vector4(start.x,start.y,FullWorld.SIZE.x*cell,FullWorld.SIZE.y*cell))
+ start=(-Vector2(Zones.GRID_ORIGIN)-Vector2.ONE*.5)*Terrain.CELL
+ ink.set_shader_parameter("detail_rect",Vector4(start.x,start.y,Zones.GRID_SIZE.x*Terrain.CELL,Zones.GRID_SIZE.y*Terrain.CELL))
+ paper.material=ink
+ paper.show_behind_parent=true
+ paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ paper.visible=false
+ g.hud.add_child(paper)
+ paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ paint.shader=preload("res://atlas_roads.gdshader")
+ lanes.material=paint
+ lanes.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var roads=road_mesh(g)
+ lanes.draw.connect(func(): lanes.draw_mesh(roads,null))
+ paper.add_child(lanes)
+ # Four copies of these points make a dash with a soft edge on both sides.
+ var count=DASHES*DASH_STEPS
+ for i in count: dash_shape.append(Vector2.from_angle(TAU*(i/DASH_STEPS+.58*(i%DASH_STEPS)/(DASH_STEPS-1.))/DASHES))
+ for band in 4:
+  for i in count: dash_colors.append(Color(HELD,.95 if band in [1,2] else 0.))
+  if band==3: break
+  for i in count:
+   var p=band*count+i
+   if i%DASH_STEPS<DASH_STEPS-1: dash_index.append_array([p,p+count,p+1,p+count,p+count+1,p+1])
+
+# Roads as one mesh of ribbons. The shader sets their width at each zoom.
+func road_mesh(g) -> ArrayMesh:
+ var points=PackedVector2Array()
+ var sides=PackedVector2Array()
+ var marks=PackedColorArray()
+ var index=PackedInt32Array()
+ for local in 2:
+  for route in (g.full_world.routes if local==0 else g.roads.LOCAL):
+   for i in route.size():
+    var p:Vector2=route[i]
+    var before:Vector2=(p-route[i-1]).normalized() if i>0 else Vector2.ZERO
+    var after:Vector2=(route[i+1]-p).normalized() if i<route.size()-1 else Vector2.ZERO
+    var way=(before+after).normalized()
+    var side=way.orthogonal()/maxf(.6,way.dot(after if i==0 else before))
+    if i>0:
+     var n=points.size()
+     index.append_array([n-2,n-1,n,n-1,n+1,n])
+    points.append_array([p,p])
+    sides.append_array([side,-side])
+    marks.append_array([Color(0.,local,0.),Color(1.,local,0.)])
+ var data=[]
+ data.resize(Mesh.ARRAY_MAX)
+ data[Mesh.ARRAY_VERTEX]=points
+ data[Mesh.ARRAY_TEX_UV]=sides
+ data[Mesh.ARRAY_COLOR]=marks
+ data[Mesh.ARRAY_INDEX]=index
+ var mesh=ArrayMesh.new()
+ mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+ return mesh
+
+# ---- View ----
+
+func open(g):
+ g.state="WORLD MAP"
+ panel=""
+ touches.clear()
+ gliding=false
+ var pad:int=g.world_zones.service_pad_at(g.craft.position,g.stage)
+ select(g,pad%Zones.CAMP if pad>=0 else next_goal(g))
+ var here=flat(g.craft.position)
+ zoom=1.9 if FullWorld.contains_detail(here) else .16
+ focus=framed(g,here)
+ bound(g)
+
+func close(g):
+ touches.clear()
+ g.state=""
+
+# Runs every frame. The covered 3D view is not worth drawing.
+func refresh(g,dt:float):
+ var up:bool=g.state=="WORLD MAP"
+ if up!=covering:
+  covering=up
+  paper.visible=up
+  g.get_viewport().disable_3d=up
+ if not up: return
+ clock+=dt
+ rise=minf(1.,rise+dt*6.)
+ if gliding:
+  # Ease the target toward the middle in pixels, so zoom and pan land together.
+  var t=1.-exp(-dt*7.5)
+  var off=(glide_focus-focus)*zoom*(1.-t)
+  zoom*=pow(glide_zoom/zoom,t)
+  focus=glide_focus-off/zoom
+  if absf(log(glide_zoom/zoom))<.004 and off.length()<.6: settle()
+ steer(g,dt)
+ var states=PackedVector4Array()
+ for rank in Zones.POSITIONS.size():
+  var p:Vector3=Zones.POSITIONS[rank]
+  states.append(Vector4(p.x,p.z,["unseen","held","freed","home"].find(status(g,rank)),Zones.TERRITORY_BY_RANK[rank]))
+ ink.set_shader_parameter("sites",states)
+ for sheet in [ink,paint]:
+  sheet.set_shader_parameter("focus",focus)
+  sheet.set_shader_parameter("zoom",zoom)
+  sheet.set_shader_parameter("extent",g.hud.size)
+ ink.set_shader_parameter("chosen",selection if selection>=11 or zoom>=NEAR else -1)
+ ink.set_shader_parameter("beat",clock)
+
+# Symbols redraw at once when anything moves, and 20 times a second otherwise.
+func due(g,dt:float) -> bool:
+ idle+=dt
+ var now=[focus,zoom,selection,cursor,panel,g.pad,g.world_zones.waypoint,g.hud.size]
+ if now==drawn and rise>=1. and idle<.05: return false
+ drawn=now
+ idle=0.
+ return true
+
+func settle():
+ if not gliding: return
+ focus=glide_focus
+ zoom=glide_zoom
+ gliding=false
+
+func screen(g,p:Vector2) -> Vector2: return g.hud.size*.5+(p-focus)*zoom
+
+func world(g,at:Vector2) -> Vector2: return focus+(at-g.hud.size*.5)/zoom
+
+func marker(g,rank:int) -> Vector2: return screen(g,site_point(rank))
+
+func site_point(rank:int) -> Vector2: return Vector2(Zones.POSITIONS[rank].x,Zones.POSITIONS[rank].z)
+
+func flat(p:Vector3) -> Vector2: return Vector2(p.x,p.z)
+
+# The closest view that still fits all land between the bar and the card.
+func whole(g) -> float: return minf(g.hud.size.x/Zones.FOOTPRINT.size.x,(g.hud.size.y-BAR-card_space()-20.)/6900.)
+
+# Center a point in the space between the bar and the card.
+func framed(g,p:Vector2,scale=0.) -> Vector2:
+ return p+Vector2(0.,(card_space()-BAR)*.5/(scale if scale>0. else zoom))
+
+func card_space() -> float: return 196.
+
+func limit(g,p:Vector2,scale:float) -> Vector2:
+ if scale<=whole(g)*1.02: return framed(g,LAND,scale)
+ var half=g.hud.size*.5/scale
+ var low=Zones.FOOTPRINT.position+half-Vector2(0.,BAR/scale)
+ var high=Zones.FOOTPRINT.end-half+Vector2(0.,card_space()/scale)
+ for axis in 2: p[axis]=clampf(p[axis],low[axis],high[axis]) if low[axis]<high[axis] else (low[axis]+high[axis])*.5
+ return p
+
+func bound(g):
+ zoom=clampf(zoom,whole(g),MAX_ZOOM)
+ focus=limit(g,focus,zoom)
+
+func glide(g,p:Vector2,scale:float):
+ glide_zoom=clampf(scale,whole(g),MAX_ZOOM)
+ glide_focus=limit(g,framed(g,p,glide_zoom),glide_zoom)
+ gliding=true
+
+func magnify(g,factor:float,anchor:Vector2):
+ gliding=false
+ var fixed=world(g,anchor)
+ zoom=clampf(zoom*factor,whole(g),MAX_ZOOM)
+ focus+=fixed-world(g,anchor)
+ bound(g)
+
+func step_zoom(g,direction:int):
+ settle()
+ var scale=clampf(zoom*pow(1.7,direction),whole(g),MAX_ZOOM)
+ var at=screen(g,cursor)
+ if not Rect2(Vector2.ZERO,g.hud.size).grow(-20.).has_point(at): at=g.hud.size*.5
+ glide_focus=limit(g,world(g,at)-(at-g.hud.size*.5)/scale,scale)
+ glide_zoom=scale
+ gliding=true
+
+func find_craft(g):
+ var here=flat(g.craft.position)
+ glide(g,here,maxf(zoom,1.9) if FullWorld.contains_detail(here) else clampf(zoom,.16,1.2))
+
+# Bring a selected point out from under the bar, the card or the screen edge.
+func reveal(g,p:Vector2):
+ var at=screen(g,p)
+ var safe=at.clamp(Vector2(70.,BAR+44.),g.hud.size-Vector2(110.,card_space()+34.))
+ if safe==at: return
+ glide_zoom=zoom
+ glide_focus=limit(g,focus+(at-safe)/zoom,zoom)
+ gliding=true
+
+# ---- Selection ----
+
+func select(g,rank:int):
+ selection=rank
+ cursor=site_point(rank)
+ if rank==Zones.CITADEL and g.citadel_available(): cursor=flat(g.citadel_target())
+
+func visit(g,rank:int):
+ select(g,rank)
+ var scale=zoom
+ if rank<Zones.FIRST_HIGHLAND: scale=maxf(zoom,1.9)
+ elif zoom<.13 or zoom>1.2: scale=.21
+ glide(g,site_point(rank),scale)
+
+func visit_spot(g,p:Vector2,scale:float):
+ selection=-1
+ cursor=p
+ glide(g,p,maxf(zoom,scale))
+
+func step(g,delta:int): visit(g,posmod(maxi(selection,0)+delta,Zones.POSITIONS.size()))
+
+# Everything with its own symbol at the current zoom, for touch and the stick.
+func symbols(g) -> Array:
+ var found=[]
+ if zoom<NEAR: found.append({"kind":"south","p":SOUTH})
+ for rank in Zones.POSITIONS.size():
+  if rank>=Zones.FIRST_HIGHLAND or zoom>=NEAR: found.append({"kind":"site","rank":rank,"p":site_point(rank)})
+ if g.sortie_complete and zoom>=.30:
+  for rank in g.world_zones.camps:
+   if status(g,rank)!="unseen": found.append({"kind":"camp","rank":rank,"p":flat(g.world_zones.camps[rank])})
+ if zoom>=1.1:
+  for i in Zones.CACHE_IDS.size():
+   if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]): found.append({"kind":"cache","rank":i,"p":Zones.CACHE_POINTS[i]})
+ if zoom>=NEAR: found.append({"kind":"run","p":g.trial.start()})
+ if zoom>=1.4 and (status(g,Zones.CITADEL)!="unseen" or g.citadel_available()):
+  for i in g.citadel.rooftops.size(): found.append({"kind":"roof","rank":i,"p":flat(g.citadel.rooftops[i])})
+ if g.world_zones.waypoint!=null: found.append({"kind":"pin","p":g.world_zones.waypoint})
+ return found
+
+func nearest(g,at:Vector2) -> Dictionary:
+ var best={}
+ var span=TOUCH
+ for item in symbols(g):
+  var d=screen(g,item.p).distance_to(at)-(13. if item.kind=="south" else 0.)
+  if d<span:
+   span=d
+   best=item
+ return best
+
+func choose(g,item:Dictionary):
+ match item.kind:
+  "site": select(g,item.rank)
+  "south":
+   visit(g,next_goal(g) if next_goal(g)<Zones.FIRST_HIGHLAND else 0)
+   glide(g,SOUTH,2.)
+   return
+  _:
+   selection=-1
+   cursor=item.p
+ reveal(g,cursor)
+
+func tap(g,at:Vector2):
+ var item=nearest(g,at)
+ if not item.is_empty():
+  choose(g,item)
+  return
+ selection=-1
+ var area=Zones.FOOTPRINT
+ cursor=world(g,at).clamp(area.position,area.end)
+
+func steer(g,dt:float):
+ if g.pad<0 or panel!="": return
+ var axis=Vector2(Input.get_joy_axis(g.pad,JOY_AXIS_LEFT_X),Input.get_joy_axis(g.pad,JOY_AXIS_LEFT_Y))
+ if axis.length()<.20:
+  if steering:
+   # Letting go near a symbol selects it.
+   steering=false
+   var item=nearest(g,screen(g,cursor))
+   if not item.is_empty() and item.kind!="south": choose(g,item)
+  return
+ settle()
+ steering=true
+ selection=-1
+ cursor=(cursor+axis.limit_length()*dt*430./zoom).clamp(Zones.FOOTPRINT.position,Zones.FOOTPRINT.end)
+ var at=screen(g,cursor)
+ focus+=(at-at.clamp(Vector2(70.,BAR+44.),g.hud.size-Vector2(110.,card_space()+34.)))/zoom
+ bound(g)
+
+# ---- World state ----
+
+# The same states colour the zones, symbols, list and card.
+func status(g,rank:int) -> String:
+ var z=g.world_zones
+ if rank==0: return "home"
+ if z.pad_unlocked(rank,g.stage): return "freed"
+ return "held" if z.discovered[rank] or rank<=g.stage+1 and rank<=Zones.STARTER_COUNT or rank==g.goal_rank() else "unseen"
+
+func freed(g) -> int:
+ var count=0
+ for rank in range(1,Zones.POSITIONS.size()):
+  if status(g,rank)=="freed": count+=1
+ return count
+
+# The target on the flight display comes first, then the weakest site still held.
+func next_goal(g) -> int:
+ var target:int=g.goal_rank()
+ if target>0 or not g.sortie_complete or g.survey_handover_ready(): return target
+ for rank in range(1,Zones.POSITIONS.size()):
+  if status(g,rank)!="freed": return rank
+ return 0
+
+# False once every site is free and the survey is delivered.
+func has_goal(g) -> bool: return next_goal(g)>0 or not g.sortie_complete or g.survey_handover_ready()
+
+func warp(p:Vector2,south:bool) -> Vector2:
+ if south:
+  return p+Vector2(4.2*sin(p.y*.083+1.3)+1.8*sin(p.y*.21+p.x*.07),4.2*sin(p.x*.079+.7)+1.8*sin(p.x*.19-p.y*.08))
+ return p+Vector2(170.*sin(p.y*.0021+1.3)+75.*sin(p.y*.0053+p.x*.0017),170.*sin(p.x*.0019+.7)+75.*sin(p.x*.0047-p.y*.0023))
+
+# The site whose zone holds a point.
+func zone_of(p:Vector2) -> int:
+ var south=FullWorld.contains_detail(p)
+ var q=warp(p,south)
+ var best=0
+ var span=INF
+ var east=p.x>-34.5
+ for rank in Zones.POSITIONS.size():
+  if south!=(rank<Zones.FIRST_HIGHLAND) or south and east!=(rank<=Zones.STARTER_COUNT): continue
+  var d=q.distance_squared_to(site_point(rank))
+  if d<span:
+   span=d
+   best=rank
+ return best
+
+func fuel_to(from:Vector2,to:Vector2) -> float:
+ var near=0
+ for i in 40:
+  if FullWorld.contains_detail(from.lerp(to,(i+.5)/40.)): near+=1
+ return from.distance_to(to)*lerpf(BURN_FAR,BURN_NEAR,near/40.)
+
+func comma(value:int) -> String:
+ var s=str(value)
+ return s if value<1000 else s.left(-3)+","+s.right(3)
+
+# ---- Card ----
+
+func route(g,p:Vector2) -> Array:
+ var here=flat(g.craft.position)
+ var d=here.distance_to(p)
+ if d<9.: return ["You are here.",FREED]
+ var way=COMPASS[posmod(roundi((p-here).angle()/(TAU/8.))+2,8)]
+ var need=ceili(fuel_to(here,p))
+ var line="%s %s   /   uses about %d%% fuel"%[g.distance_text(d),way,need]
+ if need+4>g.fuel: return [line+", and you have %d%%. Refuel first."%floori(g.fuel),HELD]
+ return [line,g.GOLD if need*2+4>g.fuel else FREED]
+
+func enemies(rank:int) -> String:
+ var kinds={}
+ for post in Strongholds.ZONES[rank].posts: kinds[post[0]]=true
+ var names=PackedStringArray()
+ for threat in THREATS:
+  if kinds.has(threat[0]) and names.size()<5: names.append(threat[1])
+ return ", ".join(names)
+
+func boss(g,rank:int) -> String:
+ if not Strongholds.ZONES.has(rank) or not Strongholds.ZONES[rank].has("boss"): return ""
+ for post in Strongholds.ZONES[rank].posts:
+  var spec:Dictionary=g.hostiles.KINDS[post[0]]
+  if spec.has("boss"): return spec.boss.capitalize()
+ return ""
+
+# What the card says: title, state and up to four rows of [text, colour].
+func facts(g) -> Dictionary:
+ var z=g.world_zones
+ var rows=[route(g,cursor)]
+ if selection>=0: return site_facts(g,selection,rows)
+ var cache:int=g.hangar.selected_cache(g)
+ if cache>=0:
+  var got=z.collected_caches.has(Zones.CACHE_IDS[cache])
+  rows.append(["Already collected. Install upgrades at Tidehawk Atoll." if got else "Holds 350 CR and 1 blueprint.",g.GOLD])
+  if not got: rows.append(["Hover below 8 m over the amber crate to recover it.",Color.WHITE])
+  return {"title":Zones.CACHE_NAMES[cache],"chip":"SUPPLY CACHE","tone":g.GOLD,"rows":rows}
+ if g.trial.selected(g):
+  rows.append(["Unlocks the High Ground upgrade." if z.run_best_ms==0 else "High Ground unlocked. Best time %.2f s."%(z.run_best_ms*.001),g.GOLD])
+  rows.append(["Fly west through the cyan gate, then follow the river: 8 gates in 18 seconds.",Color.WHITE])
+  return {"title":"Heron Run","chip":"TIME TRIAL","tone":g.BLUE,"rows":rows}
+ for rank in z.camps:
+  if cursor.is_equal_approx(flat(z.camps[rank])):
+   rows.append(["Hover over the pad to repair, refuel and rearm.",Color.WHITE])
+   return {"title":"Camp at "+Zones.NAMES[rank],"chip":"FIELD CAMP","tone":FREED,"rows":rows}
+ for i in g.citadel.rooftops.size():
+  if cursor.is_equal_approx(flat(g.citadel.rooftops[i])):
+   rows.append(["Roof scanned." if i<z.citadel_stops else "Hover over this roof to scan it.",Color.WHITE])
+   return {"title":Citadel.ROOF_NAMES[i],"chip":"SURVEY ROOF","tone":g.BLUE if i<z.citadel_stops else g.GOLD,"rows":rows}
+ var pinned:bool=z.waypoint!=null and cursor.is_equal_approx(z.waypoint)
+ var rank=zone_of(cursor)
+ var dry:bool=g.height(cursor.x,cursor.y)>0.
+ rows.append([Zones.NAMES[rank]+" zone" if dry else "Open water",SOFT])
+ return {"title":"Your waypoint" if pinned else "Open spot","chip":"WAYPOINT" if pinned else "","tone":g.PIN,"rows":rows}
+
+func site_facts(g,rank:int,rows:Array) -> Dictionary:
+ var z=g.world_zones
+ var state=status(g,rank)
+ var chip={"home":"YOUR BASE","freed":"FREED","held":"HELD BY ENEMIES","unseen":"NOT FOUND YET"}[state]
+ var tone={"home":HOME,"freed":FREED,"held":HELD,"unseen":UNSEEN}[state]
+ if state=="held" and Strongholds.ZONES.has(rank) and g.sortie_complete:
+  chip="HELD   %d OF %d TARGETS LEFT"%[g.hostiles.remaining(rank,g),g.hostiles.total(rank)]
+ if state in ["held","unseen"]:
+  if Strongholds.ZONES.has(rank):
+   var pay="Free it for %s CR"%comma(Strongholds.ZONES[rank].reward)
+   var chief=boss(g,rank)
+   if chief!="": pay+=" and 1 blueprint"+("   /   Boss: "+chief if state=="held" else "")
+   rows.append([pay,g.GOLD])
+   rows.append(["Expect "+enemies(rank)+"." if state=="held" else "Enemy forces unknown. Fly there to scout them.",Color.WHITE])
+  else:
+   var guns=0
+   for id in Zones.EMPLACEMENTS[rank-1]: if not z.destroyed.has(id): guns+=1
+   rows.append(["Rescue the crew for 1,500 CR",g.GOLD])
+   rows.append(["Guarded by %d anti-air gun%s."%[guns,"" if guns==1 else "s"] if guns>0 else "The guns are down. Winch the crew aboard.",Color.WHITE])
+ rows.append([task(g,rank),SOFT])
+ return {"title":Zones.NAMES[rank],"chip":chip,"tone":tone,"rows":rows}
+
+# The next step at a site: its contract first, then why travel is closed.
+func task(g,rank:int) -> String:
+ var z=g.world_zones
+ if rank>=Zones.FIRST_SURVEY and not g.sortie_complete: return "Rescue the three crews on Kestrel Sound first."
+ if rank==0 and g.survey_handover_ready(): return "Hover over the base to hand in your mainland survey."
+ if rank==Zones.DUSTBOWL and not z.collected_black_boxes.has(Zones.DUSTBOWL_RECORDER):
+  return "Hover over the wreck west of the runway to recover the flight recorder."
+ if rank==Zones.MISTFALL and g.mistfall_available():
+  return "Return the crew to the relay pad." if g.mistfall_carrying else "Winch the ranger crew from the river platform, then return to the relay pad."
+ if rank==Zones.IRONCLAD and g.supply_available():
+  return "Settle the load above the pass pad." if g.supply.carrying else "Sling the crate from the staging platform to the pass station."
+ if rank==Zones.CLOUDSPIRE and g.cloudspire_available():
+  if z.cloudspire_links<Zones.CLOUDSPIRE_RELAY_COUNT: return "Fly through the relay gates in order. %d of %d linked."%[z.cloudspire_links,Zones.CLOUDSPIRE_RELAY_COUNT]
+  return "Hover over the summit pad to activate the network."
+ if rank==Zones.PORT_SOVEREIGN and g.port_available(): return "Stay close above the harbor launch. %d of %d channel legs surveyed."%[z.port_legs,Zones.PORT_LEG_COUNT]
+ if rank==Zones.CITADEL and g.citadel_available():
+  if z.citadel_stops<Zones.CITADEL_ROOF_COUNT: return "Hover over %s to scan its roof. %d of %d scanned."%[Citadel.ROOF_NAMES[z.citadel_stops],z.citadel_stops,Zones.CITADEL_ROOF_COUNT]
+  return "Return to the civic pad to submit the survey."
+ if rank==g.survey_rank(): return "Hover over the beacon to log your survey."
+ var blocked:String=g.travel_blocker(rank)
+ return "Travel is available." if blocked.is_empty() else blocked
+
+func card_rect(g,info={}) -> Rect2:
+ var tall=maxf(148.,70.+(info if info else facts(g)).rows.size()*26.)
+ var wide=minf(1000.,g.hud.size.x-48.)
+ return Rect2((g.hud.size.x-wide)*.5,g.hud.size.y-16.-tall,wide,tall)
+
+func travel_rect(g,info={}) -> Rect2:
+ var card=card_rect(g,info)
+ return Rect2(card.end.x-228.,card.position.y+14.,212.,56.)
+
+func pin_rect(g,info={}) -> Rect2:
+ var card=card_rect(g,info)
+ return Rect2(card.end.x-228.,card.position.y+78.,212.,56.)
+
+# ---- Buttons and panels ----
+
+func places_button(_g) -> Rect2: return Rect2(24.,12.,164.,52.)
+
+func close_button(g) -> Rect2: return Rect2(g.hud.size.x-154.,12.,130.,52.)
+
+func symbols_button(g) -> Rect2: return Rect2(g.hud.size.x-326.,12.,162.,52.)
+
+func goal_button(g) -> Rect2: return Rect2(g.hud.size.x-522.,12.,186.,52.)
+
+func side_button(g,index:int) -> Rect2: return Rect2(g.hud.size.x-84.,BAR+18.+index*70.,60.,60.)
+
+func drawer() -> Rect2: return Rect2(24.,BAR+8.,692.,604.)
+
+func symbols_panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-520.,BAR+8.,520.,30.+SYMBOLS.size()*42.)
+
+# Two columns of eight sites, then two activities.
+func places() -> Array:
+ var rows=[]
+ for column in 2:
+  var x=drawer().position.x+18.+column*334.
+  var y=drawer().position.y+12.
+  for territory in ([0,1,2] if column==0 else [3,4,5]):
+   rows.append({"head":Zones.TERRITORIES[territory].to_upper(),"at":Vector2(x,y+20.)})
+   y+=28.
+   for rank in Zones.POSITIONS.size():
+    if Zones.TERRITORY_BY_RANK[rank]!=territory: continue
+    rows.append({"rank":rank,"rect":Rect2(x,y,322.,48.)})
+    y+=52.
+  rows.append({"head":["TIME TRIAL","SUPPLIES"][column],"at":Vector2(x,y+20.)})
+  rows.append({"extra":["run","cache"][column],"rect":Rect2(x,y+28.,322.,48.)})
+ return rows
+
+# ---- Input ----
+
+func handle(g,event:InputEvent,down:bool,shut:bool):
+ var key=event.keycode if event is InputEventKey and event.pressed and not event.echo else 0
+ var button=event.button_index if event is InputEventJoypadButton and event.pressed else -1
+ var at:Vector2=event.position if event is InputEventScreenTouch or event is InputEventScreenDrag else Vector2.INF
+ if panel!="" and (key==KEY_ESCAPE or button==JOY_BUTTON_B):
+  panel=""
+  return
+ if shut or (down and close_button(g).has_point(at)):
+  close(g)
+  return
+ if key==KEY_P or (down and places_button(g).has_point(at)):
+  panel="" if panel=="places" else "places"
+  return
+ if key==KEY_K or button==JOY_BUTTON_START or (down and symbols_button(g).has_point(at)):
+  panel="" if panel=="symbols" else "symbols"
+  return
+ if key==KEY_TAB or button==JOY_BUTTON_Y or (down and goal_button(g).has_point(at)):
+  panel=""
+  visit(g,next_goal(g))
+  return
+ if panel!="":
+  if down: tap_panel(g,at)
+  if event is InputEventScreenTouch or event is InputEventScreenDrag: return
+ if key==KEY_T:
+  g.trial.focus(g)
+  return
+ if key==KEY_L or button==JOY_BUTTON_LEFT_STICK:
+  g.hangar.cycle(g)
+  return
+ if key==KEY_EQUAL or button==JOY_BUTTON_RIGHT_SHOULDER or (down and side_button(g,0).has_point(at)):
+  step_zoom(g,1)
+  return
+ if key==KEY_MINUS or button==JOY_BUTTON_LEFT_SHOULDER or (down and side_button(g,1).has_point(at)):
+  step_zoom(g,-1)
+  return
+ if key==KEY_HOME or button==JOY_BUTTON_RIGHT_STICK or (down and side_button(g,2).has_point(at)):
+  find_craft(g)
+  return
+ if key==KEY_W or button==JOY_BUTTON_X or (down and pin_rect(g).has_point(at)):
+  pin(g)
+  return
+ if key==KEY_BACKSPACE or button==JOY_BUTTON_B:
+  unpin(g)
+  return
+ if key==KEY_ENTER or button==JOY_BUTTON_A or (down and travel_rect(g).has_point(at)):
+  if g.travel_to(selection) and button==JOY_BUTTON_A: g.suppress_map_confirm=true
+  return
+ if key in [KEY_LEFT,KEY_UP] or button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP]: step(g,-1)
+ elif key in [KEY_RIGHT,KEY_DOWN] or button in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN]: step(g,1)
+ elif event is InputEventScreenTouch:
+  if down:
+   if at.y<BAR or card_rect(g).has_point(at): return
+   if touches.is_empty():
+    press=at
+    dragged=false
+   touches[event.index]=at
+   if touches.size()>1: dragged=true
+  elif touches.has(event.index):
+   touches.erase(event.index)
+   if touches.is_empty() and not dragged and not event.canceled: tap(g,at)
+ elif event is InputEventScreenDrag and touches.has(event.index): drag(g,event)
+
+# One finger pans. Two fingers pan and zoom about the point between them.
+func drag(g,event:InputEventScreenDrag):
+ var others=touches.keys().filter(func(id): return id!=event.index)
+ var before:Vector2=touches[event.index]
+ if not dragged:
+  if event.position.distance_to(press)<10.: return
+  dragged=true
+ touches[event.index]=event.position
+ gliding=false
+ if others.is_empty():
+  focus-=(event.position-before)/zoom
+  bound(g)
+  return
+ var anchor:Vector2=touches[others[0]]
+ var was=maxf(24.,anchor.distance_to(before))
+ var now=maxf(24.,anchor.distance_to(event.position))
+ focus-=(event.position-before)*.5/zoom
+ magnify(g,now/was,(anchor+event.position)*.5)
+
+func tap_panel(g,at:Vector2):
+ if panel=="symbols" and symbols_panel(g).has_point(at): return
+ if panel=="places" and drawer().has_point(at):
+  for row in places():
+   if not row.has("rect") or not row.rect.has_point(at): continue
+   if row.has("rank"): visit(g,row.rank)
+   elif row.extra=="run": g.trial.focus(g)
+   elif g.world_zones.found_caches.is_empty(): return
+   else: g.hangar.cycle(g)
+   panel=""
+   return
+  return
+ panel=""
+
+func pin(g):
+ var z=g.world_zones
+ if z.waypoint!=null and cursor.is_equal_approx(z.waypoint):
+  unpin(g)
+  return
+ if not Zones.waypoint_in_world(cursor): return
+ z.waypoint=cursor
+ g.save_checkpoint()
+
+func unpin(g):
+ if g.world_zones.waypoint==null: return
+ g.world_zones.waypoint=null
+ g.save_checkpoint()
+
+# ---- Drawing ----
+
+func write(g,p:Vector2,text:String,size:int,color=Color.WHITE,center=false,font:Font=null,outline=0):
+ if font==null: font=ThemeDB.fallback_font
+ if center: p.x-=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x*.5
+ if outline>0: g.hud.draw_string_outline(font,p,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,outline,Color(.01,.03,.045,.82))
+ g.hud.draw_string(font,p,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
+
+func width(text:String,size:int,font:Font=null) -> float:
+ return (font if font else ThemeDB.fallback_font).get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+
+func plate(g,box:Rect2,fill:Color,edge:Color):
+ g.hud.draw_rect(box,fill)
+ g.hud.draw_rect(box,edge,false,1.6)
+
+func button(g,box:Rect2,text:String,hint:String,fill:Color,color:Color,size=18):
+ plate(g,box,fill,Color(color,.5))
+ var at=box.get_center()+Vector2(0.,size*.36)
+ if g.pad>=0 and hint!="":
+  # Controller names follow the label in small type.
+  var span=width(hint,13,bold)+9.
+  write(g,at+Vector2((width(text,size,bold)-span)*.5+9.,-1.),hint,13,Color(color,.72),false,bold)
+  at.x-=span*.5
+ write(g,at,text,size,color,true,bold)
+
+func polygon(center:Vector2,radius:float,sides:int,turn:float) -> PackedVector2Array:
+ var points=PackedVector2Array()
+ for i in sides: points.append(center+Vector2.from_angle(TAU*i/sides+turn)*radius)
+ return points
+
+func diamond(g,p:Vector2,r:float,color:Color):
+ g.hud.draw_colored_polygon(polygon(p,r+3.,4,0.),Color(.02,.04,.05,.9))
+ g.hud.draw_colored_polygon(polygon(p,r,4,0.),color)
+
+func crown(g,p:Vector2,color:Color):
+ g.hud.draw_colored_polygon(PackedVector2Array([p+Vector2(-11,5),p+Vector2(-12,-7),p+Vector2(-5,-1),p+Vector2(0,-10),p+Vector2(5,-1),p+Vector2(12,-7),p+Vector2(11,5)]),Color(.02,.04,.05))
+ g.hud.draw_colored_polygon(PackedVector2Array([p+Vector2(-8,3),p+Vector2(-9,-4),p+Vector2(-4,1),p+Vector2(0,-6),p+Vector2(4,1),p+Vector2(9,-4),p+Vector2(8,3)]),color)
+
+# Shape carries the meaning as well as colour, for players who confuse red and green.
+func symbol(g,kind:String,p:Vector2,text="",r=17.):
+ var dark=Color(.02,.045,.06)
+ match kind:
+  "held","boss":
+   g.hud.draw_colored_polygon(polygon(p,r+4.,6,PI/6.),dark)
+   g.hud.draw_colored_polygon(polygon(p,r+1.,6,PI/6.),Color("ffd9d0"))
+   g.hud.draw_colored_polygon(polygon(p,r-1.5,6,PI/6.),Color("c92c1c"))
+   write(g,p+Vector2(0.,r*.38),text,roundi(r*1.08),Color.WHITE,true,bold)
+   if kind=="boss": crown(g,p-Vector2(0.,r+8.),Color("ffbc59"))
+  "freed":
+   g.hud.draw_circle(p,r,dark)
+   g.hud.draw_circle(p,r-2.5,Color("1c7f6c"))
+   g.hud.draw_arc(p,r-2.,0.,TAU,40,FREED,2.4,true)
+   write(g,p+Vector2(0.,r*.38),"H",roundi(r*1.08),Color.WHITE,true,bold)
+  "unseen":
+   g.hud.draw_circle(p,r,dark)
+   g.hud.draw_circle(p,r-2.5,Color("39474f"))
+   g.hud.draw_arc(p,r-2.,0.,TAU,40,UNSEEN,2.,true)
+   write(g,p+Vector2(0.,r*.38),"?",roundi(r*1.08),Color("d5dfe3"),true,bold)
+  "home":
+   g.hud.draw_colored_polygon(star(p,r+8.),dark)
+   g.hud.draw_colored_polygon(star(p,r+4.5),HOME)
+   write(g,p+Vector2(0.,r*.34),"H",roundi(r*.95),Color("08222f"),true,bold)
+  "goal": diamond(g,p,r*.72,g.GOLD)
+  "camp":
+   g.hud.draw_colored_polygon(polygon(p,r*.86,3,-PI*.5),dark)
+   g.hud.draw_colored_polygon(polygon(p+Vector2(0.,.5),r*.62,3,-PI*.5),FREED)
+  "cache":
+   var box=Rect2(p-Vector2.ONE*r*.55,Vector2.ONE*r*1.1)
+   g.hud.draw_rect(box.grow(2.5),dark)
+   g.hud.draw_rect(box,g.GOLD)
+   g.hud.draw_line(box.position,box.end,dark,2.,true)
+   g.hud.draw_line(Vector2(box.end.x,box.position.y),Vector2(box.position.x,box.end.y),dark,2.,true)
+  "run":
+   g.hud.draw_circle(p,r*.8,dark)
+   g.hud.draw_arc(p,r*.58,0.,TAU,32,g.BLUE,3.,true)
+   g.hud.draw_circle(p,2.6,g.BLUE)
+  "pin": g.draw_waypoint_pin(p,r*.7)
+  "roof":
+   g.hud.draw_circle(p,r*.72,dark)
+   g.hud.draw_arc(p,r*.66,0.,TAU,32,g.GOLD,2.,true)
+   write(g,p+Vector2(0.,5.),text,14,g.GOLD,true,bold)
+  "craft": arrow(g,p,0.)
+  "storm": g.hud.draw_rect(Rect2(p-Vector2.ONE*r*.7,Vector2.ONE*r*1.4),Color(.48,.73,.92,.55))
+
+func star(p:Vector2,r:float) -> PackedVector2Array:
+ var points=PackedVector2Array()
+ for i in 16: points.append(p+Vector2.from_angle(TAU*i/16.-PI*.5)*(r if i%2==0 else r*.80))
+ return points
+
+func arrow(g,p:Vector2,yaw:float):
+ var tip=Vector2.UP.rotated(yaw)
+ var side=tip.orthogonal()
+ for layer in [[19.,Color(.01,.03,.045)],[14.5,Color.WHITE]]:
+  var r:float=layer[0]
+  g.hud.draw_colored_polygon(PackedVector2Array([p+tip*r,p-tip*r*.72+side*r*.74,p-tip*r*.30]),layer[1])
+  g.hud.draw_colored_polygon(PackedVector2Array([p+tip*r,p-tip*r*.30,p-tip*r*.72-side*r*.74]),layer[1])
+
+func draw(g):
+ labels.clear()
+ var view=Rect2(Vector2.ZERO,g.hud.size)
+ draw_ground(g,view)
+ draw_titles(g,view)
+ draw_markers(g,view)
+ if panel=="": draw_card(g)
+ draw_bar(g)
+ match panel:
+  "places": draw_places(g)
+  "symbols": draw_symbols(g)
+  _:
+   for i in 3:
+    var box=side_button(g,i)
+    plate(g,box,INK,EDGE)
+    if i<2: write(g,box.get_center()+Vector2(0.,11.),"+" if i==0 else "−",32,Color.WHITE,true,bold)
+    else: arrow(g,box.get_center()+Vector2(0.,1.),0.)
+
+# A dashed ring as one shape. The engine scales the points.
+func dashed_ring(g,p:Vector2,radius:float):
+ var points=PackedVector2Array()
+ for edge in [-2.2,-1.2,1.2,2.2]: points.append_array(Transform2D(0.,Vector2.ONE*(radius+edge),0.,p)*dash_shape)
+ RenderingServer.canvas_item_add_triangle_array(g.hud.get_canvas_item(),dash_index,points,dash_colors)
+
+func surface(g,area:Rect2,color:Color): g.hud.draw_rect(Rect2(screen(g,area.position),area.size*zoom),color)
+
+func draw_ground(g,view:Rect2):
+ for town in g.full_world.network.towns:
+  var at=screen(g,town.center)
+  if view.has_point(at) and zoom<1.: g.hud.draw_rect(Rect2(at-Vector2.ONE*3.,Vector2.ONE*6.),SAND)
+ if zoom>=.55:
+  var area=Rect2(g.citadel.center+Citadel.CHART_EXTENT.position,Citadel.CHART_EXTENT.size)
+  var known:bool=status(g,Zones.CITADEL)!="unseen" or g.citadel_available()
+  if known and Rect2(screen(g,area.position),area.size*zoom).intersects(view): draw_city(g)
+ var front=PackedVector2Array()
+ for share in [.97,.74]:
+  front.clear()
+  for i in 40: front.append(screen(g,g.weather.center+Vector2.from_angle(TAU*i/40.)*g.CoastalWeather.FRONT_EXTENT*share))
+  g.hud.draw_colored_polygon(front,Color(.48,.73,.92,.15))
+
+func draw_city(g):
+ var streets=g.citadel.streets
+ for street in streets.roadways: surface(g,street.grow(streets.SIDEWALK_WIDTH),Color("a3a092"))
+ surface(g,streets.plaza,Color("ada897"))
+ for street in streets.roadways: surface(g,street,Color("39454a"))
+ for block in g.citadel.buildings:
+  var box=Rect2(block.position.x,block.position.z,block.size.x,block.size.z)
+  surface(g,Rect2(box.position+Vector2(1.6,1.6),box.size),Color(.03,.05,.06,.5))
+  surface(g,box,Color("c3c6b8"))
+
+func draw_titles(g,_view:Rect2):
+ for territory in TITLES.size():
+  var far=territory>=4
+  if far and zoom>.42 or not far and zoom<1.: continue
+  var size=roundi(clampf(25.*pow(zoom/(.088 if far else 1.9),.35),20.,38.))
+  var text:String=Zones.TERRITORIES[territory].to_upper()
+  var at=screen(g,TITLES[territory])
+  write(g,at,text,size,Color(1.,.96,.86,.80),true,spaced,8)
+  var span=width(text,size,spaced)
+  labels.append(Rect2(at.x-span*.5,at.y-size,span,size*1.3))
+
+# Names try below, right, left and above their symbol, and give way to others.
+func name_tag(g,at:Vector2,text:String,size:int,color:Color,gap:float):
+ var span=width(text,size,bold)
+ for place in [Vector2(-span*.5,gap+size),Vector2(gap+4.,size*.36),Vector2(-span-gap-4.,size*.36),Vector2(-span*.5,-gap-8.)]:
+  var box=Rect2(at+place-Vector2(2.,size),Vector2(span+4.,size*1.3))
+  if labels.any(func(other): return other.intersects(box)): continue
+  labels.append(box)
+  write(g,at+place,text,size,color,false,bold,6)
+  return
+
+func draw_markers(g,view:Rect2):
+ var room=view.grow(60.)
+ var goal=next_goal(g)
+ var items=symbols(g)
+ for item in items:
+  if item.kind=="site": labels.append(Rect2(screen(g,item.p)-Vector2.ONE*19.,Vector2.ONE*38.))
+ if g.world_zones.waypoint!=null:
+  dashes(g,screen(g,flat(g.craft.position)),screen(g,g.world_zones.waypoint),g.PIN)
+ if zoom>=NEAR: g.trial.draw_chart(g)
+ for item in items:
+  var at=screen(g,item.p)
+  if not room.has_point(at): continue
+  match item.kind:
+   "site":
+    var rank:int=item.rank
+    var state=status(g,rank)
+    if state=="held" and g.sortie_complete and g.world_zones.contested(rank): g.hostiles.draw_danger(g,rank,at)
+    if rank==selection:
+     g.ring(at,27.+sin(clock*3.2)*1.5,g.GOLD)
+    symbol(g,"boss" if state=="held" and boss(g,rank)!="" else state,at,str(rank),15. if state=="freed" else 17.)
+    if rank==goal and has_goal(g): symbol(g,"goal",at-Vector2(0.,(45. if state=="held" and boss(g,rank)!="" else 34.)+sin(clock*3.)*3.))
+    name_tag(g,at,Zones.NAMES[rank],17,{"home":HOME,"freed":Color("b5f2e2"),"held":Color("ffe1d9"),"unseen":Color("b9c5ca")}[state],21.)
+   "south": draw_south(g,at,goal)
+   "camp": symbol(g,"camp",at)
+   "cache":
+    if g.world_zones.collected_caches.has(Zones.CACHE_IDS[item.rank]): g.hud.draw_circle(at,5.,Color(g.GOLD,.45))
+    else: symbol(g,"cache",at)
+   "run": symbol(g,"run",at)
+   "roof": symbol(g,"roof",at,str(item.rank+1))
+   "pin": symbol(g,"pin",at)
+ if selection<0:
+  var at=screen(g,cursor)
+  for way in 4:
+   var axis=Vector2.from_angle(way*PI*.5)
+   g.hud.draw_line(at+axis*11.,at+axis*24.,Color(.01,.03,.045,.8),6.,true)
+   g.hud.draw_line(at+axis*12.,at+axis*23.,g.GOLD,2.6,true)
+ var here=screen(g,flat(g.craft.position))
+ if room.has_point(here):
+  var beat=fmod(clock*.7,1.)
+  g.hud.draw_arc(here,16.+beat*22.,0.,TAU,40,Color(1.,1.,1.,.55*(1.-beat)),2.,true)
+  arrow(g,here,-g.craft.rotation.y)
+
+func dashes(g,from:Vector2,to:Vector2,color:Color):
+ var span=from.distance_to(to)
+ if span<24. or span>6000.: return
+ var way=(to-from)/span
+ var d=18.
+ while d<span-12.:
+  g.hud.draw_line(from+way*d,from+way*minf(d+9.,span-12.),color,2.4,true)
+  d+=17.
+
+# Eleven sites share one corner of the island. Zoomed out they are one symbol.
+func draw_south(g,at:Vector2,goal:int):
+ var done=0
+ for rank in range(1,Zones.FIRST_HIGHLAND): if status(g,rank)=="freed": done+=1
+ g.hud.draw_circle(at,29.,Color(.02,.045,.06))
+ g.hud.draw_arc(at,24.,0.,TAU,48,Color("8a2b20"),6.,true)
+ if done>0: g.hud.draw_arc(at,24.,-PI*.5,-PI*.5+TAU*done/10.,48,FREED,6.,true)
+ g.hud.draw_colored_polygon(star(at,16.),HOME)
+ write(g,at+Vector2(0.,6.),"H",16,Color("08222f"),true,bold)
+ if selection>=0 and selection<Zones.FIRST_HIGHLAND: g.ring(at,34.+sin(clock*3.2)*1.5,g.GOLD)
+ if goal<Zones.FIRST_HIGHLAND and has_goal(g): symbol(g,"goal",at-Vector2(0.,44.+sin(clock*3.)*3.))
+ write(g,at+Vector2(42.,-1.),"Kestrel Sound",18,Color.WHITE,false,bold,6)
+ write(g,at+Vector2(42.,20.),"%d of 10 freed. Tap to zoom in"%done if g.pad<0 else "%d of 10 freed"%done,15,Color("cfe3e2"),false,null,6)
+
+func draw_bar(g):
+ g.hud.draw_rect(Rect2(0.,0.,g.hud.size.x,BAR),INK)
+ g.hud.draw_rect(Rect2(0.,BAR-2.,g.hud.size.x,2.),EDGE)
+ button(g,places_button(g),"PLACES","",Color("1d5564") if panel=="places" else Color("123641"),Color.WHITE)
+ var total=Zones.POSITIONS.size()-1
+ var done=freed(g)
+ write(g,Vector2(212.,35.),"%d / %d"%[done,total],24,Color.WHITE,false,bold)
+ write(g,Vector2(212.+width("%d / %d"%[done,total],24,bold)+10.,35.),"SITES FREED",16,FREED)
+ # One block per site, in rank order.
+ var span=minf(330.,goal_button(g).position.x-240.)
+ for rank in range(1,total+1):
+  var box=Rect2(212.+(rank-1)*span/total,46.,span/total-3.,12.)
+  g.hud.draw_rect(box,{"freed":FREED,"held":HELD,"unseen":Color("44545c")}[status(g,rank)])
+ button(g,goal_button(g),"NEXT GOAL" if has_goal(g) else "ALL DONE","Y",Color("4a3b1c"),g.GOLD)
+ button(g,symbols_button(g),"SYMBOLS","START",Color("1d5564") if panel=="symbols" else Color("123641"),Color.WHITE)
+ button(g,close_button(g),"CLOSE","BACK",Color("123641"),Color.WHITE)
+
+func draw_card(g):
+ var key=[selection,cursor]
+ if key!=shown:
+  shown=key
+  rise=0.
+ var drop=Vector2(0.,pow(1.-rise,2.)*60.)
+ var info=facts(g)
+ var card=card_rect(g,info)
+ card.position+=drop
+ g.hud.draw_rect(card,Color(INK,.98))
+ g.hud.draw_rect(Rect2(card.position,Vector2(6.,card.size.y)),info.tone)
+ var x=card.position.x+26.
+ var y=card.position.y+38.
+ write(g,Vector2(x,y),info.title,27,Color.WHITE,false,bold)
+ x+=width(info.title,27,bold)+18.
+ if selection>0:
+  var rank="RANK %d"%selection
+  plate(g,Rect2(x,y-23.,width(rank,15,bold)+20.,29.),Color(1.,1.,1.,.08),Color(1.,1.,1.,.32))
+  write(g,Vector2(x+10.,y-3.),rank,15,Color.WHITE,false,bold)
+  x+=width(rank,15,bold)+30.
+ if info.chip!="":
+  var chip=Rect2(x,y-23.,width(info.chip,15,bold)+20.,29.)
+  plate(g,chip,Color(info.tone,.20),info.tone)
+  write(g,Vector2(x+10.,y-3.),info.chip,15,Color(info.tone).lerp(Color.WHITE,.35),false,bold)
+ y+=32.
+ var room=card.size.x-228.-44.
+ for row in info.rows:
+  var size=18
+  while size>13 and width(row[0],size)>room: size-=1
+  write(g,Vector2(card.position.x+26.,y),row[0],size,Color(row[1]).lerp(Color.WHITE,.22))
+  y+=26.
+ var go=travel_rect(g,info)
+ go.position+=drop
+ var ready:bool=g.travel_blocker(selection).is_empty()
+ button(g,go,"TRAVEL HERE","A",g.GOLD if ready else Color("22343c"),Color("14232a") if ready else Color("7e9098"))
+ var set_pin=pin_rect(g,info)
+ set_pin.position+=drop
+ var pinned:bool=g.world_zones.waypoint!=null and cursor.is_equal_approx(g.world_zones.waypoint)
+ button(g,set_pin,"CLEAR WAYPOINT" if pinned else "SET WAYPOINT","X",Color("4f3658"),Color("f6d8ff"))
+
+func draw_places(g):
+ plate(g,drawer(),Color(INK,.98),EDGE)
+ for row in places():
+  if row.has("head"):
+   write(g,row.at,row.head,14,SOFT,false,spaced)
+   continue
+  var box:Rect2=row.rect
+  var middle=box.position.y+box.size.y*.5
+  if row.has("extra"):
+   var found:int=g.world_zones.found_caches.size()
+   var run:bool=row.extra=="run"
+   plate(g,box,Color(1.,1.,1.,.05),Color(1.,1.,1.,.10))
+   symbol(g,row.extra,Vector2(box.position.x+28.,middle),"",15.)
+   write(g,Vector2(box.position.x+58.,middle+6.),"Heron Run" if run else ("Next supply cache" if found>0 else "Supply caches"),17,Color.WHITE if run or found>0 else UNSEEN)
+   var side="%.2f s"%(g.world_zones.run_best_ms*.001) if run and g.world_zones.run_best_ms>0 else ("" if run else "%d / 3 found"%found)
+   write(g,Vector2(box.end.x-12.-width(side,14),middle+5.),side,14,SOFT)
+   continue
+  var rank:int=row.rank
+  var state=status(g,rank)
+  plate(g,box,Color(1.,.74,.35,.16) if rank==selection else Color(1.,1.,1.,.05),g.GOLD if rank==selection else Color(1.,1.,1.,.10))
+  symbol(g,state,Vector2(box.position.x+28.,middle),str(rank),14.)
+  write(g,Vector2(box.position.x+58.,middle+6.),Zones.NAMES[rank],17,Color.WHITE if state!="unseen" else Color("b9c5ca"))
+  var note={"home":"Base","freed":"Freed","held":"Held","unseen":"Not found"}[state]
+  if state=="held" and g.sortie_complete and Strongholds.ZONES.has(rank): note="%d left"%g.hostiles.remaining(rank,g)
+  if rank==next_goal(g) and has_goal(g):
+   note="Next goal"
+   diamond(g,Vector2(box.end.x-22.-width(note,14),middle),6.,g.GOLD)
+  write(g,Vector2(box.end.x-12.-width(note,14),middle+5.),note,14,{"home":HOME,"freed":FREED,"held":Color("ff9a8a"),"unseen":UNSEEN}[state] if note!="Next goal" else g.GOLD)
+
+func draw_symbols(g):
+ var box=symbols_panel(g)
+ plate(g,box,Color(INK,.98),EDGE)
+ for i in SYMBOLS.size():
+  var at=box.position+Vector2(38.,36.+i*42.)
+  symbol(g,SYMBOLS[i][0],at+(Vector2(0.,5.) if SYMBOLS[i][0]=="boss" else Vector2.ZERO),{"held":"9","boss":"12"}.get(SYMBOLS[i][0],""),13.)
+  write(g,at+Vector2(36.,6.),SYMBOLS[i][1],17)

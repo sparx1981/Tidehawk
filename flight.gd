@@ -3,8 +3,6 @@ extends Node3D
 const WorldZones = preload("res://world_zones.gd")
 const Terrain=preload("res://mainland.gd")
 const FullWorld=preload("res://world_scale.gd")
-const MAP_CENTER = Vector2(-100,-54)
-const MAP_SPAN = Vector2(364,324)
 const RECORDER_OFFSET = Vector2(-5.,2.4)
 const RECOVERY_SECONDS = 2.
 const MISTFALL_PICKUP = Vector2(-1508.,-1476.)
@@ -53,15 +51,7 @@ var weather=CoastalWeather.new()
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
 var active_service=-1
-var map_selection=0
-var regional_chart=true
-var district_chart=false
-var chart_zoom=1.
-var chart_pan=Vector2.ZERO
-var chart_cursor=Vector2.ZERO
-var chart_touch=-1
-var chart_touch_start=Vector2.ZERO
-var chart_dragged=false
+var atlas=preload("res://atlas.gd").new()
 var forest=preload("res://flora/island_forest.gd").new()
 var roads=preload("res://roads.gd").new()
 var meadow=preload("res://flora/meadow.gd").new()
@@ -99,7 +89,6 @@ var atmosphere=preload("res://atmosphere.gd").new()
 var heat_haze=preload("res://heat_haze.gd").new()
 var elevation=Image.create(WorldZones.GRID_SIZE.x,WorldZones.GRID_SIZE.y,false,Image.FORMAT_R8)
 var terrain_surface:Image
-var chart_terrain:ImageTexture
 var surfaces = {}
 var guns = []
 var survivors = []
@@ -242,7 +231,6 @@ func terrain():
  elevation=Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,encoded)
  terrain_surface=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RF,values.to_byte_array())
  terrain_surface.convert(Image.FORMAT_RH)
- chart_terrain=ImageTexture.create_from_image(Terrain.chart(values,size))
  var ground=shader(preload("res://land.gdshader"))
  forest.bind_ground(ground)
  ground.set_shader_parameter("shore_height",preload("res://scans/shore_height.png"))
@@ -992,6 +980,7 @@ func _ready():
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
+ atlas.setup(self)
  var capturing=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args()
  if not capturing: restore_checkpoint()
  if startup:
@@ -1070,7 +1059,7 @@ func _notification(what):
    benchmark.interrupted=true
    hud.queue_redraw()
   fingers.clear()
-  chart_touch=-1
+  atlas.touches.clear()
   if state=="": state="PAUSED"
 
 func controller_changed(_device,_connected):
@@ -1083,7 +1072,7 @@ func sync_controllers(devices):
  fingers.clear()
  stick=Vector2.ZERO
  right_stick=Vector2.ZERO
- chart_touch=-1
+ atlas.touches.clear()
  trigger_buffer=0.
  rocket_buffer=0.
  cannon_held=false
@@ -1143,16 +1132,11 @@ func _input(e):
    changelog_page=0
    return
  if state=="WORLD MAP":
-  handle_chart_input(e,tap,map_key or close_map)
+  atlas.handle(self,e,tap,map_key or close_map)
   return
  if state=="" and pad>=0 and (e is InputEventScreenTouch or e is InputEventScreenDrag): return
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
-  state="WORLD MAP"
-  district_chart=false
-  var current_pad=world_zones.service_pad_at(craft.position,stage)
-  map_selection=current_pad%WorldZones.CAMP if current_pad>=0 else maxi(goal_rank(),0)
-  regional_chart=map_selection<WorldZones.FIRST_HIGHLAND and FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
-  reset_chart_view()
+  atlas.open(self)
   fingers.clear()
   trigger_buffer=0.
   rocket_buffer=0.
@@ -1778,8 +1762,6 @@ func _process(dt):
   benchmark.tick(self)
   return
  dt=min(dt,.066)
- if state=="WORLD MAP":
-  move_chart_pointer(dt)
  update_view(dt)
 
 var air_strength=0.
@@ -1843,7 +1825,8 @@ func update_view(dt):
  leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
  leaves.set_shader_parameter("wash_lean",atmosphere.wash_lean)
  leaves.set_shader_parameter("wash_time",atmosphere.elapsed)
- hud.queue_redraw()
+ atlas.refresh(self,dt)
+ if state!="WORLD MAP" or atlas.due(self,dt): hud.queue_redraw()
 
 func update_camera(dt:float):
  var pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
@@ -1982,7 +1965,7 @@ func display():
   display_changelog()
   return
  if state=="WORLD MAP":
-  display_world_map()
+  atlas.draw(self)
   return
  if state=="TIDEHAWK":
   draw_title()
@@ -2201,234 +2184,6 @@ func display_changelog():
   label(button.get_center()+Vector2(0,7),"NEWER  ←" if delta<0 else "OLDER  →",19,Color.WHITE if enabled else Color("8199a4"),true)
  label(Vector2(hud.size.x*.5,hud.size.y-64.),"%d / %d"%[changelog_page+1,release_history.size()],20,BLUE,true)
 
-func map_close_rect() -> Rect2:
- return Rect2(hud.size.x-194,40,150,58)
-
-func map_chart_rect() -> Rect2:
- return Rect2(44,151,hud.size.x*.62-58,hud.size.y-315)
-
-func chart_toggle_rect() -> Rect2:
- return Rect2(hud.size.x-415.,40,208.,58.)
-
-func district_toggle_rect() -> Rect2:
- return Rect2(hud.size.x-596.,40.,168.,58.)
-
-func district_chart_available() -> bool:
- return district_chart or (not regional_chart and map_selection==WorldZones.CITADEL and (world_zones.discovered[WorldZones.CITADEL] or citadel_available()))
-
-func map_rank_visible(rank:int) -> bool:
- if district_chart: return rank==WorldZones.CITADEL
- return (rank<WorldZones.FIRST_HIGHLAND) if regional_chart else (rank==0 or rank>=WorldZones.FIRST_HIGHLAND)
-
-func handle_chart_input(event:InputEvent,tap:bool,close:bool):
- var key=event.keycode if event is InputEventKey and event.pressed and not event.echo else 0
- var button=event.button_index if event is InputEventJoypadButton and event.pressed else -1
- if close or (tap and map_close_rect().has_point(event.position)):
-  chart_touch=-1
-  state=""
-  return
- if key==KEY_TAB or button==JOY_BUTTON_Y or (tap and chart_toggle_rect().has_point(event.position)):
-  district_chart=false
-  regional_chart=not regional_chart
-  reset_chart_view()
-  return
- if regional_chart and (key==KEY_T or button==JOY_BUTTON_RIGHT_STICK or (tap and trial.button(self).has_point(event.position))):
-  trial.focus(self)
-  return
- if regional_chart and not world_zones.found_caches.is_empty() and (key==KEY_L or button==JOY_BUTTON_LEFT_STICK or (tap and district_toggle_rect().has_point(event.position))):
-  hangar.cycle(self)
-  return
- if district_chart_available() and (key==KEY_D or button==JOY_BUTTON_LEFT_STICK or (tap and district_toggle_rect().has_point(event.position))):
-  district_chart=not district_chart
-  select_chart_rank(WorldZones.CITADEL)
-  reset_chart_view()
-  return
- if key==KEY_W or button==JOY_BUTTON_X or (tap and waypoint_button_rect().has_point(event.position)):
-  set_chart_waypoint()
-  return
- if key==KEY_BACKSPACE or button==JOY_BUTTON_B or (tap and clear_waypoint_rect().has_point(event.position)):
-  clear_waypoint()
-  return
- if key==KEY_EQUAL or button==JOY_BUTTON_RIGHT_SHOULDER or (tap and zoom_button_rect(1).has_point(event.position)):
-  zoom_chart(1)
-  return
- if key==KEY_MINUS or button==JOY_BUTTON_LEFT_SHOULDER or (tap and zoom_button_rect(-1).has_point(event.position)):
-  zoom_chart(-1)
-  return
- if key==KEY_HOME or button==JOY_BUTTON_RIGHT_STICK or (tap and recenter_chart_rect().has_point(event.position)):
-  center_chart_on_craft()
-  return
- if key==KEY_ENTER or button==JOY_BUTTON_A or (tap and travel_button_rect().has_point(event.position)):
-  if travel_to(map_selection) and button==JOY_BUTTON_A: suppress_map_confirm=true
-  return
- if key in [KEY_LEFT,KEY_UP] or button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP]:
-  move_map_selection(-1)
- elif key in [KEY_RIGHT,KEY_DOWN] or button in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN]:
-  move_map_selection(1)
- elif event is InputEventScreenTouch:
-  if tap and chart_touch<0 and map_chart_rect().has_point(event.position):
-   chart_touch=event.index
-   chart_touch_start=event.position
-   chart_dragged=false
-  elif not tap and event.index==chart_touch:
-   chart_touch=-1
-   if not chart_dragged and map_chart_rect().has_point(event.position): select_chart_point(event.position)
- elif event is InputEventScreenDrag and event.index==chart_touch:
-  if not chart_dragged and event.position.distance_to(chart_touch_start)<9.: return
-  var delta:Vector2=event.relative if chart_dragged else event.position-chart_touch_start
-  chart_dragged=true
-  chart_pan-=delta/chart_scale(map_chart_rect())
-  bound_chart_pan()
-
-func reset_chart_view():
- chart_zoom=1.
- chart_pan=Vector2.ZERO
- chart_touch=-1
- if map_selection<0 or not map_rank_visible(map_selection): map_selection=0
- select_chart_rank(map_selection)
-
-func select_chart_rank(rank:int):
- map_selection=rank
- var point:Vector3=WorldZones.POSITIONS[rank]
- if rank==WorldZones.CITADEL and citadel_available(): point=citadel_target()
- chart_cursor=Vector2(point.x,point.z)
-
-func select_chart_point(position:Vector2):
- if regional_chart and chart_screen(trial.start()).distance_to(position)<11.:
-  trial.focus(self)
-  return
- if hangar.chart_icons(self,position): return
- var closest=18.
- var selected=-1
- for rank in WorldZones.POSITIONS.size():
-  if not map_rank_visible(rank): continue
-  var marker=map_marker(rank)
-  if not map_chart_rect().has_point(marker): continue
-  var distance=marker.distance_to(position)
-  if distance<closest:
-   closest=distance
-   selected=rank
- if selected>=0:
-  select_chart_rank(selected)
- else:
-  map_selection=-1
-  if world_zones.waypoint!=null and chart_screen(world_zones.waypoint).distance_to(position)<12.:
-   chart_cursor=world_zones.waypoint
-  else:
-   var bounds=chart_bounds().intersection(WorldZones.FOOTPRINT) if district_chart else WorldZones.FOOTPRINT
-   chart_cursor=chart_world(position).clamp(bounds.position,bounds.end)
-   if district_chart:
-    for roof in citadel.rooftops:
-     var roof_point=Vector2(roof.x,roof.z)
-     if chart_screen(roof_point).distance_to(position)<11.:
-      chart_cursor=roof_point
-      break
-
-func move_map_selection(delta:int):
- var selected=map_selection if map_selection>=0 else 0
- for _step in WorldZones.POSITIONS.size():
-  selected=posmod(selected+delta,WorldZones.POSITIONS.size())
-  if map_rank_visible(selected):
-   select_chart_rank(selected)
-   reveal_chart_cursor()
-   return
-
-func move_chart_pointer(dt:float):
- if pad<0: return
- var axis=Vector2(Input.get_joy_axis(pad,JOY_AXIS_LEFT_X),Input.get_joy_axis(pad,JOY_AXIS_LEFT_Y))
- if axis.length()<.20: return
- map_selection=-1
- var bounds=chart_bounds().intersection(WorldZones.FOOTPRINT)
- chart_cursor=(chart_cursor+axis.limit_length()*dt*380./chart_scale(map_chart_rect())).clamp(bounds.position,bounds.end)
- reveal_chart_cursor()
-
-func chart_bounds() -> Rect2:
- if district_chart: return Rect2(citadel.center+CitadelDistrict.CHART_EXTENT.position,CitadelDistrict.CHART_EXTENT.size)
- if regional_chart: return Rect2(MAP_CENTER-MAP_SPAN*.5,MAP_SPAN)
- return WorldZones.FOOTPRINT.grow(80.)
-
-func chart_center() -> Vector2:
- return chart_bounds().get_center()+chart_pan
-
-func chart_screen(point:Vector2) -> Vector2:
- var chart=map_chart_rect()
- return chart.get_center()+(point-chart_center())*chart_scale(chart)
-
-func chart_world(point:Vector2) -> Vector2:
- var chart=map_chart_rect()
- return chart_center()+(point-chart.get_center())/chart_scale(chart)
-
-func map_marker(rank:int) -> Vector2:
- var point:Vector3=WorldZones.POSITIONS[rank]
- return chart_screen(Vector2(point.x,point.z))
-
-func chart_scale(chart:Rect2) -> float:
- var span=chart_bounds().size
- return minf(chart.size.x/span.x,chart.size.y/span.y)*chart_zoom
-
-func bound_chart_pan():
- var bounds=chart_bounds()
- var chart=map_chart_rect()
- var extent=(bounds.size-chart.size/chart_scale(chart)).max(Vector2.ZERO)*.5
- chart_pan=chart_pan.clamp(-extent,extent)
-
-func reveal_chart_cursor():
- var chart=map_chart_rect()
- var screen=chart_screen(chart_cursor)
- var safe=screen.clamp(chart.position+Vector2.ONE*28.,chart.end-Vector2.ONE*28.)
- chart_pan+=(screen-safe)/chart_scale(chart)
- bound_chart_pan()
-
-func zoom_chart(direction:int):
- var chart=map_chart_rect()
- var anchor=chart_screen(chart_cursor)
- if not chart.has_point(anchor): anchor=chart.get_center()
- var fixed=chart_world(anchor)
- chart_zoom=clampf(chart_zoom*pow(1.5,direction),1.,5.0625)
- chart_pan+=fixed-chart_world(anchor)
- bound_chart_pan()
-
-func center_chart_on_craft():
- var point=Vector2(craft.position.x,craft.position.z)
- if not chart_bounds().has_point(point):
-  if district_chart: chart_zoom=1.
-  district_chart=false
-  regional_chart=false
- chart_pan=point-chart_bounds().get_center()
- bound_chart_pan()
-
-func set_chart_waypoint():
- if WorldZones.waypoint_in_world(chart_cursor) and (world_zones.waypoint==null or chart_cursor!=world_zones.waypoint):
-  world_zones.waypoint=chart_cursor
-  save_checkpoint()
-
-func clear_waypoint():
- if world_zones.waypoint==null: return
- world_zones.waypoint=null
- save_checkpoint()
-
-func travel_button_rect() -> Rect2:
- var chart=map_chart_rect()
- return Rect2(chart.end.x-202.,chart.end.y+19.,188.,43.)
-
-func waypoint_button_rect() -> Rect2:
- var chart=map_chart_rect()
- var width=188. if world_zones.waypoint==null else 132.
- return Rect2(chart.end.x-202.,chart.end.y+68.,width,43.)
-
-func clear_waypoint_rect() -> Rect2:
- if world_zones.waypoint==null: return Rect2()
- var chart=map_chart_rect()
- return Rect2(chart.end.x-66.,chart.end.y+68.,52.,43.)
-
-func recenter_chart_rect() -> Rect2:
- var chart=map_chart_rect()
- return Rect2(chart.end.x-183.,chart.position.y+10.,80.,37.)
-
-func zoom_button_rect(direction:int) -> Rect2:
- var chart=map_chart_rect()
- return Rect2(chart.end.x-(54. if direction>0 else 99.),chart.position.y+10.,40.,37.)
-
 # The map and the actual jump share the same guard, including tap and gamepad.
 func travel_blocker(rank:int) -> String:
  if mistfall_carrying: return "Deliver the Mistfall crew before travelling."
@@ -2506,222 +2261,3 @@ func draw_waypoint_pin(position:Vector2,radius:float):
   position+Vector2.DOWN*radius,position+Vector2.LEFT*radius,position+Vector2.UP*radius])
  hud.draw_polyline(corners,Color("241b35"),5.,true)
  hud.draw_polyline(corners,PIN,2.,true)
-
-func draw_chart_controls():
- for direction in [-1,1]:
-  var button=zoom_button_rect(direction)
-  hud.draw_rect(button,Color("17404b"))
-  label(button.get_center()+Vector2(0.,6.),"+" if direction>0 else "−",24,Color.WHITE,true)
- var center_button=recenter_chart_rect()
- hud.draw_rect(center_button,Color("17404b"))
- label(center_button.get_center()+Vector2(0.,5.),"CENTER",13,Color.WHITE,true)
-
-func draw_chart_terrain(chart:Rect2):
- var texture=chart_terrain if regional_chart else full_world.chart
- var grid_start=(-Vector2(WorldZones.GRID_ORIGIN)-Vector2.ONE*.5)*Terrain.CELL if regional_chart else FullWorld.ORIGIN-Vector2.ONE*FullWorld.CELL*.5
- var grid_span=Vector2(WorldZones.GRID_SIZE)*Terrain.CELL if regional_chart else Vector2(FullWorld.SIZE)*FullWorld.CELL
- var raster=Rect2(chart_screen(grid_start),grid_span*chart_scale(chart))
- var visible=raster.intersection(chart)
- if visible.has_area():
-  var source_scale=Vector2(texture.get_size())/raster.size
-  var source=Rect2((visible.position-raster.position)*source_scale,visible.size*source_scale)
-  hud.draw_texture_rect_region(texture,visible,source)
- var outline=PackedVector2Array([chart.position,Vector2(chart.end.x,chart.position.y),
-  chart.end,Vector2(chart.position.x,chart.end.y)])
- var routes=roads.LOCAL if regional_chart else full_world.routes+roads.LOCAL
- for route in routes:
-  var road=PackedVector2Array()
-  for point:Vector2 in route: road.append(chart_screen(point))
-  for segment in Geometry2D.intersect_polyline_with_polygon(road,outline):
-   hud.draw_polyline(segment,Color("bfac82"),1.4,true)
- if not regional_chart and not district_chart:
-  for town in full_world.network.towns:
-   var centre=chart_screen(town.center)
-   if chart.grow(-6.).has_point(centre):
-    hud.draw_rect(Rect2(centre-Vector2.ONE*3.,Vector2.ONE*6.),Color("edd4a6"))
-  for range_fraction in [.97,.74]:
-   var front=PackedVector2Array()
-   for i in 40:
-    var point=weather.center+Vector2.from_angle(TAU*float(i)/40.)*CoastalWeather.FRONT_EXTENT*range_fraction
-    front.append(chart_screen(point))
-   for visible_part in Geometry2D.intersect_polygons(front,outline):
-    hud.draw_colored_polygon(visible_part,Color(.48,.73,.92,.16))
- if not regional_chart and (district_chart or chart_zoom>=3.375) and (world_zones.discovered[WorldZones.CITADEL] or citadel_available()):
-  draw_citadel_chart(chart)
-
-func draw_citadel_chart(chart:Rect2):
- var area=Rect2(citadel.center+CitadelDistrict.CHART_EXTENT.position,CitadelDistrict.CHART_EXTENT.size)
- var scale=chart_scale(chart)
- if not Rect2(chart_screen(area.position),area.size*scale).intersects(chart): return
- for street in citadel.streets.roadways:
-  draw_chart_surface(street.grow(citadel.Streets.SIDEWALK_WIDTH),chart,scale,Color("a3a092"))
- draw_chart_surface(citadel.streets.plaza,chart,scale,Color("ada897"))
- for street in citadel.streets.roadways:
-  draw_chart_surface(street,chart,scale,Color("465451"))
- for block in citadel.buildings:
-  var footprint=Rect2(Vector2(block.position.x,block.position.z),Vector2(block.size.x,block.size.z))
-  draw_chart_surface(footprint,chart,scale,Color("b5bcaf"))
- if not district_chart: return
- for index in citadel.rooftops.size():
-  var roof:Vector3=citadel.rooftops[index]
-  var position=chart_screen(Vector2(roof.x,roof.z))
-  if not chart.grow(-12.).has_point(position): continue
-  var color=BLUE if index<world_zones.citadel_stops else (GOLD if index==world_zones.citadel_stops else Color("cad2c8"))
-  hud.draw_circle(position,9.,Color("162f39"))
-  ring(position,9.,color)
-  label(position+Vector2(0.,4.),str(index+1),12,color,true)
-
-func draw_chart_surface(footprint:Rect2,chart:Rect2,scale:float,color:Color):
- var clipped=Rect2(chart_screen(footprint.position),footprint.size*scale).intersection(chart)
- if clipped.has_area(): hud.draw_rect(clipped,color)
-
-func display_world_map():
- var w=hud.size.x
- var h=hud.size.y
- hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.024,.071,.096,.97))
- label(Vector2(44,81),"WORLD MAP",40)
- var chart_name="CITADEL CORE  /  DISTRICT" if district_chart else ("KESTREL SOUND  /  SOUTH MAINLAND" if regional_chart else "TIDEHAWK  /  88 km²")
- label(Vector2(46,117),chart_name,18,BLUE)
- var close=map_close_rect()
- hud.draw_rect(close,Color("17404b"))
- label(close.get_center()+Vector2(0,6),"BACK  /  M",17,Color.WHITE,true)
- var toggle=chart_toggle_rect()
- hud.draw_rect(toggle,Color("17404b"))
- label(toggle.get_center()+Vector2(0,6),"WORLD VIEW  /  Y" if regional_chart else "REGIONAL VIEW  /  Y",16,Color.WHITE,true)
- if regional_chart and not world_zones.found_caches.is_empty():
-  var cache_button=district_toggle_rect()
-  hud.draw_rect(cache_button,Color("17404b"))
-  label(cache_button.get_center()+Vector2(0,6),"CACHES  /  L3",16,GOLD,true)
- if district_chart_available():
-  var detail_button=district_toggle_rect()
-  hud.draw_rect(detail_button,Color("17404b"))
-  label(detail_button.get_center()+Vector2(0.,6.),"WORLD  /  L3" if district_chart else "DISTRICT  /  L3",16.,Color.WHITE,true)
- var chart=map_chart_rect()
- hud.draw_rect(chart,Color("0d2936"))
- draw_chart_terrain(chart)
- for rank in WorldZones.POSITIONS.size():
-  if not map_rank_visible(rank): continue
-  var pos=map_marker(rank)
-  if not chart.grow(-12.).has_point(pos): continue
-  var cleared=rank>0 and world_zones.pad_unlocked(rank,stage)
-  var logged=rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_SURVEY+world_zones.surveyed
-  var known=world_zones.discovered[rank] or cleared or rank==goal_rank()
-  var color=BLUE if rank==0 or cleared or logged else (GOLD if rank==goal_rank() else Color("aebfc3"))
-  if sortie_complete and known and world_zones.contested(rank):
-   color=RED
-   hostiles.draw_danger(self,rank,pos)
-  hud.draw_circle(pos,11.,Color("122935"))
-  ring(pos,11.,color)
-  if rank==map_selection: ring(pos,16.,GOLD)
-  label(pos+Vector2(0,5),"H" if rank==0 or cleared else (str(rank) if known else "?"),14,color,true)
- trial.draw_chart(self)
- hangar.chart_icons(self)
- if world_zones.waypoint!=null:
-  var pin_pos=chart_screen(world_zones.waypoint)
-  if chart.grow(-12.).has_point(pin_pos): draw_waypoint_pin(pin_pos,10.)
- if map_selection<0:
-  var crosshair=chart_screen(chart_cursor)
-  if chart.grow(-7.).has_point(crosshair):
-   for axis in [Vector2.RIGHT,Vector2.DOWN]:
-    hud.draw_line(crosshair-axis*8.,crosshair+axis*8.,Color.WHITE,1.6,true)
- var plane=chart_screen(Vector2(craft.position.x,craft.position.z))
- if chart.grow(-8.).has_point(plane):
-  var forward=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
-  var heading=Vector2(forward.x,forward.z)
-  hud.draw_line(plane,plane+heading*11.,Color.WHITE,2.,true)
-  hud.draw_circle(plane,4.,Color.WHITE)
- draw_chart_controls()
- var card_y=chart.end.y+12.
- hud.draw_rect(Rect2(chart.position.x,card_y,chart.size.x,120.),Color("102c39"))
- var known=map_selection>=0 and (map_selection<=stage or world_zones.discovered[map_selection] or map_selection==goal_rank())
- var title="Map location" if map_selection<0 else (WorldZones.NAMES[map_selection] if known else "Undiscovered site")
- if trial.selected(self):
-  title="Heron Run   /   8 gates in 18 seconds"
-  var reward="Unlock High Ground at HQ" if world_zones.run_best_ms==0 else "High Ground unlocked    /    Best %.2f s"%(world_zones.run_best_ms*.001)
-  label(Vector2(chart.position.x+13.,card_y+57.),reward,15.,BLUE)
- var cache=hangar.selected_cache(self)
- if cache>=0:
-  title=WorldZones.CACHE_NAMES[cache]+"   /   Supply cache"
-  var reward="Recovered" if world_zones.collected_caches.has(WorldZones.CACHE_IDS[cache]) else "350 CR   +   1 blueprint"
-  label(Vector2(chart.position.x+13.,card_y+57.),reward,15.,GOLD)
- if cache<0 and not trial.selected(self) and known: title+=hostiles.summary(self,map_selection)
- label(Vector2(chart.position.x+13.,card_y+32.),title,20.)
- if map_selection==0 and (survey_handover_ready() or world_zones.survey_delivered):
-  var hq_status="Mainland survey on file" if world_zones.survey_delivered else "Ready for survey handover"
-  label(Vector2(chart.position.x+13.,card_y+57.),hq_status,15.,BLUE)
- if map_selection==WorldZones.DUSTBOWL and sortie_complete and known:
-  var recorder_status="Flight recorder recovered" if world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER) else "Flight recorder at the wreck west of the runway"
-  label(Vector2(chart.position.x+13.,card_y+57.),recorder_status,15.,BLUE)
- if map_selection==WorldZones.MISTFALL and known:
-  var rescue_status="Ranger crew delivered" if world_zones.mistfall_rescued else "Rescue the ranger crew at the river platform"
-  label(Vector2(chart.position.x+13.,card_y+57.),rescue_status,15.,BLUE)
- if map_selection==WorldZones.IRONCLAD and known:
-  var supply_status="Supplies delivered" if world_zones.ironclad_supplied else "Sling the staging crate to the pass station"
-  label(Vector2(chart.position.x+13.,card_y+57.),supply_status,15.,BLUE)
- if map_selection==WorldZones.CLOUDSPIRE and known:
-  var links=world_zones.cloudspire_links
-  var relay_status="Relay network online" if links>=WorldZones.CLOUDSPIRE_ONLINE else "Relays linked  %d / %d"%[links,WorldZones.CLOUDSPIRE_RELAY_COUNT]
-  label(Vector2(chart.position.x+13.,card_y+57.),relay_status,15.,BLUE)
- if map_selection==WorldZones.PORT_SOVEREIGN and known:
-  var survey_status="Harbor survey complete" if world_zones.port_legs==WorldZones.PORT_LEG_COUNT else "Channel legs surveyed  %d / %d"%[world_zones.port_legs,WorldZones.PORT_LEG_COUNT]
-  var port:Vector3=WorldZones.POSITIONS[WorldZones.PORT_SOVEREIGN]
-  if weather.strength_at(Vector2(port.x,port.z))>.28: survey_status+="   /   Coastal squall"
-  label(Vector2(chart.position.x+13.,card_y+57.),survey_status,15.,BLUE)
- if map_selection==WorldZones.CITADEL and known:
-  var stops=world_zones.citadel_stops
-  var survey_status="District survey submitted" if stops==WorldZones.CITADEL_COMPLETE else "Roofs scanned  %d / %d"%[stops,WorldZones.CITADEL_ROOF_COUNT]
-  label(Vector2(chart.position.x+13.,card_y+57.),survey_status,15.,BLUE)
- var blocked=travel_blocker(map_selection)
- var detail="Travel is available." if blocked.is_empty() else blocked
- if map_selection>=WorldZones.FIRST_SURVEY:
-  if not sortie_complete: detail="Complete the Kestrel Sound rescue to unlock surveys."
-  elif map_selection==WorldZones.DUSTBOWL and tracking_recovery(): detail="Hover over the wreck to recover the flight recorder."
-  elif map_selection<WorldZones.FIRST_HIGHLAND and map_selection<WorldZones.FIRST_SURVEY+world_zones.surveyed and not WorldZones.Strongholds.ZONES.has(map_selection): detail="Survey logged."
-  elif map_selection==WorldZones.MISTFALL and mistfall_available():
-   detail="Return to the relay pad." if mistfall_carrying else "Winch the crew and return to the relay pad."
-  elif map_selection==WorldZones.IRONCLAD and supply_available():
-   detail="Settle the load above the pass pad." if supply.carrying else "Fly southeast of the station to the staging platform."
-  elif map_selection==WorldZones.CLOUDSPIRE and cloudspire_available():
-   detail="Fly through the marked relay gates." if world_zones.cloudspire_links<WorldZones.CLOUDSPIRE_RELAY_COUNT else "Hover over the summit pad to activate the network."
-  elif map_selection==WorldZones.PORT_SOVEREIGN and port_available():
-   detail="Stay close above the launch as it surveys the harbor."
-  elif map_selection==WorldZones.CITADEL and citadel_available():
-   var next=world_zones.citadel_stops
-   detail="Hover over "+CitadelDistrict.ROOF_NAMES[next]+"." if next<WorldZones.CITADEL_ROOF_COUNT else "Return to the civic pad to submit the survey."
-  elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
- if trial.selected(self): detail="Fly west through the cyan gate near Heron Delta, then follow the river."
- if cache>=0:
-  detail="Already collected. Install upgrades at Tidehawk Atoll." if world_zones.collected_caches.has(WorldZones.CACHE_IDS[cache]) else "Hover below 8 m over the amber crate to recover it."
- label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
- if world_zones.waypoint!=null:
-  var live=Vector2(craft.position.x,craft.position.z)
-  label(Vector2(chart.position.x+13.,card_y+106.),"WAYPOINT  /  "+distance_text(live.distance_to(world_zones.waypoint)),15.,PIN)
- else:
-  label(Vector2(chart.position.x+13.,card_y+106.),"Choose a site or an open spot to mark it.",14.,BLUE)
- var travel=travel_button_rect()
- hud.draw_rect(travel,GOLD if blocked.is_empty() else Color("344b55"))
- label(travel.get_center()+Vector2(0,6),"TRAVEL  /  A",17,Color("14232a") if blocked.is_empty() else Color.WHITE,true)
- var pin_button=waypoint_button_rect()
- hud.draw_rect(pin_button,Color("4f3658"))
- label(pin_button.get_center()+Vector2(0,5),"WAYPOINT / X",15,Color.WHITE,true)
- if world_zones.waypoint!=null:
-  var clear_button=clear_waypoint_rect()
-  hud.draw_rect(clear_button,Color("263d46"))
-  label(clear_button.get_center()+Vector2(0,4),"CLEAR",12,Color.WHITE,true)
- var x=chart.end.x+29.
- label(Vector2(x,174),"TERRITORIES",22,BLUE)
- var y=210.
- for territory in WorldZones.TERRITORIES.size():
-  label(Vector2(x,y),WorldZones.TERRITORIES[territory],18,Color.WHITE)
-  var entries=PackedStringArray()
-  for rank in WorldZones.NAMES.size():
-   if WorldZones.TERRITORY_BY_RANK[rank]==territory:
-    entries.append(("%02d  "%rank if rank>0 else "")+WorldZones.NAMES[rank])
-  for start in range(0,entries.size(),2):
-   var row=entries[start]
-   if start+1<entries.size(): row+="  ·  "+entries[start+1]
-   label(Vector2(x,y+23),row,15,BLUE)
-   y+=23.
-  y+=26.
- label(Vector2(x,minf(y+7,h-41)),"Drag to pan  /  Stick moves cursor",14,Color("a4b9bf"))
- label(Vector2(x,minf(y+28,h-20)),"D-pad selects sites  /  Bumpers zoom",14,Color("a4b9bf"))

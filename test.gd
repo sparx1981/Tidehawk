@@ -194,13 +194,12 @@ func simulate():
  map.pressed=true
  game._input(map)
  assert(game.state=="WORLD MAP" and game.fingers.is_empty())
- var toggle=InputEventKey.new()
- toggle.pressed=true
- toggle.keycode=KEY_TAB
- game._input(toggle)
- assert(not game.regional_chart and game.map_rank_visible(game.WorldZones.FIRST_HIGHLAND))
- game._input(toggle)
- assert(game.regional_chart)
+ var goal_key=InputEventKey.new()
+ goal_key.pressed=true
+ goal_key.keycode=KEY_TAB
+ game.atlas.select(game,game.WorldZones.FIRST_HIGHLAND)
+ game._input(goal_key)
+ assert(game.atlas.selection==game.goal_rank())
  game._input(map)
  assert(game.state=="")
  assert(not game.world_zones.discovered[1])
@@ -436,11 +435,13 @@ func simulate():
  assert(game.travel_blocker(1).is_empty())
  var select_pad=InputEventScreenTouch.new()
  select_pad.pressed=true
- select_pad.position=game.map_marker(1)
+ game.atlas.visit(game,0)
+ game.atlas.settle()
+ select_pad.position=game.atlas.marker(game,1)
  game._input(select_pad)
  select_pad.pressed=false
  game._input(select_pad)
- assert(game.map_selection==1 and game.state=="WORLD MAP")
+ assert(game.atlas.selection==1 and game.state=="WORLD MAP")
  var travel=InputEventJoypadButton.new()
  travel.pressed=true
  travel.button_index=JOY_BUTTON_A
@@ -456,24 +457,26 @@ func simulate():
  assert(game.travel_to(0) and game.craft.position.is_equal_approx(game.HOME+Vector3.UP*5.))
  var pin_save="user://waypoint-test-%d.json"%Time.get_ticks_usec()
  game.checkpoint_path=pin_save
- game.state="WORLD MAP"
- game.regional_chart=false
- game.reset_chart_view()
+ game.atlas.open(game)
+ game.atlas.glide(game,Vector2(-1800.,-4600.),.16)
+ game.atlas.settle()
  var spot=Vector2(-2200.,-5050.)
  var ground_tap=InputEventScreenTouch.new()
  ground_tap.pressed=true
  ground_tap.index=3
- ground_tap.position=game.chart_screen(spot)
+ ground_tap.position=game.atlas.screen(game,spot)
  game._input(ground_tap)
  ground_tap.pressed=false
  game._input(ground_tap)
- assert(game.map_selection==-1 and game.chart_cursor.distance_to(spot)<.05)
+ assert(game.atlas.selection==-1 and game.atlas.cursor.distance_to(spot)<.05)
+ var zoom_before:float=game.atlas.zoom
  var zoom=InputEventJoypadButton.new()
  zoom.pressed=true
  zoom.button_index=JOY_BUTTON_RIGHT_SHOULDER
  game._input(zoom)
- assert(game.chart_zoom>1. and game.chart_cursor.distance_to(spot)<.05)
- assert(game.chart_world(game.chart_screen(spot)).distance_to(spot)<.05)
+ game.atlas.settle()
+ assert(game.atlas.zoom>zoom_before and game.atlas.cursor.distance_to(spot)<.05)
+ assert(game.atlas.world(game,game.atlas.screen(game,spot)).distance_to(spot)<.05)
  var mission_before=game.goal()
  var pin_key=InputEventJoypadButton.new()
  pin_key.pressed=true
@@ -482,8 +485,8 @@ func simulate():
  assert(game.world_zones.waypoint.distance_to(spot)<.05 and game.goal()==mission_before)
  var pin_reader=game.WorldZones.new()
  assert(pin_reader.read_checkpoint(pin_save).rescued==2 and pin_reader.waypoint.distance_to(spot)<.05)
- var previous_pan=game.chart_pan
- ground_tap.position=game.map_chart_rect().get_center()
+ var previous_pan:Vector2=game.atlas.focus
+ ground_tap.position=game.hud.size*.5
  ground_tap.pressed=true
  game._input(ground_tap)
  var drag=InputEventScreenDrag.new()
@@ -494,17 +497,15 @@ func simulate():
  ground_tap.position=drag.position
  ground_tap.pressed=false
  game._input(ground_tap)
- assert(game.chart_pan!=previous_pan and game.chart_cursor.distance_to(spot)<.05)
+ assert(game.atlas.focus!=previous_pan and game.atlas.cursor.distance_to(spot)<.05)
  var clear_tap=InputEventScreenTouch.new()
  clear_tap.pressed=true
- clear_tap.position=game.clear_waypoint_rect().get_center()
+ clear_tap.position=game.atlas.pin_rect(game).get_center()
  game._input(clear_tap)
  assert(game.world_zones.waypoint==null and not pin_reader.read_checkpoint(pin_save).is_empty() and pin_reader.waypoint==null)
  assert(game.WorldZones.decode_waypoint([999999.,0.])==null)
  DirAccess.remove_absolute(pin_save)
  game.checkpoint_path=""
- game.regional_chart=true
- game.reset_chart_view()
  print("PASS pan, zoom, touch positioning, controller waypoints, clear, and waypoint persistence")
  print("PASS selectable pads, safe HQ links, locked-zone and combat travel guards")
  # Survey progress is ordered, requires a steady hover and survives a reload.
@@ -515,9 +516,9 @@ func simulate():
  for rank in range(first_survey,zones.POSITIONS.size()):
   var point:Vector3=zones.POSITIONS[rank]
   assert(game.height(point.x,point.z)>.8)
-  game.regional_chart=rank<zones.FIRST_HIGHLAND
-  assert(game.map_chart_rect().has_point(game.map_marker(rank)))
- game.regional_chart=true
+  game.atlas.visit(game,rank)
+  game.atlas.settle()
+  assert(Rect2(0.,game.atlas.BAR,game.hud.size.x,game.atlas.card_rect(game).position.y-game.atlas.BAR).has_point(game.atlas.marker(game,rank)))
  assert(game.travel_blocker(first_survey)=="Reach this survey beacon by flying.")
  game.craft.position=far_west+Vector3.UP*5.
  game.controls(.05)
@@ -816,42 +817,36 @@ func simulate():
   for street in district.streets.roadways: assert(not footprint.intersects(street))
   assert(not footprint.intersects(district.streets.plaza))
  var previous_pin:Variant=game.world_zones.waypoint
- game.state="WORLD MAP"
- game.regional_chart=false
- game.select_chart_rank(zones.CITADEL)
- game.reset_chart_view()
- var district_tap=InputEventScreenTouch.new()
- district_tap.pressed=true
- district_tap.position=game.district_toggle_rect().get_center()
- game._input(district_tap)
- assert(game.district_chart and game.map_rank_visible(zones.CITADEL) and not game.map_rank_visible(zones.PORT_SOVEREIGN))
- var scale_before:float=game.chart_scale(game.map_chart_rect())
+ game.atlas.open(game)
+ # The same chart zooms in until each roof has its own symbol.
+ game.atlas.visit(game,zones.CITADEL)
+ game.atlas.settle()
+ assert(not game.atlas.symbols(game).any(func(item): return item.kind=="roof"))
+ for i in 5: game.atlas.step_zoom(game,1)
+ game.atlas.settle()
+ assert(game.atlas.symbols(game).filter(func(item): return item.kind=="roof").size()==zones.CITADEL_ROOF_COUNT)
+ var scale_before:float=game.atlas.zoom
  var roof_xy=Vector2(first_roof.x,first_roof.z)
- assert(game.chart_world(game.chart_screen(roof_xy)).distance_to(roof_xy)<.01)
- game.select_chart_point(game.chart_screen(roof_xy)+Vector2(4.,3.))
- assert(game.chart_cursor==roof_xy and game.map_selection==-1)
- game.zoom_chart(1)
- assert(game.chart_scale(game.map_chart_rect())>scale_before)
- game.set_chart_waypoint()
+ assert(game.atlas.world(game,game.atlas.screen(game,roof_xy)).distance_to(roof_xy)<.01)
+ game.atlas.tap(game,game.atlas.screen(game,roof_xy)+Vector2(4.,3.))
+ assert(game.atlas.cursor==roof_xy and game.atlas.selection==-1)
+ game.atlas.step_zoom(game,1)
+ game.atlas.settle()
+ assert(game.atlas.zoom>scale_before or is_equal_approx(scale_before,game.atlas.MAX_ZOOM))
+ game.atlas.pin(game)
  game.restore_checkpoint()
  assert(game.world_zones.waypoint==roof_xy)
- var district_pad=InputEventJoypadButton.new()
- district_pad.button_index=JOY_BUTTON_LEFT_STICK
- district_pad.pressed=true
- game._input(district_pad)
- assert(not game.district_chart and game.map_selection==zones.CITADEL)
- var district_key=InputEventKey.new()
- district_key.pressed=true
- district_key.keycode=KEY_D
- game._input(district_key)
- assert(game.district_chart)
  game.craft.position=game.HOME+Vector3.UP*5.
- game.center_chart_on_craft()
- assert(not game.district_chart and not game.regional_chart)
+ var find_pad=InputEventJoypadButton.new()
+ find_pad.button_index=JOY_BUTTON_RIGHT_STICK
+ find_pad.pressed=true
+ game._input(find_pad)
+ game.atlas.settle()
+ assert(game.hud.get_rect().grow(-60.).has_point(game.atlas.screen(game,Vector2(game.HOME.x,game.HOME.z))))
  game.world_zones.waypoint=previous_pin
  game.save_checkpoint()
  game.state=""
- print("PASS joined urban streets, district map inputs, camera centering and precise rooftop waypoints")
+ print("PASS joined urban streets, city zoom, map centering and precise rooftop waypoints")
  game.speed=Vector3.ZERO
  game.craft.position=district.plaza+Vector3.UP*4.
  game.mission(1.9)
@@ -873,8 +868,8 @@ func simulate():
  game.fingers.clear()
  for stop in zones.CITADEL_COMPLETE:
   var target:Vector3=game.citadel_target()
-  game.select_chart_rank(zones.CITADEL)
-  assert(game.chart_cursor==Vector2(target.x,target.z))
+  game.atlas.select(game,zones.CITADEL)
+  assert(game.atlas.cursor==Vector2(target.x,target.z))
   for tick in 300:
    if game.world_zones.citadel_stops!=stop: break
    var offset:Vector3=target-game.craft.position

@@ -1365,24 +1365,16 @@ func draw_line_of_fire(g,u:Unit):
    g.hud.draw_line(last,here,glow,9. if i%2 else 4.,true)
   last=here
 
-# A dashed ring marks the airspace a garrison can reach.
+# A dashed ring marks the airspace a garrison can reach. Zoomed out, the
+# colour of the zone says enough.
 func draw_danger(g,rank:int,pos:Vector2):
- var zoom:float=g.chart_scale(g.map_chart_rect())
- var radius=maxf(18.,layouts[rank].radius*zoom)
+ var zoom:float=g.atlas.zoom
+ var radius:float=layouts[rank].radius*zoom
+ if radius<34.: return
  var shift:Vector3=layouts[rank].center-layouts[rank].pad
  pos+=Vector2(shift.x,shift.z)*zoom
- if g.world_zones.camps.has(rank):
-  var camp:Vector3=g.world_zones.camps[rank]
-  var spot:Vector2=g.chart_screen(Vector2(camp.x,camp.z))
-  if spot.distance_to(pos)<radius: spot=pos+(spot-pos).normalized()*radius
-  g.hud.draw_rect(Rect2(spot-Vector2.ONE*5.,Vector2.ONE*10.),INK)
-  g.hud.draw_rect(Rect2(spot-Vector2.ONE*3.5,Vector2.ONE*7.),Color("5fe0bd"))
- for i in 14: g.hud.draw_arc(pos,radius,TAU*i/14.,TAU*(i+.55)/14.,6,Color(g.RED,.85),2.,true)
-
-func summary(g,rank:int) -> String:
- if not g.sortie_complete or not Strongholds.ZONES.has(rank): return ""
- if not g.world_zones.contested(rank): return "   /   Liberated"
- return "   /   %d of %d hostile targets left"%[remaining(rank,g),total(rank)]
+ g.hud.draw_circle(pos,radius,Color(g.RED,.10))
+ g.atlas.dashed_ring(g,pos,radius)
 
 func draw_mark(g,p:Vector2,mark:String):
  var c=p-Vector2(0.,11.)

@@ -47,10 +47,10 @@ func run():
   g.craft.position=g.hangar.crates[i].position+Vector3.UP*5.
   g.mission(1.7 if i==0 else .2)
  g.craft.position=g.HOME+Vector3.UP*5.
- g.regional_chart=true
- g.reset_chart_view()
+ g.atlas.open(g)
  g.hangar.cycle(g)
  g.hangar.cycle(g)
+ g.atlas.settle()
  for page in ["map","hangar"]:
   g.state="WORLD MAP" if page=="map" else "TIDEHAWK"
   g.hangar.opened=page=="hangar"

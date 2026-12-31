@@ -28,7 +28,7 @@ A connected gamepad hides the flight touch overlay. Disconnect the last controll
 
 **Tactical** gives the original overhead view. **Chase** follows behind the helicopter as it turns, and **Nose** looks out from the front of the aircraft. Your chosen view is saved. Radar stays north-up and shows the helicopter's heading.
 
-Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss during the starter rescue, retry starts at Tidehawk Atoll. On the mainland it continues from the nearest open pad. Individual destroyed emplacements remain as wrecks even if their crew has yet to be rescued. Older checkpoints are supported. From a slow hover over HQ or a liberated pad, select a marker by touch, D-pad or arrow keys, then choose Travel or press A or Enter. Travel runs between HQ and liberated pads and pauses the mission only while the map is open. Hostile guns in range, shots in flight or an active winch block travel. Use **World View** and **Regional View** in the chart to switch between the full 88 km² footprint and the detailed southern provinces. Press **Y** or **Tab** to switch views.
+Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss during the starter rescue, retry starts at Tidehawk Atoll. On the mainland it continues from the nearest open pad. Individual destroyed emplacements remain as wrecks even if their crew has yet to be rescued. Older checkpoints are supported. From a slow hover over HQ or a liberated pad, select a marker by touch, D-pad or arrow keys, then choose **Travel here** or press A or Enter. Travel runs between HQ and liberated pads and pauses the mission only while the map is open. Hostile guns in range, shots in flight or an active winch block travel.
 
 ### Mainland garrisons
 
@@ -50,21 +50,32 @@ Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip
 - Buildings and hills stop guided missiles. Put one between you and the launcher.
 - A field camp stands outside each highland and city site. Hover over its pad to repair, refuel and rearm. When your hull or fuel runs low, a teal arrow on the radar points to the nearest pad or camp.
 
-Destroyed targets stay destroyed after a loss or a restart. The world map rings hostile sites in red.
+Destroyed targets stay destroyed after a loss or a restart. The world map colours held zones red and rings the airspace each garrison can reach.
 
-### Map waypoints
+### World map
 
-Tap a site or any spot on the chart, then tap **Waypoint** to mark it. A purple diamond shows the pin on the chart, radar and flight view while the gold marker continues to guide the active mission. Tap **Clear**, press controller **B**, or press **Backspace** to remove it. The pin stays saved when you leave or retry.
+One map covers the whole 88 km² island. Zoom in for the southern sites, camps, supply caches, city streets and scan roofs. Zoomed out, the ten southern sites share one **Kestrel Sound** symbol. Tap it to fly in.
+
+Each site controls a zone. Red zones are held by enemies, green zones are freed and grey zones have not been found. Solid lines part territories and dashed lines part the sites inside them. The bar at the top counts the freed sites, and **Symbols** explains every mark.
+
+Tap a place to open its card. The card shows distance, direction and the fuel the flight should use, with a red warning when the tank is too low. Held sites also list the reward, the boss and the enemy types to expect. Fly near a grey site to learn who holds it.
+
+**Next goal** moves the map to the current mission target, or to the lowest-ranked site still held. **Places** lists every site with its status.
+
+Tap a site or any spot on the map, then tap **Set waypoint** to mark it. A purple diamond shows the pin on the map, radar and flight view while the gold marker continues to guide the active mission. Tap **Clear waypoint**, press controller **B**, or press **Backspace** to remove it. The pin stays saved when you leave or retry.
 
 | Map action | Touch | Controller | Keyboard |
 | --- | --- | --- | --- |
-| Select a point | Tap the chart | Left stick | Arrow keys select a named site |
-| Select a named site | Tap its marker | D-pad | Arrow keys |
-| Place a waypoint | Waypoint | X | W |
-| Pan | Drag the chart | Move the cursor to the edge | Arrow keys bring the selected site into view |
-| Zoom | + / − | RB / LB | + / − |
-| Center on the helicopter | Center | Right stick click | Home |
-| Switch chart | World View / Regional View | Y | Tab |
+| Select a point | Tap the map | Left stick | |
+| Select a site | Tap its symbol, or **Places** | D-pad | Arrow keys, or P for the list |
+| Next goal | Next goal | Y | Tab |
+| Set or clear a waypoint | Set waypoint / Clear waypoint | X | W |
+| Pan | Drag | Move the cursor to the edge | |
+| Zoom | Pinch, or + / − | RB / LB | + / − |
+| Center on the helicopter | Arrow button | Right stick click | Home |
+| Next supply cache | Places | Left stick click | L |
+| Heron Run | Places, or its symbol | Left stick | T |
+| Symbol key | Symbols | Start | K |
 
 A gold sight marks the closest gun within 18 metres. When there is no lock, the white sight shows where a shot will land. Hold the cannon for continuous fire or tap the rocket button for one open-water shot. Against locked targets, hold the rocket button to keep firing while targets remain.
 
@@ -82,7 +93,7 @@ At Citadel Core, follow the gold marker to the South Annex, Civic Tower and Nort
 
 After logging all 12 mainland sites, return to Tidehawk Atoll and hold a steady hover over the HQ pad to deliver the survey. The debrief autosaves. You can complete the handover with an earlier save that has all 12 sites logged.
 
-With Citadel Core selected on the world map, tap **District**, click the left stick (**L3**), or press **D** to see its streets, building footprints, and scan roofs. Tap a roof marker to place the map cursor on it, then use the usual Waypoint control. The same District control returns you to the world view.
+Zoom in on Citadel Core to see its streets, buildings and numbered scan roofs. Tap a roof to select it, then set a waypoint there.
 
 Connect USB or pair Bluetooth through Android first. Mappings depend on the Android driver. Press A to activate a connected pad.
 
@@ -90,6 +101,7 @@ Connect USB or pair Bluetooth through Android first. Mappings depend on the Andr
 
 The game targets Godot's Mobile Vulkan renderer.
 
+- **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Scenery props do not block rounds.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. Four directional swells and two layers of wind ripples add motion offshore. Two incoming swell trains reach the shallows from different directions and at different intervals. Their height varies by wave group and by the orientation of the shore. Foam follows the stronger crests, while sheltered shores get lighter swash. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction samples opaque surfaces in the current frame.
 - **Lighting and shadows.** The Ivy Beach Afternoon HDR panorama lights shaded areas and provides reflections for the canopy and painted metal. Warm sunlight casts four blended shadow cascades. An overhead texture built from the bases of rocks, trees, helipads and structures adds contact shading on the ground. A cool fill, a shadowed aircraft searchlight and short-lived explosion lights illuminate the scene. Drifting cloud cover modulates light on the sea, terrain, foliage and fuselage. Eight samples along each camera ray estimate haze and sun shafts. Occlusion for the shafts uses screen depth, so offscreen objects cannot block them.

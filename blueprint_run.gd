@@ -116,35 +116,22 @@ func advance(g,from:Vector3,dt:float):
 func start() -> Vector2:
  return Vector2(centers[0].x,centers[0].z)
 
-func button(g) -> Rect2:
- return Rect2(g.hud.size.x-810.,40.,200.,58.)
-
 func focus(g):
- g.map_selection=-1
- g.chart_cursor=start()
- g.chart_zoom=2.5
- g.chart_pan=Vector2(-136,-117)-g.chart_bounds().get_center()
- g.bound_chart_pan()
+ g.atlas.visit_spot(g,start(),1.9)
+ g.atlas.glide(g,Vector2(-136,-117),g.atlas.glide_zoom)
 
 func selected(g) -> bool:
- return g.regional_chart and g.map_selection<0 and g.chart_cursor.is_equal_approx(start())
+ return g.atlas.selection<0 and g.atlas.cursor.is_equal_approx(start())
 
+# The course line. atlas.gd draws the starting symbol.
 func draw_chart(g):
- if not g.regional_chart: return
- var r=button(g)
- g.hud.draw_rect(r,Color("17404b"))
- g.label(r.get_center()+Vector2(0,6),"BLUEPRINT RUN  /  R3",16,AQUA,true)
- var bounds=g.map_chart_rect().grow(-10.)
- if selected(g) or index>0:
-  var last=g.chart_screen(start())
-  for i in COUNT:
-   var p=g.chart_screen(Vector2(centers[i].x,centers[i].z))
-   if bounds.has_point(p) and bounds.has_point(last):
-    g.hud.draw_line(last,p,AQUA,2.,true)
-   if bounds.has_point(p): g.hud.draw_circle(p,4.,g.GOLD if i==index else AQUA)
-   last=p
- var marker=g.chart_screen(start())
- if bounds.has_point(marker): g.ring(marker,9.,AQUA)
+ if not selected(g) and index==0: return
+ var last:Vector2=g.atlas.screen(g,start())
+ for i in COUNT:
+  var p:Vector2=g.atlas.screen(g,Vector2(centers[i].x,centers[i].z))
+  g.hud.draw_line(last,p,AQUA,3.,true)
+  g.hud.draw_circle(p,5.,g.GOLD if i==index else AQUA)
+  last=p
 
 func draw_hud(g,radar:Vector2):
  var p=g.craft.position

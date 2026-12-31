@@ -241,9 +241,9 @@ func flight_hud(g,radar:Vector2):
  if hold>0.: g.hud.draw_rect(Rect2(center+Vector2(-208,16),Vector2(416*hold/HOLD,4)),g.BLUE)
 
 func selected_cache(g) -> int:
- if not g.regional_chart or g.map_selection>=0: return -1
+ if g.atlas.selection>=0: return -1
  for i in crates.size():
-  if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]) and g.chart_cursor.is_equal_approx(Zones.CACHE_POINTS[i]): return i
+  if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]) and g.atlas.cursor.is_equal_approx(Zones.CACHE_POINTS[i]): return i
  return -1
 
 func cycle(g):
@@ -251,23 +251,5 @@ func cycle(g):
  for n in crates.size():
   var i=(current+n+1)%crates.size()
   if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]):
-   g.map_selection=-1
-   g.chart_cursor=Zones.CACHE_POINTS[i]
-   g.chart_zoom=maxf(3.,g.chart_zoom)
-   g.chart_pan=g.chart_cursor-g.chart_bounds().get_center()
-   g.bound_chart_pan()
+   g.atlas.visit_spot(g,Zones.CACHE_POINTS[i],2.6)
    return
-
-func chart_icons(g,touch=null) -> bool:
- if not g.regional_chart or g.chart_zoom<2.: return false
- for i in crates.size():
-  var id=Zones.CACHE_IDS[i]
-  if not g.world_zones.found_caches.has(id): continue
-  var pos=g.chart_screen(Zones.CACHE_POINTS[i])
-  if not g.map_chart_rect().grow(-12.).has_point(pos): continue
-  if touch==null: icon(g,pos,g.world_zones.collected_caches.has(id))
-  elif pos.distance_to(touch)<12.:
-   g.map_selection=-1
-   g.chart_cursor=Zones.CACHE_POINTS[i]
-   return true
- return false

@@ -2,6 +2,16 @@
 
 ## Current milestone
 
+- Version 0.54 (55) replaces the world, regional and district charts with one full-screen map that zooms from the whole island to a city street. `atlas.gd` holds the map, and about 500 lines of chart code left `flight.gd`.
+- `atlas.gdshader` colours the zone each site controls: red for held, green for freed and grey for not found. Territory borders are solid and site borders dashed. A tapped spot uses the same rule in script. Both agreed at all 19,833 land points sampled away from border lines in three rendered views.
+- The site card gives the reward, boss, enemy types, distance, direction and fuel. The fuel estimate assumes a straight flight. `tools/atlas/check.gd` compares it with the game's fuel rule on six routes at full speed and a third of it.
+- Next goal follows the flight display, then the lowest-ranked site still held. The place list and symbol key open as panels. Pinch zoom is new. The controller's Y button now selects the next goal, and R3 centers on the helicopter in every view.
+- The 3D view stops drawing behind the map. Matched views on software Vulkan at 1280 × 720 measured 112 draws for the whole island, 156 for the south and 85 for the city, against 347 in flight. Drawing the symbols took 0.8–1.0 ms of script time on desktop, or 2.1 ms with the place list open. They redraw 20 times a second when nothing moves.
+- All ten test suites pass on desktop, including the new map suite. `test.gd` and the hangar, blueprint and hostiles suites now use the one-map controls. Android timing and touch play are unmeasured. The map filter chips in world design section 13 are not built.
+- Next: add hangar upgrades, because credits and blueprints from the garrisons have little to buy.
+
+## Previous milestones
+
 - Version 0.53 (54) garrisons the Urban Stronghold, Port Sovereign and Citadel Core, so all twelve mainland sites are now held. Liberation pays 2,800 and 3,000 credits and one blueprint each. Heavy tanks pay 450, deck guns and flak mounts 200, the Warden 1,000 and the frigate 1,200.
 - The frigate sails a closed ring off the port. `strongholds.gd` mounts its four guns as separate posts, and `hostiles.gd` ignores hits on the hull until all four are gone. Destroyed guns stay destroyed after a retry. The port perimeter is centered between the pad and the harbor.
 - Citadel Core has crews and launchers on its roofs, patrols on the numbered streets in `citadel_streets.gd`, and the Warden, a gunship with three weapons that climbs over buildings. Strike jets launch from the hangar at both sites and follow the marked attack line.
@@ -9,9 +19,6 @@
 - City pads now open when the garrison falls, not when the survey is logged. A pilot who had already logged either site must clear it to use its pad again. Both sites have a field camp. The contracts and their rewards are unchanged.
 - `tools/hostiles/pilot.gd` measured the hull a clear costs. At full speed, three runs per site cost 66–150% at Port Sovereign and 64–136% at Citadel Core, in 107–177 seconds. Slow, wide circles cost 248–260% and 242–322%.
 - Matched views on software Vulkan at 1280 × 720 measured 259 → 265 draws at the port and 222 → 246 in the city from Tactical. From Chase they measured 224 → 229 and 415 → 462. Eight seconds into a fight, Chase reached 328 and 553, the highest of any site. The worst site averaged 0.47 ms of script time per tick on desktop. All nine test suites pass on desktop. Android timing and touch play are unmeasured.
-- Next: improve the world map screen.
-
-## Previous milestones
 
 - Version 0.52 (53) extends the garrisons to the Eastern Highlands: Mistfall Gorge, Ironclad Pass and Cloudspire Peak. Ten of the twelve mainland sites are now held. Liberation pays 2,400, 2,500 and 2,600 credits. Bunkers, missile launchers and radars pay 250, tanks 350, gunships 400 and the Juggernaut 800.
 - Highland pads now open when the garrison falls, not when the contract is logged. A pilot who had already logged a highland survey must clear that site to use its pad again. The contracts and their rewards are unchanged.

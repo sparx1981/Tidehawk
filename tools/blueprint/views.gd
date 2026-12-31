@@ -47,9 +47,9 @@ func run():
   root.get_texture().get_image().save_jpg(args[0]+"approach.jpg",.98)
   root.disable_3d=true
   g.hud.visible=true
-  g.state="WORLD MAP"
-  g.regional_chart=true
+  g.atlas.open(g)
   g.trial.focus(g)
+  g.atlas.settle()
   for page in ["map","hangar"]:
    if page=="hangar":
     g.craft.position=g.HOME+Vector3.UP*5.
