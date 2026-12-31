@@ -14,7 +14,8 @@ const LAMP="ff4a22"
 const SKIN="b98a63"
 const PARTS=["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","medic",
  "technical","technical_gun","truck","tanker","flak","flak_gun","checkpoint","tower","mast","depot",
- "boat","boat_gun","scout","seaplane","hangar","missile","crate","pad"]
+ "boat","boat_gun","scout","seaplane","hangar","elite","berserker","spotter","tank","tank_gun","sam","sam_gun",
+ "bunker","radar","radar_gun","gunship","juggernaut","juggernaut_gun","camp","missile","crate","pad"]
 var meshes={}
 var paint:ShaderMaterial
 var charred:StandardMaterial3D
@@ -433,3 +434,87 @@ func make_hangar(f:Forge):
  f.tint("d8cfba").box(Vector3(0.,2.57,.20),Vector3(.50,.03,1.70)).box(Vector3(0.,2.57,-.40),Vector3(1.50,.03,.40))
  f.tint(DARK).box(Vector3(2.05,.62,-2.3),Vector3(.54,.80,.54)).box(Vector3(-2.05,.50,-2.3),Vector3(.60,.60,.60))
  f.tint(LAMP,true).box(Vector3(0.,2.18,-2.12),Vector3(.30,.20,.16))
+
+# Concrete gun house. The slit faces negative Z, so its back is blind.
+func make_bunker(f:Forge):
+ f.tint(CONCRETE).box(Vector3(0.,.52,.10),Vector3(3.5,1.36,3.1),Vector3.ZERO,Vector2(.86,.84))
+ f.tint("767469").box(Vector3(0.,1.32,.06),Vector3(3.5,.30,3.2),Vector3.ZERO,Vector2(.94,.94))
+ f.tint("121414").box(Vector3(0.,.86,-1.36),Vector3(2.2,.34,.22))
+ f.tint(DARK).tube(Vector3(-.32,.88,-1.74),.075,.06,.86,Vector3(-PI*.5,0.,0.),8).tube(Vector3(.32,.88,-1.74),.075,.06,.86,Vector3(-PI*.5,0.,0.),8)
+ f.tint(RUST).box(Vector3(0.,1.49,.30),Vector3(1.05,.06,1.05)).box(Vector3(0.,.55,1.52),Vector3(.86,1.10,.10))
+ f.tint(LAMP,true).box(Vector3(0.,1.55,-.62),Vector3(.34,.10,.16))
+ for side in [-1.,1.]:
+  for i in 3: f.tint(SAND if i%2 else "7f7152").box(Vector3(side*(1.30+i*.36),.16+.02*i,-1.62+i*.42),Vector3(.72,.36,.42),Vector3(0.,side*-.62,0.),Vector2(.94,.62))
+
+func make_radar(f:Forge):
+ f.tint(CONCRETE).box(Vector3(0.,.10,0.),Vector3(2.7,.36,2.7))
+ f.tint(OLIVE).box(Vector3(0.,.72,.34),Vector3(1.50,.92,1.30))
+ f.tint(RUST).box(Vector3(0.,1.21,.34),Vector3(1.58,.08,1.38))
+ f.tint(DARK).box(Vector3(0.,.72,1.01),Vector3(1.0,.50,.06))
+ f.tint(LAMP,true).box(Vector3(-.95,.52,-.95),Vector3(.18,.24,.18)).box(Vector3(.95,.52,-.95),Vector3(.18,.24,.18))
+
+func make_radar_gun(f:Forge):
+ f.tint(STEEL).tube(Vector3(0.,.34,0.),.16,.11,.80,Vector3.ZERO,10)
+ f.tint("d8cfba")
+ for i in 5:
+  var a=(i-2)*.24
+  f.box(Vector3(sin(a)*2.3,1.18,1.55-cos(a)*2.05),Vector3(.60,1.20,.09),Vector3(-.16,-a,0.))
+ f.tint(RUST).box(Vector3(0.,1.18,-.36),Vector3(2.5,.09,.10)).box(Vector3(0.,.86,-.98),Vector3(.09,.09,1.0),Vector3(.30,0.,0.))
+ f.tint(LAMP,true).box(Vector3(0.,1.02,-1.44),Vector3(.20,.20,.20))
+
+func make_spotter(f:Forge):
+ trooper(f,"5c6138","4a4f2e",1.05)
+ f.tint(STEEL)
+ for a in [0.,2.1,4.2]: f.tube(Vector3(sin(a)*.18,.44,-.62+cos(a)*.18),.03,.02,.92,Vector3(cos(a)*-.38,0.,sin(a)*.38),6)
+ f.tint(DARK).box(Vector3(0.,.98,-.62),Vector3(.24,.20,.44))
+ f.tint("6fd6ff",true).box(Vector3(0.,.98,-.86),Vector3(.16,.13,.04))
+ f.tint(OLIVE).box(Vector3(0.,.92,.26),Vector3(.44,.52,.24))
+
+func make_gunship(f:Forge):
+ f.tint("33383a").box(Vector3(0.,-.06,-.30),Vector3(1.12,1.06,3.0),Vector3.ZERO,Vector2(.70,.88))
+ f.box(Vector3(0.,-.30,-2.05),Vector3(.78,.60,.90),Vector3.ZERO,Vector2(.72,.66))
+ f.tint(GLASS).box(Vector3(0.,.38,-1.42),Vector3(.62,.46,.96),Vector3(.18,0.,0.),Vector2(.68,.60)).box(Vector3(0.,.62,-.60),Vector3(.64,.46,.90),Vector3(.10,0.,0.),Vector2(.68,.64))
+ f.tint(RUST).box(Vector3(0.,.62,.52),Vector3(1.34,.50,1.40),Vector3.ZERO,Vector2(.76,.84))
+ f.tint("33383a").tube(Vector3(0.,.14,2.62),.30,.13,3.2,Vector3(PI*.5,0.,0.),8)
+ f.tint(RUST).box(Vector3(0.,.62,4.06),Vector3(.10,1.26,.60),Vector3(-.34,0.,0.)).box(Vector3(0.,.10,3.72),Vector3(1.70,.06,.42))
+ f.tint(STEEL).tube(Vector3(0.,1.0,-.10),.11,.09,.46,Vector3.ZERO,8)
+ f.tint("33383a").box(Vector3(0.,-.10,-.10),Vector3(3.5,.12,.72),Vector3.ZERO,Vector2(.98,.74))
+ for side in [-1.,1.]:
+  f.tint(DARK).tube(Vector3(side*1.06,-.36,-.20),.22,.22,1.22,Vector3(PI*.5,0.,0.),10)
+  f.tint(RUST).tube(Vector3(side*1.66,-.30,-.20),.14,.12,1.40,Vector3(-PI*.5,0.,0.),8)
+  f.tint(DARK).box(Vector3(side*.58,-.84,-.90),Vector3(.10,.52,.10)).tube(Vector3(side*.62,-1.08,-.90),.20,.20,.14,Vector3(0.,0.,PI*.5),8)
+ f.tint(STEEL).tube(Vector3(0.,-.74,-2.06),.07,.055,1.10,Vector3(-PI*.5,0.,0.),8)
+ f.tint(LAMP,true).box(Vector3(-1.78,-.08,-.10),Vector3(.10,.13,.26)).box(Vector3(1.78,-.08,-.10),Vector3(.10,.13,.26)).box(Vector3(0.,1.24,4.24),Vector3(.10,.12,.10))
+
+func make_juggernaut(f:Forge):
+ make_tank(f)
+ for side in [-1.,1.]:
+  f.tint(RUST).box(Vector3(side*1.05,.52,.05),Vector3(.10,.50,3.05))
+  f.tint(DARK)
+  for z in [-1.0,-.32,.36,1.04]: f.box(Vector3(side*1.11,.52,z),Vector3(.05,.42,.46))
+  f.tint("ffd9a0",true).box(Vector3(side*.60,.74,-1.66),Vector3(.20,.14,.06))
+ f.tint(DARK).box(Vector3(0.,.34,-1.70),Vector3(1.5,.34,.24),Vector3(.3,0.,0.))
+ f.tint(LAMP,true).box(Vector3(0.,.93,1.42),Vector3(.80,.06,.10))
+
+func make_juggernaut_gun(f:Forge):
+ f.tint("3b3a33").box(Vector3(0.,.28,.10),Vector3(1.62,.62,1.86),Vector3.ZERO,Vector2(.74,.72))
+ f.tint(RUST).box(Vector3(0.,.60,.22),Vector3(1.02,.03,.52))
+ for x in [-.27,.27]:
+  f.tint(DARK).tube(Vector3(x,.30,-1.60),.10,.08,2.0,Vector3(-PI*.5,0.,0.),10)
+  f.tint(STEEL).tube(Vector3(x,.30,-2.56),.14,.14,.30,Vector3(PI*.5,0.,0.),10)
+ for side in [-1.,1.]:
+  f.tint(OLIVE).box(Vector3(side*1.02,.44,.26),Vector3(.40,.42,1.10),Vector3(.24,0.,0.))
+  f.tint(LAMP,true).box(Vector3(side*1.02,.54,-.32),Vector3(.26,.20,.05))
+ f.tint(LAMP,true).box(Vector3(0.,.66,-.44),Vector3(.44,.10,.13))
+
+# A friendly landing point outside a frontier perimeter.
+func make_camp(f:Forge):
+ make_pad(f)
+ f.tint("3f6b4b").box(Vector3(-2.35,.50,1.55),Vector3(.86,.70,.74),Vector3(0.,.5,0.)).box(Vector3(-2.75,.44,.70),Vector3(.66,.58,.60),Vector3(0.,.2,0.))
+ f.tint("d9d2bb").box(Vector3(-2.35,.50,1.55),Vector3(.89,.14,.77),Vector3(0.,.5,0.))
+ f.tint("2f6f7a")
+ for x in [2.12,2.68]: f.tube(Vector3(x,.52,1.70-(x-2.12)*.7),.25,.25,.78,Vector3.ZERO,10)
+ f.tint(STEEL).tube(Vector3(2.55,1.75,-1.35),.05,.04,3.4,Vector3.ZERO,6)
+ f.tint("37c6c0").box(Vector3(2.98,3.10,-1.35),Vector3(.86,.52,.04))
+ f.tint("eef4ea").box(Vector3(2.98,3.10,-1.35),Vector3(.86,.12,.05))
+ f.tint("4ff0c0",true).box(Vector3(2.55,3.54,-1.35),Vector3(.18,.18,.18))

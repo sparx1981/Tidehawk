@@ -234,7 +234,8 @@ func advance(dt):
   if shot.heavy:
    p.y+=sin(PI*t)*.42
    var delta=p-old
-   if delta.length_squared()>.000001:
+   # look_at compares map coordinates, so a step under 4 cm fails 4 km out.
+   if delta.length_squared()>.01:
     var dir=delta.normalized()
     shot.body.look_at(p,Vector3.UP if absf(dir.y)<.98 else Vector3.FORWARD)
     var count=maxi(1,ceili(delta.length()/.23))

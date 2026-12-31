@@ -10,6 +10,7 @@ const CALL_TIME=16.      # A live radio brings help after this long.
 const MAX_WAVES=2
 const DOWN_TIME=6.
 const PAD_CLEAR=4.6
+const HIGH_PAD_CLEAR=9.4  # Frontier sites have a 12 m deck.
 const INK=Color("081e27")
 const AMBER=Color("ffcf5e")
 
@@ -33,7 +34,16 @@ const KINDS={
  "boat":{"hp":14,"arm":"mg","sight":24.,"move":4.2,"r":1.6,"top":.9,"gun":Vector3(0.,.62,-1.35),"muzzle":Vector3(0.,.47,-1.3),"sea":true},
  "hangar":{"hp":18,"arm":"","sight":0.,"r":3.,"top":1.5},
  "scout":{"hp":9,"arm":"mg","sight":32.,"r":1.4,"top":.1,"air":true,"muzzle":Vector3(.48,-.44,-1.7)},
- "seaplane":{"hp":8,"arm":"","sight":0.,"r":1.8,"top":.1,"air":true}
+ "seaplane":{"hp":8,"arm":"","sight":0.,"r":1.8,"top":.1,"air":true},
+ "elite":{"hp":5,"arm":"carbine","sight":26.,"move":2.8,"foot":true,"r":.4},
+ "berserker":{"hp":4,"arm":"scatter","sight":20.,"move":4.2,"foot":true,"r":.4,"rush":true},
+ "spotter":{"hp":3,"arm":"","sight":36.,"move":.6,"foot":true,"r":.5,"mark":"eye"},
+ "bunker":{"hp":24,"arm":"autocannon","sight":25.,"r":1.9,"top":1.,"muzzle":Vector3(0.,.88,-2.3),"arc":-.17},
+ "radar":{"hp":15,"arm":"","sight":0.,"r":1.6,"top":1.2,"gun":Vector3(0.,1.25,.34)},
+ "sam":{"hp":15,"arm":"sam","sight":34.,"r":1.7,"top":1.,"gun":Vector3(0.,.72,0.),"muzzle":Vector3(0.,.9,-1.5)},
+ "tank":{"hp":22,"arm":"cannon","sight":25.,"move":2.6,"r":1.7,"top":1.1,"gun":Vector3(0.,.84,.10),"muzzle":Vector3(0.,.26,-2.7)},
+ "gunship":{"hp":17,"arms":["chain","pod"],"arm":"chain","sight":36.,"r":1.7,"top":.1,"air":true,"muzzle":Vector3(0.,-.74,-2.7),"orbit":14.5,"lift":2.2,"pace":13.},
+ "juggernaut":{"hp":62,"arms":["cannon","autocannon","rpg"],"arm":"cannon","sight":28.,"move":1.5,"r":2.4,"top":1.7,"gun":Vector3(0.,.84,.10),"muzzle":Vector3(0.,.30,-2.8),"scale":1.45,"boss":"JUGGERNAUT"}
 }
 # turn is homing in radians per second. Fast flying or a ridge defeats it.
 const ARMS={
@@ -42,13 +52,26 @@ const ARMS={
  "sniper":{"reach":26.,"speed":38.,"damage":5.,"burst":1,"gap":0.,"rest":3.4,"spread":.012,"size":1.15},
  "flak":{"reach":20.,"speed":14.,"damage":8.,"burst":1,"gap":.24,"rest":1.6,"spread":.020,"size":1.5},
  "firebomb":{"reach":11.,"speed":11.,"damage":6.,"burst":1,"gap":0.,"rest":3.,"spread":.05,"size":1.7},
- "rpg":{"reach":18.,"speed":12.5,"damage":13.,"burst":1,"gap":0.,"rest":5.2,"spread":.02,"turn":.55,"life":2.6}
+ "rpg":{"reach":18.,"speed":12.5,"damage":13.,"burst":1,"gap":0.,"rest":5.2,"spread":.02,"turn":.55,"life":2.6},
+ "carbine":{"reach":18.,"speed":23.,"damage":1.5,"burst":4,"gap":.10,"rest":2.4,"spread":.042,"size":.7},
+ "scatter":{"reach":10.,"speed":20.,"damage":1.5,"burst":1,"gap":0.,"rest":2.6,"spread":.12,"size":.6,"pellets":5},
+ "autocannon":{"reach":21.,"speed":23.,"damage":3.,"burst":5,"gap":.16,"rest":2.8,"spread":.032,"size":1.1},
+ "cannon":{"reach":23.,"speed":26.,"damage":12.,"burst":1,"gap":0.,"rest":5.2,"spread":.014,"size":1.9},
+ "chain":{"reach":19.,"speed":25.,"damage":1.5,"burst":6,"gap":.08,"rest":2.2,"spread":.045,"size":.9},
+ "pod":{"reach":18.,"speed":17.,"damage":5.,"burst":3,"gap":.22,"rest":3.2,"spread":.06,"size":1.6},
+ "sam":{"reach":36.,"speed":16.,"damage":15.,"burst":1,"gap":0.,"rest":10.,"spread":.01,"turn":1.,"life":3.4,"scale":1.45}
 }
+const BLIND=.38          # Launcher homing once every radar at the site is down.
+# A spotter calls shells onto a marked circle. It never follows the aircraft.
+const BARRAGE={"reach":40.,"warn":1.7,"rest":8.,"radius":4.6,"damage":13.}
+const HEAVY=["flak","rpg","sam","cannon","pod"]
 # Attack aircraft mark a line on the ground, wait, then rake it end to end.
 const RUNS={"seaplane":{"speed":33.,"warn":1.35,"damage":3.,"height":5.5,"rest":7.}}
 const TITLES={"rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a rocket soldier","gunner":"a heavy gunner",
  "incendiary":"a firebomb","checkpoint":"checkpoint guards","tower":"a tower sniper","flak":"anti-air fire","depot":"a fuel depot blast",
- "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane"}
+ "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
+ "elite":"special forces","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
+ "gunship":"an attack gunship","juggernaut":"the Juggernaut"}
 const SORTIES=3          # Aircraft one hangar can launch per alarm.
 
 class Unit:
@@ -79,6 +102,9 @@ class Unit:
  var goal:Vector3
  var velocity:Vector3
  var mode=0           # Attack aircraft: 0 away, 1 line marked, 2 on the run.
+ var pick=0           # Which of several weapons fires next.
+
+ func arm() -> String: return spec.arms[pick%spec.arms.size()] if spec.has("arms") else spec.arm
 
 class Site:
  var rank:int
@@ -111,6 +137,7 @@ var sites={}             # rank -> Site while the player is near
 var pads={}              # rank -> forward pad model
 var rounds:Array[Round]=[]
 var crates=[]
+var strikes=[]          # Marked circles waiting for mortar shells.
 var tracers:=MultiMesh.new()
 var random:=RandomNumberGenerator.new()
 var notice=""
@@ -144,6 +171,8 @@ func build(g):
  node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  add_child(node)
  for rank in Strongholds.ZONES: settle(g,rank)
+ for rank in Strongholds.ZONES:
+  if Strongholds.ZONES[rank].has("camp"): pitch(g,rank)
 
 # Two short rising tones for an incoming missile.
 func warble() -> AudioStreamWAV:
@@ -167,6 +196,7 @@ func settle(g,rank:int):
  var center:Vector3=g.WorldZones.POSITIONS[rank]
  var middle=Vector2(center.x,center.z)
  var names=Strongholds.ids(rank)
+ var apron=pad_clear(rank)
  var solid:Array[Rect2]=[]
  var tall:Array[Rect2]=[]
  footprints(g.get_node(g.WorldZones.NAMES[rank].replace(" ","")),solid,tall)
@@ -188,16 +218,20 @@ func settle(g,rank:int):
   var spec=KINDS[kind]
   var post={"id":names[i],"kind":kind,"pos":center,"track":PackedVector3Array(),"at":options.get("at",.5)}
   if options.has("road"):
-   post.merge(road_track(g,middle,zone.radius,options.road,tall),true)
+   post.merge(road_track(g,middle,zone.radius,options.road,tall,apron),true)
   elif options.has("river") or options.has("water"):
    post.merge(boat_track(g,middle,options),true)
   if options.has("road") or options.has("river") or options.has("water"):
    if post.track.size()<6: unplaced.append(names[i])
    else: post.pos=post.track[int(post.at*(post.track.size()-1))]
+  elif options.has("perch"):
+   var q=middle+Vector2(source[1],source[2])
+   post.pos=Vector3(q.x,g.height(q.x,q.y)+options.perch,q.y)
+   post.perch=true
   elif spec.has("air"):
    post.pos=Vector3(middle.x+source[1],sight_floor(g,Vector3(middle.x+source[1],0.,middle.y+source[2]))+8.,middle.y+source[2])
   else:
-   var spot=clear_spot(g,middle,Vector2(source[1],source[2]),spec.r,solid,lanes,taken,spec.has("foot"))
+   var spot=clear_spot(g,middle,Vector2(source[1],source[2]),spec.r,solid,lanes,taken,spec.has("foot"),apron)
    if spot==Vector3.INF:
     unplaced.append(names[i])
     spot=Vector3(middle.x+source[1],g.height(middle.x+source[1],middle.y+source[2]),middle.y+source[2])
@@ -209,6 +243,39 @@ func settle(g,rank:int):
   posts.append(post)
  layouts[rank]={"posts":posts,"center":g.surface_point(center,Vector2.ZERO),"radius":zone.radius}
  if rank<g.WorldZones.FIRST_HIGHLAND: g.meadow.reserve([middle],3.4)
+
+func pad_clear(rank:int) -> float: return HIGH_PAD_CLEAR if rank>=11 else PAD_CLEAR
+
+# Friendly camps sit beyond the reach of frontier garrisons, so a repair or a
+# retry never means a flight back across the map.
+func pitch(g,rank:int):
+ var center:Vector3=g.WorldZones.POSITIONS[rank]
+ var middle=Vector2(center.x,center.z)
+ var lanes=[]
+ for course in g.roads.courses:
+  for p in course[0]:
+   if p.distance_squared_to(middle)<22500.: lanes.append(Vector3(p.x,course[2]*1.3,p.y))
+ var offset=Vector2(Strongholds.ZONES[rank].camp[0],Strongholds.ZONES[rank].camp[1])
+ var solid:Array[Rect2]=[]
+ var taken:Array[Vector3]=[]
+ var spot=clear_spot(g,middle,offset,3.3,solid,lanes,taken,false,0.)
+ if spot==Vector3.INF:
+  unplaced.append("camp-%d"%rank)
+  return
+ g.world_zones.camps[rank]=spot
+ g.meadow.reserve([Vector2(spot.x,spot.z)],5.)
+ var node=Node3D.new()
+ add_child(node)
+ node.position=spot
+ kit.piece(node,"camp",Vector3.UP*crown(g,spot))
+
+# Height of the ground around a round deck above its middle.
+func crown(g,p:Vector3) -> float:
+ var high=0.
+ for i in 8:
+  var q=Vector2(p.x,p.z)+Vector2.from_angle(TAU*i/8.)*2.7
+  high=maxf(high,g.height(q.x,q.y)-p.y)
+ return high
 
 func footprints(node:Node,into:Array[Rect2],tall:Array[Rect2]=[]):
  for child in node.find_children("*","MeshInstance3D",true,false):
@@ -222,12 +289,12 @@ func footprints(node:Node,into:Array[Rect2],tall:Array[Rect2]=[]):
   if box.size.y>.6: tall.append(into[-1])
 
 # Search outward for dry, level ground clear of roads, scenery and other posts.
-func clear_spot(g,middle:Vector2,offset:Vector2,r:float,solid:Array[Rect2],lanes:Array,taken:Array[Vector3],foot:bool) -> Vector3:
+func clear_spot(g,middle:Vector2,offset:Vector2,r:float,solid:Array[Rect2],lanes:Array,taken:Array[Vector3],foot:bool,apron:float) -> Vector3:
  for ring in 26:
   var steps=maxi(1,ring*4)
   for step in steps:
    var p=middle+offset+Vector2.from_angle(TAU*step/steps+ring*.7)*ring*.62
-   if p.distance_to(middle)<PAD_CLEAR+r: continue
+   if p.distance_to(middle)<apron+r: continue
    var y:float=g.height(p.x,p.y)
    if y<.9: continue
    var level=true
@@ -249,7 +316,7 @@ func clear_spot(g,middle:Vector2,offset:Vector2,r:float,solid:Array[Rect2],lanes
  return Vector3.INF
 
 # The continuous stretch of road inside the perimeter, clear of the pad.
-func road_track(g,middle:Vector2,radius:float,which:int,tall:Array[Rect2]) -> Dictionary:
+func road_track(g,middle:Vector2,radius:float,which:int,tall:Array[Rect2],apron:float) -> Dictionary:
  var runs=[]
  for course in g.roads.courses:
   var run=PackedVector3Array()
@@ -258,7 +325,7 @@ func road_track(g,middle:Vector2,radius:float,which:int,tall:Array[Rect2]) -> Di
    if i<course[0].size():
     var p:Vector2=course[0][i]
     var d=p.distance_to(middle)
-    inside=d<radius and d>PAD_CLEAR
+    inside=d<radius and d>apron
     for box in tall:
      if inside and box.grow(course[2]*.55+.7).has_point(p): inside=false
     if inside: run.append(Vector3(p.x,course[1][i]+.03,p.y))
@@ -340,6 +407,7 @@ func reset():
  rounds.clear()
  for crate in crates: crate.node.queue_free()
  crates.clear()
+ strikes.clear()
  tracers.visible_instance_count=0
  notice=""
  last_by=""
@@ -364,6 +432,7 @@ func raise(g,rank:int):
   var u=recruit(g,site,post.kind,post.id,post.pos)
   u.core=Strongholds.BOUNTY.has(post.kind)
   if post.track.size()>1: follow(site,u,post,post.at)
+  if post.has("perch"): u.velocity=Vector3.UP # Holds a rooftop and never walks.
   if lost: ruin(u)
  show_pad(g,rank)
 
@@ -384,12 +453,16 @@ func recruit(g,site:Site,kind:String,id:String,point:Vector3) -> Unit:
  add_child(u.node)
  u.node.position=point
  u.node.rotation.y=atan2(point.x-site.center.x,point.z-site.center.z)+PI
+ u.node.scale=Vector3.ONE*u.spec.get("scale",1.)
  kit.piece(u.node,kind)
  if u.spec.has("gun"): u.gun=kit.piece(u.node,kind+"_gun",u.spec.gun)
  match kind:
   "scout":
    spin(g,u,Vector3(0.,.80,0.),4.8,false)
    spin(g,u,Vector3(.10,.46,2.96),.95,true)
+  "gunship":
+   spin(g,u,Vector3(0.,1.26,-.10),6.2,false)
+   spin(g,u,Vector3(.14,.86,4.12),1.3,true)
   "seaplane":
    spin(g,u,Vector3(0.,0.,-2.46),2.1,false)
    u.node.get_child(-1).rotation.x=PI*.5
@@ -425,7 +498,7 @@ func ruin(u:Unit):
   u.node.rotation=Vector3(PI*.46,u.phase,0.)
   u.node.position=u.home+Vector3.UP*.3
  else:
-  u.node.scale=Vector3(1.03,.62,1.03)
+  u.node.scale=Vector3(1.03,.62,1.03)*u.spec.get("scale",1.)
   if u.gun: u.gun.rotation=Vector3(-.35,u.phase,.24)
 
 # A forward pad is the reward for a cleared site. Highland and city pads exist
@@ -437,11 +510,7 @@ func show_pad(g,rank:int):
  add_child(pad)
  pad.position=layouts[rank].center
  pads[rank]=pad
- var high=0.
- for i in 8:
-  var q=Vector2(pad.position.x,pad.position.z)+Vector2.from_angle(TAU*i/8.)*2.7
-  high=maxf(high,g.height(q.x,q.y)-pad.position.y)
- kit.piece(pad,"pad",Vector3.UP*high)
+ kit.piece(pad,"pad",Vector3.UP*crown(g,pad.position))
 
 func command(g,site:Site,dt:float):
  var held=contested(site.rank,g)
@@ -488,9 +557,13 @@ func command(g,site:Site,dt:float):
   if u.track.size()>1:
    drive(site,u,dt*(1.35 if site.alert else 1.))
    if u.spec.has("sea"): float_boat(g,u,dt)
+  elif u.kind=="radar": u.gun.rotation.y+=dt*.9
+  elif u.velocity!=Vector3.ZERO and u.spec.has("foot"): # On a perch.
+   if not held: u.down=.01; u.hp=0
   elif u.spec.has("foot"): walk(g,site,u,dt,held)
   elif RUNS.has(u.kind): strafe(g,site,u,dt,quiet)
   elif u.spec.has("air"): soar(g,site,u,dt,held,quiet)
+  if u.kind=="spotter": observe(g,site,u,dt,quiet or not held)
   if held: fight(g,site,u,dt,quiet)
  if medic: tend(site,medic,dt)
 
@@ -531,8 +604,8 @@ func soar(g,site:Site,u:Unit,dt:float,held:bool,quiet:bool):
    return
  elif hunting:
   u.phase+=dt*.42*u.way
-  want=craft+Vector3(cos(u.phase),0.,sin(u.phase))*11.5+Vector3.UP*1.4
-  top=15.
+  want=craft+Vector3(cos(u.phase),0.,sin(u.phase))*u.spec.get("orbit",11.5)+Vector3.UP*u.spec.get("lift",1.4)
+  top=u.spec.get("pace",15.)
  else:
   u.phase+=dt*.24*u.way
   want=site.center+Vector3(cos(u.phase),0.,sin(u.phase))*site.radius*.55
@@ -637,6 +710,31 @@ func crash(g,site:Site,u:Unit,dt:float):
  u.node.queue_free()
  site.units.erase(u)
 
+# With the alarm up, a spotter who can see the aircraft marks a circle.
+func observe(g,site:Site,u:Unit,dt:float,quiet:bool):
+ u.clock-=dt
+ if quiet or not site.alert: return
+ var d:Vector3=g.craft.position-u.node.position
+ u.node.rotation.y=rotate_toward(u.node.rotation.y,atan2(-d.x,-d.z),dt*4.)
+ if u.clock>0. or not strikes.is_empty() or d.length()>BARRAGE.reach or not in_view(g,u): return
+ u.clock=BARRAGE.rest*random.randf_range(.85,1.2)
+ strikes.append({"point":g.craft.position+g.speed*.55,"clock":BARRAGE.warn})
+ g.weapons.sound("launch",-19.)
+
+func shell(g,dt:float):
+ for strike in strikes.duplicate():
+  strike.clock-=dt
+  if strike.clock>0.: continue
+  strikes.erase(strike)
+  var p:Vector3=strike.point
+  for i in 4:
+   var q=p+Vector3(cos(i*1.57+.5),random.randf_range(-.2,.2),sin(i*1.57+.5))*(1.4+.5*i)
+   g.weapons.burst(q,i==0,false,i<2)
+  if flat(g.craft.position,p)<BARRAGE.radius and absf(g.craft.position.y-p.y)<9. and g.hp>0.:
+   g.hp-=BARRAGE.damage*(.75 if g.world_zones.installed.has("composite") else 1.)
+   g.hit=maxf(g.hit,.32)
+   last_by="spotter"
+
 func sight_floor(g,p:Vector3) -> float:
  var q=Vector2(p.x,p.z)
  return maxf(g.height(p.x,p.z),maxf(g.roof_at(q).end.y,g.roads.deck(q)))
@@ -689,6 +787,13 @@ func drive(site:Site,u:Unit,dt:float):
 
 func walk(g,site:Site,u:Unit,dt:float,held:bool):
  var p=u.node.position
+ if u.spec.has("rush") and site.alert and held:
+  # Charge the ground beneath the aircraft, within the perimeter.
+  u.along-=dt
+  if u.along<=0.:
+   u.along=.5
+   var under=Vector3(g.craft.position.x,p.y,g.craft.position.z)
+   if flat(under,site.center)<site.radius and flat(under,p)>4. and standable(g,site,p.move_toward(under,6.),p): u.goal=p.move_toward(under,6.)
  var to=u.goal-p
  to.y=0.
  if to.length()<.3:
@@ -715,7 +820,7 @@ func walk(g,site:Site,u:Unit,dt:float,held:bool):
  if not site.alert: u.node.rotation.y=rotate_toward(u.node.rotation.y,atan2(-to.x,-to.z),dt*7.)
 
 func standable(g,site:Site,q:Vector3,from:Vector3) -> bool:
- if flat(q,site.center)<PAD_CLEAR: return false
+ if flat(q,site.center)<pad_clear(site.rank): return false
  for i in range(1,4):
   var p=from.lerp(q,i/3.)
   if g.height(p.x,p.z)<.9 or g.roof_at(Vector2(p.x,p.z),.4).size.y>0.: return false
@@ -727,7 +832,7 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
  if u.spec.arm=="": return
  u.clock-=dt
  if quiet or not site.alert: return
- var arm=ARMS[u.spec.arm]
+ var arm=ARMS[u.arm()]
  var sharp=(site.rank-4)/11.
  var target:Vector3=g.craft.position
  var mount:Node3D=u.gun if u.gun else u.node
@@ -739,11 +844,15 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
    u.burst-=1
    u.clock=arm.gap if u.burst>0 else arm.rest*random.randf_range(.8,1.25)*(1.15-.3*sharp)
    shoot(g,site,u,arm,from,sharp)
+   if u.burst==0: u.pick+=1
   return
  if u.clock>0. or site.pulse>0. or distance>arm.reach or not in_view(g,u): return
+ # A bunker covers only the ground its slit faces.
+ if u.spec.has("arc") and (-u.node.basis.z).dot(u.node.position.direction_to(target).slide(Vector3.UP).normalized())<u.spec.arc: return
  # One trigger at a time keeps a crowded site readable and survivable.
- site.pulse=lerpf(.64,.44,sharp)
- u.burst=arm.burst+(1 if u.spec.arm=="flak" and site.rank>=11 else 0)
+ # Frontier weapons hit harder, so they take longer turns.
+ site.pulse=.95 if site.rank>=11 else lerpf(.64,.44,sharp)
+ u.burst=arm.burst
  u.clock=0.
 
 func aim_at(u:Unit,mount:Node3D,target:Vector3,dt:float):
@@ -760,7 +869,16 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  target+=g.speed*flight*lerpf(.30,.66,sharp)
  var direction=from.direction_to(target)
  var wobble=arm.spread*lerpf(1.35,.8,sharp)
- direction=(direction+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*wobble).normalized()
+ var straight=direction
+ for i in arm.get("pellets",1):
+  direction=(straight+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*wobble).normalized()
+  launch(g,site,u,arm,from,direction)
+ if u.arm() in HEAVY: g.weapons.muzzle(from,direction,false,true)
+ else:
+  g.weapons.puff(from,direction*4.,Color(6.,1.5,.3,.8),.07,.24,.2)
+  if u.burst%2==0: g.weapons.sound("cannon",-22.)
+
+func launch(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,direction:Vector3):
  var shot=Round.new()
  shot.p=from
  shot.v=direction*arm.speed
@@ -768,21 +886,20 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  shot.damage=arm.damage
  shot.size=arm.get("size",1.)
  shot.turn=arm.get("turn",0.)
+ if u.arm()=="sam" and not living(site,"radar"): shot.turn*=BLIND
  shot.by=u.kind
  if shot.turn>0.:
   shot.node=kit.piece(self,"missile",from)
+  shot.node.scale=Vector3.ONE*arm.get("scale",1.)
   orient(shot)
   g.weapons.sound("launch",-13.)
  rounds.append(shot)
- var heavy=u.spec.arm in ["flak","rpg"]
- if heavy: g.weapons.muzzle(from,direction,false,true)
- else:
-  g.weapons.puff(from,direction*4.,Color(6.,1.5,.3,.8),.07,.24,.2)
-  if u.burst%2==0: g.weapons.sound("cannon",-22.)
 
 func orient(shot:Round):
  var d=shot.v.normalized()
+ var big=shot.node.scale
  shot.node.look_at_from_position(shot.p,shot.p+d,Vector3.UP if absf(d.y)<.98 else Vector3.FORWARD)
+ shot.node.scale=big
 
 func fly(g,dt:float):
  var plating=.75 if g.world_zones.installed.has("composite") else 1.
@@ -891,6 +1008,8 @@ func fell(g,site:Site,u:Unit):
    last_by=u.kind
    g.hit=.3
  if u.kind=="hangar": say("HANGAR DESTROYED   /   NO MORE AIR ATTACKS")
+ if u.kind=="radar": say("RADAR DOWN   /   MISSILES TRACK POORLY" if not living(site,"radar") else "RADAR DOWN   /   ANOTHER STILL GUIDES MISSILES")
+ if u.spec.has("boss"): say("%s DESTROYED"%u.spec.boss)
  if u.kind=="mast": say("RADIO MAST DOWN   /   NO MORE REINFORCEMENTS" if not has_radio(site) else "RADIO MAST DOWN   /   A FIELD RADIO IS STILL LIVE")
  if not u.core: return
  g.world_zones.destroyed[u.id]=true
@@ -909,10 +1028,12 @@ func liberate(g,site:Site):
  site.alert=false
  # Rounds already in the air belong to a garrison that has given up.
  for shot in rounds: shot.life=minf(shot.life,.05)
+ strikes.clear()
  for u in site.units:
   if u.hp>0: u.goal=u.node.position
  show_pad(g,site.rank)
- say("%s LIBERATED   /   FORWARD PAD OPEN"%g.WorldZones.NAMES[site.rank].to_upper(),7.)
+ var prize="FORWARD PAD OPEN   /   +1 BLUEPRINT" if Strongholds.ZONES[site.rank].has("boss") else "FORWARD PAD OPEN"
+ say("%s LIBERATED   /   %s"%[g.WorldZones.NAMES[site.rank].to_upper(),prize],7.)
 
 func fade(site:Site,u:Unit,medic:Unit,dt:float):
  if u.down<=0.: return
@@ -986,15 +1107,16 @@ func advance(g,dt:float):
    elif distance<WAKE: raise(g,rank)
   for site in sites.values(): command(g,site,dt)
  fly(g,dt)
+ shell(g,dt)
  gather(g,dt)
- if (incoming()>0 or raider()!=null) and fmod(clock,.42)<dt:
+ if (incoming()>0 or raider()!=null or not strikes.is_empty()) and fmod(clock,.42)<dt:
   siren.volume_db=-15.+g.weapons.effects_db
   siren.play()
 
 # Lock preference as a distance factor. A gun beats the soldier beside it.
 func weight(target) -> float:
  if not target is Unit: return 1.
- if target.kind in ["rocketeer","comms"]: return .92
+ if target.kind in ["rocketeer","comms","spotter"]: return .92
  if target.spec.has("foot"): return 1.22
  return 1.12 if target.spec.arm=="" else 1.
 
@@ -1022,16 +1144,58 @@ func draw_hud(g,radar:Vector2):
   var p=g.cam.unproject_position(above)
   g.ring(p,9.,Color("7df0a0"))
  draw_threat(g)
+ draw_refuge(g,radar)
  var middle=hud.size.x*.5
  var plane=raider()
  if plane: draw_line_of_fire(g,plane)
- if (incoming()>0 or plane) and fmod(clock,.42)<.28:
+ for strike in strikes: draw_circle_of_fire(g,strike)
+ draw_boss(g)
+ if (incoming()>0 or plane or not strikes.is_empty()) and fmod(clock,.42)<.28:
   hud.draw_rect(Rect2(middle-154.,196.,308.,34.),Color(.42,.04,.02,.86))
-  g.label(Vector2(middle,219.),"MISSILE   /   BREAK AWAY" if incoming()>0 else "AIR ATTACK   /   LEAVE THE RED LINE",17,Color.WHITE,true)
+  g.label(Vector2(middle,219.),"MISSILE   /   BREAK AWAY" if incoming()>0 else ("AIR ATTACK   /   LEAVE THE RED LINE" if plane else "BARRAGE   /   LEAVE THE RED CIRCLE"),17,Color.WHITE,true)
  if clock<notice_until:
   var wide=ThemeDB.fallback_font.get_string_size(notice,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+44.
   hud.draw_rect(Rect2(middle-wide*.5,152.,wide,36.),INK)
   g.label(Vector2(middle,176.),notice,16,AMBER,true)
+
+# The ring closes as the shells fall.
+func draw_circle_of_fire(g,strike:Dictionary):
+ var glow=Color(g.RED,.6+.3*sin(clock*17.))
+ var left=clampf(strike.clock/BARRAGE.warn,0.,1.)
+ for span in [BARRAGE.radius,BARRAGE.radius*left]:
+  var last=null
+  for i in 29:
+   var q=strike.point+Vector3(cos(TAU*i/28.),0.,sin(TAU*i/28.))*span
+   q.y=maxf(0.,g.height(q.x,q.z))+.25
+   var here=null if g.cam.is_position_behind(q) else g.cam.unproject_position(q)
+   if last!=null and here!=null:
+    if span==BARRAGE.radius: g.hud.draw_line(last,here,Color(.2,0.,0.,.5),12.,true)
+    g.hud.draw_line(last,here,glow,6. if span==BARRAGE.radius else 3.,true)
+   last=here
+
+func draw_boss(g):
+ for site in sites.values():
+  if not site.alert: continue
+  for u in site.units:
+   if u.hp<=0 or not u.spec.has("boss"): continue
+   var box=Rect2(g.hud.size.x*.5-190.,242.,380.,12.)
+   g.label(Vector2(g.hud.size.x*.5,235.),u.spec.boss,17,Color.WHITE,true)
+   g.hud.draw_rect(box.grow(2.),INK)
+   g.hud.draw_rect(Rect2(box.position,Vector2(box.size.x*u.hp/u.full,box.size.y)),g.RED)
+   return
+
+# Point to the nearest repair when the hull or tank runs low.
+func draw_refuge(g,radar:Vector2):
+ if not g.sortie_complete or g.active_service>=0 or (g.hp>=45. and g.fuel>=22.): return
+ var id=g.world_zones.nearest_pad(g.craft.position,g.stage)
+ var to:Vector3=g.world_zones.pad_point(id)-g.craft.position
+ var way=Vector2(to.x,to.z).normalized()
+ var tip=radar+way*68.
+ var teal=Color("5fe0bd")
+ g.hud.draw_colored_polygon(PackedVector2Array([tip+way*13.,tip+way.orthogonal()*8.,tip-way.orthogonal()*8.]),teal)
+ var y=300. if g.pad>=0 else 269.
+ g.hud.draw_rect(Rect2(32.,y,286.,32.),Color(.018,.055,.074,.77))
+ g.label(Vector2(49.,y+22.),"REPAIR   %s   %s"%["CAMP" if id>=g.WorldZones.CAMP else "PAD",g.distance_text(Vector2(to.x,to.z).length())],16,teal)
 
 func draw_line_of_fire(g,u:Unit):
  var last=null
@@ -1048,6 +1212,12 @@ func draw_line_of_fire(g,u:Unit):
 # A dashed ring marks the airspace a garrison can reach.
 func draw_danger(g,rank:int,pos:Vector2):
  var radius=maxf(18.,layouts[rank].radius*g.chart_scale(g.map_chart_rect()))
+ if g.world_zones.camps.has(rank):
+  var camp:Vector3=g.world_zones.camps[rank]
+  var spot:Vector2=g.chart_screen(Vector2(camp.x,camp.z))
+  if spot.distance_to(pos)<radius: spot=pos+(spot-pos).normalized()*radius
+  g.hud.draw_rect(Rect2(spot-Vector2.ONE*5.,Vector2.ONE*10.),INK)
+  g.hud.draw_rect(Rect2(spot-Vector2.ONE*3.5,Vector2.ONE*7.),Color("5fe0bd"))
  for i in 14: g.hud.draw_arc(pos,radius,TAU*i/14.,TAU*(i+.55)/14.,6,Color(g.RED,.85),2.,true)
 
 func summary(g,rank:int) -> String:
@@ -1064,6 +1234,10 @@ func draw_mark(g,p:Vector2,mark:String):
   "radio":
    for r in [3.5,7.5]: g.hud.draw_arc(c+Vector2(0,4),r,-PI*.85,-PI*.15,10,AMBER,2.2,true)
    g.hud.draw_circle(c+Vector2(0,4),2.2,AMBER)
+  "eye":
+   g.hud.draw_arc(c,6.5,0.,TAU,16,INK,5.,true)
+   g.hud.draw_arc(c,6.5,0.,TAU,16,g.RED,2.4,true)
+   g.hud.draw_circle(c,2.4,g.RED)
   "medic":
    g.hud.draw_rect(Rect2(c-Vector2(7,2.5),Vector2(14,5)),Color("5fe0bd"))
    g.hud.draw_rect(Rect2(c-Vector2(2.5,7),Vector2(5,14)),Color("5fe0bd"))

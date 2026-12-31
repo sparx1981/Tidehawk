@@ -663,7 +663,9 @@ func simulate():
  game.craft.position=relay+Vector3.UP*5.
  game.mission(1.5)
  assert(not game.mistfall_carrying and game.world_zones.mistfall_rescued)
- assert(game.survey_rank()==zones.MISTFALL+1 and game.world_zones.pad_unlocked(zones.MISTFALL,3))
+ # The contract advances the survey. Only clearing the garrison opens the pad.
+ assert(game.survey_rank()==zones.MISTFALL+1 and not game.world_zones.pad_unlocked(zones.MISTFALL,3))
+ free_site(game,zones.MISTFALL)
  game.restore_checkpoint()
  assert(not game.mistfall_available() and not game.mistfall_crew.visible)
  print("PASS Mistfall winch clearance, interrupted pickup, crew delivery and permanent rescue")
@@ -706,7 +708,8 @@ func simulate():
  cargo.sway=Vector2.ZERO
  game.mission(1.7)
  assert(not cargo.carrying and game.world_zones.ironclad_supplied and cargo.crate.position==cargo.delivery)
- assert(game.survey_rank()==zones.IRONCLAD+1 and game.world_zones.pad_unlocked(zones.IRONCLAD,3))
+ assert(game.survey_rank()==zones.IRONCLAD+1 and not game.world_zones.pad_unlocked(zones.IRONCLAD,3))
+ free_site(game,zones.IRONCLAD)
  cargo.crate.position=cargo.pickup
  game.restore_checkpoint()
  assert(cargo.crate.position==cargo.delivery and not game.supply_available())
@@ -762,7 +765,8 @@ func simulate():
  game.craft.position=game.cloudspire_station+Vector3.UP*4.
  game.mission(1.55)
  assert(game.world_zones.cloudspire_links==zones.CLOUDSPIRE_ONLINE)
- assert(game.survey_rank()==zones.FIRST_URBAN and game.world_zones.pad_unlocked(zones.CLOUDSPIRE,3))
+ assert(game.survey_rank()==zones.FIRST_URBAN and not game.world_zones.pad_unlocked(zones.CLOUDSPIRE,3))
+ free_site(game,zones.CLOUDSPIRE)
  game.restore_checkpoint()
  assert(not game.cloudspire_available() and game.world_zones.cloudspire_links==zones.CLOUDSPIRE_ONLINE)
  print("PASS ordered Cloudspire fly-throughs, altitude gate, checkpoint resume and summit activation")
@@ -962,3 +966,10 @@ func simulate():
  await process_frame
  print("PASS controls, combat, rescue gating, resupply, extraction, loss")
  quit()
+
+# Stand in for a won fight. tools/hostiles/check.gd covers the combat itself.
+func free_site(game,rank:int):
+ assert(game.world_zones.contested(rank) and game.hostiles.remaining(rank,game)>0)
+ game.world_zones.liberated[rank]=true
+ assert(game.world_zones.pad_unlocked(rank,3))
+ game.save_checkpoint()

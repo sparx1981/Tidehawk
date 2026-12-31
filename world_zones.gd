@@ -46,6 +46,9 @@ const EMPLACEMENTS = [
 var destroyed := {}
 # Mainland sites cleared of their garrison, by rank.
 var liberated := {}
+# Landing points outside frontier garrisons, by rank. hostiles.gd places them.
+var camps := {}
+const CAMP = 100 # Service pad numbers from here up are camps.
 var discovered := [true]
 var surveyed := 0
 var mistfall_rescued := false
@@ -106,7 +109,13 @@ func credits(rescued:int) -> int:
  return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts,liberated)-spent(installed)
 
 func blueprints() -> int:
- return collected_caches.size()-int(installed.has("composite"))
+ return collected_caches.size()+trophies(liberated)-int(installed.has("composite"))
+
+# Each commander's garrison yields one blueprint when it falls.
+static func trophies(freed:Dictionary) -> int:
+ var total=0
+ for rank in freed: total+=int(Strongholds.ZONES[rank].has("boss"))
+ return total
 
 static func read_ids(value,allowed:Array):
  if not value is Array: return null
@@ -207,7 +216,7 @@ func read_checkpoint(path:String) -> Dictionary:
   collected=read_ids(data.get("collected_caches"),CACHE_IDS)
   mods=read_ids(data.get("installed"),MODULES)
   if found==null or collected==null or mods==null: return {}
-  if not found.has_all(collected.keys()) or (mods.has("composite") and collected.is_empty()): return {}
+  if not found.has_all(collected.keys()) or (mods.has("composite") and collected.size()+trophies(freed)==0): return {}
   var contracts=[gorge_complete,cargo_complete,network==CLOUDSPIRE_ONLINE,
    harbor==PORT_LEG_COUNT,district==CITADEL_COMPLETE,delivery]
   if spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts,freed): return {}
@@ -275,7 +284,15 @@ func service_pad_at(point:Vector3,rescued:int) -> int:
   if not pad_unlocked(rank,rescued): continue
   var delta:Vector3=point-POSITIONS[rank]
   if Vector2(delta.x,delta.z).length()<(7.5 if rank>=FIRST_HIGHLAND else 3.35): return rank
+ if rescued>=STARTER_COUNT:
+  for rank in camps:
+   var delta:Vector3=point-camps[rank]
+   if Vector2(delta.x,delta.z).length()<3.35: return CAMP+rank
  return -1
+
+func pad_point(id:int) -> Vector3: return camps[id-CAMP] if id>=CAMP else POSITIONS[id]
+
+func pad_name(id:int) -> String: return "the camp at "+NAMES[id-CAMP] if id>=CAMP else NAMES[id]
 
 func pad_unlocked(rank:int,rescued:int) -> bool:
  if rank<FIRST_SURVEY: return rank>=0 and rank<=rescued
@@ -288,9 +305,14 @@ func contested(rank:int) -> bool: return Strongholds.ZONES.has(rank) and not lib
 # Section 12 of the world design: return to the nearest open pad after a loss.
 func nearest_pad(point:Vector3,rescued:int) -> int:
  var best=0
- for rank in POSITIONS.size():
-  if not pad_unlocked(rank,rescued): continue
-  var here=Vector2(point.x-POSITIONS[rank].x,point.z-POSITIONS[rank].z)
-  var known=Vector2(point.x-POSITIONS[best].x,point.z-POSITIONS[best].z)
-  if here.length()<known.length(): best=rank
+ var span=INF
+ var open=range(POSITIONS.size()).filter(func(rank): return pad_unlocked(rank,rescued))
+ if rescued>=STARTER_COUNT:
+  for rank in camps: open.append(CAMP+rank)
+ for id in open:
+  var p=pad_point(id)
+  var d=Vector2(point.x-p.x,point.z-p.z).length()
+  if d<span:
+   span=d
+   best=id
  return best

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.52",
+      "build": 53,
+      "changes": [
+        "Hostile garrisons now hold Mistfall Gorge, Ironclad Pass and Cloudspire Peak. Clear each site to open its pad.",
+        "Face tanks, bunkers, gunships, guided missiles and special forces. Beat the Juggernaut for a blueprint.",
+        "Spotters mark a red circle before shells land. Destroy radars to weaken missiles.",
+        "Field camps outside highland sites repair, refuel and restart you after a loss."
+      ]
+    },
+    {
       "version": "0.51",
       "build": 52,
       "changes": [

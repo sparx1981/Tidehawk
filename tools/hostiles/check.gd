@@ -29,6 +29,8 @@ func run():
  radio_and_troops()
  fuel_and_supplies()
  air_and_water()
+ highlands()
+ camps()
  liberation()
  saves()
  cost()
@@ -83,7 +85,10 @@ func placement():
     continue
    if spec.has("air"): continue
    var p=Vector2(post.pos.x,post.pos.z)
-   assert(p.distance_to(middle)>=h.PAD_CLEAR and p.distance_to(middle)<layout.radius+4.,post.id)
+   if post.has("perch"):
+    assert(spec.has("foot") and post.pos.y>g.height(p.x,p.y)+4.,post.id)
+    continue
+   assert(p.distance_to(middle)>=h.pad_clear(rank) and p.distance_to(middle)<layout.radius+4.,post.id)
    assert(g.roof_at(p).size.y==0. and g.roads.deck(p)==0.,post.id)
    assert(post.pos.y>.8,post.id)
    for q in g.WorldZones.CACHE_POINTS: assert(p.distance_to(q)>1.8,post.id)
@@ -315,6 +320,129 @@ func air_and_water():
   h.advance(g,STEP)
  assert(site.sorties==0)
  print("PASS patrol boats, scout flight, marked attack runs and hangar destruction")
+
+# Keep only the named units, so one weapon can be judged alone.
+func thin(site,keep:Array):
+ for u in site.units.duplicate():
+  if u in keep: continue
+  u.node.queue_free()
+  site.units.erase(u)
+
+func highlands():
+ # Launchers lose most of their homing once the last radar falls.
+ var turns=[]
+ for blind in [false,true]:
+  var site=ready_for(13)
+  g.hp=100.
+  if blind:
+   for u in all_of(site,["radar"]): destroy(u,site)
+  var launcher=one(site,"sam")
+  g.craft.position=launcher.node.position+Vector3(0.,12.,-20.)
+  h.shoot(g,site,launcher,h.ARMS.sam,launcher.node.position+Vector3.UP*2.,0.)
+  turns.append(h.rounds.back().turn)
+ assert(is_equal_approx(turns[1],turns[0]*h.BLIND),str(turns))
+ # A bunker covers its front and never the ground behind it.
+ var fired={}
+ for behind in [false,true]:
+  var site=ready_for(11)
+  var bunker=one(site,"bunker")
+  thin(site,[bunker])
+  h.sound_alarm(g,site)
+  var out:Vector3=-bunker.node.basis.z*(-1. if behind else 1.)
+  var shots=0
+  for i in 600:
+   g.craft.position=bunker.node.position+out*11.+Vector3.UP*7.
+   g.hp=100.
+   site.calm=0.
+   h.advance(g,STEP)
+   if bunker.burst>0: shots+=1
+  fired[behind]=shots
+ assert(fired[false]>20 and fired[true]==0,str(fired))
+ # A spotter marks a fixed circle. Staying costs hull. Leaving does not.
+ var hurt={}
+ for stay in [true,false]:
+  var site=ready_for(12)
+  var spotter=one(site,"spotter")
+  thin(site,[spotter])
+  h.sound_alarm(g,site)
+  g.craft.position=spotter.node.position+Vector3(8.,5.,8.)
+  g.hp=100.
+  var warned=0
+  for i in 900:
+   site.calm=0.
+   h.advance(g,STEP)
+   if not h.strikes.is_empty():
+    warned+=1
+    if not stay: g.craft.position+=Vector3(9.,0.,0.)*STEP
+   elif warned>0: break
+  assert(warned>=90,"warned %d"%warned)
+  hurt[stay]=100.-g.hp
+ assert(hurt[true]>=10. and hurt[false]==0.,str(hurt))
+ # Gunships clear the slopes and use both weapons.
+ for rank in [11,12,13]:
+  var site=ready_for(rank)
+  var ship=one(site,"gunship")
+  thin(site,[ship])
+  h.sound_alarm(g,site)
+  var used={}
+  for i in 1500:
+   var q=site.center+Vector3(sin(i*.005)*30.,0.,cos(i*.007)*30.)
+   g.craft.position=Vector3(q.x,g.flight_surface(Vector2(q.x,q.z))+6.,q.z)
+   g.hp=100.
+   site.calm=0.
+   h.advance(g,STEP)
+   var p=ship.node.position
+   assert(p.y>h.sight_floor(g,p)+1.2,"gunship %d at %s"%[rank,p])
+   if ship.burst>0: used[ship.arm()]=true
+  assert(used.size()==2,str(used))
+ # Berserkers close in from their posts but stay inside the perimeter.
+ var site=ready_for(11)
+ var brute=one(site,"berserker")
+ thin(site,[brute])
+ h.sound_alarm(g,site)
+ g.craft.position=brute.home+Vector3(14.,7.,6.)
+ var start=h.flat(brute.node.position,g.craft.position)
+ for i in 420:
+  g.hp=100.
+  site.calm=0.
+  h.advance(g,STEP)
+ assert(h.flat(brute.node.position,g.craft.position)<start-5. and h.flat(brute.node.position,site.center)<site.radius+1.)
+ print("PASS radar guidance, bunker blind side, marked barrages, gunship flight and berserker charge")
+
+func camps():
+ for rank in Zones:
+  if not Zones[rank].has("camp"): continue
+  var site=ready_for(rank)
+  var camp:Vector3=z.camps[rank]
+  # Ground forces cannot reach a camp, and its alarm distance ends a chase.
+  assert(h.flat(camp,site.center)>site.radius+30.,"camp %d"%rank)
+  g.craft.position=camp+Vector3.UP*4.
+  assert(z.service_pad_at(g.craft.position,3)==z.CAMP+rank and z.service_pad_at(g.craft.position,2)==-1)
+  g.hp=30.
+  g.fuel=30.
+  g.rockets=1
+  g.speed=Vector3.ZERO
+  for i in 240:
+   h.advance(g,STEP)
+   g.mission(STEP)
+  assert(g.state=="" and g.hp==100. and g.fuel>99. and g.rockets==8 and not site.alert,"camp %d"%rank)
+  # A loss inside the perimeter continues from the camp.
+  g.craft.position=site.center+Vector3(9.,8.,4.)
+  g.hp=0.
+  g.mission(STEP)
+  assert(g.state=="AIRCRAFT LOST" and z.nearest_pad(g.craft.position,3)==z.CAMP+rank)
+  g.respawn()
+  assert(g.state=="" and h.flat(g.craft.position,camp)<.1 and g.hp==100.)
+  assert(g.craft.position.y>g.flight_surface(Vector2(camp.x,camp.z))+3.)
+ # A commander's garrison is worth one blueprint, once.
+ var site=ready_for(12)
+ z.collected_caches.clear()
+ z.installed.clear()
+ assert(z.blueprints()==0 and one(site,"juggernaut").spec.has("boss"))
+ for u in site.units.duplicate():
+  if u.core and u.hp>0: destroy(u,site)
+ assert(z.liberated.has(12) and z.blueprints()==1)
+ print("PASS field camp repairs, retries beside frontier sites and the commander's blueprint")
 
 func liberation():
  for rank in Zones:

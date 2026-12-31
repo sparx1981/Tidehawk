@@ -2,15 +2,23 @@
 
 ## Current milestone
 
+- Version 0.52 (53) extends the garrisons to the Eastern Highlands: Mistfall Gorge, Ironclad Pass and Cloudspire Peak. Ten of the twelve mainland sites are now held. Liberation pays 2,400, 2,500 and 2,600 credits. Bunkers, missile launchers and radars pay 250, tanks 350, gunships 400 and the Juggernaut 800.
+- Highland pads now open when the garrison falls, not when the contract is logged. A pilot who had already logged a highland survey must clear that site to use its pad again. The contracts and their rewards are unchanged.
+- Each highland site has a field camp at least 30 m outside its perimeter for repair, fuel, rockets and retries. `hostiles.gd` settles the camps and `world_zones.gd` numbers them from 100 as service pads. A teal radar arrow points to the nearest pad or camp below 45 hull or 22 fuel.
+- Radar guides missile launchers, and homing falls to 38% once every radar at the site is down. Bunkers cannot fire behind them. Spotters mark a fixed circle for 1.7 seconds before shells land. Gunships alternate cannon and rockets. Berserkers run beneath the aircraft. Clearing Ironclad Pass pays one blueprint for its commander, derived from the liberated sites in the save.
+- `tools/hostiles/pilot.gd` measured the hull a clear costs. At full speed, two or three runs per site cost 73–74% at Mistfall Gorge, 126–142% at Ironclad Pass and 100–140% at Cloudspire Peak. Slow, wide circles cost 148–208%, 250–408% and 288–368%, so expect two to four trips to the camp.
+- Rockets no longer raise an orientation error on very short steps far from the map origin.
+- Matched views on software Vulkan at 1280 × 720 measured 196 → 230, 167 → 181 and 146 → 164 draws, with 2–4% more primitives. The worst site averaged 0.42 ms of script time per tick on desktop. All nine test suites pass on desktop. `test.gd` now expects highland pads to need liberation. Android timing and touch play are unmeasured.
+- Next: the Urban Stronghold garrisons at Port Sovereign and Citadel Core (ranks 14–15) with a frigate, jets, heavy tanks and rooftop teams.
+
+## Previous milestones
+
 - Version 0.51 (52) extends the garrisons to the Central Wetlands: Heron Delta, Silt Basin and Sunken Lock. Seven of the twelve mainland sites are now held. Liberation pays 2,000, 2,100 and 2,200 credits. Patrol boats and scout helicopters pay 300 and hangars 250.
 - Patrol boats follow the generated tidal channel or a route of open water. `boat_track` rejects any route whose lanes are too shallow or pass under a road deck. Scout helicopters circle the site, then orbit the aircraft during an alarm and climb over terrain and roofs. The second radio wave can add one.
 - Seaplanes launch from a hangar during an alarm, up to three sorties. Each run marks a fixed red line for 1.35 seconds, then rakes it. The test checks that leaving the line costs no hull and staying does, and that destroying the hangar stops the sorties.
 - The loss screen names what shot the aircraft down. Calm garrisons more than 50 m beyond their perimeter update ten times a second, and patrols use stored distances. The worst site fell from 1.05 to 0.44 ms of script time per tick on desktop.
 - `tools/hostiles/pilot.gd` cleared each site three times in both styles. At full speed a clear cost 18–58% hull at Heron Delta, 51–52% at Silt Basin and 26–88% at Sunken Lock. Slow, wide circles cost 66–120%, 114–202% and 174–180%.
 - Matched views on software Vulkan at 1280 × 720 measured 378 → 421, 312 → 350 and 333 → 376 draws, with about 2% more primitives. All nine test suites pass on desktop. Android timing and touch play are unmeasured.
-- Next: Eastern Highlands garrisons (ranks 11–13) with tanks, bunkers, missile launchers and gunships, then the Urban Stronghold (14–15).
-
-## Previous milestones
 
 - Version 0.50 (51) starts sections 5 and 6 of the world design. Garrisons hold the four Western Agricultural sites once the starter rescue is complete. Each has marked targets (AA guns, checkpoints, watchtowers, radio masts, fuel depots, gun trucks, convoys) and troops (riflemen, skirmishers, rocket troops, heavy gunners, incendiaries, medics, radio operators). Destroying every target liberates the site and opens its forward pad for repair, fuel, rockets and travel through HQ.
 - `strongholds.gd` holds the posts, bounties and rewards. `hostiles.gd` settles each post on dry, level ground clear of roads, buildings and caches, then runs detection, fire, homing rockets, alarms, reinforcements, medics, chain explosions and crates. `hostile_kit.gd` builds the models in code as single vertex-coloured meshes. Garrisons load within 125 m of their perimeter and unload at 185 m.

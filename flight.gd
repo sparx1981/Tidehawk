@@ -1150,7 +1150,7 @@ func _input(e):
   state="WORLD MAP"
   district_chart=false
   var current_pad=world_zones.service_pad_at(craft.position,stage)
-  map_selection=current_pad if current_pad>=0 else maxi(goal_rank(),0)
+  map_selection=current_pad%WorldZones.CAMP if current_pad>=0 else maxi(goal_rank(),0)
   regional_chart=map_selection<WorldZones.FIRST_HIGHLAND and FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
   reset_chart_view()
   fingers.clear()
@@ -2006,7 +2006,7 @@ func display():
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
-  if state=="AIRCRAFT LOST": prompt=("" if hp>0. else hostiles.cause())+"Continue from %s. Destroyed targets stay destroyed."%WorldZones.NAMES[world_zones.nearest_pad(craft.position,stage)] if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
+  if state=="AIRCRAFT LOST": prompt=("" if hp>0. else hostiles.cause())+"Continue from %s. Destroyed targets stay destroyed."%world_zones.pad_name(world_zones.nearest_pad(craft.position,stage)) if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
   elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Clear hostile sites to open their pads, or follow the gold marker."
   elif state=="SURVEY DELIVERED": prompt="%d survey sites logged. %d Kestrel crews home."%[world_zones.surveyed,stage]
   elif survey_handover_ready(): prompt="Return to Tidehawk Atoll to hand over the mainland survey."
@@ -2442,7 +2442,7 @@ func travel_blocker(rank:int) -> String:
  var source=world_zones.service_pad_at(craft.position,stage)
  if source==rank: return "You are already at this pad."
  if source<0 or speed.length()>=3.:
-  return "Slow down over HQ or an unlocked forward pad."
+  return "Slow down over HQ, an open pad or a camp."
  if source!=0 and rank!=0: return "Travel through Tidehawk Atoll."
  if hp<=0. or fuel<=0. or winch>0. or not shots.is_empty() or not weapons.missiles.is_empty() or hostiles.engaged():
   return "Travel is unavailable during combat or rescue."
@@ -2479,7 +2479,7 @@ func respawn():
  state=""
 
 func place_at(rank:int):
- craft.position=WorldZones.POSITIONS[rank]+Vector3.UP*5.
+ craft.position=world_zones.pad_point(rank)+Vector3.UP*5.
  if rank>=WorldZones.FIRST_SURVEY:
   craft.position.y=atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))+5.
  full_world.refresh(craft.position,25)

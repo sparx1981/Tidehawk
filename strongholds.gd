@@ -10,6 +10,9 @@ extends RefCounted
 #  at    starting fraction along that patrol.
 #  river west and east limits of a patrol along the tidal channel.
 #  water  a patrol through open water, as offsets from the centre.
+#  perch  stand this far above the ground at the exact offset, on a building.
+# camp is a friendly landing point outside a frontier site. boss marks a site
+# whose commander carries a blueprint.
 # IDs come from the site slug, kind and order. Append new posts of one kind
 # after the old ones, or a saved wreck will move to a different post.
 const ZONES={
@@ -51,13 +54,29 @@ const ZONES={
   ["boat",0,0,{"river":[-12,14],"at":.3}],["boat",0,0,{"river":[29,46],"at":.5}],
   ["technical",0,0,{"road":0,"at":.3}],["technical",0,0,{"road":1,"at":.5}],["truck",0,0,{"road":0,"at":.75}],["scout",0,-26],
   ["rocketeer",8,-20],["rocketeer",-15,5],["gunner",-9,10],["incendiary",9,5],["rifleman",-16,-3],
-  ["rifleman",-11,15],["skirmisher",6,8],["skirmisher",-7,-6],["medic",-10,5],["comms",-18,9]]}
+  ["rifleman",-11,15],["skirmisher",6,8],["skirmisher",-7,-6],["medic",-10,5],["comms",-18,9]]},
+ 11:{"slug":"mistfall-gorge","radius":42.,"reward":2400,"camp":[70,66],"posts":[
+  ["bunker",15,-17],["bunker",-24,18],["sam",26,-7],["radar",-7,23],["flak",-11,-26],["flak",12,27],["mast",-29,2],["tower",31,3],
+  ["tank",0,0,{"road":0,"at":.35}],["technical",0,0,{"road":1,"at":.4}],["truck",0,0,{"road":0,"at":.8}],["gunship",2,-26],
+  ["spotter",-17,-8,{"perch":9.5}],["elite",13,-11],["elite",-20,13],["elite",20,6],["rocketeer",22,-13],["rocketeer",-12,20],
+  ["gunner",-9,-20],["berserker",9,17],["berserker",-15,9],["medic",5,-17],["comms",-25,7]]},
+ 12:{"slug":"ironclad-pass","radius":44.,"reward":2500,"camp":[-12,94],"boss":true,"posts":[
+  ["bunker",25,-3],["bunker",-24,19],["sam",-6,-22],["sam",25,14],["radar",31,-17],["flak",-32,4],["flak",12,33],["mast",-28,-30],["depot",-12,-34],
+  ["juggernaut",0,0,{"road":0,"at":.45}],["tank",0,0,{"road":1,"at":.4}],["technical",0,0,{"road":3,"at":.5}],["gunship",20,-28],
+  ["spotter",13,-14,{"perch":5.3}],["spotter",-13,-14,{"perch":5.3}],["elite",19,-1],["elite",-20,15],["elite",6,-25],
+  ["rocketeer",22,10],["gunner",13,8],["berserker",-14,8],["berserker",16,20],["medic",20,18],["comms",28,-12]]},
+ 13:{"slug":"cloudspire-peak","radius":44.,"reward":2600,"camp":[-78,42],"posts":[
+  ["radar",-15,-23],["radar",28,8],["sam",-24,-8],["sam",18,25],["bunker",-12,14],["bunker",29,-10],["flak",0,-20],["flak",-28,-24],["mast",13,13],["depot",31,-26],
+  ["tank",0,0,{"road":0,"at":.45}],["tank",0,0,{"road":1,"at":.5}],["technical",0,0,{"road":1,"at":.85}],["gunship",-20,-26],["gunship",24,20],
+  ["spotter",17,-14,{"perch":7.8}],["elite",-19,-4],["elite",8,-27],["elite",22,3],
+  ["rocketeer",-20,-19],["rocketeer",24,-18],["gunner",25,-5],["gunner",-10,-14],["berserker",9,9],["berserker",-14,3],["medic",16,8],["comms",10,16]]}
 }
 
 # Credits follow section 11 of the world design. Infantry and reinforcements
 # pay nothing, so a retry cannot farm them.
 const BOUNTY={"checkpoint":150,"tower":150,"technical":150,"flak":250,"mast":250,"depot":250,
- "hangar":250,"truck":300,"tanker":300,"boat":300,"scout":300}
+ "hangar":250,"bunker":250,"sam":250,"radar":250,"truck":300,"tanker":300,"boat":300,"scout":300,
+ "tank":350,"gunship":400,"juggernaut":800}
 static var prices={}
 
 static func ids(rank:int) -> Array:

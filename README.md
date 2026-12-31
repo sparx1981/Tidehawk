@@ -32,7 +32,7 @@ Tap the radar or press M or controller Back to open or close the world map. It p
 
 ### Mainland garrisons
 
-Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip, Heron Delta, Silt Basin and Sunken Lock. A panel under the altitude display counts the targets left. Red bars mark the targets you must destroy. Clear them all to liberate the site, collect its reward and open the forward pad at its centre.
+Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip, Heron Delta, Silt Basin, Sunken Lock, Mistfall Gorge, Ironclad Pass and Cloudspire Peak. A panel under the altitude display counts the targets left. Red bars mark the targets you must destroy. Clear them all to liberate the site, collect its reward and open the forward pad at its centre.
 
 - Keep moving. Gunners lead their shots poorly at speed, and hills hide you.
 - A red triangle marks rocket troops. When **MISSILE** flashes, fly across its path or put a ridge in the way.
@@ -42,6 +42,11 @@ Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip
 - Trucks drop a green crate. Fly over it for 35 fuel and four rockets.
 - A flashing red line marks a seaplane's attack run. Fly off the line before it arrives. Destroy the hangar to ground the seaplanes.
 - Scout helicopters circle you once the alarm sounds. Lock on and shoot them down for credits.
+- A red circle marks a spotter's barrage. Leave it before the ring closes. Red eye symbols show the spotters.
+- Radar guides missile launchers. Destroy every radar at a site and its missiles track poorly.
+- Bunkers cover only the ground in front of them. Attack from behind.
+- The Juggernaut at Ironclad Pass carries a blueprint, paid when you liberate the site.
+- A field camp stands outside each highland site. Hover over its pad to repair, refuel and rearm. When your hull or fuel runs low, a teal arrow on the radar points to the nearest pad or camp.
 
 Destroyed targets stay destroyed after a loss or a restart. The world map rings hostile sites in red.
 
