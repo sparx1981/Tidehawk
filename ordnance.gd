@@ -183,7 +183,7 @@ func piece(parent,offset,size,code,glow=false,round_body=false):
  if round_body: obj.rotation.x=PI/2
  return obj
 
-func launch(craft,destination,target,heavy):
+func launch(craft,destination,target,heavy,high_ground=false):
  var start=craft.to_global(Vector3(side*1.86,-.31,-.95) if heavy else Vector3(0,-.61,-2.84))
  var dir=start.direction_to(destination)
  var body=Node3D.new()
@@ -213,6 +213,10 @@ func launch(craft,destination,target,heavy):
  muzzle(start,dir,heavy)
  sound("launch" if heavy else "cannon",-5. if heavy else -8.)
  var damage=6 if heavy else 1
+ # Compare stored world heights at the same Vector3 precision. Subtracting
+ # rounded heights can otherwise miss the exact 8 m threshold.
+ if high_ground and not heavy and target!=null and craft.position.y>=(target.node.position+Vector3.UP*8.).y:
+  damage=2
  if target!=null: target.pending+=damage
  missiles.append({"body":body,"start":start,"end":destination,"target":target,"damage":damage,
   "age":0.,"duration":maxf(.105,length/(25. if heavy else 76.)),"heavy":heavy})

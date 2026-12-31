@@ -22,6 +22,7 @@ const HQ_OPERATIONS_OFFSET=Vector2(5.5,3.6)
 const SURVEY_HANDOVER_SECONDS=1.65
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
 var world_zones=WorldZones.new()
+var trial=preload("res://blueprint_run.gd").new()
 var hangar=preload("res://hangar.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
@@ -364,6 +365,7 @@ func terrain():
  build_frontier_scenery(stone,shapes,red_cargo)
  roads.build(self)
  hangar.build(self)
+ trial.build(self)
  Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)
@@ -1507,9 +1509,9 @@ func controls(dt):
    rockets-=1
    reload_time=.65
    rocket_buffer=0.
-  cooldown=.09 if not heavy and world_zones.installed.has("cooling") else .13
+  cooldown=.09 if not heavy and world_zones.cannon_perk=="cooling" else .13
   trigger_buffer=0.
-  weapons.launch(craft,aim_point,target,heavy)
+  weapons.launch(craft,aim_point,target,heavy,world_zones.cannon_perk=="high_ground")
  trigger_buffer-=dt
  rocket_buffer-=dt
  var local= speed.rotated(Vector3.UP,-craft.rotation.y)
@@ -1572,6 +1574,7 @@ func restore_checkpoint():
   if world_zones.destroyed.has(gun.id): show_emplacement_wreck(gun)
  recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
  hangar.restore(self)
+ trial.reset()
  mistfall_crew.visible=not world_zones.mistfall_rescued
  mistfall_carrying=false
  mistfall_hold=0.
@@ -1604,6 +1607,7 @@ func mission(dt):
   survey_handover_hold=0.
   state="AIRCRAFT LOST"
   hangar.reset_hover()
+  trial.reset()
   return
  hangar.advance(self,dt)
  if sortie_complete:
@@ -1730,9 +1734,11 @@ func _physics_process(dt):
   reload_time-=dt
   weapons.update_particles(dt)
   resolve_impacts(dt)
+  var previous=craft.position
   controls(dt)
   combat(dt)
   mission(dt)
+  if state=="": trial.advance(self,previous,dt)
   if world_zones.scan(craft.position): save_checkpoint()
 
 func _process(dt):
@@ -1758,6 +1764,7 @@ func populate_forest(budget=2):
  if forest.visible: forest.stream(self,cam.position,budget)
 
 func update_view(dt):
+ trial.refresh(self)
  roads.history.tick(craft.position,dt)
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
  hq_operations_lamp.material_override=material(hq_light,true)
@@ -2035,7 +2042,8 @@ func display():
   var loc=radar+blip.limit_length(65.)
   hud.draw_circle(loc,5,GOLD if rank==goal_rank() else Color.GRAY)
   if rank==goal_rank(): ring(loc,10,GOLD)
- hangar.flight_hud(self,radar)
+ if trial.index==0 and timer>=trial.until: hangar.flight_hud(self,radar)
+ trial.draw_hud(self,radar)
  if world_zones.waypoint!=null:
   var relative:Vector2=world_zones.waypoint-Vector2(craft.position.x,craft.position.z)
   var pin_offset=(relative*1.65).limit_length(64.)
@@ -2169,6 +2177,9 @@ func handle_chart_input(event:InputEvent,tap:bool,close:bool):
   regional_chart=not regional_chart
   reset_chart_view()
   return
+ if regional_chart and (key==KEY_T or button==JOY_BUTTON_RIGHT_STICK or (tap and trial.button(self).has_point(event.position))):
+  trial.focus(self)
+  return
  if regional_chart and not world_zones.found_caches.is_empty() and (key==KEY_L or button==JOY_BUTTON_LEFT_STICK or (tap and district_toggle_rect().has_point(event.position))):
   hangar.cycle(self)
   return
@@ -2228,6 +2239,9 @@ func select_chart_rank(rank:int):
  chart_cursor=Vector2(point.x,point.z)
 
 func select_chart_point(position:Vector2):
+ if regional_chart and chart_screen(trial.start()).distance_to(position)<11.:
+  trial.focus(self)
+  return
  if hangar.chart_icons(self,position): return
  var closest=18.
  var selected=-1
@@ -2400,6 +2414,7 @@ func travel_to(rank:int) -> bool:
  trigger_buffer=0.
  rocket_buffer=0.
  active_service=rank
+ trial.reset()
  hangar.reset_hover()
  save_checkpoint()
  state=""
@@ -2519,6 +2534,7 @@ func display_world_map():
   ring(pos,11.,color)
   if rank==map_selection: ring(pos,16.,GOLD)
   label(pos+Vector2(0,5),"H" if rank==0 or cleared else (str(rank) if known else "?"),14,color,true)
+ trial.draw_chart(self)
  hangar.chart_icons(self)
  if world_zones.waypoint!=null:
   var pin_pos=chart_screen(world_zones.waypoint)
@@ -2539,6 +2555,10 @@ func display_world_map():
  hud.draw_rect(Rect2(chart.position.x,card_y,chart.size.x,120.),Color("102c39"))
  var known=map_selection>=0 and (map_selection<=stage or world_zones.discovered[map_selection] or map_selection==goal_rank())
  var title="Map location" if map_selection<0 else (WorldZones.NAMES[map_selection] if known else "Undiscovered site")
+ if trial.selected(self):
+  title="Heron Run   /   8 gates in 18 seconds"
+  var reward="Unlock High Ground at HQ" if world_zones.run_best_ms==0 else "High Ground unlocked    /    Best %.2f s"%(world_zones.run_best_ms*.001)
+  label(Vector2(chart.position.x+13.,card_y+57.),reward,15.,BLUE)
  var cache=hangar.selected_cache(self)
  if cache>=0:
   title=WorldZones.CACHE_NAMES[cache]+"   /   Supply cache"
@@ -2588,6 +2608,7 @@ func display_world_map():
    var next=world_zones.citadel_stops
    detail="Hover over "+CitadelDistrict.ROOF_NAMES[next]+"." if next<WorldZones.CITADEL_ROOF_COUNT else "Return to the civic pad to submit the survey."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
+ if trial.selected(self): detail="Fly west through the cyan gate near Heron Delta, then follow the river."
  if cache>=0:
   detail="Already collected. Install upgrades at Tidehawk Atoll." if world_zones.collected_caches.has(WorldZones.CACHE_IDS[cache]) else "Hover below 8 m over the amber crate to recover it."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)

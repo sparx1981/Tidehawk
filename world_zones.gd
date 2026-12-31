@@ -66,7 +66,7 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 7
+const SAVE_VERSION = 8
 const CACHE_IDS = ["cane-store","barn-yard","marsh-depot"]
 const CACHE_NAMES = ["Cane Valley", "Red Barn Flats", "Marsh depot"]
 const CACHE_POINTS = [Vector2(-69,-39),Vector2(-114.6,5.4),Vector2(-198.8,-84)]
@@ -74,7 +74,10 @@ const MODULES = ["cooling","composite"]
 const PRICES = {"cooling":600,"composite":1200}
 var found_caches := {}
 var collected_caches := {}
+# Purchased hardware is permanent. Only one cannon perk can be active.
 var installed := {}
+var run_best_ms := 0
+var cannon_perk := ""
 
 # Permanent achievements are the ledger. Reloading, repeat visits and retries
 # therefore never award a second payout, including on a legacy checkpoint.
@@ -123,7 +126,7 @@ func read_checkpoint(path:String) -> Dictionary:
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
@@ -183,6 +186,17 @@ func read_checkpoint(path:String) -> Dictionary:
   var contracts=[gorge_complete,cargo_complete,network==CLOUDSPIRE_ONLINE,
    harbor==PORT_LEG_COUNT,district==CITADEL_COMPLETE,delivery]
   if spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts): return {}
+ var best=0
+ var perk="cooling" if mods.has("cooling") else ""
+ if version>=8:
+  best=data.get("run_best_ms")
+  perk=data.get("cannon_perk")
+  if not (best is float or best is int) or best!=floor(best) or best<0 or best>18000: return {}
+  if perk not in ["","cooling","high_ground"]: return {}
+  if perk=="cooling" and not mods.has("cooling"): return {}
+  if perk=="high_ground" and best==0: return {}
+ run_best_ms=int(best)
+ cannon_perk=perk
  found_caches=found
  collected_caches=collected
  installed=mods
@@ -212,6 +226,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
   "found_caches":found_caches.keys(),"collected_caches":collected_caches.keys(),
+  "run_best_ms":run_best_ms,"cannon_perk":cannon_perk,
   "installed":installed.keys(),"credits":credits(rescued),"blueprints":blueprints(),
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,

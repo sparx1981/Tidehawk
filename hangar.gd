@@ -5,8 +5,9 @@ const HOLD=1.65
 const RANGE=20.
 const REACH=2.3
 const CEILING=8.
-const TITLES=["Fast cooling","Composite armor"]
-const EFFECTS=["Cannon interval    0.13 s  →  0.09 s","Flak damage    8  →  6  per hit"]
+const ROWS=["cooling","composite","high_ground"]
+const TITLES=["Fast cooling","Composite armor","High Ground"]
+const EFFECTS=["Cannon interval    0.13 s  →  0.09 s","Flak damage    8  →  6  per hit","2× cannon damage from 8 m above target"]
 const PANEL=Color("102f3a")
 const INK=Color("081e27")
 const MUTED=Color("afc7cc")
@@ -95,14 +96,16 @@ func at_base(g) -> bool:
 
 func blocked(g,id:String) -> String:
  var z=g.world_zones
- if z.installed.has(id): return "INSTALLED"
+ if z.cannon_perk==id or (id=="composite" and z.installed.has(id)): return "INSTALLED"
+ if id=="high_ground" and z.run_best_ms==0: return "WIN HERON RUN"
  if not at_base(g): return "HQ ONLY"
+ if id=="high_ground" or z.installed.has(id): return ""
  if id=="composite" and z.blueprints()<1: return "NEED BLUEPRINT"
  if z.credits(g.stage)<Zones.PRICES[id]: return "NEED CREDITS"
  return ""
 
 func activate(g):
- var id=Zones.MODULES[selected]
+ var id=ROWS[selected]
  if blocked(g,id)!="":
   confirming=false
   return
@@ -110,9 +113,14 @@ func activate(g):
   confirming=true
   return
  confirming=false
- g.world_zones.installed[id]=true
+ var z=g.world_zones
+ var prior=z.cannon_perk
+ var buying=id!="high_ground" and not z.installed.has(id)
+ if buying: z.installed[id]=true
+ if id!="composite": z.cannon_perk=id
  if g.save_checkpoint()!=OK:
-  g.world_zones.installed.erase(id)
+  if buying: z.installed.erase(id)
+  z.cannon_perk=prior
   status="Could not save. No resources spent."
  else:
   status=TITLES[selected]+" installed."
@@ -124,7 +132,7 @@ func back(g) -> Rect2:
  return Rect2(g.hud.size.x*.5+320.,50.,190.,56.)
 
 func row(g,i:int) -> Rect2:
- return Rect2(g.hud.size.x*.5-510.,237.+i*145.,1020.,126.)
+ return Rect2(g.hud.size.x*.5-510.,214.+i*116.,1020.,104.)
 
 func handle(g,e,tap):
  var key=e.keycode if e is InputEventKey and e.pressed and not e.echo else 0
@@ -135,13 +143,13 @@ func handle(g,e,tap):
   status=""
   return
  if key in [KEY_UP,KEY_DOWN] or joy in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
-  selected=1-selected
+  selected=posmod(selected+(-1 if key==KEY_UP or joy==JOY_BUTTON_DPAD_UP else 1),ROWS.size())
   confirming=false
   status=""
  elif key==KEY_ENTER or joy==JOY_BUTTON_A:
   activate(g)
  elif tap:
-  for i in 2:
+  for i in ROWS.size():
    if row(g,i).has_point(e.position):
     if selected!=i: confirming=false
     selected=i
@@ -158,46 +166,55 @@ func draw(g):
  g.label(Vector2(x,114),"HQ HANGAR",40)
  h.draw_rect(back(g),PANEL)
  g.label(back(g).get_center()+Vector2(0,6),"CANCEL  /  B" if confirming else "BACK  /  B",18,Color.WHITE,true)
- h.draw_rect(Rect2(x,146,1020,66),PANEL)
+ h.draw_rect(Rect2(x,133,1020,62),PANEL)
  for i in 3:
   var value=[str(z.credits(g.stage)),str(z.blueprints()),"%d / %d"%[z.collected_caches.size(),crates.size()]][i]
   var px=x+26+i*340
-  g.label(Vector2(px,186),["CREDITS","BLUEPRINTS","CACHES"][i],17,MUTED)
-  g.label(Vector2(px+153,189),value,27,g.GOLD if i==0 else g.BLUE)
- for i in 2:
+  g.label(Vector2(px,171),["CREDITS","BLUEPRINTS","CACHES"][i],17,MUTED)
+  g.label(Vector2(px+153,174),value,27,g.GOLD if i==0 else g.BLUE)
+ for i in ROWS.size():
   var r=row(g,i)
-  var id=Zones.MODULES[i]
+  var id=ROWS[i]
   var lock=blocked(g,id)
   var active=selected==i
   var hue=g.GOLD if active else g.BLUE
   h.draw_rect(r,Color("183f49") if active else PANEL)
   if active: h.draw_rect(r,hue,false,2.)
-  var c=r.position+Vector2(62,63)
+  var c=r.position+Vector2(62,52)
   if i==0:
    for j in 4:
     var a=c+Vector2(-26+j*14,18)
     h.draw_line(a,a+Vector2(11,-36),hue,7.,true)
+  elif i==2:
+   for step in [-6,11]:
+    var v=c+Vector2(0,step)
+    h.draw_polyline(PackedVector2Array([v+Vector2(-21,7),v+Vector2(0,-9),v+Vector2(21,7)]),hue,5.,true)
   else:
    var pts=PackedVector2Array()
    for p in [Vector2(0,-26),Vector2(23,-17),Vector2(18,12),Vector2(0,28),Vector2(-18,12),Vector2(-23,-17),Vector2(0,-26)]: pts.append(c+p)
    h.draw_polyline(pts,hue,4.,true)
    h.draw_line(c+Vector2(0,-24),c+Vector2(0,25),hue,3.)
-  g.label(r.position+Vector2(118,53),TITLES[i],26)
-  g.label(r.position+Vector2(118,88),EFFECTS[i],18,MUTED)
+  g.label(r.position+Vector2(118,43),TITLES[i],26)
+  g.label(r.position+Vector2(118,76),EFFECTS[i],18,MUTED)
   if lock!="INSTALLED":
-   g.label(r.position+Vector2(563,71),str(Zones.PRICES[id])+" CR"+("  +  1 BP" if i else ""),18,g.GOLD)
-  var action=Rect2(r.position+Vector2(772,34),Vector2(222,58))
+   var cost="UNLOCKED"
+   if id=="high_ground": cost="HERON RUN" if z.run_best_ms==0 else "BEST  %.2f s"%(z.run_best_ms*.001)
+   elif not z.installed.has(id): cost=str(Zones.PRICES[id])+" CR"+("  +  1 BP" if i else "")
+   g.label(r.position+Vector2(563,59),cost,18,g.GOLD)
+  var action=Rect2(r.position+Vector2(772,23),Vector2(222,58))
   h.draw_rect(action,INK)
   var caption=lock if lock!="" else ("CONFIRM  /  A" if active and confirming else "INSTALL  /  A")
   g.label(action.get_center()+Vector2(0,6),caption,17,g.BLUE if lock=="INSTALLED" else hue,true)
  var hint="Tap a module or use D-pad and A. Confirm to install."
  if not at_base(g): hint="Slow to a hover at Tidehawk Atoll after combat to install modules."
- if confirming: hint="Confirm purchase of "+TITLES[selected]+" or press B to cancel."
+ if confirming:
+  var free=selected==2 or z.installed.has(ROWS[selected])
+  hint=("Equip "+TITLES[selected]+" for free?" if free else "Purchase "+TITLES[selected]+"?")+"   A to confirm, B to cancel."
  if status!="": hint=status
- g.label(Vector2(x,559),hint,19,g.GOLD)
- h.draw_line(Vector2(x,590),Vector2(x+1020,590),PANEL,2.)
- g.label(Vector2(x,626),"Earn credits by destroying guns, rescuing crews and completing contracts.",18,MUTED)
- g.label(Vector2(x,661),"Search the western farms and marsh for amber crates. Hover below 8 m for 350 CR and 1 blueprint.",18,g.BLUE)
+ g.label(Vector2(x,585),hint,19,g.GOLD)
+ h.draw_line(Vector2(x,606),Vector2(x+1020,606),PANEL,2.)
+ g.label(Vector2(x,636),"One cannon perk at a time. Switch free at HQ. Find the Heron Run on the regional map.",18,MUTED)
+ g.label(Vector2(x,671),"Search the western farms and marsh for amber crates. Hover below 8 m for 350 CR and 1 blueprint.",18,g.BLUE)
 
 func icon(g,p:Vector2,done=false):
  var color=Color("758788") if done else g.GOLD

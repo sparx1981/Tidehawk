@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.48",
+      "build": 49,
+      "changes": [
+        "Select Blueprint Run on the regional map and mark the start with Waypoint.",
+        "Fly west through eight gates in 18 seconds. Beat your best time at Heron Delta.",
+        "Finish to unlock High Ground. Fire from 8 m above a gun for double damage.",
+        "Switch between unlocked cannon perks for free at the HQ Hangar."
+      ]
+    },
+    {
       "version": "0.47",
       "build": 48,
       "changes": [
