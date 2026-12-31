@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Strongholds=preload("res://strongholds.gd")
+
 const TERRITORIES = ["HQ Island", "Starter Island", "Western Agricultural",
  "Central Wetlands", "Eastern Highlands", "Urban Stronghold"]
 const NAMES = ["Tidehawk Atoll", "Beacon Cay", "Saltmarsh Point", "Breaker Ridge",
@@ -42,6 +44,8 @@ const EMPLACEMENTS = [
 ]
 
 var destroyed := {}
+# Mainland sites cleared of their garrison, by rank.
+var liberated := {}
 var discovered := [true]
 var surveyed := 0
 var mistfall_rescued := false
@@ -66,7 +70,7 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 8
+const SAVE_VERSION = 9
 const CACHE_IDS = ["cane-store","barn-yard","marsh-depot"]
 const CACHE_NAMES = ["Cane Valley", "Red Barn Flats", "Marsh depot"]
 const CACHE_POINTS = [Vector2(-69,-39),Vector2(-114.6,5.4),Vector2(-198.8,-84)]
@@ -81,11 +85,13 @@ var cannon_perk := ""
 
 # Permanent achievements are the ledger. Reloading, repeat visits and retries
 # therefore never award a second payout, including on a legacy checkpoint.
-static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionary,contracts:Array) -> int:
+static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionary,contracts:Array,freed:Dictionary={}) -> int:
  var total=1500*rescued+350*caches.size()
  for pair in EMPLACEMENTS:
   for id in pair:
    if guns.has(id): total+=250
+ for id in guns: total+=Strongholds.price(id)
+ for rank in freed: total+=Strongholds.ZONES[rank].reward
  if boxes.has(DUSTBOWL_RECORDER): total+=400
  return total+600*contracts.count(true)
 
@@ -97,7 +103,7 @@ static func spent(mods:Dictionary) -> int:
 func credits(rescued:int) -> int:
  var contracts=[mistfall_rescued,ironclad_supplied,cloudspire_links==CLOUDSPIRE_ONLINE,
   port_legs==PORT_LEG_COUNT,citadel_stops==CITADEL_COMPLETE,survey_delivered]
- return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts)-spent(installed)
+ return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts,liberated)-spent(installed)
 
 func blueprints() -> int:
  return collected_caches.size()-int(installed.has("composite"))
@@ -110,6 +116,16 @@ static func read_ids(value,allowed:Array):
   ids[id]=true
  return ids
 
+
+# Sites are saved as ranks. A cleared site also counts every target it held.
+static func read_ranks(value):
+ if not value is Array: return null
+ var ranks={}
+ for rank in value:
+  if not (rank is float or rank is int) or rank!=floor(rank): return null
+  if not Strongholds.ZONES.has(int(rank)) or ranks.has(int(rank)): return null
+  ranks[int(rank)]=true
+ return ranks
 
 static func waypoint_in_world(point:Vector2) -> bool:
  return point.is_finite() and point.x>=FOOTPRINT.position.x and point.x<=FOOTPRINT.end.x and point.y>=FOOTPRINT.position.y and point.y<=FOOTPRINT.end.y
@@ -126,7 +142,7 @@ func read_checkpoint(path:String) -> Dictionary:
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=8 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
@@ -174,6 +190,15 @@ func read_checkpoint(path:String) -> Dictionary:
   restored_destroyed[id]=true
  for site in range(int(rescued)):
   for id in EMPLACEMENTS[site]: restored_destroyed[id]=true
+ var freed={}
+ if version>=9:
+  freed=read_ranks(data.get("liberated"))
+  if freed==null or (not freed.is_empty() and not completed): return {}
+ for rank in freed:
+  for id in Strongholds.targets(rank): restored_destroyed[id]=true
+ if completed:
+  for rank in Strongholds.ZONES:
+   if restored_destroyed.has_all(Strongholds.targets(rank)): freed[rank]=true
  var found={}
  var collected={}
  var mods={}
@@ -185,7 +210,7 @@ func read_checkpoint(path:String) -> Dictionary:
   if not found.has_all(collected.keys()) or (mods.has("composite") and collected.is_empty()): return {}
   var contracts=[gorge_complete,cargo_complete,network==CLOUDSPIRE_ONLINE,
    harbor==PORT_LEG_COUNT,district==CITADEL_COMPLETE,delivery]
-  if spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts): return {}
+  if spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts,freed): return {}
  var best=0
  var perk="cooling" if mods.has("cooling") else ""
  if version>=8:
@@ -202,6 +227,7 @@ func read_checkpoint(path:String) -> Dictionary:
  installed=mods
  collected_black_boxes=restored_boxes
  destroyed=restored_destroyed
+ liberated=freed
  surveyed=int(logged)
  mistfall_rescued=gorge_complete
  ironclad_supplied=cargo_complete
@@ -215,6 +241,7 @@ func read_checkpoint(path:String) -> Dictionary:
  for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
  if restored_boxes.has(DUSTBOWL_RECORDER): discovered[DUSTBOWL]=true
  for offset in surveyed: discovered[FIRST_SURVEY+offset]=true
+ for rank in freed: discovered[rank]=true
  discovered[0]=true
  for rank in range(1,int(rescued)+1): discovered[rank]=true
  return {"rescued":int(rescued),"completed":completed}
@@ -229,6 +256,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
   "run_best_ms":run_best_ms,"cannon_perk":cannon_perk,
   "installed":installed.keys(),"credits":credits(rescued),"blueprints":blueprints(),
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
+  "liberated":liberated.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
   "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,"port_legs":port_legs,
   "citadel_stops":citadel_stops,"survey_delivered":survey_delivered,
@@ -243,13 +271,26 @@ func service_pad_at(point:Vector3,rescued:int) -> int:
  for rank in range(0,rescued+1):
   var delta:Vector3=point-POSITIONS[rank]
   if Vector2(delta.x,delta.z).length()<3.35: return rank
- for offset in surveyed:
-  var rank=FIRST_SURVEY+offset
-  if rank<FIRST_HIGHLAND: continue
+ for rank in range(FIRST_SURVEY,POSITIONS.size()):
+  if not pad_unlocked(rank,rescued): continue
   var delta:Vector3=point-POSITIONS[rank]
-  if Vector2(delta.x,delta.z).length()<7.5: return rank
+  if Vector2(delta.x,delta.z).length()<(7.5 if rank>=FIRST_HIGHLAND else 3.35): return rank
  return -1
 
 func pad_unlocked(rank:int,rescued:int) -> bool:
  if rank<FIRST_SURVEY: return rank>=0 and rank<=rescued
+ # A garrison holds its pad until every target there is destroyed.
+ if Strongholds.ZONES.has(rank): return liberated.has(rank)
  return rank>=FIRST_HIGHLAND and rank<FIRST_SURVEY+surveyed
+
+func contested(rank:int) -> bool: return Strongholds.ZONES.has(rank) and not liberated.has(rank)
+
+# Section 12 of the world design: return to the nearest open pad after a loss.
+func nearest_pad(point:Vector3,rescued:int) -> int:
+ var best=0
+ for rank in POSITIONS.size():
+  if not pad_unlocked(rank,rescued): continue
+  var here=Vector2(point.x-POSITIONS[rank].x,point.z-POSITIONS[rank].z)
+  var known=Vector2(point.x-POSITIONS[best].x,point.z-POSITIONS[best].z)
+  if here.length()<known.length(): best=rank
+ return best

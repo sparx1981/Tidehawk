@@ -18,6 +18,8 @@ var metrics=[]
 var north_join=0.
 var farms=preload("res://road_farms.gd").new()
 var paths=[]
+# Finished centre lines for vehicle patrols: points, deck heights, half width.
+var courses=[]
 var history=preload("res://road_history.gd").new()
 # A temporary 2D index of stations. Vertex attributes describe neighbouring
 # carriageways without changing a single station, triangle or height.
@@ -251,6 +253,7 @@ func ribbon(g,points:PackedVector2Array,levels:PackedFloat32Array,width:float,in
     smooth[i]=maxf(heights[i],(heights[i-2]+heights[i-1]+heights[i]+heights[i+1]+heights[i+2])*.2)
    heights=smooth
  if large and index==0: north_join=heights[0]
+ courses.append([points,heights,width])
  var peak=0.
  var crossings=0
  var last_pier=-100.

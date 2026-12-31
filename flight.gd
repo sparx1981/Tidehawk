@@ -24,6 +24,7 @@ const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITI
 var world_zones=WorldZones.new()
 var trial=preload("res://blueprint_run.gd").new()
 var hangar=preload("res://hangar.gd").new()
+var hostiles=preload("res://hostiles.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var survey_hold=0.
@@ -129,6 +130,7 @@ var rocket_buffer=0.
 var free_rocket=false
 var aim_point=Vector3.ZERO
 var locked=false
+var held_target=null
 var engine = AudioStreamPlayer.new()
 var hit = 0.
 var pad = -1
@@ -366,6 +368,8 @@ func terrain():
  roads.build(self)
  hangar.build(self)
  trial.build(self)
+ add_child(hostiles)
+ hostiles.build(self)
  Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)
@@ -1159,6 +1163,7 @@ func _input(e):
   rocket_buffer=0.
   if confirm or (tap and (state!="TIDEHAWK" or title_button(0).has_point(e.position))):
    if state in ["TIDEHAWK","PAUSED","CREW RECOVERED","SURVEY DELIVERED"]: state=""
+   elif sortie_complete: respawn()
    else: get_tree().reload_current_scene()
   return
  if (tap and e.position.y<90 and e.position.x>hud.size.x-98) or (confirm and not (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A)):
@@ -1347,6 +1352,7 @@ func update_survey_handover(dt:float):
  save_checkpoint()
 
 func resolve_impacts(dt):
+ hostiles.lead(weapons.missiles)
  for shot in weapons.advance(dt):
   if shot.heavy and shot.end.y>.001: roads.history.scorch(shot.end)
   var g=shot.target
@@ -1354,6 +1360,8 @@ func resolve_impacts(dt):
    var water=shot.end.y<=.001
    if water: atmosphere.waves.splash(shot.end,.84 if shot.heavy else .23)
    weapons.burst(shot.end,shot.heavy,water,false)
+   hostiles.blast(self,shot.end,2.6 if shot.heavy else .9,shot.damage)
+  elif not g is Dictionary: hostiles.struck(self,g,shot.damage,shot.end,shot.heavy)
   elif g.hp>0:
    g.hp=maxi(0,g.hp-shot.damage)
    weapons.burst(shot.end,g.hp==0,false,true)
@@ -1494,18 +1502,22 @@ func controls(dt):
  advance_flight(axis,dt)
  var target=null
  var distance=18.
- for g in guns:
+ for g in guns+hostiles.marks(self):
   if g.hp<=g.pending: continue
   var d=craft.position.distance_to(g.node.position)
+  if d>=18.: continue
   if camera_mode!=CameraMode.TACTICAL:
    var offset:Vector3=g.node.position-craft.position
    if offset.dot(-cam.global_basis.z.slide(Vector3.UP).normalized())<2.: continue
    var screen=cam.unproject_position(g.node.position+Vector3.UP*.7)
    if screen.distance_to(sight_pixel())>hud.size.y*.23: continue
+  # Stay on the current target unless another is clearly closer or matters more.
+  d*=hostiles.weight(g)*(.84 if is_same(g,held_target) else 1.)
   if d<distance:
    target=g
    distance=d
  locked=target!=null
+ held_target=target
  if cannon and (not cannon_held or cooldown<=0.): trigger_buffer=.41
  cannon_held=cannon
  if missile and reload_time<=0 and (not rocket_held or locked):
@@ -1519,7 +1531,7 @@ func controls(dt):
  if Vector2(dir.x,dir.z).length()>.08:
   craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*9.)
  else: yaw=craft.rotation.y
- aim_point=target.node.position+Vector3.UP*.7 if locked else free_aim()
+ aim_point=target.node.position+Vector3.UP*hostiles.aim_height(target) if locked else free_aim()
  var aligned=absf(angle_difference(craft.rotation.y,yaw))<.26
  var heavy=want_rocket and reload_time<=0
  if aligned and (heavy or (trigger_buffer>0. and cooldown<=0)):
@@ -1593,6 +1605,7 @@ func restore_checkpoint():
  recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
  hangar.restore(self)
  trial.reset()
+ hostiles.reset()
  mistfall_crew.visible=not world_zones.mistfall_rescued
  mistfall_carrying=false
  mistfall_hold=0.
@@ -1755,6 +1768,7 @@ func _physics_process(dt):
   var previous=craft.position
   controls(dt)
   combat(dt)
+  hostiles.advance(self,dt)
   mission(dt)
   if state=="": trial.advance(self,previous,dt)
   if world_zones.scan(craft.position): save_checkpoint()
@@ -1992,8 +2006,8 @@ func display():
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
-  if state=="AIRCRAFT LOST": prompt="Restart at Tidehawk Atoll from your last checkpoint."
-  elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Follow the gold marker to continue the surveys."
+  if state=="AIRCRAFT LOST": prompt="Continue from %s. Destroyed targets stay destroyed."%WorldZones.NAMES[world_zones.nearest_pad(craft.position,stage)] if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
+  elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Clear hostile sites to open their pads, or follow the gold marker."
   elif state=="SURVEY DELIVERED": prompt="%d survey sites logged. %d Kestrel crews home."%[world_zones.surveyed,stage]
   elif survey_handover_ready(): prompt="Return to Tidehawk Atoll to hand over the mainland survey."
   elif sortie_complete: prompt="Mainland survey on file. Continue in free flight."
@@ -2083,6 +2097,7 @@ func display():
   if rank==goal_rank(): ring(loc,10,GOLD)
  if trial.index==0 and timer>=trial.until: hangar.flight_hud(self,radar)
  trial.draw_hud(self,radar)
+ hostiles.draw_hud(self,radar)
  if world_zones.waypoint!=null:
   var relative:Vector2=world_zones.waypoint-Vector2(craft.position.x,craft.position.z)
   var pin_offset=(relative*1.65).limit_length(64.)
@@ -2419,7 +2434,8 @@ func travel_blocker(rank:int) -> String:
  if mistfall_carrying: return "Deliver the Mistfall crew before travelling."
  if supply.carrying: return "Deliver the Ironclad supplies before travelling."
  if rank<0: return "Select a service pad to travel."
- if rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_HIGHLAND:
+ if sortie_complete and world_zones.contested(rank): return "Destroy every target here to open this pad."
+ if rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_HIGHLAND and not world_zones.pad_unlocked(rank,stage):
   return "Reach this survey beacon by flying."
  if not world_zones.pad_unlocked(rank,stage):
   return "Survey the beacon to unlock this pad." if rank>=WorldZones.FIRST_HIGHLAND else "Rescue the crew to unlock this pad."
@@ -2428,10 +2444,10 @@ func travel_blocker(rank:int) -> String:
  if source<0 or speed.length()>=3.:
   return "Slow down over HQ or an unlocked forward pad."
  if source!=0 and rank!=0: return "Travel through Tidehawk Atoll."
- if hp<=0. or fuel<=0. or winch>0. or not shots.is_empty() or not weapons.missiles.is_empty():
+ if hp<=0. or fuel<=0. or winch>0. or not shots.is_empty() or not weapons.missiles.is_empty() or hostiles.engaged():
   return "Travel is unavailable during combat or rescue."
  var destination:Vector3=WorldZones.POSITIONS[rank]+Vector3.UP*5.
- if rank>=WorldZones.FIRST_HIGHLAND: destination.y=atmosphere.ground_at(Vector2(destination.x,destination.z))+5.
+ if rank>=WorldZones.FIRST_SURVEY: destination.y=atmosphere.ground_at(Vector2(destination.x,destination.z))+5.
  for gun in guns:
   if gun.hp>0 and (gun.node.position.distance_to(craft.position)<20. or gun.node.position.distance_to(destination)<20.):
    return "Hostile guns are in range."
@@ -2439,8 +2455,32 @@ func travel_blocker(rank:int) -> String:
 
 func travel_to(rank:int) -> bool:
  if state!="WORLD MAP" or not travel_blocker(rank).is_empty(): return false
+ place_at(rank)
+ save_checkpoint()
+ state=""
+ return true
+
+# Continue from the closest open pad without reloading the world.
+func respawn():
+ var rank=world_zones.nearest_pad(craft.position,stage)
+ restore_checkpoint()
+ hostiles.reset()
+ for shot in shots: shot[0].queue_free()
+ shots.clear()
+ for shot in weapons.missiles: shot.body.queue_free()
+ weapons.missiles.clear()
+ hp=100.
+ fuel=100.
+ rockets=8
+ hit=0.
+ winch=0.
+ held_target=null
+ place_at(rank)
+ state=""
+
+func place_at(rank:int):
  craft.position=WorldZones.POSITIONS[rank]+Vector3.UP*5.
- if rank>=WorldZones.FIRST_HIGHLAND:
+ if rank>=WorldZones.FIRST_SURVEY:
   craft.position.y=atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))+5.
  full_world.refresh(craft.position,25)
  craft.rotation.x=0.
@@ -2456,9 +2496,6 @@ func travel_to(rank:int) -> bool:
  active_service=rank
  trial.reset()
  hangar.reset_hover()
- save_checkpoint()
- state=""
- return true
 
 func distance_text(metres:float) -> String:
  if metres>=1000.: return "%.1f km"%(metres/1000.)
@@ -2570,6 +2607,9 @@ func display_world_map():
   var logged=rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_SURVEY+world_zones.surveyed
   var known=world_zones.discovered[rank] or cleared or rank==goal_rank()
   var color=BLUE if rank==0 or cleared or logged else (GOLD if rank==goal_rank() else Color("aebfc3"))
+  if sortie_complete and known and world_zones.contested(rank):
+   color=RED
+   hostiles.draw_danger(self,rank,pos)
   hud.draw_circle(pos,11.,Color("122935"))
   ring(pos,11.,color)
   if rank==map_selection: ring(pos,16.,GOLD)
@@ -2604,6 +2644,7 @@ func display_world_map():
   title=WorldZones.CACHE_NAMES[cache]+"   /   Supply cache"
   var reward="Recovered" if world_zones.collected_caches.has(WorldZones.CACHE_IDS[cache]) else "350 CR   +   1 blueprint"
   label(Vector2(chart.position.x+13.,card_y+57.),reward,15.,GOLD)
+ if cache<0 and not trial.selected(self) and known: title+=hostiles.summary(self,map_selection)
  label(Vector2(chart.position.x+13.,card_y+32.),title,20.)
  if map_selection==0 and (survey_handover_ready() or world_zones.survey_delivered):
   var hq_status="Mainland survey on file" if world_zones.survey_delivered else "Ready for survey handover"
@@ -2635,7 +2676,7 @@ func display_world_map():
  if map_selection>=WorldZones.FIRST_SURVEY:
   if not sortie_complete: detail="Complete the Kestrel Sound rescue to unlock surveys."
   elif map_selection==WorldZones.DUSTBOWL and tracking_recovery(): detail="Hover over the wreck to recover the flight recorder."
-  elif map_selection<WorldZones.FIRST_HIGHLAND and map_selection<WorldZones.FIRST_SURVEY+world_zones.surveyed: detail="Survey logged."
+  elif map_selection<WorldZones.FIRST_HIGHLAND and map_selection<WorldZones.FIRST_SURVEY+world_zones.surveyed and not WorldZones.Strongholds.ZONES.has(map_selection): detail="Survey logged."
   elif map_selection==WorldZones.MISTFALL and mistfall_available():
    detail="Return to the relay pad." if mistfall_carrying else "Winch the crew and return to the relay pad."
   elif map_selection==WorldZones.IRONCLAD and supply_available():

@@ -1,0 +1,373 @@
+extends SceneTree
+
+# Garrison placement, combat rules, liberation, saves and pad access.
+# Run: godot --headless --fixed-fps 60 -s tools/hostiles/check.gd
+const STEP=1./60.
+var g
+var h
+var z
+var Zones
+var fixture="user://hostiles-check.json"
+
+func _initialize():
+ call_deferred("run")
+
+func run():
+ g=load("res://main.tscn").instantiate()
+ g.checkpoint_path=""
+ g.camera_settings_path=""
+ g.preferences.path=""
+ root.add_child(g)
+ g.set_process(false)
+ g.set_physics_process(false)
+ h=g.hostiles
+ z=g.world_zones
+ Zones=g.WorldZones.Strongholds.ZONES
+ placement()
+ perimeter()
+ weapons_fire()
+ radio_and_troops()
+ fuel_and_supplies()
+ liberation()
+ saves()
+ cost()
+ g.queue_free()
+ await process_frame
+ quit()
+
+func ready_for(rank:int):
+ h.reset()
+ z.destroyed.clear()
+ z.liberated.clear()
+ g.stage=3
+ g.sortie_complete=true
+ g.state=""
+ g.hp=100.
+ g.fuel=100.
+ g.rockets=8
+ g.speed=Vector3.ZERO
+ g.trial.reset()
+ h.random.seed=7
+ var c:Vector3=h.layouts[rank].center
+ g.craft.position=c+Vector3(0.,60.,0.)
+ h.advance(g,STEP)
+ return h.sites[rank]
+
+func one(site,kind:String):
+ for u in site.units:
+  if u.kind==kind and u.hp>0: return u
+ return null
+
+func all_of(site,kinds:Array) -> Array:
+ return site.units.filter(func(u): return u.kind in kinds and u.hp>0)
+
+func destroy(u,site): h.struck(g,u,999,u.node.position,false)
+
+func placement():
+ assert(h.unplaced.is_empty(),str(h.unplaced))
+ var seen={}
+ for rank in Zones:
+  var layout=h.layouts[rank]
+  var middle=Vector2(layout.center.x,layout.center.z)
+  assert(layout.posts.size()==Zones[rank].posts.size())
+  for post in layout.posts:
+   assert(not seen.has(post.id))
+   seen[post.id]=true
+   var spec=h.KINDS[post.kind]
+   if not post.track.is_empty():
+    assert(post.track.size()>5 and post.track[0].distance_to(post.track[-1])>9.,post.id)
+    for p in post.track: assert(absf(p.y-g.height(p.x,p.z))<4.5)
+    continue
+   var p=Vector2(post.pos.x,post.pos.z)
+   assert(p.distance_to(middle)>=h.PAD_CLEAR and p.distance_to(middle)<layout.radius+4.,post.id)
+   assert(g.roof_at(p).size.y==0. and g.roads.deck(p)==0.,post.id)
+   if not spec.get("sea",false): assert(post.pos.y>.8,post.id)
+   for q in g.WorldZones.CACHE_POINTS: assert(p.distance_to(q)>1.8,post.id)
+   for other in layout.posts:
+    if other==post or not other.track.is_empty() or spec.has("foot") or h.KINDS[other.kind].has("foot"): continue
+    var gap=p.distance_to(Vector2(other.pos.x,other.pos.z))
+    assert(gap>spec.r+h.KINDS[other.kind].r,post.id+" "+other.id)
+ print("PASS %d posts on dry, level, unobstructed ground with unique IDs"%seen.size())
+
+func perimeter():
+ var rank=4
+ h.reset()
+ g.sortie_complete=false
+ g.craft.position=h.layouts[rank].center+Vector3.UP*6.
+ for i in 60: h.advance(g,STEP)
+ assert(h.sites.is_empty() and not h.engaged())
+ var site=ready_for(rank)
+ assert(not site.alert)
+ # A ridge between the gun and the aircraft hides it.
+ var bluff=ready_for(6)
+ var gun=all_of(bluff,["flak"])[1]
+ var hidden=0
+ var open=0
+ for i in 72:
+  var p=gun.node.position+Vector3.FORWARD.rotated(Vector3.UP,TAU*i/72.)*18.
+  p.y=maxf(0.,g.height(p.x,p.z))+.3
+  g.craft.position=p
+  if h.in_view(g,gun): open+=1
+  else: hidden+=1
+ assert(hidden>5 and open>5,"%d hidden %d open"%[hidden,open])
+ site=ready_for(rank)
+ g.craft.position=site.center+Vector3.UP*6.
+ for i in 40: h.advance(g,STEP)
+ assert(site.alert and h.engaged() and h.zone_at(g)==rank)
+ # A timed run is a truce.
+ ready_for(rank)
+ site=h.sites[rank]
+ g.trial.index=1
+ g.craft.position=site.center+Vector3.UP*6.
+ for i in 120: h.advance(g,STEP)
+ assert(not site.alert and h.rounds.is_empty() and g.hp==100.)
+ g.trial.index=0
+ for i in 40: h.advance(g,STEP)
+ assert(site.alert)
+ # Leaving ends the alarm, and distance retires the models.
+ var far=site.center+Vector3(site.radius+60.,30.,0.)
+ g.craft.position=far
+ for i in int((h.CALM_AFTER+1.)*60.): h.advance(g,STEP)
+ assert(not site.alert)
+ g.craft.position=site.center+Vector3(site.radius+h.SLEEP+20.,30.,0.)
+ h.advance(g,STEP)
+ assert(not h.sites.has(rank))
+ print("PASS sortie gate, terrain masking, Blueprint Run truce, alarm end and sleep")
+
+func weapons_fire():
+ var site=ready_for(4)
+ # Lock and hit a moving truck through the real controls.
+ var truck=one(site,"truck")
+ for u in site.units.duplicate():
+  if u!=truck:
+   u.node.queue_free()
+   site.units.erase(u)
+ var full:int=truck.hp
+ g.fingers={0:{"role":g.TouchRole.GUN,"point":Vector2.ZERO}}
+ for i in 60:
+  g.craft.position=truck.node.position+Vector3(4.,6.,5.)
+  g._physics_process(STEP)
+ assert(g.held_target==truck and truck.hp<full and truck.hp>0)
+ g.fingers.clear()
+ for i in 60: g._physics_process(STEP)
+ assert(truck.pending==0)
+ # A free rocket damages what it lands beside.
+ var before:int=truck.hp
+ h.blast(g,truck.node.position+Vector3(1.4,0.,0.),2.6,3)
+ assert(truck.hp==before-3)
+ # A guided missile strikes a hovering aircraft and loses one at speed.
+ for fast in [false,true]:
+  site=ready_for(6)
+  g.hp=100.
+  var soldier=one(site,"rocketeer")
+  var arm=h.ARMS.rpg
+  var from:Vector3=soldier.node.position+Vector3.UP
+  g.craft.position=from+Vector3(0.,7.,-13.)
+  g.speed=Vector3.ZERO
+  h.shoot(g,site,soldier,arm,from,0.)
+  assert(h.incoming()==1)
+  for i in 170:
+   if fast:
+    g.speed=Vector3(30.,0.,0.)
+    g.craft.position+=g.speed*STEP
+   h.fly(g,STEP)
+  assert(h.incoming()==0)
+  assert((g.hp==100.)==fast,"hull %s fast %s"%[g.hp,fast])
+  if not fast:
+   var plain=100.-g.hp
+   z.installed["composite"]=true
+   g.hp=100.
+   h.shoot(g,site,soldier,arm,from,0.)
+   for i in 170: h.fly(g,STEP)
+   assert(is_equal_approx(100.-g.hp,plain*.75))
+   z.installed.clear()
+ g.speed=Vector3.ZERO
+ print("PASS moving locks, settled ammunition count, splash, homing, evasion and composite plating")
+
+func radio_and_troops():
+ var site=ready_for(4)
+ g.craft.position=site.center+Vector3.UP*70.
+ h.sound_alarm(g,site)
+ var strength=all_of(site,["technical"]).size()
+ for i in int((h.CALL_TIME+1.)*60.):
+  g.craft.position=site.center+Vector3.UP*70.
+  h.advance(g,STEP)
+ assert(site.waves==1 and all_of(site,["technical"]).size()==strength+1)
+ for i in int(h.CALL_TIME*60.*3.): h.advance(g,STEP)
+ assert(site.waves==h.MAX_WAVES)
+ var paid=z.credits(3)
+ for u in all_of(site,["technical"]):
+  if not u.core: destroy(u,site)
+ assert(z.credits(3)==paid)
+ site=ready_for(4)
+ for u in all_of(site,["mast","comms"]): destroy(u,site)
+ assert(not h.has_radio(site) and site.alert)
+ for i in int((h.CALL_TIME+4.)*60.): h.advance(g,STEP)
+ assert(site.waves==0)
+ # A medic returns a fallen soldier to the fight. Without one, the body goes.
+ site=ready_for(6)
+ var medic=one(site,"medic")
+ var fallen=one(site,"rifleman")
+ fallen.node.position=medic.node.position+Vector3(1.,0.,0.)
+ destroy(fallen,site)
+ assert(fallen.hp==0)
+ for i in 330: h.advance(g,STEP)
+ assert(fallen.hp==1 and fallen in site.units)
+ destroy(medic,site)
+ destroy(fallen,site)
+ for i in 420: h.advance(g,STEP)
+ assert(not fallen in site.units)
+ print("PASS radio reinforcements, wave limit, silenced radio, no farmed credits and medic revival")
+
+func fuel_and_supplies():
+ var site=ready_for(7)
+ var tank=one(site,"depot")
+ var near=one(site,"gunner")
+ near.node.position=tank.node.position+Vector3(4.,0.,0.)
+ destroy(tank,site)
+ assert(near.hp==0 and z.destroyed.has(tank.id))
+ site=ready_for(4)
+ var truck=one(site,"truck")
+ destroy(truck,site)
+ assert(h.crates.size()==1)
+ g.fuel=50.
+ g.rockets=2
+ g.craft.position=h.crates[0].node.position+Vector3.UP*5.
+ h.advance(g,STEP)
+ assert(is_equal_approx(g.fuel,85.) and g.rockets==6 and h.crates.is_empty())
+ h.drop_crate(g,site.center)
+ g.craft.position=site.center+Vector3.UP*5.
+ h.advance(g,STEP)
+ assert(g.fuel==100. and g.rockets==8)
+ print("PASS fuel chain blast, convoy crate, supply amounts and limits")
+
+func liberation():
+ for rank in Zones:
+  var site=ready_for(rank)
+  var center:Vector3=site.center
+  var over:Vector3=center+Vector3.UP*5.
+  assert(z.contested(rank) and not z.pad_unlocked(rank,3) and z.service_pad_at(over,3)==-1)
+  g.craft.position=over
+  assert(g.travel_blocker(rank)=="Destroy every target here to open this pad.")
+  assert(h.summary(g,rank)=="   /   %d of %d hostile targets left"%[h.total(rank),h.total(rank)])
+  var before:int=z.credits(3)
+  var worth=0
+  for id in z.Strongholds.targets(rank): worth+=z.Strongholds.price(id)
+  for u in site.units.duplicate():
+   if u.core and u.hp>0: destroy(u,site)
+  assert(z.liberated.has(rank) and h.remaining(rank,g)==0 and not z.contested(rank))
+  assert(z.credits(3)==before+worth+Zones[rank].reward)
+  assert(z.pad_unlocked(rank,3) and z.service_pad_at(over,3)==rank)
+  assert(h.marks(g).all(func(u): return not u in site.units) and h.summary(g,rank)=="   /   Liberated")
+  if rank<g.WorldZones.FIRST_HIGHLAND: assert(h.pads.has(rank))
+  # Survivors hold fire. The pad repairs, and travel links it to HQ.
+  for i in 90: h.advance(g,STEP)
+  g.hp=50.
+  g.fuel=50.
+  g.rockets=0
+  g.speed=Vector3.ZERO
+  g.craft.position=over
+  for i in 60:
+   h.advance(g,STEP)
+   g.mission(STEP)
+  assert(g.hp>70. and g.fuel>75. and g.rockets==8 and g.active_service==rank)
+  for shot in g.weapons.missiles: shot.body.queue_free()
+  g.weapons.missiles.clear()
+  g.state="WORLD MAP"
+  assert(g.travel_to(0))
+  g.state="WORLD MAP"
+  assert(g.travel_to(rank))
+  assert(g.craft.position.y>=g.height(center.x,center.z)+4.9)
+  # A loss nearby returns to this pad with full supplies and no reload.
+  g.craft.position=center+Vector3(-12.,6.,8.)
+  g.hp=0.
+  g.mission(STEP)
+  assert(g.state=="AIRCRAFT LOST" and z.nearest_pad(g.craft.position,3)==rank)
+  var confirm=InputEventKey.new()
+  confirm.pressed=true
+  confirm.keycode=KEY_ENTER
+  g._input(confirm)
+  assert(g.state=="" and g.hp==100. and g.fuel==100. and g.rockets==8)
+  assert(Vector2(g.craft.position.x-center.x,g.craft.position.z-center.z).length()<.1)
+ print("PASS locked pads, bounties, liberation rewards, repair, travel and nearest-pad retry")
+
+func write(data:Dictionary):
+ var file=FileAccess.open(fixture,FileAccess.WRITE)
+ file.store_string(JSON.stringify(data))
+ file.close()
+
+func saves():
+ ready_for(4)
+ var first=z.Strongholds.targets(5)[0]
+ for id in z.Strongholds.targets(4): z.destroyed[id]=true
+ z.liberated[4]=true
+ z.destroyed[first]=true
+ for pair in z.EMPLACEMENTS:
+  for id in pair: z.destroyed[id]=true
+ assert(z.write_checkpoint(fixture,3,true)==OK)
+ var good=JSON.parse_string(FileAccess.get_file_as_string(fixture))
+ assert(good.version==9.)
+ var reader=g.WorldZones.new()
+ assert(reader.read_checkpoint(fixture).completed)
+ assert(reader.liberated.keys()==[4] and reader.destroyed.has(first) and reader.discovered[4])
+ assert(reader.credits(3)==z.credits(3))
+ # A cleared site restores every target even if the list is short.
+ var short=good.duplicate(true)
+ short.destroyed=[]
+ write(short)
+ assert(reader.read_checkpoint(fixture).completed)
+ assert(reader.destroyed.has_all(z.Strongholds.targets(4)) and not reader.destroyed.has(first))
+ # A stop between the last target and the reward still pays out.
+ var late=good.duplicate(true)
+ late.liberated=[]
+ write(late)
+ assert(reader.read_checkpoint(fixture).completed and reader.liberated.has(4))
+ for bad in [[99],[0],[4,4],["4"],[4.5],null,4,{"4":true}]:
+  var broken=good.duplicate(true)
+  broken.liberated=bad
+  write(broken)
+  assert(reader.read_checkpoint(fixture).is_empty(),str(bad))
+ var early=good.duplicate(true)
+ early.completed=false
+ write(early)
+ assert(reader.read_checkpoint(fixture).is_empty())
+ # Build 50 saves have no garrison data. Every site begins contested.
+ var old=good.duplicate(true)
+ old.version=8
+ old.erase("liberated")
+ old.destroyed=[]
+ write(old)
+ assert(reader.read_checkpoint(fixture).completed and reader.liberated.is_empty() and reader.contested(4))
+ # Spending beyond the ledger is refused.
+ var rich=good.duplicate(true)
+ rich.rescued=3
+ rich.installed=["cooling"]
+ rich.cannon_perk="cooling"
+ write(rich)
+ assert(reader.read_checkpoint(fixture).completed)
+ DirAccess.remove_absolute(fixture)
+ # Restored wrecks stay down and are not live targets.
+ ready_for(4)
+ h.reset()
+ z.destroyed["cane-valley/flak-1"]=true
+ g.craft.position=h.layouts[4].center+Vector3.UP*60.
+ h.advance(g,STEP)
+ var site=h.sites[4]
+ assert(all_of(site,["flak"]).size()==1 and h.remaining(4,g)==h.total(4)-1)
+ print("PASS version 9 saves, build 50 upgrade, interrupted reward, tampering and restored wrecks")
+
+func cost():
+ var worst=0.
+ for rank in Zones:
+  ready_for(rank)
+  var site=h.sites[rank]
+  h.sound_alarm(g,site)
+  var spent=0
+  for i in 600:
+   g.craft.position=site.center+Vector3(sin(i*.02)*14.,7.,cos(i*.02)*14.)
+   g.hp=100.
+   var t=Time.get_ticks_usec()
+   h.advance(g,STEP)
+   spent+=Time.get_ticks_usec()-t
+  worst=maxf(worst,spent/600000.)
+ print("PASS garrison update cost, worst site average %.2f ms per tick"%worst)

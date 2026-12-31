@@ -2,11 +2,19 @@
 
 ## Current milestone
 
+- Version 0.50 (51) starts sections 5 and 6 of the world design. Garrisons hold the four Western Agricultural sites once the starter rescue is complete. Each has marked targets (AA guns, checkpoints, watchtowers, radio masts, fuel depots, gun trucks, convoys) and troops (riflemen, skirmishers, rocket troops, heavy gunners, incendiaries, medics, radio operators). Destroying every target liberates the site and opens its forward pad for repair, fuel, rockets and travel through HQ.
+- `strongholds.gd` holds the posts, bounties and rewards. `hostiles.gd` settles each post on dry, level ground clear of roads, buildings and caches, then runs detection, fire, homing rockets, alarms, reinforcements, medics, chain explosions and crates. `hostile_kit.gd` builds the models in code as single vertex-coloured meshes. Garrisons load within 125 m of their perimeter and unload at 185 m.
+- Terrain and rooftops block detection and aimed fire. An alarm lets a radio mast or operator call up to two waves. Wrecked trucks drop 35% fuel and four rockets. Section 11 sets the bounties: checkpoints and towers 150 credits, AA, masts and depots 250, convoys 300, and 1,500–1,800 for each site. Troops and reinforcements pay nothing.
+- Save v9 adds the liberated sites and reads v1–8. Destroyed targets persist one by one. After a loss the flight continues from the nearest open pad without reloading the scene.
+- Run `godot --headless --fixed-fps 60 -s tools/hostiles/check.gd` for rules and saves. `tools/hostiles/pilot.gd` flies each garrison through the touch controls and reports the hull it costs. At full speed a clear costs 0–28% hull. With slow, wide circles it costs about 30% at Cane Valley and 104–124% at Dustbowl Strip, so a careless pilot must break off to repair.
+- `tools/hostiles/views.gd` takes matched views with and without the garrison. Software Vulkan at 1280 × 720 measured 279 → 305, 305 → 346, 284 → 310 and 309 → 352 draws, with 1–2% more primitives. The worst site averaged 0.6 ms of script time per tick on desktop. Android timing is unmeasured.
+- Next: Central Wetlands garrisons (ranks 8–10) with patrol boats, seaplanes and scout helicopters, then the Eastern Highlands (11–13) and the Urban Stronghold (14–15).
+
+## Previous milestones
+
 - Version 0.49 (50) adapts the supplied cardboard diorama artwork for loading and the title menu. Shared art keeps the Polymorphic Studio credit, helicopter and title framed on wide displays. The title footer has Launch, HQ Hangar, Settings, Grove Test, Changelog and the version number.
 - Startup loads the flight scene in the background. Progress then updates as terrain, flight systems and vegetation are prepared. The artwork stays visible until checkpoint restoration and flight setup are complete. Touching the artwork leaves the title open. The Launch button and controller confirmation start the game.
 - Run `godot --headless -s tools/title/check.gd` to check startup and title navigation. Run the same script with a display and an output prefix after `--` to capture both screens. Actual startup time on physical Android remains to be measured.
-
-## Previous milestones
 
 - Version 0.48 (49) adds Heron Run, the first Blueprint Run from world design sections 11–13. Open the regional chart and tap Blueprint Run, press R3 or use T. Set a waypoint with X or the Waypoint button. Approach the first ring from the east. Pass through all eight rings westbound in 18 seconds to unlock High Ground. The start is near Heron Delta. The finish is at Sunken Lock.
 - The run follows the generated tidal channel. Two shadowless rings mark the current and following gates. Gate tests use the helicopter’s swept segment at 60 Hz. Leaving the current leg by more than 32 m starts a three-second grace period. Timeout, loss, travel and leaving the course reset the attempt. Replay improves a personal best without generating repeat credit rewards. The chart and pause menu freeze the timer.

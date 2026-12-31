@@ -27,7 +27,10 @@ func run():
    captured=true
  assert(boot.progress==1.)
  var game=boot.get_child(0)
- assert(game.state=="TIDEHAWK" and game.release_label(0).contains("BUILD 50"))
+ var preset=ConfigFile.new()
+ assert(preset.load("res://export_presets.cfg")==OK)
+ var build="BUILD %d"%preset.get_value("preset.0.options","version/code")
+ assert(game.state=="TIDEHAWK" and game.release_label(0).ends_with(build),game.release_label(0))
  assert(ResourceLoader.exists(game.title_art.ART_PATH))
  if not output.is_empty():
   await RenderingServer.frame_post_draw

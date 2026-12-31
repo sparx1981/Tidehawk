@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.50",
+      "build": 51,
+      "changes": [
+        "Hostile garrisons now hold Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip.",
+        "Destroy every marked target to free a site, earn credits and open its forward pad.",
+        "Knock out the radio mast and radio operator to stop reinforcements. Trucks drop fuel and rockets.",
+        "After a loss, continue from the nearest open pad without reloading."
+      ]
+    },
+    {
       "version": "0.49",
       "build": 50,
       "changes": [

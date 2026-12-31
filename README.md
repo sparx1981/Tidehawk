@@ -28,7 +28,20 @@ A connected gamepad hides the flight touch overlay. Disconnect the last controll
 
 **Tactical** gives the original overhead view. **Chase** follows behind the helicopter as it turns, and **Nose** looks out from the front of the aircraft. Your chosen view is saved. Radar stays north-up and shows the helicopter's heading.
 
-Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss, retry starts at Tidehawk Atoll. Individual destroyed emplacements remain as wrecks even if their crew has yet to be rescued. Older checkpoints are supported. From a slow hover over HQ or a liberated pad, select a marker by touch, D-pad or arrow keys, then choose Travel or press A or Enter. Travel runs between HQ and liberated pads and pauses the mission only while the map is open. Hostile guns in range, shots in flight or an active winch block travel. Use **World View** and **Regional View** in the chart to switch between the full 88 km² footprint and the detailed southern provinces. Press **Y** or **Tab** to switch views.
+Tap the radar or press M or controller Back to open or close the world map. It pauses the sortie and reveals the starter sites as you approach them. Discovery and crew rescues autosave locally. Rescued sites open forward pads for fuel, repairs and rockets at low speed. After an aircraft loss during the starter rescue, retry starts at Tidehawk Atoll. On the mainland it continues from the nearest open pad. Individual destroyed emplacements remain as wrecks even if their crew has yet to be rescued. Older checkpoints are supported. From a slow hover over HQ or a liberated pad, select a marker by touch, D-pad or arrow keys, then choose Travel or press A or Enter. Travel runs between HQ and liberated pads and pauses the mission only while the map is open. Hostile guns in range, shots in flight or an active winch block travel. Use **World View** and **Regional View** in the chart to switch between the full 88 km² footprint and the detailed southern provinces. Press **Y** or **Tab** to switch views.
+
+### Mainland garrisons
+
+Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip. A panel under the altitude display counts the targets left. Red bars mark the targets you must destroy. Clear them all to liberate the site, collect its reward and open the forward pad at its centre.
+
+- Keep moving. Gunners lead their shots poorly at speed, and hills hide you.
+- A red triangle marks rocket troops. When **MISSILE** flashes, fly across its path or put a ridge in the way.
+- A gold radio symbol marks an operator. The radio mast and the operator each call gun trucks 16 seconds after an alarm. Destroy both to stop them.
+- A green cross marks a medic, who revives fallen troops.
+- Fuel depots and tankers explode and damage everything nearby, including you.
+- Trucks drop a green crate. Fly over it for 35 fuel and four rockets.
+
+Destroyed targets stay destroyed after a loss or a restart. The world map rings hostile sites in red.
 
 ### Map waypoints
 
@@ -46,7 +59,7 @@ Tap a site or any spot on the chart, then tap **Waypoint** to mark it. A purple 
 
 A gold sight marks the closest gun within 18 metres. When there is no lock, the white sight shows where a shot will land. Hold the cannon for continuous fire or tap the rocket button for one open-water shot. Against locked targets, hold the rocket button to keep firing while targets remain.
 
-The cannon has unlimited ammunition. One rocket or six cannon hits destroy a gun. Damage applies on impact. The targeting system accounts for ammunition already in flight.
+The cannon has unlimited ammunition. One rocket or six cannon hits destroy a starter island gun. Damage applies on impact. The targeting system accounts for ammunition already in flight.
 
 Look for Beacon Cay’s lighthouse, Saltmarsh Point’s stilt boathouse and jetty, and Breaker Ridge’s raised radar station. These landmarks mark the existing rescue areas.
 
