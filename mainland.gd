@@ -143,40 +143,6 @@ static func surface_y(image:Image,origin:Vector2i,p:Vector2) -> float:
  var south=lerpf(image.get_pixelv(i+Vector2i.DOWN).r,image.get_pixelv(i+Vector2i.ONE).r,fraction.x)
  return lerpf(north,south,fraction.y)
 
-static func build_road(parent:Node3D,surface:Image,origin:Vector2i,route:Array,meadow=null):
- var track=Curve2D.new()
- for i in route.size():
-  var before:Vector2=route[maxi(0,i-1)]
-  var after:Vector2=route[mini(route.size()-1,i+1)]
-  var tangent=(after-before)/6.
-  track.add_point(route[i],-tangent,tangent)
- track.bake_interval=.65
- var points=track.get_baked_points()
- if meadow: meadow.reserve(points,1.78)
- var tool=SurfaceTool.new()
- tool.begin(Mesh.PRIMITIVE_TRIANGLES)
- for i in points.size():
-  var p=points[i]
-  var direction=points[mini(points.size()-1,i+1)]-points[maxi(0,i-1)]
-  var side=direction.normalized().orthogonal()
-  for sign_x in [-1.,1.]:
-   var edge=p+side*sign_x*(1.12+.16*sin(float(i)*.29))
-   tool.add_vertex(Vector3(edge.x,surface_y(surface,origin,edge)+.09,edge.y))
-  if i>0:
-   var j=i*2
-   for index in [j-2,j,j+1,j-2,j+1,j-1]:
-    tool.add_index(index)
- tool.generate_normals()
- var road=MeshInstance3D.new()
- road.mesh=tool.commit()
- var gravel=StandardMaterial3D.new()
- gravel.albedo_color=Color("8e7955")
- gravel.roughness=.96
- gravel.cull_mode=BaseMaterial3D.CULL_DISABLED
- road.material_override=gravel
- road.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- parent.add_child(road)
-
 static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact,forest):
  var rng=RandomNumberGenerator.new()
  rng.seed=34018

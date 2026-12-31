@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.45",
+      "build": 46,
+      "changes": [
+        "Dustbowl has a level runway and a graded road through the ridge.",
+        "New bridges connect the farm road to the northern route through the wetlands.",
+        "Weathered gravel and asphalt blend at the verge, with fences, rails and bend signs.",
+        "Chase and Nose free fire now follows the camera sight during movement."
+      ]
+    },
+    {
       "version": "0.44",
       "build": 45,
       "changes": [

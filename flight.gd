@@ -60,6 +60,7 @@ var chart_touch=-1
 var chart_touch_start=Vector2.ZERO
 var chart_dragged=false
 var forest=preload("res://flora/island_forest.gd").new()
+var roads=preload("res://roads.gd").new()
 var meadow=preload("res://flora/meadow.gd").new()
 var full_world=FullWorld.new()
 var suppress_map_confirm=false
@@ -199,6 +200,7 @@ func shader(resource):
 func height(x,z):
  var p=Vector2(x,z)
  if not FullWorld.contains_detail(p): return full_world.height_at(p)
+ if terrain_surface: return FullWorld.sample_height(terrain_surface,p/Terrain.CELL+Vector2(WorldZones.GRID_ORIGIN))
  var h=-6.
  var coast=noise.get_noise_2d(x*1.34+12,z*1.34)*4.7
  for center in SITES+[HOME]:
@@ -230,7 +232,9 @@ func terrain():
    var index=row*size.x+col
    var y=height((col-origin.x)*Terrain.CELL,z)
    values[index]=y
-   encoded[index]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
+ add_child(roads)
+ roads.grade(values)
+ for i in values.size(): encoded[i]=roundi(clampf((values[i]+8.)*.1,0.,1.)*255.)
  elevation=Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,encoded)
  terrain_surface=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RF,values.to_byte_array())
  terrain_surface.convert(Image.FORMAT_RH)
@@ -245,7 +249,7 @@ func terrain():
  full_world.terrain_material=FullWorld.Pass.basalt(ground)
  forest.bind_ground(full_world.terrain_material)
  full_world.refresh(HOME,25)
- full_world.build_roads(meadow)
+ full_world.district.add_landscape(full_world.terrain_material)
  var stone=Scenery.pbr("coast_land_rocks_01")
  stone.uv1_triplanar=true
  stone.uv1_world_triplanar=true
@@ -355,8 +359,7 @@ func terrain():
    Scenery.batch_instances(self,rib_mesh,material(color),ribs)
  build_hq_operations()
  build_agricultural_scenery(stone,shapes)
- Terrain.build_road(self,terrain_surface,origin,Terrain.ROAD,meadow)
- Terrain.build_road(self,terrain_surface,origin,Terrain.WETLAND_ROAD,meadow)
+ roads.build(self)
  build_wetland_scenery()
  build_frontier_scenery(stone,shapes,red_cargo)
  Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
@@ -427,11 +430,12 @@ func build_agricultural_scenery(stone,shapes:Array):
      rock.scale=Vector3(1.55,.88,1.34)
      contact.stamp(rock.position,Vector2.ONE*.63,.42,.57)
    3:
-    # Separate slabs follow the ground instead of bridging the uneven shore.
+    # One continuous strip on the level apron.
+    part(site,Vector3(-213.,2.385,24.),Vector3(2.35,.18,14.2),"585752")
     for slab in 11:
      var strip=surface_point(center,Vector2(3.,-7.+slab*1.29))
      contact.stamp(strip,Vector2(1.13,.64),.32,.36,false)
-     part(site,strip+Vector3.UP*.06,Vector3(2.35,.21,1.26),"897656")
+     strip.y=2.32
      if slab%2==0:
       part(site,strip+Vector3.UP*.18,Vector3(.12,.026,.56),"d3be87")
     var shed=surface_point(center,Vector2(-3.9,-4.2))
@@ -1331,7 +1335,38 @@ func resolve_impacts(dt):
     world_zones.destroyed[g.id]=true
     save_checkpoint()
 
+func sight_pixel() -> Vector2:
+ return get_viewport().get_visible_rect().size*Vector2(.5,.43 if camera_mode==CameraMode.CHASE else .5)
+
+func sight_height(p:Vector3) -> float:
+ var flat=Vector2(p.x,p.z)
+ return maxf(roads.deck(flat),maxf(roof_at(flat).end.y,maxf(0.,height(p.x,p.z))))
+
+func forward_aim() -> Vector3:
+ # Fire along the last displayed sight ray, including Chase lag and the
+ # actual Nose camera offset. Refine the closest crossing to subpixel accuracy.
+ var ray=cam.project_ray_normal(sight_pixel())
+ var start=cam.global_position
+ var last=0.
+ var reach=minf(cam.far,760.)
+ var d=.5
+ while d<=reach:
+  var point=start+ray*d
+  if point.y<=sight_height(point):
+   for j in 10:
+    var mid=(last+d)*.5
+    var probe=start+ray*mid
+    if probe.y<=sight_height(probe): d=mid
+    else: last=mid
+   point=start+ray*d
+   if absf(point.y)<.001: point.y=0.
+   return point
+  last=d
+  d+=clampf(point.y*.047,.55,2.5)
+ return start+ray*reach
+
 func free_aim():
+ if camera_mode!=CameraMode.TACTICAL: return forward_aim()
  var ahead=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
  # Follow the sight line down to the first terrain or sea intersection.
  for i in range(1,31):
@@ -1351,7 +1386,7 @@ func roof_at(p:Vector2,margin:float=0.) -> AABB:
 func flight_surface(p:Vector2) -> float:
  var ground=atmosphere.ground_at(p)
  ground=maxf(ground,roof_at(p,CitadelDistrict.ROTOR_MARGIN).end.y)
- return maxf(ground,full_world.pass_roof(p))
+ return maxf(roads.deck(p),maxf(ground,full_world.pass_roof(p)))
 
 func advance_flight(axis:Vector2,dt:float):
  speed=Motion.horizontal(speed,axis,dt)
@@ -1434,6 +1469,11 @@ func controls(dt):
  for g in guns:
   if g.hp<=g.pending: continue
   var d=craft.position.distance_to(g.node.position)
+  if camera_mode!=CameraMode.TACTICAL:
+   var offset:Vector3=g.node.position-craft.position
+   if offset.dot(-cam.global_basis.z.slide(Vector3.UP).normalized())<2.: continue
+   var screen=cam.unproject_position(g.node.position+Vector3.UP*.7)
+   if screen.distance_to(sight_pixel())>hud.size.y*.23: continue
   if d<distance:
    target=g
    distance=d
@@ -2000,12 +2040,14 @@ func display():
    if not cam.is_position_behind(marker):
     var pos=cam.unproject_position(marker)
     hud.draw_rect(Rect2(pos.x-21,pos.y,g.hp*7,5),RED)
- if not cam.is_position_behind(aim_point):
-  var sight=cam.unproject_position(aim_point)
+ var fixed_sight=not locked and camera_mode!=CameraMode.TACTICAL
+ if fixed_sight or not cam.is_position_behind(aim_point):
+  var sight=sight_pixel() if fixed_sight else cam.unproject_position(aim_point)
   if sight.y>115 and sight.y<h-52 and sight.x>70 and sight.x<w-70:
    var c=GOLD if locked else Color(1,1,1,.64)
    for j in 4:
     var axis=Vector2.RIGHT.rotated(j*PI/2.)
+    hud.draw_line(sight+axis*7,sight+axis*16,Color(0.,.045,.055,.72),4.,true)
     hud.draw_line(sight+axis*8,sight+axis*15,c,2.,true)
  var agl=craft.position.y-atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))
  hud.draw_rect(Rect2(32,153,211,36),dark)
@@ -2367,7 +2409,7 @@ func draw_chart_terrain(chart:Rect2):
   hud.draw_texture_rect_region(texture,visible,source)
  var outline=PackedVector2Array([chart.position,Vector2(chart.end.x,chart.position.y),
   chart.end,Vector2(chart.position.x,chart.end.y)])
- var routes=[Terrain.ROAD,Terrain.WETLAND_ROAD] if regional_chart else full_world.routes
+ var routes=roads.LOCAL if regional_chart else full_world.routes+roads.LOCAL
  for route in routes:
   var road=PackedVector2Array()
   for point:Vector2 in route: road.append(chart_screen(point))
