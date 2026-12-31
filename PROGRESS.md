@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+- Version 0.53 (54) garrisons the Urban Stronghold, Port Sovereign and Citadel Core, so all twelve mainland sites are now held. Liberation pays 2,800 and 3,000 credits and one blueprint each. Heavy tanks pay 450, deck guns and flak mounts 200, the Warden 1,000 and the frigate 1,200.
+- The frigate sails a closed ring off the port. `strongholds.gd` mounts its four guns as separate posts, and `hostiles.gd` ignores hits on the hull until all four are gone. Destroyed guns stay destroyed after a retry. The port perimeter is centered between the pad and the harbor.
+- Citadel Core has crews and launchers on its roofs, patrols on the numbered streets in `citadel_streets.gd`, and the Warden, a gunship with three weapons that climbs over buildings. Strike jets launch from the hangar at both sites and follow the marked attack line.
+- Buildings and hills stop guided missiles. Attack aircraft lines are drawn at flight height in Chase and Nose, where the ground line could fall off the screen. An arrow beside every marked attack points to the shortest way out.
+- City pads now open when the garrison falls, not when the survey is logged. A pilot who had already logged either site must clear it to use its pad again. Both sites have a field camp. The contracts and their rewards are unchanged.
+- `tools/hostiles/pilot.gd` measured the hull a clear costs. At full speed, three runs per site cost 66–150% at Port Sovereign and 64–136% at Citadel Core, in 107–177 seconds. Slow, wide circles cost 248–260% and 242–322%.
+- Matched views on software Vulkan at 1280 × 720 measured 259 → 265 draws at the port and 222 → 246 in the city from Tactical. From Chase they measured 224 → 229 and 415 → 462. Eight seconds into a fight, Chase reached 328 and 553, the highest of any site. The worst site averaged 0.47 ms of script time per tick on desktop. All nine test suites pass on desktop. Android timing and touch play are unmeasured.
+- Next: improve the world map screen.
+
+## Previous milestones
+
 - Version 0.52 (53) extends the garrisons to the Eastern Highlands: Mistfall Gorge, Ironclad Pass and Cloudspire Peak. Ten of the twelve mainland sites are now held. Liberation pays 2,400, 2,500 and 2,600 credits. Bunkers, missile launchers and radars pay 250, tanks 350, gunships 400 and the Juggernaut 800.
 - Highland pads now open when the garrison falls, not when the contract is logged. A pilot who had already logged a highland survey must clear that site to use its pad again. The contracts and their rewards are unchanged.
 - Each highland site has a field camp at least 30 m outside its perimeter for repair, fuel, rockets and retries. `hostiles.gd` settles the camps and `world_zones.gd` numbers them from 100 as service pads. A teal radar arrow points to the nearest pad or camp below 45 hull or 22 fuel.
@@ -9,9 +20,6 @@
 - `tools/hostiles/pilot.gd` measured the hull a clear costs. At full speed, two or three runs per site cost 73–74% at Mistfall Gorge, 126–142% at Ironclad Pass and 100–140% at Cloudspire Peak. Slow, wide circles cost 148–208%, 250–408% and 288–368%, so expect two to four trips to the camp.
 - Rockets no longer raise an orientation error on very short steps far from the map origin.
 - Matched views on software Vulkan at 1280 × 720 measured 196 → 230, 167 → 181 and 146 → 164 draws, with 2–4% more primitives. The worst site averaged 0.42 ms of script time per tick on desktop. All nine test suites pass on desktop. `test.gd` now expects highland pads to need liberation. Android timing and touch play are unmeasured.
-- Next: the Urban Stronghold garrisons at Port Sovereign and Citadel Core (ranks 14–15) with a frigate, jets, heavy tanks and rooftop teams.
-
-## Previous milestones
 
 - Version 0.51 (52) extends the garrisons to the Central Wetlands: Heron Delta, Silt Basin and Sunken Lock. Seven of the twelve mainland sites are now held. Liberation pays 2,000, 2,100 and 2,200 credits. Patrol boats and scout helicopters pay 300 and hangars 250.
 - Patrol boats follow the generated tidal channel or a route of open water. `boat_track` rejects any route whose lanes are too shallow or pass under a road deck. Scout helicopters circle the site, then orbit the aircraft during an alarm and climb over terrain and roofs. The second radio wave can add one.

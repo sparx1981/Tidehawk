@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.53",
+      "build": 54,
+      "changes": [
+        "Hostile garrisons now hold Port Sovereign and Citadel Core. All 12 mainland sites can be fought and freed.",
+        "Destroy the frigate's four guns, then sink it. Face the Warden gunship among the city towers.",
+        "Heavy tanks, strike jets, and rooftop missile and flak crews defend the final sites.",
+        "Buildings now stop guided missiles. An arrow shows the way out of marked attacks in every view."
+      ]
+    },
+    {
       "version": "0.52",
       "build": 53,
       "changes": [

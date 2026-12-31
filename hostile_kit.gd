@@ -15,7 +15,8 @@ const SKIN="b98a63"
 const PARTS=["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","medic",
  "technical","technical_gun","truck","tanker","flak","flak_gun","checkpoint","tower","mast","depot",
  "boat","boat_gun","scout","seaplane","hangar","elite","berserker","spotter","tank","tank_gun","sam","sam_gun",
- "bunker","radar","radar_gun","gunship","juggernaut","juggernaut_gun","camp","missile","crate","pad"]
+ "bunker","radar","radar_gun","gunship","juggernaut","juggernaut_gun",
+ "frigate","deckgun","deckgun_gun","ciws","ciws_gun","jet","warden","camp","missile","crate","pad"]
 var meshes={}
 var paint:ShaderMaterial
 var charred:StandardMaterial3D
@@ -518,3 +519,65 @@ func make_camp(f:Forge):
  f.tint("37c6c0").box(Vector3(2.98,3.10,-1.35),Vector3(.86,.52,.04))
  f.tint("eef4ea").box(Vector3(2.98,3.10,-1.35),Vector3(.86,.12,.05))
  f.tint("4ff0c0",true).box(Vector3(2.55,3.54,-1.35),Vector3(.18,.18,.18))
+
+# The deck lies 1.7 m above the waterline. Guns mount on it as separate units.
+func make_frigate(f:Forge):
+ f.tint("4b555c")
+ hull(f,2.5,11.6,-13.2,-1.3,1.7,.70)
+ f.tint(RUST)
+ for side in [-1.,1.]: f.box(Vector3(side*2.44,1.30,2.6),Vector3(.16,.42,17.6))
+ f.tint("5e6663").box(Vector3(0.,1.74,1.2),Vector3(4.3,.08,19.6))
+ f.tint("6f7a7e").box(Vector3(0.,2.85,-2.2),Vector3(3.5,2.3,5.4),Vector3.ZERO,Vector2(.86,.86))
+ f.box(Vector3(0.,4.55,-2.9),Vector3(2.7,1.3,3.0),Vector3.ZERO,Vector2(.84,.82))
+ f.tint(GLASS).box(Vector3(0.,4.66,-4.34),Vector3(2.3,.42,.10),Vector3(.24,0.,0.))
+ f.tint(RUST).box(Vector3(0.,5.24,-2.8),Vector3(2.4,.12,2.6))
+ f.tint(DARK).box(Vector3(0.,3.05,2.3),Vector3(1.7,2.7,1.9),Vector3.ZERO,Vector2(.78,.80))
+ f.tint(RUST).box(Vector3(0.,4.10,2.3),Vector3(1.55,.34,1.72))
+ f.tint(STEEL).box(Vector3(0.,6.9,-2.4),Vector3(.22,3.2,.22),Vector3.ZERO,Vector2(.5,.5)).box(Vector3(0.,7.1,-2.4),Vector3(2.6,.10,.10)).box(Vector3(0.,6.3,-2.4),Vector3(1.8,.10,.10))
+ f.tint("d8cfba").box(Vector3(0.,5.86,-3.5),Vector3(2.0,.66,.10),Vector3(-.12,0.,0.))
+ f.tint(LAMP,true).box(Vector3(0.,8.60,-2.4),Vector3(.26,.26,.26)).box(Vector3(-1.20,5.2,-1.5),Vector3(.16,.16,.16)).box(Vector3(1.20,5.2,-1.5),Vector3(.16,.16,.16))
+ f.tint("d8cfba")
+ for side in [-1.,1.]: f.box(Vector3(side*.80,1.80,9.2),Vector3(.16,.03,1.9))
+ f.box(Vector3(0.,1.80,9.2),Vector3(1.5,.03,.16))
+ f.tint(OLIVE)
+ for side in [-1.,1.]: f.box(Vector3(side*1.72,2.10,4.4),Vector3(.62,.62,2.0),Vector3.ZERO,Vector2(.8,.9))
+
+func make_deckgun(f:Forge):
+ f.tint(STEEL).tube(Vector3(0.,.20,0.),.98,.86,.46,Vector3.ZERO,14)
+
+func make_deckgun_gun(f:Forge):
+ f.tint("6f7a7e").box(Vector3(0.,.42,.16),Vector3(1.50,.92,1.74),Vector3.ZERO,Vector2(.70,.66))
+ f.tint(RUST).box(Vector3(0.,.90,.22),Vector3(.80,.04,.70))
+ f.tint(DARK).tube(Vector3(0.,.44,-1.62),.11,.085,2.2,Vector3(-PI*.5,0.,0.),10)
+ f.tint(LAMP,true).box(Vector3(0.,.98,.22),Vector3(.24,.14,.24))
+
+func make_ciws(f:Forge):
+ f.tint(STEEL).tube(Vector3(0.,.26,0.),.52,.44,.56,Vector3.ZERO,12)
+
+func make_ciws_gun(f:Forge):
+ f.tint("e4ded0").tube(Vector3(0.,.86,.12),.40,.40,.76,Vector3.ZERO,12).tube(Vector3(0.,1.34,.12),.40,.12,.24,Vector3.ZERO,12)
+ f.tint(RUST).box(Vector3(0.,.36,.10),Vector3(1.0,.50,.80))
+ f.tint(DARK)
+ for x in [-.12,.12]: f.tube(Vector3(x,.40,-.86),.06,.05,1.30,Vector3(-PI*.5,0.,0.),8)
+ f.tint(LAMP,true).box(Vector3(0.,.70,-.30),Vector3(.18,.12,.08))
+
+func make_jet(f:Forge):
+ f.tint("3d4347").box(Vector3(0.,0.,.2),Vector3(1.05,.78,5.4),Vector3.ZERO,Vector2(.72,.94))
+ f.tube(Vector3(0.,.02,-3.55),.42,.03,2.2,Vector3(-PI*.5,0.,0.),10)
+ f.tint(GLASS).box(Vector3(0.,.48,-1.70),Vector3(.52,.40,1.5),Vector3.ZERO,Vector2(.6,.66))
+ for side in [-1.,1.]:
+  f.tint(RUST).box(Vector3(side*1.72,.02,1.05),Vector3(2.7,.10,2.0),Vector3(0.,side*-.46,0.),Vector2(.94,.9))
+  f.tint("d8cfba").box(Vector3(side*2.10,.09,1.18),Vector3(.50,.02,1.2),Vector3(0.,side*-.46,0.))
+  f.tint("3d4347").box(Vector3(side*.62,.72,2.45),Vector3(.09,1.20,1.05),Vector3(-.34,0.,side*-.30))
+  f.box(Vector3(side*1.02,.02,2.95),Vector3(1.4,.08,.86),Vector3(0.,side*-.34,0.))
+  f.tint(DARK).box(Vector3(side*.66,-.10,-.70),Vector3(.44,.52,1.5))
+  f.tint("ffb347",true).tube(Vector3(side*.26,.02,3.02),.24,.14,.30,Vector3(PI*.5,0.,0.),10)
+
+func make_warden(f:Forge):
+ make_gunship(f)
+ f.tint(RUST).box(Vector3(0.,-.16,-1.34),Vector3(1.16,.20,1.5),Vector3.ZERO,Vector2(.9,.9))
+ for side in [-1.,1.]:
+  f.tint(DARK).tube(Vector3(side*1.66,.22,-.10),.24,.24,1.4,Vector3(PI*.5,0.,0.),10)
+  f.tint("efe6d3").tube(Vector3(side*1.66,.22,-.94),.17,.02,.34,Vector3(-PI*.5,0.,0.),8)
+  f.tint(LAMP,true).box(Vector3(side*.40,.30,-2.30),Vector3(.18,.08,.16))
+ f.tint("d8cfba").box(Vector3(0.,.885,.52),Vector3(.24,.03,1.1))

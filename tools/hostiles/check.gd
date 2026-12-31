@@ -30,6 +30,7 @@ func run():
  fuel_and_supplies()
  air_and_water()
  highlands()
+ urban()
  camps()
  liberation()
  saves()
@@ -72,23 +73,36 @@ func placement():
  for rank in Zones:
   var layout=h.layouts[rank]
   var middle=Vector2(layout.center.x,layout.center.z)
+  var pad=Vector2(layout.pad.x,layout.pad.z)
+  assert(pad.distance_to(middle)<layout.radius-8.)
   assert(layout.posts.size()==Zones[rank].posts.size())
   for post in layout.posts:
    assert(not seen.has(post.id))
    seen[post.id]=true
    var spec=h.KINDS[post.kind]
    if not post.track.is_empty():
-    assert(post.track.size()>5 and post.track[0].distance_to(post.track[-1])>9.,post.id)
+    assert(post.track.size()>5 and (post.has("loop") or post.track[0].distance_to(post.track[-1])>9.),post.id)
     for p in post.track:
      if spec.has("sea"): assert(g.height(p.x,p.z)<-.42,post.id)
      else: assert(absf(p.y-maxf(g.height(p.x,p.z),g.roads.deck(Vector2(p.x,p.z))))<4.5,post.id)
     continue
    if spec.has("air"): continue
+   if post.has("mount"):
+    assert(layout.posts.any(func(other): return other.id==post.mount and h.KINDS[other.kind].has("sinks")),post.id)
+    continue
    var p=Vector2(post.pos.x,post.pos.z)
+   if post.has("roof"):
+    var roof:AABB=g.roof_at(p)
+    assert(roof.size.y>5. and absf(post.pos.y-roof.end.y)<.1,post.id)
+    var inset=Rect2(roof.position.x,roof.position.z,roof.size.x,roof.size.z).grow(-minf(1.,spec.r))
+    assert(inset.has_point(p),post.id)
+    for other in layout.posts:
+     if other!=post and other.has("roof"): assert(post.pos.distance_to(other.pos)>1.6,post.id+" "+other.id)
+    continue
    if post.has("perch"):
     assert(spec.has("foot") and post.pos.y>g.height(p.x,p.y)+4.,post.id)
     continue
-   assert(p.distance_to(middle)>=h.pad_clear(rank) and p.distance_to(middle)<layout.radius+4.,post.id)
+   assert(p.distance_to(pad)>=h.pad_clear(rank) and p.distance_to(middle)<layout.radius+4.,post.id)
    assert(g.roof_at(p).size.y==0. and g.roads.deck(p)==0.,post.id)
    assert(post.pos.y>.8,post.id)
    for q in g.WorldZones.CACHE_POINTS: assert(p.distance_to(q)>1.8,post.id)
@@ -294,7 +308,7 @@ func air_and_water():
    if plane==null: plane=one(site,"seaplane")
    if plane and plane.mode==1:
     lead+=1
-    if not stay: g.craft.position+=plane.ahead.cross(Vector3.UP)*12.*STEP
+    if not stay: g.craft.position+=h.way_out(g)*12.*STEP
    if plane and plane.mode==2: assert(plane.node.position.y>h.sight_floor(g,plane.node.position)+2.)
    if plane and plane.mode==0 and lead>0: break
   assert(plane!=null and lead>=70,"%s lead %d"%[plane,lead])
@@ -373,7 +387,7 @@ func highlands():
    h.advance(g,STEP)
    if not h.strikes.is_empty():
     warned+=1
-    if not stay: g.craft.position+=Vector3(9.,0.,0.)*STEP
+    if not stay: g.craft.position+=h.way_out(g)*9.*STEP
    elif warned>0: break
   assert(warned>=90,"warned %d"%warned)
   hurt[stay]=100.-g.hp
@@ -408,6 +422,113 @@ func highlands():
   h.advance(g,STEP)
  assert(h.flat(brute.node.position,g.craft.position)<start-5. and h.flat(brute.node.position,site.center)<site.radius+1.)
  print("PASS radar guidance, bunker blind side, marked barrages, gunship flight and berserker charge")
+
+func urban():
+ # A frigate shrugs off every hit until its four guns are gone.
+ var site=ready_for(14)
+ var ship=one(site,"frigate")
+ var guns=all_of(site,["deckgun","ciws"])
+ assert(ship.spec.has("boss") and guns.size()==4 and guns.all(func(u): return u.host==ship))
+ var full:int=ship.hp
+ var began:Vector3=ship.node.position
+ g.craft.position=began+Vector3(0.,9.,14.)
+ for i in 900:
+  g.hp=100.
+  h.advance(g,STEP)
+  for u in guns: assert(u.node.position.distance_to(ship.node.transform*u.home)<.01)
+  for end in [-12.,0.,11.]:
+   var p:Vector3=ship.node.transform*Vector3(0.,0.,end)
+   assert(g.height(p.x,p.z)<-1.2,"aground at %s"%p)
+ assert(ship.node.position.distance_to(began)>8.)
+ for i in guns.size():
+  assert(not ship in h.marks(g))
+  destroy(ship,site)
+  # The last gun's own blast may reach the hull it was shielding.
+  h.struck(g,guns[i],999,guns[i].node.position,i<guns.size()-1)
+  assert(ship.hp==full and guns[i].hp==0)
+ assert(ship in h.marks(g))
+ destroy(ship,site)
+ assert(ship.hp==0 and z.destroyed.has(ship.id))
+ for i in 60*14: h.advance(g,STEP)
+ assert(not ship in site.units and guns.all(func(u): return not u in site.units))
+ # The survey launch waits clear of the whole patrol ring.
+ for i in ship.track.size()-1:
+  var along:Vector3=(ship.track[i+1]-ship.track[i]).normalized()
+  for reach in [-13.,-6.,0.,6.,13.]: assert(h.flat(ship.track[i]+along*reach,g.harbor_launch.route[0])>6.,"launch %d"%i)
+ # Guns stay destroyed after a break, and a sunk ship never returns.
+ for sunk in [false,true]:
+  site=ready_for(14)
+  var gun=all_of(site,["deckgun"])[0]
+  var lost=[gun]
+  if sunk: lost=all_of(site,["deckgun","ciws"])+[one(site,"frigate")]
+  for u in lost: destroy(u,site)
+  h.reset()
+  h.advance(g,STEP)
+  site=h.sites[14]
+  assert((one(site,"frigate")==null)==sunk)
+  assert(all_of(site,["deckgun","ciws"]).size()==(0 if sunk else 3))
+ # Jets use the marked line too, launch from the hangar and stay above roofs.
+ for rank in [14,15]:
+  site=ready_for(rank)
+  thin(site,[one(site,"hangar")])
+  g.craft.position=site.pad+Vector3.UP*8.
+  var lead=0
+  var jet=null
+  for i in 1200:
+   h.sound_alarm(g,site)
+   site.calm=0.
+   g.hp=100.
+   h.advance(g,STEP)
+   if jet==null: jet=one(site,"jet")
+   if jet and jet.mode==1: lead+=1
+   if jet and jet.mode==2: assert(jet.node.position.y>h.sight_floor(g,jet.node.position)+2.)
+   if jet and jet.mode==0 and lead>0: break
+  assert(jet!=null and lead>=70,"rank %d lead %d"%[rank,lead])
+  h.reset()
+ # The Warden hunts between the towers without touching one.
+ site=ready_for(15)
+ var warden=one(site,"warden")
+ thin(site,[warden])
+ h.sound_alarm(g,site)
+ var used={}
+ for i in 3600:
+  var q=site.center+Vector3(sin(i*.0021)*78.,0.,cos(i*.0034)*66.)
+  g.craft.position=Vector3(q.x,g.flight_surface(Vector2(q.x,q.z))+5.,q.z)
+  g.hp=100.
+  site.calm=0.
+  h.advance(g,STEP)
+  var p=warden.node.position
+  assert(p.y>h.sight_floor(g,p)+1.,"warden at %s"%(p-site.center))
+  if warden.burst>0: used[warden.arm()]=true
+ assert(used.size()==3,str(used))
+ # A tower between the aircraft and a launcher stops the missile.
+ site=ready_for(15)
+ thin(site,[])
+ var tower:AABB=g.citadel.buildings[1]
+ var level:float=tower.end.y-6.
+ var beyond=Vector3(tower.end.x+14.,level,tower.get_center().z)
+ var launch=Vector3(tower.position.x-10.,level,tower.get_center().z)
+ var launcher=h.recruit(g,site,"sam","",launch)
+ launcher.hp=0
+ g.craft.position=beyond
+ g.hp=100.
+ h.shoot(g,site,launcher,h.ARMS.sam,launch,0.)
+ for i in 240: h.fly(g,STEP)
+ assert(g.hp==100. and h.rounds.is_empty())
+ # Street patrols keep to the carriageway and every rooftop crew holds its roof.
+ site=ready_for(15)
+ var roofs=site.units.filter(func(u): return u.perch)
+ assert(roofs.size()>=17)
+ h.sound_alarm(g,site)
+ for i in 900:
+  g.hp=100.
+  site.calm=0.
+  g.craft.position=site.center+Vector3(sin(i*.01)*30.,40.,cos(i*.01)*30.)
+  h.advance(g,STEP)
+  for u in site.units:
+   if u.track.size()>1 and u.hp>0: assert(g.roof_at(Vector2(u.node.position.x,u.node.position.z)).size.y==0.,u.id)
+ for u in roofs: assert(u.node.position.distance_to(u.home)<.05,u.id)
+ print("PASS frigate shield and sinking, strike jets, Warden flight, tower cover, streets and rooftops")
 
 func camps():
  for rank in Zones:
@@ -447,7 +568,7 @@ func camps():
 func liberation():
  for rank in Zones:
   var site=ready_for(rank)
-  var center:Vector3=site.center
+  var center:Vector3=site.pad
   var over:Vector3=center+Vector3.UP*5.
   assert(z.contested(rank) and not z.pad_unlocked(rank,3) and z.service_pad_at(over,3)==-1)
   g.craft.position=over
@@ -456,6 +577,8 @@ func liberation():
   var before:int=z.credits(3)
   var worth=0
   for id in z.Strongholds.targets(rank): worth+=z.Strongholds.price(id)
+  for u in site.units.duplicate():
+   if u.core and u.hp>0 and not u.spec.has("sinks"): destroy(u,site)
   for u in site.units.duplicate():
    if u.core and u.hp>0: destroy(u,site)
   assert(z.liberated.has(rank) and h.remaining(rank,g)==0 and not z.contested(rank))
@@ -492,6 +615,12 @@ func liberation():
   g._input(confirm)
   assert(g.state=="" and g.hp==100. and g.fuel==100. and g.rockets==8)
   assert(Vector2(g.craft.position.x-center.x,g.craft.position.z-center.z).length()<.1)
+ # The last site to fall says so.
+ var last=ready_for(15)
+ for rank in Zones: if rank!=15: z.liberated[rank]=true
+ for u in last.units.duplicate():
+  if u.core and u.hp>0: destroy(u,last)
+ assert(z.liberated.size()==12 and "ALL 12 MAINLAND SITES FREE" in h.notice)
  print("PASS locked pads, bounties, liberation rewards, repair, travel and nearest-pad retry")
 
 func write(data:Dictionary):

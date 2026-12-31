@@ -11,6 +11,11 @@ extends RefCounted
 #  river west and east limits of a patrol along the tidal channel.
 #  water  a patrol through open water, as offsets from the centre.
 #  perch  stand this far above the ground at the exact offset, on a building.
+#  roof   stand on the building under the exact offset.
+#  street patrol one of the numbered streets in citadel_streets.gd.
+#  ring   sail an ellipse: centre x and z, both radii, and its turn in radians.
+#  mount  ride on another post at the seat offset, such as a gun on a ship.
+# heart moves the middle of the perimeter away from the pad.
 # camp is a friendly landing point outside a frontier site. boss marks a site
 # whose commander carries a blueprint.
 # IDs come from the site slug, kind and order. Append new posts of one kind
@@ -69,14 +74,31 @@ const ZONES={
   ["radar",-15,-23],["radar",28,8],["sam",-24,-8],["sam",18,25],["bunker",-12,14],["bunker",29,-10],["flak",0,-20],["flak",-28,-24],["mast",13,13],["depot",31,-26],
   ["tank",0,0,{"road":0,"at":.45}],["tank",0,0,{"road":1,"at":.5}],["technical",0,0,{"road":1,"at":.85}],["gunship",-20,-26],["gunship",24,20],
   ["spotter",17,-14,{"perch":7.8}],["elite",-19,-4],["elite",8,-27],["elite",22,3],
-  ["rocketeer",-20,-19],["rocketeer",24,-18],["gunner",25,-5],["gunner",-10,-14],["berserker",9,9],["berserker",-14,3],["medic",16,8],["comms",10,16]]}
+  ["rocketeer",-20,-19],["rocketeer",24,-18],["gunner",25,-5],["gunner",-10,-14],["berserker",9,9],["berserker",-14,3],["medic",16,8],["comms",10,16]]},
+ 14:{"slug":"port-sovereign","radius":86.,"reward":2800,"heart":[48,48],"camp":[-74,-46],"boss":true,"posts":[
+  ["bunker",-14,18],["sam",20,30],["radar",70,16],["flak",36,18],["flak",56,40],["mast",10,26],["depot",44,34],["hangar",24,48],
+  ["tank",0,0,{"road":0,"at":.5}],["siege",0,0,{"road":1,"at":.4}],["boat",0,0,{"water":[[84,82],[103,73],[122,69]],"at":.5}],["gunship",62,56],
+  ["deckgun",0,0,{"mount":"frigate-1","seat":[0.,1.78,-8.2]}],["deckgun",0,0,{"mount":"frigate-1","seat":[0.,1.78,6.4]}],
+  ["ciws",0,0,{"mount":"frigate-1","seat":[-1.5,4.0,.55]}],["ciws",0,0,{"mount":"frigate-1","seat":[1.5,4.0,.55]}],
+  ["frigate",0,0,{"ring":[93,104,24,11,-.61],"at":.5}],
+  ["spotter",40,58,{"perch":15.76}],["rocketeer",16,3,{"perch":5.24}],["rocketeer",44,-13,{"perch":5.24}],["incendiary",30,3,{"perch":5.24}],["gunner",58,3,{"perch":5.24}],
+  ["elite",-10,14],["elite",31,22],["elite",50,30],["rocketeer",64,26],["berserker",14,20],["medic",40,24],["comms",12,31]]},
+ 15:{"slug":"citadel-core","radius":84.,"reward":3000,"camp":[-104,106],"boss":true,"posts":[
+  ["flak",-43,-21,{"roof":true}],["flak",42,1,{"roof":true}],["flak",23,40,{"roof":true}],["flak",23,-61,{"roof":true}],
+  ["sam",-43,1,{"roof":true}],["sam",42,40,{"roof":true}],["radar",42,-61,{"roof":true}],["radar",-79,40,{"roof":true}],["mast",79,-21,{"roof":true}],
+  ["bunker",-10,-25],["bunker",-12,37],["hangar",11,50],
+  ["siege",0,0,{"street":1,"at":.3}],["siege",0,0,{"street":2,"at":.7}],["tank",0,0,{"street":4,"at":.6}],["tank",0,0,{"street":5,"at":.35}],
+  ["technical",0,0,{"street":6,"at":.5}],["truck",0,0,{"street":7,"at":.5}],["warden",8,-46],
+  ["spotter",-79,-21,{"roof":true}],["spotter",79,1,{"roof":true}],["rocketeer",47,5,{"roof":true}],["rocketeer",-39,-24,{"roof":true}],["rocketeer",27,-64,{"roof":true}],
+  ["incendiary",19,37,{"roof":true}],["incendiary",-47,5,{"roof":true}],["gunner",46,43,{"roof":true}],["gunner",-75,43,{"roof":true}],
+  ["elite",-22,-10],["elite",24,9],["elite",-20,12],["elite",10,-27],["berserker",21,-9],["berserker",-14,31],["medic",12,30],["comms",46,-64,{"roof":true}]]}
 }
 
 # Credits follow section 11 of the world design. Infantry and reinforcements
 # pay nothing, so a retry cannot farm them.
 const BOUNTY={"checkpoint":150,"tower":150,"technical":150,"flak":250,"mast":250,"depot":250,
  "hangar":250,"bunker":250,"sam":250,"radar":250,"truck":300,"tanker":300,"boat":300,"scout":300,
- "tank":350,"gunship":400,"juggernaut":800}
+ "tank":350,"gunship":400,"juggernaut":800,"siege":450,"deckgun":200,"ciws":200,"frigate":1200,"warden":1000}
 static var prices={}
 
 static func ids(rank:int) -> Array:
