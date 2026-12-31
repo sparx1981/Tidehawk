@@ -911,7 +911,7 @@ func lighting():
  sea.mesh.size=Vector2(168,168)
  sea.mesh.subdivide_width=191
  sea.mesh.subdivide_depth=191
- # The shader spreads the outer mesh vertices when a forward view shows the horizon.
+ # Reserve the normal forward-view water bounds. Mountain views can extend these.
  sea.custom_aabb=AABB(Vector3(-850.,-1.,-850.),Vector3(1700.,2.,1700.))
  sea.layers=2
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1742,14 +1742,14 @@ func update_camera(dt:float):
  var mode=CameraMode.TACTICAL if state=="TIDEHAWK" else camera_mode
  var forward_view=mode!=CameraMode.TACTICAL
  cam.fov=[32.,52.,63.][mode]
- cam.far=780. if outside or forward_view else 140.
+ var view_depth=780. if outside or forward_view else 140.
  reflected.fov=cam.fov
- reflected.far=420. if outside or forward_view else 140.
+ var mirror_depth=420. if outside or forward_view else 140.
  var reflection_size=Vector2i(get_viewport().get_visible_rect().size/2.5)
  if mirror.size!=reflection_size: mirror.size=reflection_size
  # Move the water's mesh bounds with the aircraft while sampling waves in world space.
  sea.position=Vector3(pose.origin.x,0.,pose.origin.z)
- sea_material.set_shader_parameter("outer_span",820. if forward_view else (580. if outside else 110.))
+ var spread=820. if forward_view else (580. if outside else 110.)
  var cruise_scale=smoothstep(12.,Motion.TOP_SPEED,speed.length())
  var focus=pose.origin+speed.limit_length(26.)*.29-Vector3.UP*2.3
  var offset=Vector3(0.,24.,27.)*(1.+cruise_scale*.75)
@@ -1779,9 +1779,38 @@ func update_camera(dt:float):
    offset.y+=maxf(0.,clearance/fraction)
  cam.position=focus+offset
  cam.look_at(focus)
+ if not forward_view and state!="TIDEHAWK":
+  var size=get_viewport().get_visible_rect().size
+  var reach=tactical_water_reach(cam.transform,sea.position,cam.fov,size.aspect())
+  view_depth=maxf(view_depth,reach.x)
+  mirror_depth=maxf(mirror_depth,reach.x)
+  # tide.gdshader maps the edge to 26 + outer_span metres.
+  spread=maxf(spread,reach.y-26.)
+ cam.far=view_depth
+ reflected.far=mirror_depth
+ sea_material.set_shader_parameter("outer_span",spread)
+ if spread+26.>sea.custom_aabb.end.x:
+  var radius=ceilf((spread+26.)/100.)*100.
+  sea.custom_aabb=AABB(Vector3(-radius,-1.,-radius),Vector3(radius*2.,2.,radius*2.))
  var across_water=Vector3(1.,-1.,1.)
  reflected.position=cam.position*across_water
  reflected.look_at(focus*across_water)
+
+# Tactical view has no roll. Intersect both screen edges with a plane
+# below the wave troughs. The ray parameter measures camera depth, while
+# the square ocean mesh needs the largest horizontal offset from its centre.
+static func tactical_water_reach(view:Transform3D,center:Vector3,fov:float,aspect:float) -> Vector2:
+ var half_height=tan(deg_to_rad(fov)*.5)
+ var right=view.basis.x.abs()*half_height*aspect
+ var depth=0.
+ var radius=0.
+ for side in [-1.,1.]:
+  var ray=-view.basis.z+view.basis.y*(side*half_height)
+  var distance=(view.origin.y+1.)/maxf(-ray.y,.001)
+  var extent=(view.origin-center+ray*distance).abs()+right*distance
+  radius=maxf(radius,maxf(extent.x,extent.z))
+  depth=maxf(depth,distance)
+ return Vector2(depth+8.,radius+4.)
 
 func camera_button_rect() -> Rect2:
  return Rect2(hud.size.x-274.,244.,168.,62.)

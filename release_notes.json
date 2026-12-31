@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.42",
+      "build": 43,
+      "changes": [
+        "Fixed the grey band across the top of Tactical view at high altitude.",
+        "The ocean and reflections extend with the camera view during climbs and fast flight.",
+        "Low flight, Chase and Nose keep their previous viewing distances."
+      ]
+    },
+    {
       "version": "0.41",
       "build": 42,
       "changes": [
