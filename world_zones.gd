@@ -8,7 +8,7 @@ const NAMES = ["Tidehawk Atoll", "Beacon Cay", "Saltmarsh Point", "Breaker Ridge
  "Cloudspire Peak", "Port Sovereign", "Citadel Core"]
 const TERRITORY_BY_RANK = [0,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5]
 const POSITIONS = [Vector3(0,0,22), Vector3(-21,0,-11), Vector3(19,0,-26), Vector3(28,0,10),
- Vector3(-59,0,-29), Vector3(-110,0,14), Vector3(-165,0,-25), Vector3(-216,0,24),
+ Vector3(-59,0,-29), Vector3(-110,0,19), Vector3(-165,0,-25), Vector3(-216,0,24),
  Vector3(-78,0,-96), Vector3(-127,0,-151), Vector3(-205,0,-116),
  Vector3(-1580,0,-1450), Vector3(460,0,-2830), Vector3(2150,0,-4010),
  Vector3(3700,0,-2420), Vector3(4320,0,-3070)]
@@ -66,7 +66,47 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 6
+const SAVE_VERSION = 7
+const CACHE_IDS = ["cane-store","barn-yard","marsh-depot"]
+const CACHE_NAMES = ["Cane Valley", "Red Barn Flats", "Marsh depot"]
+const CACHE_POINTS = [Vector2(-69,-39),Vector2(-114.6,5.4),Vector2(-198.8,-84)]
+const MODULES = ["cooling","composite"]
+const PRICES = {"cooling":600,"composite":1200}
+var found_caches := {}
+var collected_caches := {}
+var installed := {}
+
+# Permanent achievements are the ledger. Reloading, repeat visits and retries
+# therefore never award a second payout, including on a legacy checkpoint.
+static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionary,contracts:Array) -> int:
+ var total=1500*rescued+350*caches.size()
+ for pair in EMPLACEMENTS:
+  for id in pair:
+   if guns.has(id): total+=250
+ if boxes.has(DUSTBOWL_RECORDER): total+=400
+ return total+600*contracts.count(true)
+
+static func spent(mods:Dictionary) -> int:
+ var total=0
+ for id in mods: total+=PRICES[id]
+ return total
+
+func credits(rescued:int) -> int:
+ var contracts=[mistfall_rescued,ironclad_supplied,cloudspire_links==CLOUDSPIRE_ONLINE,
+  port_legs==PORT_LEG_COUNT,citadel_stops==CITADEL_COMPLETE,survey_delivered]
+ return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts)-spent(installed)
+
+func blueprints() -> int:
+ return collected_caches.size()-int(installed.has("composite"))
+
+static func read_ids(value,allowed:Array):
+ if not value is Array: return null
+ var ids={}
+ for id in value:
+  if not id is String or id not in allowed or ids.has(id): return null
+  ids[id]=true
+ return ids
+
 
 static func waypoint_in_world(point:Vector2) -> bool:
  return point.is_finite() and point.x>=FOOTPRINT.position.x and point.x<=FOOTPRINT.end.x and point.y>=FOOTPRINT.position.y and point.y<=FOOTPRINT.end.y
@@ -83,7 +123,7 @@ func read_checkpoint(path:String) -> Dictionary:
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
@@ -131,6 +171,21 @@ func read_checkpoint(path:String) -> Dictionary:
   restored_destroyed[id]=true
  for site in range(int(rescued)):
   for id in EMPLACEMENTS[site]: restored_destroyed[id]=true
+ var found={}
+ var collected={}
+ var mods={}
+ if version>=7:
+  found=read_ids(data.get("found_caches"),CACHE_IDS)
+  collected=read_ids(data.get("collected_caches"),CACHE_IDS)
+  mods=read_ids(data.get("installed"),MODULES)
+  if found==null or collected==null or mods==null: return {}
+  if not found.has_all(collected.keys()) or (mods.has("composite") and collected.is_empty()): return {}
+  var contracts=[gorge_complete,cargo_complete,network==CLOUDSPIRE_ONLINE,
+   harbor==PORT_LEG_COUNT,district==CITADEL_COMPLETE,delivery]
+  if spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts): return {}
+ found_caches=found
+ collected_caches=collected
+ installed=mods
  collected_black_boxes=restored_boxes
  destroyed=restored_destroyed
  surveyed=int(logged)
@@ -141,6 +196,7 @@ func read_checkpoint(path:String) -> Dictionary:
  citadel_stops=int(district)
  survey_delivered=delivery
  waypoint=decode_waypoint(data.get("waypoint"))
+ if version<7 and waypoint==Vector2(-110,14): waypoint=Vector2(-110,19)
  discovered=known.duplicate()
  for rank in range(saved_site_count,POSITIONS.size()): discovered.append(false)
  if restored_boxes.has(DUSTBOWL_RECORDER): discovered[DUSTBOWL]=true
@@ -155,6 +211,8 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  var file=FileAccess.open(temporary,FileAccess.WRITE)
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
+  "found_caches":found_caches.keys(),"collected_caches":collected_caches.keys(),
+  "installed":installed.keys(),"credits":credits(rescued),"blueprints":blueprints(),
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
   "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,"port_legs":port_legs,

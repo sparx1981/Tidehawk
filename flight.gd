@@ -22,6 +22,7 @@ const HQ_OPERATIONS_OFFSET=Vector2(5.5,3.6)
 const SURVEY_HANDOVER_SECONDS=1.65
 const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITIONS[3]]
 var world_zones=WorldZones.new()
+var hangar=preload("res://hangar.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var survey_hold=0.
@@ -362,6 +363,7 @@ func terrain():
  build_wetland_scenery()
  build_frontier_scenery(stone,shapes,red_cargo)
  roads.build(self)
+ hangar.build(self)
  Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)
@@ -400,6 +402,7 @@ func build_agricultural_scenery(stone,shapes:Array):
   site.name=WorldZones.NAMES[WorldZones.FIRST_SURVEY+offset].replace(" ","")
   add_child(site)
   survey_beacon(site,surface_point(center,Vector2.ZERO))
+  if offset==1: center=Vector3(-110,0,14) # Retain the original barn and silo frontage.
   match offset:
    0:
     pass # Instanced cane and fencing are built together in road_farms.gd.
@@ -1070,11 +1073,19 @@ func _input(e):
  if benchmark:
   benchmark.input(self,e,tap)
   return
+ if hangar.opened:
+  hangar.handle(self,e,tap)
+  hud.queue_redraw()
+  return
  if preferences.opened:
   preferences.handle(self,e,tap)
   hud.queue_redraw()
   return
  if state in ["TIDEHAWK","PAUSED"] and not changelog_open:
+  if (tap and hangar.button().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_H) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_SHOULDER):
+   hangar.opened=true
+   hud.queue_redraw()
+   return
   var shortcut=e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_LEFT_SHOULDER
   if shortcut or (tap and preferences.button(self).has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_F2):
    preferences.opened=true
@@ -1496,7 +1507,7 @@ func controls(dt):
    rockets-=1
    reload_time=.65
    rocket_buffer=0.
-  cooldown=.13
+  cooldown=.09 if not heavy and world_zones.installed.has("cooling") else .13
   trigger_buffer=0.
   weapons.launch(craft,aim_point,target,heavy)
  trigger_buffer-=dt
@@ -1530,7 +1541,7 @@ func combat(dt):
   var closest=Geometry3D.get_closest_point_to_segment(craft.position,old,shot[0].position)
   if closest.distance_to(craft.position)<1.45:
    hit=.32
-   hp-=8
+   hp-=6 if world_zones.installed.has("composite") else 8
    weapons.burst(closest,false,false,true)
    shot[2]=0
   if shot[2]<=0:
@@ -1560,6 +1571,7 @@ func restore_checkpoint():
  for gun in guns:
   if world_zones.destroyed.has(gun.id): show_emplacement_wreck(gun)
  recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
+ hangar.restore(self)
  mistfall_crew.visible=not world_zones.mistfall_rescued
  mistfall_carrying=false
  mistfall_hold=0.
@@ -1570,9 +1582,11 @@ func restore_checkpoint():
  harbor_launch.restore(world_zones.port_legs)
  port_moving=false
 
-func save_checkpoint():
+func save_checkpoint() -> Error:
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
  if error!=OK: push_warning("Could not save Tidehawk checkpoint: "+error_string(error))
+ else: hangar.saved(self)
+ return error
 
 func mission(dt):
  port_moving=false
@@ -1589,7 +1603,9 @@ func mission(dt):
   if harbor_launch.travelled>0.: harbor_launch.restore(world_zones.port_legs)
   survey_handover_hold=0.
   state="AIRCRAFT LOST"
+  hangar.reset_hover()
   return
+ hangar.advance(self,dt)
  if sortie_complete:
   if tracking_supply():
    survey_hold=0.
@@ -1896,6 +1912,9 @@ func display():
  var h=hud.size.y
  var dark=Color(.018,.055,.074,.77)
  var mid=Vector2(w,h)/2
+ if hangar.opened:
+  hangar.draw(self)
+  return
  if preferences.opened:
   preferences.draw(self)
   return
@@ -1911,6 +1930,10 @@ func display():
   hud.draw_rect(Rect2(58,h-189,65,5),GOLD)
   label(Vector2(58,h-147),"KESTREL SOUND   /   "+release_label(0),19,BLUE)
   if state in ["TIDEHAWK","PAUSED"]:
+   var service=hangar.button()
+   hud.draw_rect(service,Color("12333e"))
+   hud.draw_rect(service,GOLD,false,2.)
+   label(service.get_center()+Vector2(0,7),"HQ HANGAR   /   RB",20,GOLD,true)
    var options=preferences.button(self)
    hud.draw_rect(options,Color("12333e"))
    hud.draw_rect(options,BLUE,false,2.)
@@ -2012,6 +2035,7 @@ func display():
   var loc=radar+blip.limit_length(65.)
   hud.draw_circle(loc,5,GOLD if rank==goal_rank() else Color.GRAY)
   if rank==goal_rank(): ring(loc,10,GOLD)
+ hangar.flight_hud(self,radar)
  if world_zones.waypoint!=null:
   var relative:Vector2=world_zones.waypoint-Vector2(craft.position.x,craft.position.z)
   var pin_offset=(relative*1.65).limit_length(64.)
@@ -2145,6 +2169,9 @@ func handle_chart_input(event:InputEvent,tap:bool,close:bool):
   regional_chart=not regional_chart
   reset_chart_view()
   return
+ if regional_chart and not world_zones.found_caches.is_empty() and (key==KEY_L or button==JOY_BUTTON_LEFT_STICK or (tap and district_toggle_rect().has_point(event.position))):
+  hangar.cycle(self)
+  return
  if district_chart_available() and (key==KEY_D or button==JOY_BUTTON_LEFT_STICK or (tap and district_toggle_rect().has_point(event.position))):
   district_chart=not district_chart
   select_chart_rank(WorldZones.CITADEL)
@@ -2201,6 +2228,7 @@ func select_chart_rank(rank:int):
  chart_cursor=Vector2(point.x,point.z)
 
 func select_chart_point(position:Vector2):
+ if hangar.chart_icons(self,position): return
  var closest=18.
  var selected=-1
  for rank in WorldZones.POSITIONS.size():
@@ -2372,6 +2400,7 @@ func travel_to(rank:int) -> bool:
  trigger_buffer=0.
  rocket_buffer=0.
  active_service=rank
+ hangar.reset_hover()
  save_checkpoint()
  state=""
  return true
@@ -2467,6 +2496,10 @@ func display_world_map():
  var toggle=chart_toggle_rect()
  hud.draw_rect(toggle,Color("17404b"))
  label(toggle.get_center()+Vector2(0,6),"WORLD VIEW  /  Y" if regional_chart else "REGIONAL VIEW  /  Y",16,Color.WHITE,true)
+ if regional_chart and not world_zones.found_caches.is_empty():
+  var cache_button=district_toggle_rect()
+  hud.draw_rect(cache_button,Color("17404b"))
+  label(cache_button.get_center()+Vector2(0,6),"CACHES  /  L3",16,GOLD,true)
  if district_chart_available():
   var detail_button=district_toggle_rect()
   hud.draw_rect(detail_button,Color("17404b"))
@@ -2486,6 +2519,7 @@ func display_world_map():
   ring(pos,11.,color)
   if rank==map_selection: ring(pos,16.,GOLD)
   label(pos+Vector2(0,5),"H" if rank==0 or cleared else (str(rank) if known else "?"),14,color,true)
+ hangar.chart_icons(self)
  if world_zones.waypoint!=null:
   var pin_pos=chart_screen(world_zones.waypoint)
   if chart.grow(-12.).has_point(pin_pos): draw_waypoint_pin(pin_pos,10.)
@@ -2505,6 +2539,11 @@ func display_world_map():
  hud.draw_rect(Rect2(chart.position.x,card_y,chart.size.x,120.),Color("102c39"))
  var known=map_selection>=0 and (map_selection<=stage or world_zones.discovered[map_selection] or map_selection==goal_rank())
  var title="Map location" if map_selection<0 else (WorldZones.NAMES[map_selection] if known else "Undiscovered site")
+ var cache=hangar.selected_cache(self)
+ if cache>=0:
+  title=WorldZones.CACHE_NAMES[cache]+"   /   Supply cache"
+  var reward="Recovered" if world_zones.collected_caches.has(WorldZones.CACHE_IDS[cache]) else "350 CR   +   1 blueprint"
+  label(Vector2(chart.position.x+13.,card_y+57.),reward,15.,GOLD)
  label(Vector2(chart.position.x+13.,card_y+32.),title,20.)
  if map_selection==0 and (survey_handover_ready() or world_zones.survey_delivered):
   var hq_status="Mainland survey on file" if world_zones.survey_delivered else "Ready for survey handover"
@@ -2549,6 +2588,8 @@ func display_world_map():
    var next=world_zones.citadel_stops
    detail="Hover over "+CitadelDistrict.ROOF_NAMES[next]+"." if next<WorldZones.CITADEL_ROOF_COUNT else "Return to the civic pad to submit the survey."
   elif map_selection==survey_rank(): detail="Hover over this beacon to log the survey."
+ if cache>=0:
+  detail="Already collected. Install upgrades at Tidehawk Atoll." if world_zones.collected_caches.has(WorldZones.CACHE_IDS[cache]) else "Hover below 8 m over the amber crate to recover it."
  label(Vector2(chart.position.x+13.,card_y+82.),detail,15.)
  if world_zones.waypoint!=null:
   var live=Vector2(craft.position.x,craft.position.z)

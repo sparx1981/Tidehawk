@@ -2,13 +2,20 @@
 
 ## Current milestone
 
+- Version 0.47 (48) adds the first economy and upgrade loop from world design sections 11–13. Open HQ Hangar from the title or pause screen with RB, H or touch. Purchases require a slow hover over the Atoll pad outside combat. Confirm a second time to spend. Fast cooling costs 600 credits and changes the cannon interval from 130 to 90 ms. Composite armor costs 1,200 credits and one blueprint and reduces flak damage from 8 to 6.
+- Search Cane Valley, Red Barn Flats and the marsh maintenance yard. Within 20 m the crate is logged. Cycle discovered caches with Caches, L3 or L on the regional chart, then use Waypoint or X. Hold within 2.3 m at 8 m AGL or lower and under 3 m/s for 1.65 s. Recovery pays 350 credits and one blueprint once. The beacon at Red Barn Flats moved 5 m off the road, including a matching legacy waypoint.
+- Checkpoint v7 reads versions 1–6. It computes available funds from completed objectives less installed modules. Each destroyed AA gun pays 250, each liberated starter pad 1,500, the Dustbowl recorder 400 and six contract completions 600 each. The six are Mistfall, Ironclad, Cloudspire, Port Sovereign, Citadel and HQ survey handover. Saved currency totals are informational.
+- Run `godot --headless -s tools/hangar/check.gd` and `godot --headless -s test.gd`. The first suite deliberately attempts two invalid writes to verify rollback. Use `godot --resolution 960x444 --fixed-fps 60 -s tools/hangar/views.gd -- /tmp/flight-` for the Red Barn poses from Build 47 and the new screens. Both camera transforms matched. Desktop Vulkan software rendering reported 285 → 289 draws and 1,087,941 → 1,033,383 primitives aerially, 294 → 307 draws and 3,079,038 → 2,955,860 primitives in Nose. These are single frames, with vegetation subject to streaming. Device frame times and triangle counts remain unmeasured.
+- All 7 new checks and 23 existing regression groups passed on desktop against the 258 assets extracted from the signed Android package. The manifest and changelog identify version 0.47, Build 48.
+- Next, check update-in-place on Android, resume a pre-48 save and verify the map and hangar with touch and a gamepad. Profile the additional crate draws on hardware before expanding to more sites. Future work includes blueprint runs and active loadouts.
+
+## Previous milestones
+
 - Version 0.46 (47) applies the world design brief to agricultural plots in Cane Valley and Red Barn Flats and a maintenance enclosure in the wetlands. The freight and farm vehicles are parked scenery. The route centre lines, profile limits and bridge spans from 0.45 are unchanged.
 - The road shader now reads fitted Subcraft height, packed normal detail and continuous crossing masks. Citadel concrete uses the same relief helpers. The 72-slot decal pool includes twelve short-lived scorch projectors. See [surface workflow, references and matched views](tools/roads/SURFACES.md).
 - Next, test the approach to the northern farm bridge in Nose, then the junction at (-426, -720) and the streets around Citadel Core in both cameras on Android. Check frame pacing under rain, especially as the closest vehicle lights activate. A physical Android test is outstanding. Moving vehicles, persistent wheel imprints and further traffic simulation remain future work.
 
-- Android package checks passed on desktop for 443,355 pavement samples, crossing masks, panel counts, pooled impacts, vehicle lighting, aiming and all 23 existing regressions. The Red Barn Flats survey beacon still occupies the road. Review its position together with the mission target, map marker and persisted zone state before moving it.
-
-## Previous milestones
+- Android package checks passed on desktop for 443,355 pavement samples, crossing masks, panel counts, pooled impacts, vehicle lighting, aiming and all 23 existing regressions.
 
 - Version 0.33 expands the BlenderGIS terrain workflow to the world grid and adds 16 settlements, 181 buildings and 39 km of roads. See tools/island for data sources, rebuild steps and tests. The freight pass GLB retains its own higher resolution and shares the Subcraft cliff material with the mainland.
 - Flight now uses a 60 Hz controller with cubic stick response. Verify low-speed approaches and turns on Android with both touch and physical controllers.
@@ -62,4 +69,4 @@
 
 - Add bespoke missions, finer terrain and environmental detail across the full-scale interior. Profile cruise, tile loading and mobile frame times on Android hardware.
 - Continue Subcraft rollout to the coastal rock and scenery materials after the first playable world slice. Defer Meshy geometry work.
-- Android hardware testing is pending. Economy, save slots and the rest of the world are subsequent milestones.
+- Android hardware testing is pending. Save slots, additional upgrades and more world activities remain open.

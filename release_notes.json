@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.47",
+      "build": 48,
+      "changes": [
+        "Earn credits from guns, rescues and contracts. Existing progress counts.",
+        "Find three amber caches in the farms and marsh. Hover below 8 m to collect.",
+        "Use Caches on the regional map. Fit fast cooling and composite armor at HQ.",
+        "The Red Barn Flats survey beacon is now off the road."
+      ]
+    },
+    {
       "version": "0.46",
       "build": 47,
       "changes": [
