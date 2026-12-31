@@ -359,9 +359,9 @@ func terrain():
    Scenery.batch_instances(self,rib_mesh,material(color),ribs)
  build_hq_operations()
  build_agricultural_scenery(stone,shapes)
- roads.build(self)
  build_wetland_scenery()
  build_frontier_scenery(stone,shapes,red_cargo)
+ roads.build(self)
  Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)
@@ -402,11 +402,7 @@ func build_agricultural_scenery(stone,shapes:Array):
   survey_beacon(site,surface_point(center,Vector2.ZERO))
   match offset:
    0:
-    for row in 6:
-     for plant in 8:
-      var point=surface_point(center,Vector2(-6.+row*.82,-5.2+plant*.72))
-      part(site,point+Vector3.UP*.14,Vector3(.43,.35,.71),
-       "6a7535" if plant%3==0 else "47552b",1).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    pass # Instanced cane and fencing are built together in road_farms.gd.
    1:
     var barn=surface_point(center,Vector2(-3.7,-3.6))
     contact.stamp(barn,Vector2(2.2,1.8),.65,.59,false)
@@ -1321,6 +1317,7 @@ func update_survey_handover(dt:float):
 
 func resolve_impacts(dt):
  for shot in weapons.advance(dt):
+  if shot.heavy and shot.end.y>.001: roads.history.scorch(shot.end)
   var g=shot.target
   if g==null:
    var water=shot.end.y<=.001
@@ -1745,6 +1742,7 @@ func populate_forest(budget=2):
  if forest.visible: forest.stream(self,cam.position,budget)
 
 func update_view(dt):
+ roads.history.tick(craft.position,dt)
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
  hq_operations_lamp.material_override=material(hq_light,true)
  var linked=world_zones.cloudspire_links

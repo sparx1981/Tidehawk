@@ -2,6 +2,14 @@
 
 ## Current milestone
 
+- Version 0.46 (47) applies the world design brief to agricultural plots in Cane Valley and Red Barn Flats and a maintenance enclosure in the wetlands. The freight and farm vehicles are parked scenery. The route centre lines, profile limits and bridge spans from 0.45 are unchanged.
+- The road shader now reads fitted Subcraft height, packed normal detail and continuous crossing masks. Citadel concrete uses the same relief helpers. The 72-slot decal pool includes twelve short-lived scorch projectors. See [surface workflow, references and matched views](tools/roads/SURFACES.md).
+- Next, test the approach to the northern farm bridge in Nose, then the junction at (-426, -720) and the streets around Citadel Core in both cameras on Android. Check frame pacing under rain, especially as the closest vehicle lights activate. A physical Android test is outstanding. Moving vehicles, persistent wheel imprints and further traffic simulation remain future work.
+
+- Android package checks passed on desktop for 443,355 pavement samples, crossing masks, panel counts, pooled impacts, vehicle lighting, aiming and all 23 existing regressions. The Red Barn Flats survey beacon still occupies the road. Review its position together with the mission target, map marker and persisted zone state before moving it.
+
+## Previous milestones
+
 - Version 0.33 expands the BlenderGIS terrain workflow to the world grid and adds 16 settlements, 181 buildings and 39 km of roads. See tools/island for data sources, rebuild steps and tests. The freight pass GLB retains its own higher resolution and shares the Subcraft cliff material with the mainland.
 - Flight now uses a 60 Hz controller with cubic stick response. Verify low-speed approaches and turns on Android with both touch and physical controllers.
 

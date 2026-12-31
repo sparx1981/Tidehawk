@@ -23,6 +23,9 @@ func run():
   if not row[0]: local_peak=maxf(local_peak,row[3])
   if not row[0] or row[1]<4: print(row)
  print("length ",total," peak ",worst," local ",local_peak)
+ var junction=0
+ var crossing=0
+ var rows={}
  var tested=0
  var buried=0
  var depth=0.
@@ -31,6 +34,18 @@ func run():
   var arrays=node.mesh.surface_get_arrays(0)
   var v=arrays[Mesh.ARRAY_VERTEX]
   var ids=arrays[Mesh.ARRAY_INDEX]
+  var masks=arrays[Mesh.ARRAY_TEX_UV2]
+  for j in v.size():
+   if Vector2(v[j].x,v[j].z).distance_to(Vector2(-426,-720))<2.:
+    junction+=1
+    assert(masks[j].x>.54 and masks[j].y>.53)
+   if masks[j].x>.54: crossing+=1
+  for i in [0,ids.size()-24]:
+   for off in [0,23]:
+    var j=ids[i+off]
+    var key=Vector4(v[j].x,v[j].y,v[j].z,arrays[Mesh.ARRAY_TEX_UV][j].y)
+    if rows.has(key): assert(rows[key].distance_to(masks[j])<.001)
+    rows[key]=masks[j]
   # SurfaceTool can reorder vertices while computing tangents. Follow
   # the indices of the two carriageway quads, excluding buried skirts.
   for i in range(0,ids.size(),24):
@@ -47,7 +62,21 @@ func run():
       if buried<8: print("buried ",p," by ",delta)
  print("samples ",tested," buried ",buried," worst ",depth)
  assert(tested>400000 and buried==0)
- assert(roads.kit.size()==5)
+ assert(roads.kit.size()==9)
+ print("junction ",junction," reserved ",crossing," panels ",roads.farms.panels," vehicles ",roads.farms.trucks.size())
+ assert(junction>=3 and crossing>100)
+ assert(roads.farms.panels>=40 and roads.farms.paddocks==3)
+ var history=roads.history
+ assert(history.pool.size()==history.CAP and history.transfers.size()>=2)
+ var cookie=history.images[history.BEAM].get_image()
+ assert(cookie.get_pixel(0,0).r<.01 and cookie.get_pixel(32,40).r>.6)
+ for j in 32: history.scorch(Vector3(-183,2,-93))
+ assert(history.active.size()==history.RESERVE)
+ history.tick(history.vehicles[0].origin,13.)
+ assert(history.active.is_empty() and history.head.visible)
+ history.tick(Vector3(0,300,0),1.)
+ assert(not history.head.visible and not history.brake.visible)
+ print("PASS junctions, fence runs, pooled impacts, headlight and brake cutoff")
  assert(roads.deck(Vector2(-185,-200))>1.)
  assert(worst<.106 and local_peak<.086)
  for mode in [g.CameraMode.CHASE,g.CameraMode.NOSE]:

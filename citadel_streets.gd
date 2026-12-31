@@ -68,10 +68,13 @@ func build(center:Vector2,height_at:Callable):
     surface.add_vertex(vertices[index])
  surface.generate_normals()
  mesh=surface.commit()
+ layers|=preload("res://road_history.gd").ROAD
  cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  var asphalt=ShaderMaterial.new()
  asphalt.shader=preload("res://citadel_streets.gdshader")
- asphalt.set_shader_parameter("wear",preload("res://wear.png"))
+ asphalt.set_shader_parameter("grain",preload("res://wear.png"))
+ asphalt.set_shader_parameter("macro_map",preload("res://materials/road/Macro.png"))
+ asphalt.set_shader_parameter("detail_map",preload("res://materials/road/Detail.png"))
  material_override=asphalt
 
 func reserves(footprint:Rect2) -> bool:

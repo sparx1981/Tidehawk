@@ -4,7 +4,7 @@ from math import sin, cos, tau
 from mathutils import Vector
 random.seed(46)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-root='/tmp/road46'
+root='/tmp/road47'
 os.makedirs(root,exist_ok=True)
 # Tileable compacted aggregate. Subcraft bakes the actual crevice and wear masks.
 N=144
@@ -62,8 +62,8 @@ for x in [-1.34,0,1.34]:
 for h in [.47,.62]:
  box((0,-.062,h),(4,.054,.132),steel,(.24 if h<.5 else -.24,0,0))
 join('Rail')
-for x in [-1,1]:
- box((x,0,.36),(.096,.105,1.21),wood,(0,random.uniform(-.07,.07),0))
+for x in [-1.96,0,1.96]:
+ box((x,0,.36),(.096,.105,1.21),wood,(0,random.uniform(-.02,.02),0))
 for h in [.32,.72]: box((0,0,h),(4,.06,.12),(.38,.24,.125,1))
 join('Fence')
 box((0,0,.65),(.065,.065,1.65),steel)
@@ -78,4 +78,57 @@ for i in range(3):
   v.co*=random.uniform(.74,1.15)*(1-.23*i)
   v.co.z*=.72
 join('Riprap')
+# The X axis follows the road. Dark glazing, paired lamps and inset tyres
+# stay legible in the overhead camera without separate material slots.
+def cylinder(p,r,d,col,axis=(math.pi/2,0,0),sides=12):
+ bpy.ops.mesh.primitive_cylinder_add(vertices=sides,radius=r,depth=d,location=p,rotation=axis)
+ paint(col)
+for name,body in [('Pickup',(.21,.255,.116,1)),('Freight',(.53,.19,.064,1))]:
+ truck=name=='Freight'
+ cab=.96 if truck else .41
+ tire=(.018,.016,.014,1)
+ glass=(.038,.085,.107,1)
+ box((0,0,.45),(4.24,1.53,.27),tire)
+ box((0,0,.80),(4.36,1.79,.55),body)
+ box((cab,0,1.26),(1.49,1.71,.52),glass)
+ box((cab,0,1.55),(1.54,1.78,.105),body)
+ for side in [-1,1]:
+  for x in [-.698,.22,.69]:
+   box((x+cab,side*.851,1.29),(.065,.06,.49),body)
+  box((cab+.6,side*.977,1.19),(.16,.22,.11),tire)
+  for x in [-1.36,1.40]:
+   cylinder((x,side*.848,.351),.38,.277,tire)
+   cylinder((x,side*.996,.351),.23,.045,steel)
+   cylinder((x,side*1.025,.351),.093,.045,tire)
+  box((2.19,side*.644,.908),(.055,.365,.15),(.99,.82,.48,1))
+  box((-2.19,side*.74,.85),(.046,.19,.29),(.94,.012,.004,1))
+  box((2.19*side,0,.54),(.15,1.87,.13),steel)
+ box((2.186,0,.845),(.03,.89,.24),tire)
+ for z in [.78,.85,.92]:box((2.207,0,z),(.02,.82,.023),steel)
+ if truck:
+  box((-1,0,1.45),(2.38,1.86,1.55),(.36,.397,.376,1))
+  for i in range(10):
+   for side in [-1,1]:
+    box((-2.09+i*.24,side*.942,1.45),(.045,.034,1.5),steel)
+ else:
+  box((-1.29,0,1.085),(1.64,1.52,.05),tire)
+  for side in [-1,1]:box((-1.29,side*.834,1.16),(1.77,.115,.31),body)
+  box((-2.12,0,1.15),(.12,1.75,.245),body)
+ join(name)
+# Cross-stacked bound hay, based on the construction in Rally and Maze3D.
+box((0,0,.39),(1.67,.91,.82),(.56,.347,.089,1))
+for x in [-.46,.46]:box((x,0,.39),(.043,.935,.841),(.21,.147,.051,1))
+for i in range(17):
+ x=random.uniform(-.8,.8)
+ box((x,0,.80),(.03,.89,.018),(.71,.465,.129,1))
+join("Bale")
+# Bent lance leaves grouped into a cane stool.
+for i in range(7):
+ a=i*2.4
+ x,y=.125*cos(a),.125*sin(a)
+ h=random.uniform(.71,1.18)
+ box((x,y,h*.43),(.041,.043,h),(.19,.23,.039,1))
+ for k in [-1,1]:
+  box((x+k*.108*cos(a),y+k*.108*sin(a),h*.84),(.43,.071,.025),(.255,.32,.045,1) if k==1 else (.115,.177,.025,1),(0,-k*.72,a))
+join("Cane")
 bpy.ops.export_scene.gltf(filepath=os.path.abspath('verge.glb'),export_vertex_color='ACTIVE',export_materials='NONE',export_all_vertex_colors=True)

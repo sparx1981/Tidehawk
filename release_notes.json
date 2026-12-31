@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.46",
+      "build": 47,
+      "changes": [
+        "Asphalt junctions keep grass and side stripes out of crossing lanes.",
+        "Stone, cracked tarmac and concrete now show height and fine surface relief.",
+        "Dirt tracks wander and fade. Wetland ruts collect water and mark bridge entries.",
+        "Look for fenced fields, hay bales, parked trucks and road wear by Red Barn Flats."
+      ]
+    },
+    {
       "version": "0.45",
       "build": 46,
       "changes": [

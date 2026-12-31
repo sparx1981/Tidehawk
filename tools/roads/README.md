@@ -23,6 +23,8 @@ grass texture break up the margins. Bridge decks use a sealed edge.
 
 ## Rebuilding the kit
 
+For Build 47 and later use [the updated workflow](SURFACES.md). These are the Build 46 instructions.
+
 1. Run `blender -b -t 2 -P tools/roads/kit.py` at the project root with Blender 4.3.
    It exports `verge.glb` and the Subcraft bake mesh `/tmp/road46/Aggregate.glb`.
 2. Open the saved `Aggregate.subcraft` stack to edit the layers. To rebuild
