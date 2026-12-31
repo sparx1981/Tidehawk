@@ -11,6 +11,22 @@ func simulate():
  root.add_child(game)
  game.set_process(false)
  game.set_physics_process(false)
+ var pad_count=0
+ var rib_count=0
+ for child in game.get_children():
+  if not child is MultiMeshInstance3D: continue
+  var batch=child.multimesh
+  if batch.mesh is CylinderMesh and child.material_override==game.material("ffe1a2",true):
+   assert(batch.instance_count==8)
+   var pad_center=batch.get_instance_transform(0).origin-Vector3.RIGHT*2.68
+   for i in batch.instance_count:
+    assert(is_equal_approx(batch.get_instance_transform(i).origin.distance_to(pad_center),2.68))
+   pad_count+=1
+  elif batch.mesh is BoxMesh and child.material_override in [game.material("88462d"),game.material("395463"),game.material("997849")]:
+   assert(batch.instance_count==9)
+   rib_count+=1
+ assert(pad_count==game.SITES.size()+1 and rib_count==pad_count*3)
+ print("PASS eight pad lights and three cargo rib batches per starter island")
  # A static footprint should have a smooth falloff and leave distant soil alone.
  var contact=load("res://contact.gd").new()
  contact.stamp(Vector3.ZERO,Vector2.ONE,1.,.6)

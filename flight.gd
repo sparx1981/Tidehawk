@@ -263,7 +263,13 @@ func terrain():
   var cargo=shader(preload("res://cargo.gdshader"))
   cargo.set_shader_parameter("paint",Color(paint))
   cargo_materials.append(cargo)
+ var rib_mesh=BoxMesh.new()
+ var beacon_mesh=CylinderMesh.new()
+ beacon_mesh.height=1.
+ beacon_mesh.radial_segments=16
+ # Keep batches local so the camera and reflection pass can cull each island.
  for center in SITES+[HOME]:
+  var rocks={}
   var site=SITES.find(center)
   var landmark=center+LANDMARK_OFFSETS[site] if site>=0 else center
   for i in 12:
@@ -276,14 +282,16 @@ func terrain():
     if site>=0 and p.distance_to(landmark)<2.45: continue
     p.y=height(p.x,p.z)-.08
     var r=randf_range(1.,2.9) if j==0 else randf_range(.21,1.27)
-    var rock=MeshInstance3D.new()
-    rock.mesh=shapes.pick_random()
-    rock.material_override=stone
-    add_child(rock)
+    var shape=shapes.pick_random()
+    if not rocks.has(shape):
+     var instances:Array[Transform3D]=[]
+     rocks[shape]=instances
     contact.stamp(p,Vector2.ONE*r*.32,.27+r*.28,.58)
-    rock.position=p
-    rock.scale=Vector3(r,r*.94,r*1.43)
-    rock.rotation=Vector3(randf()*.32,randf()*6,randf()*.28)
+    var rotation_angles=Vector3(randf()*.32,randf()*6,randf()*.28)
+    var axes=Basis.from_euler(rotation_angles).scaled_local(Vector3(r,r*.94,r*1.43))
+    rocks[shape].append(Transform3D(axes,p))
+  for shape in rocks:
+   Scenery.batch_instances(self,shape,stone,rocks[shape])
   for i in 10:
    var axis=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/10.+randf()*.33)
    var p=center+axis*randf_range(5.1,7.8)
@@ -311,9 +319,11 @@ func terrain():
   var pad_mesh=part(self,base,Vector3(6,.54,6),"404644",2)
   pad_mesh.mesh.radial_segments=64
   pad_mesh.material_override=concrete
+  var lights:Array[Transform3D]=[]
   for j in 8:
    var beacon=base+Vector3.UP*.3+Vector3.RIGHT.rotated(Vector3.UP,j*PI/4.)*2.68
-   part(self,beacon,Vector3(.105,.064,.105),"ffe1a2",2,true)
+   lights.append(Transform3D(Basis.from_scale(Vector3(.105,.064,.105)),beacon))
+  Scenery.batch_instances(self,beacon_mesh,material("ffe1a2",true),lights)
   base.y=1.37
   if site>=0:
    landmark.y=maxf(.04,height(landmark.x,landmark.z))
@@ -340,8 +350,10 @@ func terrain():
    var color=["88462d","395463","997849"][i]
    contact.stamp(q,Vector2(.86,1.64),.58,.66,false)
    part(self,q,Vector3(1.8,1.45,3.4),color).material_override=cargo_materials[i]
+   var ribs:Array[Transform3D]=[]
    for j in 9:
-    part(self,q+Vector3(0,.74,j*.36-1.44),Vector3(1.76,.038,.064),color)
+    ribs.append(Transform3D(Basis.from_scale(Vector3(1.76,.038,.064)),q+Vector3(0,.74,j*.36-1.44)))
+   Scenery.batch_instances(self,rib_mesh,material(color),ribs)
  build_hq_operations()
  build_agricultural_scenery(stone,shapes)
  Terrain.build_road(self,terrain_surface,origin,Terrain.ROAD,meadow)

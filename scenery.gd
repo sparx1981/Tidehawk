@@ -91,3 +91,16 @@ static func loft(parent,stations,mat):
  hull.material_override=mat
  parent.add_child(hull)
  return hull
+
+static func batch_instances(parent:Node3D,mesh:Mesh,material:Material,transforms:Array[Transform3D]):
+ if transforms.is_empty(): return
+ var batch=MultiMesh.new()
+ batch.transform_format=MultiMesh.TRANSFORM_3D
+ batch.mesh=mesh
+ batch.instance_count=transforms.size()
+ for i in transforms.size():
+  batch.set_instance_transform(i,transforms[i])
+ var node=MultiMeshInstance3D.new()
+ node.multimesh=batch
+ node.material_override=material
+ parent.add_child(node)

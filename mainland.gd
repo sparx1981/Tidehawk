@@ -228,22 +228,12 @@ static func build_woodland(parent:Node3D,surface:Image,origin:Vector2i,contact):
    draw_woodland_batch(parent,crown,canopy,crowns)
 
 static func draw_woodland_batch(parent:Node3D,mesh:Mesh,material:Material,transforms:Array[Transform3D]):
- var batch=MultiMesh.new()
- batch.transform_format=MultiMesh.TRANSFORM_3D
- batch.mesh=mesh
- batch.instance_count=transforms.size()
- for i in transforms.size():
-  batch.set_instance_transform(i,transforms[i])
- var node=MultiMeshInstance3D.new()
- node.multimesh=batch
  if mesh is SphereMesh:
   var wind=ShaderMaterial.new()
   wind.shader=preload("res://flora/woodland.gdshader")
   wind.set_shader_parameter("pigment",material.albedo_color)
-  node.material_override=wind
- else:
-  node.material_override=material
- parent.add_child(node)
+  material=wind
+ preload("res://scenery.gd").batch_instances(parent,mesh,material,transforms)
 
 static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact):
  var rng=RandomNumberGenerator.new()

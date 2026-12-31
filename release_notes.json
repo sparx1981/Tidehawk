@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.43",
+      "build": 44,
+      "changes": [
+        "Grouped shoreline rocks, landing lights and container ribs to reduce draw calls.",
+        "Each atoll island can still leave the camera and reflection views independently.",
+        "Kept the extended high-altitude ocean and Tactical viewing distances."
+      ]
+    },
+    {
       "version": "0.42",
       "build": 43,
       "changes": [
