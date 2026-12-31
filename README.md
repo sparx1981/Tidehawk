@@ -32,7 +32,7 @@ Tap the radar or press M or controller Back to open or close the world map. It p
 
 ### Mainland garrisons
 
-Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl Strip. A panel under the altitude display counts the targets left. Red bars mark the targets you must destroy. Clear them all to liberate the site, collect its reward and open the forward pad at its centre.
+Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip, Heron Delta, Silt Basin and Sunken Lock. A panel under the altitude display counts the targets left. Red bars mark the targets you must destroy. Clear them all to liberate the site, collect its reward and open the forward pad at its centre.
 
 - Keep moving. Gunners lead their shots poorly at speed, and hills hide you.
 - A red triangle marks rocket troops. When **MISSILE** flashes, fly across its path or put a ridge in the way.
@@ -40,6 +40,8 @@ Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff and Dustbowl St
 - A green cross marks a medic, who revives fallen troops.
 - Fuel depots and tankers explode and damage everything nearby, including you.
 - Trucks drop a green crate. Fly over it for 35 fuel and four rockets.
+- A flashing red line marks a seaplane's attack run. Fly off the line before it arrives. Destroy the hangar to ground the seaplanes.
+- Scout helicopters circle you once the alarm sounds. Lock on and shoot them down for credits.
 
 Destroyed targets stay destroyed after a loss or a restart. The world map rings hostile sites in red.
 

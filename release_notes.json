@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.51",
+      "build": 52,
+      "changes": [
+        "Hostile garrisons now hold Heron Delta, Silt Basin and Sunken Lock.",
+        "Patrol boats work the channels and scout helicopters hunt you once the alarm sounds.",
+        "Seaplanes mark a red line before they attack. Leave the line, or destroy the hangar to ground them.",
+        "The loss screen names what shot you down."
+      ]
+    },
+    {
       "version": "0.50",
       "build": 51,
       "changes": [

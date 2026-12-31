@@ -2006,7 +2006,7 @@ func display():
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
-  if state=="AIRCRAFT LOST": prompt="Continue from %s. Destroyed targets stay destroyed."%WorldZones.NAMES[world_zones.nearest_pad(craft.position,stage)] if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
+  if state=="AIRCRAFT LOST": prompt=("" if hp>0. else hostiles.cause())+"Continue from %s. Destroyed targets stay destroyed."%WorldZones.NAMES[world_zones.nearest_pad(craft.position,stage)] if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
   elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Clear hostile sites to open their pads, or follow the gold marker."
   elif state=="SURVEY DELIVERED": prompt="%d survey sites logged. %d Kestrel crews home."%[world_zones.surveyed,stage]
   elif survey_handover_ready(): prompt="Return to Tidehawk Atoll to hand over the mainland survey."

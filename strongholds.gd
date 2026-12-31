@@ -8,6 +8,8 @@ extends RefCounted
 # ground. Options:
 #  road  patrol the road through the site. 0 is the longer side, 1 the shorter.
 #  at    starting fraction along that patrol.
+#  river west and east limits of a patrol along the tidal channel.
+#  water  a patrol through open water, as offsets from the centre.
 # IDs come from the site slug, kind and order. Append new posts of one kind
 # after the old ones, or a saved wreck will move to a different post.
 const ZONES={
@@ -30,13 +32,32 @@ const ZONES={
   ["flak",10,-12],["flak",13,10],["flak",-14,9],["depot",-10,-13],["depot",10,2],["checkpoint",-13,-3],["mast",-6,15],
   ["technical",0,0,{"road":0,"at":.3}],["technical",0,0,{"road":1,"at":.5}],["tanker",0,0,{"road":0,"at":.75}],
   ["gunner",8,-9],["gunner",-11,11],["rocketeer",11,7],["rocketeer",-8,-10],["rifleman",9,5],["skirmisher",-3,9],
-  ["incendiary",7,-2],["medic",-9,8],["comms",-4,13]]}
+  ["incendiary",7,-2],["medic",-9,8],["comms",-4,13]]},
+ 8:{"slug":"heron-delta","radius":34.,"reward":2000,"posts":[
+  ["checkpoint",-14,13],["flak",-15,-7],["flak",12,8],["mast",15,-5],["tower",3,14],
+  ["boat",0,0,{"river":[-34,-1],"at":.2}],["boat",0,0,{"river":[9,29],"at":.6}],
+  ["technical",0,0,{"road":0,"at":.4}],["truck",0,0,{"road":0,"at":.8}],["scout",-6,-18],
+  ["rocketeer",10,-9],["rocketeer",-12,10],["gunner",13,4],["gunner",-12,-5],["rifleman",-9,5],["rifleman",7,11],
+  ["skirmisher",-5,10],["skirmisher",5,8],["medic",9,3],["comms",13,-9]]},
+ 9:{"slug":"silt-basin","radius":34.,"reward":2100,"posts":[
+  ["hangar",4,-14],["flak",15,-9],["flak",-15,14],["flak",9,15],["mast",18,4],["depot",0,20],["tower",-4,12],
+  ["boat",0,0,{"water":[[-14,0],[-14,-10],[-22,-13],[-34,-13]],"at":.3}],
+  ["boat",0,0,{"water":[[-20,3],[-28,3],[-38,-1],[-42,-7]],"at":.6}],
+  ["technical",0,0,{"road":0,"at":.4}],["truck",0,0,{"road":0,"at":.8}],
+  ["rocketeer",12,-12],["rocketeer",-12,11],["gunner",11,12],["incendiary",6,5],["rifleman",13,-5],["rifleman",-7,15],
+  ["skirmisher",8,8],["skirmisher",-6,9],["medic",6,12],["comms",15,7]]},
+ 10:{"slug":"sunken-lock","radius":35.,"reward":2200,"posts":[
+  ["hangar",-19,-6],["flak",-12,8],["flak",10,9],["flak",11,-21],["mast",-21,6],["depot",-13,18],["checkpoint",-8,14],["tower",13,1],
+  ["boat",0,0,{"river":[-12,14],"at":.3}],["boat",0,0,{"river":[29,46],"at":.5}],
+  ["technical",0,0,{"road":0,"at":.3}],["technical",0,0,{"road":1,"at":.5}],["truck",0,0,{"road":0,"at":.75}],["scout",0,-26],
+  ["rocketeer",8,-20],["rocketeer",-15,5],["gunner",-9,10],["incendiary",9,5],["rifleman",-16,-3],
+  ["rifleman",-11,15],["skirmisher",6,8],["skirmisher",-7,-6],["medic",-10,5],["comms",-18,9]]}
 }
 
 # Credits follow section 11 of the world design. Infantry and reinforcements
 # pay nothing, so a retry cannot farm them.
 const BOUNTY={"checkpoint":150,"tower":150,"technical":150,"flak":250,"mast":250,"depot":250,
- "truck":300,"tanker":300}
+ "hangar":250,"truck":300,"tanker":300,"boat":300,"scout":300}
 static var prices={}
 
 static func ids(rank:int) -> Array:

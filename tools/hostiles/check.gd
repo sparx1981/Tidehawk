@@ -28,6 +28,7 @@ func run():
  weapons_fire()
  radio_and_troops()
  fuel_and_supplies()
+ air_and_water()
  liberation()
  saves()
  cost()
@@ -76,15 +77,18 @@ func placement():
    var spec=h.KINDS[post.kind]
    if not post.track.is_empty():
     assert(post.track.size()>5 and post.track[0].distance_to(post.track[-1])>9.,post.id)
-    for p in post.track: assert(absf(p.y-g.height(p.x,p.z))<4.5)
+    for p in post.track:
+     if spec.has("sea"): assert(g.height(p.x,p.z)<-.42,post.id)
+     else: assert(absf(p.y-maxf(g.height(p.x,p.z),g.roads.deck(Vector2(p.x,p.z))))<4.5,post.id)
     continue
+   if spec.has("air"): continue
    var p=Vector2(post.pos.x,post.pos.z)
    assert(p.distance_to(middle)>=h.PAD_CLEAR and p.distance_to(middle)<layout.radius+4.,post.id)
    assert(g.roof_at(p).size.y==0. and g.roads.deck(p)==0.,post.id)
-   if not spec.get("sea",false): assert(post.pos.y>.8,post.id)
+   assert(post.pos.y>.8,post.id)
    for q in g.WorldZones.CACHE_POINTS: assert(p.distance_to(q)>1.8,post.id)
    for other in layout.posts:
-    if other==post or not other.track.is_empty() or spec.has("foot") or h.KINDS[other.kind].has("foot"): continue
+    if other==post or not other.track.is_empty() or h.KINDS[other.kind].has("air") or spec.has("foot") or h.KINDS[other.kind].has("foot"): continue
     var gap=p.distance_to(Vector2(other.pos.x,other.pos.z))
     assert(gap>spec.r+h.KINDS[other.kind].r,post.id+" "+other.id)
  print("PASS %d posts on dry, level, unobstructed ground with unique IDs"%seen.size())
@@ -240,6 +244,77 @@ func fuel_and_supplies():
  h.advance(g,STEP)
  assert(g.fuel==100. and g.rockets==8)
  print("PASS fuel chain blast, convoy crate, supply amounts and limits")
+
+func air_and_water():
+ var site=ready_for(10)
+ # Boats stay afloat on their channel and sink when destroyed.
+ var boat=one(site,"boat")
+ for i in 900:
+  h.advance(g,STEP)
+  assert(g.height(boat.node.position.x,boat.node.position.z)<0. and absf(boat.node.position.y)<.1)
+ assert(z.Strongholds.price(boat.id)==300)
+ destroy(boat,site)
+ for i in 400: h.advance(g,STEP)
+ assert(not boat in site.units and z.destroyed.has(boat.id))
+ # The scout hunts over uneven ground without touching it.
+ var scout=one(site,"scout")
+ h.sound_alarm(g,site)
+ for i in 1200:
+  g.craft.position=site.center+Vector3(sin(i*.006)*26.,6.,cos(i*.009)*26.)
+  g.hp=100.
+  h.advance(g,STEP)
+  if scout.hp<=0: break
+  var p=scout.node.position
+  assert(p.y>h.sight_floor(g,p)+1.2,"scout at %s"%p)
+ assert(scout.hp>0 and scout.node.position.distance_to(g.craft.position)<24.)
+ destroy(scout,site)
+ for i in 240: h.advance(g,STEP)
+ assert(not scout in site.units)
+ # An attack run marks its line first. Leaving it costs nothing. Staying does.
+ var hurt={}
+ for stay in [true,false]:
+  site=ready_for(9)
+  for u in site.units.duplicate():
+   if u.kind!="hangar":
+    u.node.queue_free()
+    site.units.erase(u)
+  h.sound_alarm(g,site)
+  g.craft.position=site.center+Vector3.UP*8.
+  var plane=null
+  var lead=0
+  for i in 900:
+   h.sound_alarm(g,site)
+   site.calm=0.
+   h.advance(g,STEP)
+   if plane==null: plane=one(site,"seaplane")
+   if plane and plane.mode==1:
+    lead+=1
+    if not stay: g.craft.position+=plane.ahead.cross(Vector3.UP)*12.*STEP
+   if plane and plane.mode==2: assert(plane.node.position.y>h.sight_floor(g,plane.node.position)+2.)
+   if plane and plane.mode==0 and lead>0: break
+  assert(plane!=null and lead>=70,"%s lead %d"%[plane,lead])
+  for i in 80: h.fly(g,STEP)
+  hurt[stay]=100.-g.hp
+ assert(hurt[true]>5. and hurt[false]==0.,str(hurt))
+ # Three sorties per alarm, and none once the hangar is gone.
+ site=ready_for(9)
+ g.craft.position=site.center+Vector3.UP*60.
+ h.sound_alarm(g,site)
+ for i in 3600:
+  site.calm=0.
+  h.advance(g,STEP)
+  g.hp=100.
+  var plane=one(site,"seaplane")
+  if plane and plane.mode==2: destroy(plane,site)
+ assert(site.sorties==h.SORTIES)
+ site=ready_for(9)
+ h.sound_alarm(g,site)
+ destroy(one(site,"hangar"),site)
+ for i in 900:
+  site.calm=0.
+  h.advance(g,STEP)
+ assert(site.sorties==0)
+ print("PASS patrol boats, scout flight, marked attack runs and hangar destruction")
 
 func liberation():
  for rank in Zones:

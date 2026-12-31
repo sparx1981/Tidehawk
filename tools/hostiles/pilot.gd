@@ -55,6 +55,7 @@ func attempt(rank:int,s:int):
  g.fuel=100.
  g.rockets=8
  var damage=0.
+ var hits={}
  var fuel=0.
  var rockets=0
  var ticks=0
@@ -66,6 +67,7 @@ func attempt(rank:int,s:int):
   g.hp=100.
   if g.fuel<10.: g.fuel=60.
   g._physics_process(1./60.)
+  if g.hp<100.: hits[g.hostiles.last_by]=hits.get(g.hostiles.last_by,0.)+100.-g.hp
   damage+=maxf(0.,100.-g.hp)
   if damage>=100. and first_loss<0.: first_loss=ticks/60.
   fuel+=maxf(0.,old_fuel-g.fuel)
@@ -74,8 +76,8 @@ func attempt(rank:int,s:int):
   g.state=""
   ticks+=1
  g.fingers.clear()
- print("rank %d run %d  %s in %.0f s   hull cost %.0f   fuel %.0f   rockets %d   first loss at %.0f s"%[rank,s,
-  "cleared" if not z.contested(rank) else "NOT CLEARED, %d left,"%g.hostiles.remaining(rank,g),ticks/60.,damage,fuel,rockets,first_loss])
+ print("rank %d run %d  %s in %.0f s   hull cost %.0f   fuel %.0f   rockets %d   first loss at %.0f s  "%[rank,s,
+  "cleared" if not z.contested(rank) else "NOT CLEARED, %d left,"%g.hostiles.remaining(rank,g),ticks/60.,damage,fuel,rockets,first_loss],hits)
 
 # Circle the closest target, shoot what is locked, and keep moving.
 func fly(center:Vector3,radius:float):

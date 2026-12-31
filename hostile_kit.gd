@@ -14,7 +14,7 @@ const LAMP="ff4a22"
 const SKIN="b98a63"
 const PARTS=["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","medic",
  "technical","technical_gun","truck","tanker","flak","flak_gun","checkpoint","tower","mast","depot",
- "missile","crate","pad"]
+ "boat","boat_gun","scout","seaplane","hangar","missile","crate","pad"]
 var meshes={}
 var paint:ShaderMaterial
 var charred:StandardMaterial3D
@@ -360,3 +360,76 @@ func make_pad(f:Forge):
  for i in 6:
   var a=TAU*i/6.
   f.tint("4ff0c0",true).box(Vector3(cos(a)*2.78,.20,sin(a)*2.78),Vector3(.16,.12,.16))
+
+# A convex deck outline lofted from the waterline. Bow toward negative Z.
+func hull(f:Forge,half:float,stern:float,bow:float,low:float,high:float,flare=.78):
+ var length=stern-bow
+ var outline=[Vector2(-half,stern),Vector2(half,stern),Vector2(half,bow+length*.34),Vector2(half*.68,bow+length*.13),
+  Vector2(0.,bow),Vector2(-half*.68,bow+length*.13),Vector2(-half,bow+length*.34)]
+ var middle=(stern+bow)*.5
+ var deck=[]
+ for i in outline.size():
+  var a:Vector2=outline[i]
+  var b:Vector2=outline[(i+1)%outline.size()]
+  deck.append(Vector3(a.x,high,a.y))
+  var out=(b-a).orthogonal()
+  if out.dot((a+b)*.5-Vector2(0.,middle))<0.: out=-out
+  f.face([Vector3(a.x*flare,low,middle+(a.y-middle)*.94),Vector3(b.x*flare,low,middle+(b.y-middle)*.94),Vector3(b.x,high,b.y),Vector3(a.x,high,a.y)],Vector3(out.x,0.,out.y))
+ f.face(deck,Vector3.UP)
+
+func make_boat(f:Forge):
+ f.tint("47525a")
+ hull(f,1.05,2.7,-3.1,-.5,.55)
+ f.tint(RUST)
+ for side in [-1.,1.]: f.box(Vector3(side*1.03,.42,1.05),Vector3(.10,.16,3.1))
+ f.tint(DARK).box(Vector3(0.,.57,.5),Vector3(1.66,.05,3.9))
+ f.tint("6b7478").box(Vector3(0.,1.02,.55),Vector3(1.24,.92,1.45),Vector3.ZERO,Vector2(.84,.78))
+ f.tint(GLASS).box(Vector3(0.,1.18,-.16),Vector3(1.02,.32,.06),Vector3(.22,0.,0.))
+ f.tint(RUST).box(Vector3(0.,1.52,.60),Vector3(1.20,.09,1.30))
+ f.tint(STEEL).box(Vector3(0.,2.04,.86),Vector3(.07,1.02,.07)).box(Vector3(0.,2.20,.86),Vector3(.86,.07,.07))
+ f.tint(LAMP,true).box(Vector3(0.,2.58,.86),Vector3(.15,.15,.15))
+ f.tint(DARK).box(Vector3(-.34,.78,2.36),Vector3(.36,.52,.42)).box(Vector3(.34,.78,2.36),Vector3(.36,.52,.42))
+
+func make_boat_gun(f:Forge):
+ make_technical_gun(f)
+
+# Aircraft are centred on the rotor or wing. hostiles.gd adds the spinning disks.
+func make_scout(f:Forge):
+ f.tint("3a4145").box(Vector3(0.,-.10,-.35),Vector3(1.06,1.02,1.62),Vector3.ZERO,Vector2(.62,.66))
+ f.tint(GLASS).box(Vector3(0.,-.06,-1.06),Vector3(.88,.66,.62),Vector3(.12,0.,0.),Vector2(.56,.44))
+ f.tint(RUST).box(Vector3(0.,.30,.30),Vector3(.62,.30,1.10),Vector3.ZERO,Vector2(.7,.7))
+ f.tint("3a4145").tube(Vector3(0.,.10,1.75),.20,.09,2.5,Vector3(PI*.5,0.,0.),8)
+ f.tint(RUST).box(Vector3(0.,.44,2.84),Vector3(.07,.92,.42),Vector3(-.3,0.,0.)).box(Vector3(0.,.12,2.46),Vector3(1.10,.05,.30))
+ f.tint(STEEL).tube(Vector3(0.,.56,0.),.07,.07,.42,Vector3.ZERO,8)
+ f.tint(DARK)
+ for side in [-1.,1.]:
+  f.box(Vector3(side*.62,-.92,-.20),Vector3(.07,.07,2.3))
+  for z in [-.72,.40]: f.box(Vector3(side*.50,-.72,z),Vector3(.05,.44,.05),Vector3(0.,0.,side*.45))
+ f.box(Vector3(.48,-.44,-1.05),Vector3(.12,.12,1.10))
+ f.tint(LAMP,true).box(Vector3(0.,-.64,.10),Vector3(.13,.09,.13)).box(Vector3(0.,.94,3.02),Vector3(.09,.11,.09))
+
+func make_seaplane(f:Forge):
+ f.tint("6d5a3f").box(Vector3(0.,0.,-.30),Vector3(.86,.94,3.4),Vector3.ZERO,Vector2(.74,.92))
+ f.box(Vector3(0.,.10,2.30),Vector3(.56,.60,2.2),Vector3.ZERO,Vector2(.6,.86))
+ f.tint(DARK).tube(Vector3(0.,.0,-2.16),.50,.40,.46,Vector3(-PI*.5,0.,0.),12)
+ f.tint(GLASS).box(Vector3(0.,.58,-.72),Vector3(.60,.36,1.10),Vector3.ZERO,Vector2(.66,.6))
+ f.tint(RUST).box(Vector3(0.,.52,-.42),Vector3(8.4,.11,1.34),Vector3.ZERO,Vector2(.96,.8))
+ f.tint("d8cfba")
+ for side in [-1.,1.]: f.box(Vector3(side*3.2,.585,-.42),Vector3(.62,.02,1.10))
+ f.tint(RUST).box(Vector3(0.,.34,3.12),Vector3(2.7,.08,.76)).box(Vector3(0.,.82,3.18),Vector3(.09,1.04,.82),Vector3(-.2,0.,0.))
+ for side in [-1.,1.]:
+  f.tint("8a8f8a").box(Vector3(side*1.04,-1.02,-.30),Vector3(.46,.40,3.5),Vector3.ZERO,Vector2(.8,.84))
+  f.tint(DARK).box(Vector3(side*.82,-.52,-.95),Vector3(.07,.92,.07),Vector3(0.,0.,side*.32)).box(Vector3(side*.82,-.52,.50),Vector3(.07,.92,.07),Vector3(0.,0.,side*.32))
+  f.box(Vector3(side*1.72,.44,-1.20),Vector3(.10,.10,.90))
+ f.tint(LAMP,true).box(Vector3(-4.2,.52,-.42),Vector3(.10,.12,.20)).box(Vector3(4.2,.52,-.42),Vector3(.10,.12,.20))
+
+func make_hangar(f:Forge):
+ f.tint(CONCRETE).box(Vector3(0.,.06,0.),Vector3(5.2,.30,5.4))
+ f.tint(RUST).tube(Vector3(0.,.30,.20),2.25,2.25,4.5,Vector3(PI*.5,0.,0.),18)
+ f.tint("6f3022")
+ for z in [-1.9,-.9,.2,1.3,2.35]: f.tube(Vector3(0.,.30,z),2.31,2.31,.10,Vector3(PI*.5,0.,0.),18)
+ f.tint("1c1a19").box(Vector3(0.,1.02,-2.08),Vector3(3.1,1.70,.10),Vector3.ZERO,Vector2(.80,1.))
+ f.tint("6d5a3f").box(Vector3(0.,.86,-2.42),Vector3(.62,.62,1.0))
+ f.tint("d8cfba").box(Vector3(0.,2.57,.20),Vector3(.50,.03,1.70)).box(Vector3(0.,2.57,-.40),Vector3(1.50,.03,.40))
+ f.tint(DARK).box(Vector3(2.05,.62,-2.3),Vector3(.54,.80,.54)).box(Vector3(-2.05,.50,-2.3),Vector3(.60,.60,.60))
+ f.tint(LAMP,true).box(Vector3(0.,2.18,-2.12),Vector3(.30,.20,.16))
