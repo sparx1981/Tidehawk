@@ -3,6 +3,8 @@ render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_
 uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D wear : repeat_enable;
 uniform vec3 highland_station;
+uniform bool forward_view=false;
+#include "res://marine.gdshaderinc"
 #include "res://coast.gdshaderinc"
 
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
@@ -62,6 +64,10 @@ void fragment(){
   }
   rain_opacity=1.-exp(-rain_span*rain*.0039);
  }
- ALPHA=rain_opacity+mist_opacity*(1.-rain_opacity);
- ALBEDO=(vec3(.245,.317,.38)*rain_opacity+mist_color*mist_opacity*(1.-rain_opacity))/max(ALPHA,.00001);
+ // Water is transparent. Use the sea intersection above, not the seabed depth.
+ float horizon=forward_view && (direction.y<0. || z>0.) ? smoothstep(155.,695.,ray_length) : 0.;
+ vec3 air=marine_air(direction.y);
+ float local=rain_opacity+mist_opacity*(1.-rain_opacity);
+ ALPHA=local+(1.-local)*horizon;
+ ALBEDO=(air*horizon*(1.-local)+vec3(.245,.317,.38)*rain_opacity+mist_color*mist_opacity*(1.-rain_opacity))/max(ALPHA,.00001);
 }

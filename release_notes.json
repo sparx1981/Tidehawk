@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.44",
+      "build": 45,
+      "changes": [
+        "Six Grove Survey trees and three understory plants now stream during flight.",
+        "Coasts, deltas, farmland, dry slopes, rainforest, ridges and town edges have distinct planting.",
+        "Grass cover and tint follow local conditions. Canopy shade follows the ground.",
+        "Chase and Nose now fade distant water and land into a marine horizon."
+      ]
+    },
+    {
       "version": "0.43",
       "build": 44,
       "changes": [

@@ -13,7 +13,7 @@ varying float thin;
 varying float tone;
 #include "res://flora/air.gdshaderinc"
 void vertex(){
- coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz),INSTANCE_CUSTOM.x);
+ coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz)+30.*INSTANCE_CUSTOM.y,INSTANCE_CUSTOM.x);
  local=VERTEX;
  thin=step(-.5,UV.y);
  float phase=dot(MODEL_MATRIX[3].xz,vec2(.17,.092));

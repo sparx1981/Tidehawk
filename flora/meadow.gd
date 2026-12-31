@@ -74,7 +74,12 @@ func fill(g,key,node):
   for x in range(floori((corner.x-5.)/4.),floori((corner.x+SIDE+5.)/4.)+1):
    var k=Vector2i(x,z)
    if roads.has(k): road.append_array(roads[k])
- for i in COUNT:
+ var middle=corner+Vector2.ONE*SIDE*.5
+ var elevation=g.atmosphere.ground_at(middle)
+ var zone=g.forest.biome(middle,elevation,g.forest.patches.get_noise_2dv(middle))
+ var cover=[.54,1.,.76,.39,.87,.47,.21][zone]*(1.-smoothstep(205.,315.,elevation))
+ var blade=Color(["748143","426844","77853f","a18b4d","456832","627146","6c853e"][zone])
+ for i in roundi(COUNT*cover):
   var p=corner+Vector2(rng.randf(),rng.randf())*SIDE
   var patch=noise.get_noise_2dv(p)
   if rng.randf()>.76+patch: continue
@@ -93,7 +98,7 @@ func fill(g,key,node):
   var scale_factor=rng.randf_range(.6,1.28)*clampf(.92+patch,.54,1.26)
   var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*scale_factor)
   m.set_instance_transform(n,Transform3D(basis,Vector3(p.x,y-.045,p.y)))
-  m.set_instance_color(n,Color("506d38").lerp(Color("84713c"),clampf(.24-patch,0.,1.)).srgb_to_linear()*rng.randf_range(.62,1.17))
+  m.set_instance_color(n,blade.lerp(Color("84713c"),clampf(.24-patch,0.,1.)).srgb_to_linear()*rng.randf_range(.62,1.17))
   low=minf(low,y)
   high=maxf(high,y)
   n+=1

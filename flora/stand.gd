@@ -52,7 +52,7 @@ var shade=SurfaceTool.new()
 var shade_index=0
 var patches=FastNoiseLite.new()
 
-func setup(world,center:Vector2,legacy=false):
+func setup_renderer(legacy=false):
  improved=false
  patches.frequency=.014
  shade.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -112,6 +112,9 @@ func setup(world,center:Vector2,legacy=false):
    add_child(node)
    batches.append(m)
  if not legacy: swap_variant()
+
+func setup(world,center:Vector2,legacy=false):
+ setup_renderer(legacy)
  var focus=Vector2i(((center-world.ORIGIN)/(world.CELL*world.TILE)).floor())
  for key in world.tiles:
   var delta=(key-focus).abs()
@@ -216,23 +219,24 @@ static func lod(previous:int,d:float,small:bool,mesh_tree=false) -> int:
 static func resident(band:Vector4,d:float) -> bool:
  return d>=band.x-STEP and d<=band.w+STEP
 
-func refresh(eye:Vector3,force=false):
+func refresh(eye:Vector3,force=false,streaming=false):
  if not force and last.distance_squared_to(eye)<STEP*STEP: return
  last=eye
  var buckets=[]
  for m in batches: buckets.append([])
  for item in active:
   var s=item[2]
-  var distance=eye.distance_to(item[0].origin)
+  var distance=eye.distance_to(item[0].origin)+lod_offset(item)
   var small=s>=TREE_COUNT
   var base=4*TREE_COUNT+(s-TREE_COUNT)*3 if small else s*4
   if item[0].origin==pinned:
    buckets[base].append(item)
   else:
    var bands=SHRUBS if small else TREES
-   for tier in bands.size():
+   for tier in (3 if streaming else bands.size()):
     if resident(bands[tier],distance): buckets[base+tier].append(item)
  for i in batches.size():
+  if streaming and i<TREE_COUNT*4 and i%4==3: continue
   var m=batches[i]
   var fixed=distant[i/4] if i<TREE_COUNT*4 and i%4==3 else []
   var n=fixed.size()+buckets[i].size()
@@ -242,7 +246,12 @@ func refresh(eye:Vector3,force=false):
   m.visible_instance_count=n
   for j in buckets[i].size(): write(m,fixed.size()+j,buckets[i][j])
 
+# A rooted tidal crown is only a fraction of the survey tree's height.
+# Its 30 m bias keeps branch meshes close and preserves the transition widths.
+static func lod_offset(item) -> float:
+ return 30. if item[2]==0 and item[0].basis.y.length()<.3 else 0.
+
 func write(m,j,item):
  m.set_instance_transform(j,item[0])
  m.set_instance_color(j,item[1])
- m.set_instance_custom_data(j,Color(float(item[0].origin==pinned),0.,0.))
+ m.set_instance_custom_data(j,Color(float(item[0].origin==pinned),lod_offset(item)/30.,0.))

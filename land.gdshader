@@ -13,6 +13,8 @@ uniform sampler2D rock_orm : repeat_enable,filter_linear_mipmap;
 uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
 uniform sampler2D shore_height : repeat_enable,filter_linear_mipmap;
 uniform vec2 contact_origin;
+uniform vec2 canopy_origin;
+uniform sampler2D canopy_shade : filter_linear,repeat_disable;
 uniform sampler2D contact : filter_linear,repeat_disable;
 uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 #include "res://coast.gdshaderinc"
@@ -37,7 +39,9 @@ void fragment(){
  float h=world.y+.28*(fine.a-.5);
  float shore=h+(broad.a-.5)*.62;
  vec2 contact_uv=(p*10.+contact_origin)/vec2(textureSize(contact,0));
+ vec2 canopy_uv=(p-canopy_origin)/400.;
  float shade=1.;
+ float canopy_fade=1.-smoothstep(112.,157.,length(p-CAMERA_POSITION_WORLD.xz));
  if(all(greaterThanEqual(contact_uv,vec2(0.))) && all(lessThanEqual(contact_uv,vec2(1.)))) shade=texture(contact,contact_uv).r;
  float sunlight=.66+.34*clear_sky(world);
  vec2 s=p*.21;
@@ -96,6 +100,7 @@ void fragment(){
  base*=mix(vec3(1.),mix(dry_grass,vec3(.80,.91,1.08),upland),province*.71);
  float gorge=1.-smoothstep(.56,1.18,length((p-vec2(-1560.,-1490.))/vec2(185.,160.)));
  base*=mix(vec3(1.),vec3(.74,.92,.71),gorge*.55);
+ if(canopy_fade>0.) shade*=1.-textureLod(canopy_shade,canopy_uv,0.).a*canopy_fade;
  base*=shade*sunlight;
  base*=1.-.32*exp(-abs(h-.35)*14.)*fine.g;
  float wetting=squall_strength(p)*mix(.62,.95,1.-turf)*smoothstep(.12,.64,h);

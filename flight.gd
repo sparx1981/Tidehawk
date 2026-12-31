@@ -59,6 +59,7 @@ var chart_cursor=Vector2.ZERO
 var chart_touch=-1
 var chart_touch_start=Vector2.ZERO
 var chart_dragged=false
+var forest=preload("res://flora/island_forest.gd").new()
 var meadow=preload("res://flora/meadow.gd").new()
 var full_world=FullWorld.new()
 var suppress_map_confirm=false
@@ -235,12 +236,14 @@ func terrain():
  terrain_surface.convert(Image.FORMAT_RH)
  chart_terrain=ImageTexture.create_from_image(Terrain.chart(values,size))
  var ground=shader(preload("res://land.gdshader"))
+ forest.bind_ground(ground)
  ground.set_shader_parameter("shore_height",preload("res://scans/shore_height.png"))
  Scenery.maps(ground,"sand","coast_sand_02")
  Scenery.maps(ground,"grass","aerial_grass_rock")
  Scenery.maps(ground,"rock","coast_land_rocks_01")
  Terrain.build_meshes(self,ground,values,size,origin)
  full_world.terrain_material=FullWorld.Pass.basalt(ground)
+ forest.bind_ground(full_world.terrain_material)
  full_world.refresh(HOME,25)
  full_world.build_roads(meadow)
  var stone=Scenery.pbr("coast_land_rocks_01")
@@ -253,7 +256,9 @@ func terrain():
  var concrete=shader(preload("res://pad.gdshader"))
  Scenery.maps(concrete,"slab","hangar_concrete_floor")
  leaves=shader(preload("res://foliage.gdshader"))
- var crowns=[Scenery.crown(),Scenery.crown(),Scenery.crown()]
+ # Skip the old three procedural crowns without shifting the seeded rock layout.
+ for sample in 3*15*43: randf_range(0.,1.)
+
  var red_cargo=shader(preload("res://cargo_subcraft.gdshader"))
  red_cargo.set_shader_parameter("baked_color",preload("res://materials/subcraft/color.png"))
  red_cargo.set_shader_parameter("baked_normal",preload("res://materials/subcraft/normal.png"))
@@ -302,18 +307,12 @@ func terrain():
    if p.y<.12: continue
    contact.stamp(p,Vector2.ONE*.17,.72,.56)
    var trunk=randf_range(2.4,4.55)
-   var tilt=randf_range(.12,.37)
-   var up=Vector3.UP.rotated(axis,tilt)
-   var wood=part(self,p+up*trunk*.5,Vector3(.22,trunk,.22),"604838",2)
-   wood.mesh.top_radius=.28
-   wood.basis=Basis(axis,tilt).scaled_local(wood.scale)
-   var crown=MeshInstance3D.new()
-   crown.mesh=crowns.pick_random()
-   crown.material_override=leaves
-   add_child(crown)
-   crown.position=p+up*trunk
-   crown.rotation.y=randf()*TAU
-   crown.scale=Vector3.ONE*randf_range(.72,1.12)
+   # Preserve the procedural sequence for landmarks and combat.
+   randf()
+   randi()
+   var yaw=randf()*TAU
+   var spread=randf_range(.72,1.12)*.48
+   forest.anchor(p,forest.PALM,Vector3(spread,trunk*.122,spread),yaw)
   var base=center+Vector3.UP*1.19
   contact.stamp(base,Vector2.ONE*2.95,.76,.62)
   var pad_mesh=part(self,base,Vector3(6,.54,6),"404644",2)
@@ -360,8 +359,7 @@ func terrain():
  Terrain.build_road(self,terrain_surface,origin,Terrain.WETLAND_ROAD,meadow)
  build_wetland_scenery()
  build_frontier_scenery(stone,shapes,red_cargo)
- Terrain.build_mangroves(self,terrain_surface,origin,contact)
- Terrain.build_woodland(self,terrain_surface,origin,contact)
+ Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)
 
@@ -678,7 +676,6 @@ func build_mistfall_station(site:Node3D,center:Vector3):
   part(mistfall_crew,Vector3(side*.52,1.08,.06),Vector3(.31,.32,.31),"f7d897",1)
   part(mistfall_crew,Vector3(side*.52,.1,.06),Vector3(.36,.2,.29),"3b4e47")
  part(site,deck+Vector3(2.42,.29,-1.12),Vector3(.35,.28,.4),"ffc052",0,true)
- full_world.build_gorge_woodland(site,Vector2(center.x,center.z),MISTFALL_PICKUP)
 
 func add_wetland_boardwalk(site:Node3D,start:Vector3,end:Vector3,width:float):
  var displacement=end-start
@@ -864,9 +861,10 @@ func lighting():
  environment=env
  env.background_mode=Environment.BG_SKY
  env.sky=Sky.new()
- var daylight=PanoramaSkyMaterial.new()
- daylight.panorama=preload("res://scans/ivy_beach_afternoon.hdr")
- daylight.energy_multiplier=.53
+ var daylight=ShaderMaterial.new()
+ daylight.shader=preload("res://daylight.gdshader")
+ daylight.set_shader_parameter("panorama",preload("res://scans/ivy_beach_afternoon.hdr"))
+ daylight.set_shader_parameter("weather_map",WEAR)
  env.sky_rotation=Vector3(0,-.84,0)
  env.sky.sky_material=daylight
  env.sky.radiance_size=Sky.RADIANCE_SIZE_128
@@ -961,6 +959,8 @@ func _ready():
  atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN,full_world)
  atmosphere.roof_at=roof_at
  add_child(meadow)
+ add_child(forest)
+ forest.prepare()
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -1700,6 +1700,10 @@ func vegetation(hub:Vector3,strength:float,focus:Vector3,budget=1):
  meadow.visible=strength>=0.
  if meadow.visible: meadow.stream(self,focus,budget)
 
+func populate_forest(budget=2):
+ forest.visible=state!="GROVE TEST"
+ if forest.visible: forest.stream(self,cam.position,budget)
+
 func update_view(dt):
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
  hq_operations_lamp.material_override=material(hq_light,true)
@@ -1733,6 +1737,7 @@ func update_view(dt):
  rotor.rotation.y+=dt*MAIN_ROTOR_SPEED
  tail.rotation.x+=dt*TAIL_ROTOR_SPEED
  update_camera(dt)
+ populate_forest()
  weather.advance(dt if state=="" else 0.,craft.position,cam.position)
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
@@ -1753,6 +1758,7 @@ func update_camera(dt:float):
  var outside=not FullWorld.contains_detail(Vector2(pose.origin.x,pose.origin.z))
  var mode=CameraMode.TACTICAL if state=="TIDEHAWK" else camera_mode
  var forward_view=mode!=CameraMode.TACTICAL
+ mist_material.set_shader_parameter("forward_view",forward_view)
  cam.fov=[32.,52.,63.][mode]
  var view_depth=780. if outside or forward_view else 140.
  reflected.fov=cam.fov

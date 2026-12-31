@@ -164,12 +164,10 @@ func refresh(point:Vector3,budget:int=2):
   add_child(mesh)
   tiles[key]=mesh
   mesh.create_trimesh_collision()
-  network.grove(mesh,self,key*TILE)
 
 
 func build_roads(meadow=null):
  district.add_landscape(terrain_material)
- build_gorge_woodland(district,Pass.YARD,Pass.YARD,true)
  var gravel=StandardMaterial3D.new()
  gravel.albedo_color=Color("8c785b")
  gravel.roughness=.96
@@ -215,75 +213,3 @@ func build_roads(meadow=null):
   road.visibility_range_end=1550. if local_road else 0.
   road.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   add_child(road)
-
-func build_gorge_woodland(parent:Node3D,station:Vector2,landing:Vector2,highlands:bool=false):
- var rng=RandomNumberGenerator.new()
- rng.seed=28467
- var coverage=FastNoiseLite.new()
- coverage.seed=1973
- coverage.frequency=.014 if highlands else .034
- var canopy=SphereMesh.new()
- canopy.radial_segments=8
- canopy.rings=4
- var trunk=CylinderMesh.new()
- trunk.height=1.
- trunk.radial_segments=6
- trunk.top_radius=.33
- trunk.bottom_radius=.5
- var bark=StandardMaterial3D.new()
- bark.albedo_color=Color("51463a")
- bark.roughness=.97
- var deep=StandardMaterial3D.new()
- deep.albedo_color=Color("385a3f")
- deep.roughness=.88
- var exposed=StandardMaterial3D.new()
- exposed.albedo_color=Color("617f4e")
- exposed.roughness=.92
- var corners=[Vector2(-1730,-1550),Vector2(-1600,-1560),Vector2(-1730,-1430),Vector2(-1600,-1430)]
- if highlands:
-  corners.clear()
-  for i in 4:
-   for j in 4: corners.append(Vector2(965,-3550)+Vector2(i,j)*122.)
- if highlands:
-  deep.albedo_color=Color("313f2a")
-  exposed.albedo_color=Color("52623b")
- var route=FRONTIER_ROADS[1 if highlands else 0]
- for corner in corners:
-  var stems:Array[Transform3D]=[]
-  var inner:Array[Transform3D]=[]
-  var bright:Array[Transform3D]=[]
-  var samples=17 if highlands else 11
-  for row in samples:
-   for col in samples:
-    var p:Vector2=corner+Vector2(col,row)*11.+Vector2(rng.randf_range(-3.5,3.5),rng.randf_range(-3.5,3.5))
-    if p.distance_squared_to(station)<23.*23. or p.distance_squared_to(landing)<12.*12.: continue
-    if highlands:
-     p=corner+Vector2(rng.randf()*122.,rng.randf()*122.)
-     var edge=maxf(absf(p.x-1209.),absf(p.y+3306.))
-     if coverage.get_noise_2dv(p)<.07+smoothstep(168.,245.,edge)*.58: continue
-    if highlands and Rect2(1055,-3350,180,153).has_point(p): continue
-    var y=height_at(p)
-    var slope=maxf(absf(height_at(p+Vector2(3.,0.))-y),absf(height_at(p+Vector2(0.,3.))-y))
-    if y<1. or slope>1.58 or coverage.get_noise_2dv(p)<-.23: continue
-    var by_road=false
-    for i in range(1,route.size()):
-     if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,route[i-1],route[i]))<43.:
-      by_road=true
-      break
-    if by_road: continue
-    var base=Vector3(p.x,y-.12,p.y)
-    var height=rng.randf_range(2.8,6.8)
-    var radius=rng.randf_range(1.85,3.48)
-    if highlands: radius*=1.38
-    var crown=base+Vector3.UP*height
-    stems.append(Transform3D(Basis.from_scale(Vector3(.31,height,.31)),base+Vector3.UP*height*.5))
-    for lobe in 3:
-     var angle=float(lobe)*TAU/3.+rng.randf_range(-.55,.55)
-     var offset=Vector3(cos(angle),rng.randf_range(.25,.83),sin(angle))*radius*.34
-     var leaf=Transform3D(Basis.from_scale(Vector3(radius*1.32,radius*.77,radius*1.34)),crown+offset)
-     if lobe==0: bright.append(leaf)
-     else: inner.append(leaf)
-  if stems.is_empty(): continue
-  Terrain.draw_woodland_batch(parent,trunk,bark,stems)
-  Terrain.draw_woodland_batch(parent,canopy,deep,inner)
-  Terrain.draw_woodland_batch(parent,canopy,exposed,bright)

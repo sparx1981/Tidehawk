@@ -177,73 +177,9 @@ static func build_road(parent:Node3D,surface:Image,origin:Vector2i,route:Array,m
  road.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  parent.add_child(road)
 
-static func build_woodland(parent:Node3D,surface:Image,origin:Vector2i,contact):
- var rng=RandomNumberGenerator.new()
- rng.seed=19831
- var leaf=FastNoiseLite.new()
- leaf.seed=568
- leaf.frequency=.071
- var crown=SphereMesh.new()
- crown.radial_segments=8
- crown.rings=4
- var canopy=StandardMaterial3D.new()
- canopy.albedo_color=Color("445b37")
- canopy.roughness=.93
- var trunk=CylinderMesh.new()
- trunk.radial_segments=6
- trunk.height=1.
- trunk.top_radius=.32
- trunk.bottom_radius=.5
- var bark=StandardMaterial3D.new()
- bark.albedo_color=Color("614a36")
- bark.roughness=.96
- for z in range(-66,67,30):
-  for x in range(-246,-40,30):
-   var crowns:Array[Transform3D]=[]
-   var stems:Array[Transform3D]=[]
-   for row in 8:
-    for col in 8:
-     var p=Vector2(x+col*3.75,z+row*3.75)+Vector2(rng.randf_range(-1.6,1.6),rng.randf_range(-1.6,1.6))
-     var terrain=surface_y(surface,origin,p)
-     if terrain<1.35 or leaf.get_noise_2dv(p)<-.13: continue
-     var clear=true
-     for i in range(1,ROAD.size()):
-      if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,ROAD[i-1],ROAD[i]))<13.:
-       clear=false
-       break
-     if not clear: continue
-     var t=ROAD[0]
-     if p.distance_squared_to(t)<145. or p.distance_squared_to(Vector2(-110,14))<121. or p.distance_squared_to(Vector2(-216,24))<196.: continue
-     var tree=Vector3(p.x,terrain,p.y)
-     var stem=rng.randf_range(1.3,3.2)
-     var spread=rng.randf_range(.94,1.85)
-     stems.append(Transform3D(Basis.from_scale(Vector3(.16,stem,.16)),tree+Vector3.UP*stem*.5))
-     contact.stamp(tree,Vector2.ONE*spread*.22,.36,.44)
-     for lobe in 3:
-      var angle=float(lobe)*TAU/3.+float(row)
-      var offset=Vector3(cos(angle),.23*sin(angle),sin(angle))*spread*.47
-      crowns.append(Transform3D(Basis.from_scale(Vector3(spread*1.12,spread*.86,spread*1.12)),tree+Vector3.UP*stem+offset))
-   if crowns.is_empty(): continue
-   draw_woodland_batch(parent,trunk,bark,stems)
-   draw_woodland_batch(parent,crown,canopy,crowns)
-
-static func draw_woodland_batch(parent:Node3D,mesh:Mesh,material:Material,transforms:Array[Transform3D]):
- if mesh is SphereMesh:
-  var wind=ShaderMaterial.new()
-  wind.shader=preload("res://flora/woodland.gdshader")
-  wind.set_shader_parameter("pigment",material.albedo_color)
-  material=wind
- preload("res://scenery.gd").batch_instances(parent,mesh,material,transforms)
-
-static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact):
+static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact,forest):
  var rng=RandomNumberGenerator.new()
  rng.seed=34018
- var crown=SphereMesh.new()
- crown.radial_segments=8
- crown.rings=4
- var leaf=StandardMaterial3D.new()
- leaf.albedo_color=Color("355745")
- leaf.roughness=.94
  var root_mesh=CylinderMesh.new()
  root_mesh.height=1.
  root_mesh.radial_segments=5
@@ -253,7 +189,6 @@ static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact)
  bark.albedo_color=Color("544b35")
  bark.roughness=.98
  for start_x in range(-225,-62,28):
-  var crowns:Array[Transform3D]=[]
   var roots:Array[Transform3D]=[]
   for i in 42:
    var x=float(start_x)+rng.randf()*28.
@@ -273,9 +208,6 @@ static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact)
     var branch=top-foot
     var axis=Quaternion(Vector3.UP,branch.normalized())
     roots.append(Transform3D(Basis(axis).scaled_local(Vector3(.115,branch.length(),.115)),foot+branch*.5))
-    var foliage=top+Vector3.UP*.17+direction*width*.19
-    crowns.append(Transform3D(Basis.from_scale(Vector3(width,width*.65,width)),foliage))
+   forest.anchor(base,0,Vector3(width*.117,h*.151,width*.117),i*2.4)
    contact.stamp(base,Vector2.ONE*width*.32,.28,.48)
-  if crowns.is_empty(): continue
-  draw_woodland_batch(parent,root_mesh,bark,roots)
-  draw_woodland_batch(parent,crown,leaf,crowns)
+  preload("res://scenery.gd").batch_instances(parent,root_mesh,bark,roots)

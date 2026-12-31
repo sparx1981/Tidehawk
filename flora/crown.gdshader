@@ -10,7 +10,7 @@ varying vec3 canopy_normal;
 varying float ambient;
 #include "res://flora/air.gdshaderinc"
 void vertex(){
- coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz),INSTANCE_CUSTOM.x);
+ coverage=coverage_at(distance(MODEL_MATRIX[3].xyz,INV_VIEW_MATRIX[3].xyz)+30.*INSTANCE_CUSTOM.y,INSTANCE_CUSTOM.x);
  float scale_x=length(MODEL_MATRIX[0].xyz);
  if(billboard){
   vec3 right=normalize(vec3(INV_VIEW_MATRIX[0].x,0.,INV_VIEW_MATRIX[0].z));
@@ -32,6 +32,7 @@ void vertex(){
  canopy_normal=mat3(VIEW_MATRIX)*normalize(mat3(MODEL_MATRIX)*vec3(VERTEX.x/span, .32, VERTEX.z/span));
  ambient=mix(.42,.86,smoothstep(.04,.68,VERTEX.y/span));
  edge=abs(dot(normalize(mat3(MODELVIEW_MATRIX)*NORMAL),normalize(-(MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz)));
+ if(coverage.x==coverage.y) VERTEX=vec3(0.);
  if(NORMAL.y>.9) edge=.28*smoothstep(cap_start,cap_start+.27,elevation);
 }
 void fragment(){

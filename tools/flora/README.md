@@ -1,3 +1,59 @@
+# Island flight vegetation and horizon • build 45
+
+Flight uses the improved Grove Survey meshes, Subcraft maps, wind, wash and
+overlapping distance bands. Grove Survey remains a separate fixed test patch.
+The regional mix is an artistic approximation informed by elevation, the baked
+forest field, local noise, slope and proximity to mapped landmarks.
+
+| Habitat | Planting |
+| --- | --- |
+| Cays and coastal shelves | Coconut palms, occasional fig and kapok |
+| Tidal delta | Low fig crowns over retained mangrove prop roots, taller figs and kapok on higher banks |
+| Farmland | Short acacia, eucalyptus and fig clusters separated by fields |
+| Drier mainland | Scattered acacia and eucalyptus, sparse golden grass |
+| Moist forest and gorge | Fig, kapok, eucalyptus and a denser understory |
+| Ridges and pass | Pine and eucalyptus thinning toward exposed summits |
+| Town margins | Sparse palms, eucalyptus and acacia outside the port and city exclusion areas |
+
+Flight streams a 13 × 13 window of 80 m sectors around the camera. The inner
+nine sectors populate immediately on a jump. The queue fills two more sectors
+per frame. Tree placement uses seeded candidates with variable minimum spacing
+and reserved margins. Hand-placed palms and tidal root clusters have their
+own spacing. Mission vegetation remains decorative. Survey trunk collisions
+stay in the survey. The final billboards fade from 335 to 440 m. Nearby
+canopy shade uses a terrain-space mask updated on sector crossings.
+
+The sky retains the HDR panorama for lighting. The displayed sky and planar
+reflection use a marine gradient. The existing mist pass blends the forward
+view from 155 to 695 m, accounting for the sea plane even when transparent
+water leaves the depth buffer untouched. The forward camera still clips at
+780 m. No extra full-screen pass is required.
+
+Run the regional, streaming and comparison checks from the project root.
+
+```sh
+godot --headless -s tools/check_biomes.gd
+godot --headless -s tools/flora/check.gd
+godot --fixed-fps 60 --resolution 1040x480 -s tools/biome_views.gd -- /tmp/flight-
+```
+
+Single-frame counters from the desktop mobile renderer using Vulkan llvmpipe.
+The two offshore baselines use Build 44 APK data. Other baselines use Build
+44 source. These are rendering primitives across passes, not physical device
+triangle counts or FPS. Check the low delta crossing and a full climb in
+both forward views on Android.
+
+| View | Draw calls 44 | Draw calls 45 | Primitives 44 | Primitives 45 |
+| --- | ---: | ---: | ---: | ---: |
+| Chase offshore | 207 | 216 | 434314 | 436048 |
+| Nose offshore | 123 | 128 | 332456 | 333724 |
+| Chase inland | 746 | 680 | 1651342 | 1258654 |
+| Nose inland | 679 | 596 | 1865036 | 1306304 |
+| Cane Valley | 353 | 308 | 1385151 | 1092076 |
+| Rainforest | 193 | 205 | 3963082 | 407827 |
+| Ironclad Pass | 240 | 222 | 1255580 | 775409 |
+| Tidal delta | 283 | 309 | 750002 | 1185270 |
+
 # Coconut palm distance comparison • build 42
 
 Grove Test A renders the build 41 canopy. B uses the same seeded TreeGen
