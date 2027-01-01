@@ -1,5 +1,6 @@
 shader_type spatial;
 // Vertex colours carry linear paint. An alpha of zero marks a lit lens.
+#include "res://sky.gdshaderinc"
 uniform sampler2D wear : filter_linear_mipmap, repeat_enable;
 
 void fragment(){
@@ -9,5 +10,5 @@ void fragment(){
  ALBEDO=COLOR.rgb*mix(worn,1.,lamp);
  ROUGHNESS=mix(.60+.32*grime.r,.4,lamp);
  METALLIC=.16*(1.-lamp);
- EMISSION=COLOR.rgb*lamp*3.6;
+ EMISSION=COLOR.rgb*lamp*mix(3.6,6.,sky_light.w);
 }

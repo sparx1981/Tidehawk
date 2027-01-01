@@ -245,7 +245,9 @@ void fragment(){
  vec3 rippled=normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y);
  float edge=pow(1.-clamp(dot(rippled,VIEW),0.,1.),5.);
  vec3 reflected=texture(mirror,vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+slope*.042).rgb;
- reflected=mix(reflected,vec3(.23,.31,.37),storm*.72);
+ // The mirror holds display values. Bright skies read close to their radiance, dim ones do not.
+ reflected=mix(pow(reflected,vec3(2.2)),reflected,smoothstep(.55,1.,sky_sun.w));
+ reflected=mix(reflected,vec3(.23,.31,.37)*sky_light.rgb*(1.+sky_mood.y),storm*.72);
  float deep=smoothstep(.28,6.6,travel+.43*grain);
  float sun=.63+.37*clear_sky(world);
  vec3 water=mix(vec3(.003,.154,.145),vec3(.001,.029,.055),deep);
@@ -255,7 +257,7 @@ void fragment(){
  ALBEDO=sun*mix(water*fraction,vec3(.66,.78,.73),foam);
  NORMAL_MAP=vec3(.5+clamp(slope,vec2(-.45),vec2(.45)),.98);
  ROUGHNESS=.13+foam*.4+wash*.115+storm*.14;
- SPECULAR=.37;
- EMISSION=(reflected*reflection+seabed*through*(1.-reflection)+water*fraction*.23)*(1.-foam);
+ SPECULAR=mix(.12,.37,smoothstep(.2,1.,sky_sun.w));
+ EMISSION=(reflected*reflection+seabed*through*(1.-reflection)+water*fraction*.23*sky_light.rgb)*(1.-foam);
  ALPHA=1.;
 }

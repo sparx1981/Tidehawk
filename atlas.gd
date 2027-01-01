@@ -1029,6 +1029,8 @@ func draw_bar(g):
  write(g,Vector2(212.+width("%d / %d"%[done,total],24,bold)+10.,35.),"SITES FREED",16,FREED)
  # One block per site, in rank order.
  var span=minf(330.,goal_button(g).position.x-240.)
+ var now="%s  %s"%[g.sky.clock(),g.sky.label(0.)]
+ write(g,Vector2(212.+span-width(now,16)-3.,35.),now,16,g.GOLD if g.sky.day>.2 else g.BLUE)
  for rank in range(1,total+1):
   var box=Rect2(212.+(rank-1)*span/total,46.,span/total-3.,12.)
   g.hud.draw_rect(box,{"freed":FREED,"held":HELD,"unseen":Color("44545c")}[status(g,rank)])

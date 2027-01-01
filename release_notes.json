@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.61",
+      "build": 62,
+      "changes": [
+        "A full day and night every 24 minutes, with a sun, moon, stars and city lights",
+        "Changing weather: clear, cloudy, rain, storms with lightning, and morning fog",
+        "Guards see less far at night, but searchlights sweep enemy sites",
+        "Storm wind gives the helicopter a small push"
+      ]
+    },
+    {
       "version": "0.60",
       "build": 61,
       "changes": [

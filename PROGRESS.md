@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+- Version 0.61 (62) adds a 24-minute day and night, moving clouds and changing weather.
+- `heavens.gd` blends 14 sets of light across the day. The original fixed afternoon is one of them, at 16:47, so that view is unchanged. New games start at 09:00 in fair weather.
+- The sky now has lit drifting clouds, cloud banks on the horizon, a sun, a moon and stars. Cloud shadows on the ground follow the same cover. Water, mist, smoke, rain and rotors all follow the hour.
+- There are six kinds of weather. Rain, lightning and thunder now cover the whole island at times. Fog comes only between 02:00 and 08:00. The squall near Port Sovereign still moves on its own.
+- Guards see 60% as far at night, and less in rain or fog. Garrisons use up to two searchlights each after dark, which raise the alarm. Storm wind moves the helicopter by up to 1.7 m/s.
+- City windows light up, pads and posts get lamps, and the landing light reaches further after dark. Saves move to version 12 and keep the hour and weather. Older saves start a fair morning.
+- All thirteen test suites pass on desktop. `tools/sky/check.gd` is new and covers the day, weather, wind, guards, searchlights, lamps and saves. Android speed is unmeasured.
+- Next: put rooms with depth and a glass effect behind building windows, lit at night. After that come rockets that lock on at height, collisions and landing, walking in first person, land vehicles, a patrol boat, and settings with save slots.
+
+## Previous milestones
+
 - Version 0.60 (61) makes the grass thicker and more varied, and makes rocket explosions and fire stronger. It is the first of nine builds from the latest request.
 - `flora/meadow.gd` now fills 49 cells with three detail levels. Each of the seven regions has its own clump shape, colors and height, with flowers, ferns, broad leaves, reeds, crop stalks or seed heads. A view holds 5,000 to 15,000 clumps, up from 500 to 4,700.
 - A rocket blast now reaches 3.6 m, up from 2.6 m, with full damage near the middle and a third of it at the rim. Direct hits also damage neighbors. Nearby troops are thrown down, and a close blast hurts and pushes the helicopter.
@@ -9,9 +20,6 @@
 - Blasts knock over trees, which stay down for the session, and leave burnt patches in the grass.
 - A scripted pilot flew 35 matched fights across 12 sites before and after. Average time went from 59 to 58 seconds and average hull lost from 66 to 61, so the difficulty is about the same.
 - All twelve test suites pass on desktop. `tools/blaze/check.gd` is new and covers grass, blasts, fire and falling trees. Android speed with the thicker grass is unmeasured.
-- Next: add a 24-minute day and night, moving clouds and changing weather. After that come rooms behind windows, rockets that lock on at height, collisions and landing, walking in first person, land vehicles, a patrol boat, and settings with save slots.
-
-## Previous milestones
 
 - Version 0.59 (60) adds side jobs across the island: six supply convoys on the roads, four boat patrols, five guarded smuggler crates, and a flight recorder at every site. They pay 10,750 credits in all. Each pays once.
 - `sidework.gd` lists every job, route and last log. `raids.gd` moves each convoy as a single point while it is far away and turns it into a small garrison within 170 m, so `hostiles.gd` drives, aims and damages it like any other. `salvage.gd` places the wrecks and crates and runs the pickups.

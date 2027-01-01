@@ -1,10 +1,11 @@
 shader_type spatial;
 
+#include "res://sky.gdshaderinc"
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap;
 instance uniform vec4 cladding : source_color=vec4(.58,.57,.54,1.);
 varying vec3 wall_point;
 varying vec3 face;
-varying vec2 building;
+varying flat vec2 building;
 
 void vertex(){
  wall_point=VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
@@ -23,13 +24,13 @@ void fragment(){
  float windows=inset.x*inset.y*wall*(1.-smoothstep(.14,.65,max(edge.x,edge.y)));
  float seam=wall*(1.-smoothstep(.01,.055,min(cell.y,1.-cell.y)));
  vec3 weather=texture(wear,meters*.087+building*.008).rgb;
- float seed=fract(sin(dot(floor(units)+building*.032,vec2(12.9898,78.233)))*43758.5453);
+ float seed=fract(sin(dot(floor(units)+floor(building*3.1),vec2(12.9898,78.233)))*43758.5453);
  float streak=texture(wear,meters*vec2(.31,.034)+building*.028).r;
  vec3 stone=cladding.rgb*(.63+weather.r*.24+streak*.13)*(1.-.18*seam);
  vec3 glass=mix(vec3(.028,.044,.055),vec3(.081,.126,.143),seed*.62+weather.r*.38);
- float interior=step(.91,seed)*windows;
+ float interior=step(mix(.91,.52,sky_light.w),seed)*windows;
  ALBEDO=mix(stone,glass,windows)+interior*vec3(.081,.052,.026);
  ROUGHNESS=mix(.72+weather.g*.2,.22,windows);
  METALLIC=.21*windows;
- EMISSION=interior*vec3(.10,.065,.032);
+ EMISSION=interior*mix(vec3(.10,.065,.032),vec3(1.25,.74,.30)*(.45+.9*fract(seed*37.)),sky_light.w);
 }

@@ -18,9 +18,9 @@ var waves=preload("res://waves.gd").new()
 var wash_frame:=Vector4(0.,0.,3.45,0.)
 var wash_flow:=Vector2.ZERO
 var weather_wind:=Vector2.ZERO
+var night=0.                # Lamps lit, from heavens.gd.
 var wash_advection:=Vector2.ZERO
 var wash_lean:=Vector2.ZERO
-var sunlight:=Vector3.UP
 var wash_offset:=Vector2.ZERO
 var previous_aircraft:=Vector2.ZERO
 var previous_emission:=0.
@@ -48,16 +48,14 @@ func box(size,center,is_smoke):
  mat.set_shader_parameter("world_terrain_height",world_heights)
  mat.set_shader_parameter("world_origin",full_world.ORIGIN)
  mat.set_shader_parameter("world_cell",full_world.CELL)
- mat.set_shader_parameter("to_sun",sunlight)
  mat.set_shader_parameter("smoke",is_smoke)
  proxy.material_override=mat
  add_child(proxy)
  proxy.position=center
  return proxy
 
-func setup(sea,ground,surface:Image,initial,to_sun:Vector3,grid_origin:Vector2i,world):
+func setup(sea,ground,surface:Image,initial,grid_origin:Vector2i,world):
  ocean=sea
- sunlight=to_sun
  full_world=world
  world_heights=ImageTexture.create_from_image(world.surface)
  waves.world_depths=world.depths
@@ -160,7 +158,11 @@ func update_effects(dt,craft,velocity):
  var wash_roof:AABB=roof_at.call(center) if roof_at.is_valid() else AABB()
  wash.position=Vector3(center.x,2.94+maxf(wash_roof.end.y,ground_at(center)),center.y)
  beam.position=craft.to_global(Vector3(0,-.74,-1.58))
- var aim=(craft.basis*Vector3(0,-1,-.54)).normalized()
+ # After dark the landing light becomes a longer, wider lamp aimed ahead.
+ beam.light_energy=lerpf(14.,46.,night)
+ beam.spot_range=lerpf(8.,30.,night)
+ beam.spot_angle=lerpf(18.5,29.,night)
+ var aim=(craft.basis*Vector3(0,-1,lerpf(-.54,-1.25,night))).normalized()
  beam.look_at(beam.global_position+aim,Vector3.FORWARD)
  var mat=wash.material_override
  mat.set_shader_parameter("wash_roof_height",wash_roof.end.y)

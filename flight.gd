@@ -25,6 +25,8 @@ var hangar=preload("res://hangar.gd").new()
 var defenses=preload("res://defenses.gd").new()
 const Airframe=preload("res://airframe.gd")
 var airframe=Airframe.new()
+var sky=preload("res://heavens.gd").new()
+var lamps=preload("res://lamps.gd").new()
 var blaze=preload("res://blaze.gd").new()
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
@@ -88,7 +90,6 @@ const Scenery=preload("res://scenery.gd")
 var sea_material
 var sea=MeshInstance3D.new()
 var leaves
-var sun_vector=Vector3.UP
 var contact=preload("res://contact.gd").new()
 var atmosphere=preload("res://atmosphere.gd").new()
 var heat_haze=preload("res://heat_haze.gd").new()
@@ -192,7 +193,6 @@ func shader(resource):
  m.shader=resource
  m.set_shader_parameter("wear",WEAR)
  m.set_shader_parameter("swell",preload("res://swell.png"))
- m.set_shader_parameter("to_sun",sun_vector)
  m.set_shader_parameter("relief",RELIEF)
  return m
 
@@ -890,9 +890,6 @@ func lighting():
  world.environment=env
  add_child(world)
  sun=DirectionalLight3D.new()
- sun.rotation_degrees=Vector3(-32,-53,0)
- sun.light_energy=1.82
- sun.light_color=CoastalWeather.CLEAR_SUN
  sun.shadow_enabled=true
  sun.shadow_blur=1.94
  sun.shadow_bias=.035
@@ -904,7 +901,6 @@ func lighting():
  sun.directional_shadow_split_3=.7
  sun.directional_shadow_max_distance=62
  add_child(sun)
- sun_vector=sun.global_basis.z
  add_child(weather)
  var port:Vector3=WorldZones.POSITIONS[WorldZones.PORT_SOVEREIGN]
  weather.setup(sun,Vector2(port.x,port.z))
@@ -916,6 +912,8 @@ func lighting():
  fill.light_color=Color("c4e4ff")
  fill.light_specular=.42
  add_child(fill)
+ add_child(sky)
+ sky.setup(sun,fill,env)
  add_child(cam)
  cam.current=true
  cam.fov=32
@@ -947,7 +945,6 @@ func lighting():
  mist_material=shader(preload("res://mist.gdshader"))
  fog.material_override=mist_material
  fog.material_override.render_priority=5
- fog.material_override.set_shader_parameter("to_sun",sun.global_basis.z)
  cam.add_child(fog)
  fog.position.z=-1
 
@@ -974,7 +971,7 @@ func _ready():
  craft.reset_physics_interpolation()
  camera_heading=craft.rotation.y
  add_child(atmosphere)
- atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,sun_vector,WorldZones.GRID_ORIGIN,full_world)
+ atmosphere.setup(sea_material,elevation,terrain_surface,craft.position,WorldZones.GRID_ORIGIN,full_world)
  atmosphere.roof_at=roof_at
  add_child(meadow)
  add_child(forest)
@@ -982,6 +979,7 @@ func _ready():
  forest.prepare()
  forest.scars=meadow.scars
  add_child(weapons)
+ add_child(lamps)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
  engine.volume_db=-17
@@ -995,7 +993,9 @@ func _ready():
  hud.draw.connect(display)
  atlas.setup(self)
  var capturing=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args()
- if not capturing: restore_checkpoint()
+ if not capturing:
+  restore_checkpoint()
+  if world_zones.outlook.size()==2 and sky.KINDS.has(world_zones.outlook[1]): sky.reset(world_zones.outlook[0],world_zones.outlook[1])
  if startup:
   await startup.stage(1.,"FLIGHT CHECK COMPLETE")
   startup.finish()
@@ -1434,7 +1434,7 @@ func flight_surface(p:Vector2) -> float:
 func advance_flight(axis:Vector2,dt:float):
  var frame=Armory.frame(world_zones)
  speed=Motion.horizontal(speed,axis,dt,frame.speed,frame.thrust)
- craft.position+=speed*dt
+ craft.position+=(speed+sky.push(speed.length()))*dt
  var bounds=WorldZones.FOOTPRINT
  craft.position.x=clampf(craft.position.x,bounds.position.x,bounds.end.x)
  craft.position.z=clampf(craft.position.z,bounds.position.y,bounds.end.y)
@@ -1637,6 +1637,7 @@ func restore_checkpoint():
  trial.reset()
  hostiles.reset()
  blaze.reset()
+ lamps.reset()
  mistfall_crew.visible=not world_zones.mistfall_rescued
  mistfall_carrying=false
  mistfall_hold=0.
@@ -1648,6 +1649,7 @@ func restore_checkpoint():
  port_moving=false
 
 func save_checkpoint() -> Error:
+ world_zones.outlook=[snappedf(sky.hour,.01),sky.kind]
  var error=world_zones.write_checkpoint(checkpoint_path,stage,sortie_complete)
  if error!=OK: push_warning("Could not save Tidehawk checkpoint: "+error_string(error))
  else: hangar.saved(self)
@@ -1805,6 +1807,7 @@ func _physics_process(dt):
   hostiles.advance(self,dt)
   defenses.advance(self,dt)
   blaze.advance(self,dt)
+  lamps.advance(self,dt)
   mission(dt)
   if state=="": trial.advance(self,previous,dt)
   if world_zones.scan(craft.position): save_checkpoint()
@@ -1865,8 +1868,11 @@ func update_view(dt):
  airframe.animate(self,dt)
  update_camera(dt)
  populate_forest()
+ weather.steady=sky.rain if state!="TIDEHAWK" else 0.
  weather.advance(dt if state=="" else 0.,craft.position,cam.position)
- atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24
+ sky.advance(self,dt if state=="" else 0.)
+ atmosphere.night=sky.lamps
+ atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24+sky.gust*.6
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
  var strength=0. if state=="AIRCRAFT LOST" else 1.
  if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin)
@@ -2067,9 +2073,11 @@ func display():
  for i in Armory.plates(world_zones):
   # Reactive plates sit along the top of the hull bar.
   hud.draw_rect(Rect2(117.+i*40.,37.,34.,5.),Color("5fe0bd") if i<defenses.plates else Color("45585b"))
- if weather.intensity>.28:
-  hud.draw_rect(Rect2(32.,115.,168.,30.),dark)
-  label(Vector2(46.,137.),"COASTAL SQUALL",15,BLUE)
+ var outlook:String=sky.label(weather.intensity)
+ var wide=ThemeDB.fallback_font.get_string_size(outlook,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+ hud.draw_rect(Rect2(32.,115.,77.+wide,30.),dark)
+ label(Vector2(46.,136.),sky.clock(),15,GOLD if sky.day>.2 else BLUE)
+ label(Vector2(95.,136.),outlook,15,BLUE if weather.intensity>.28 or sky.fog>.5 else Color("dfe9ea"))
  var supplying=tracking_supply()
  var gorge=tracking_mistfall()
  var recovering=tracking_recovery()
@@ -2286,6 +2294,7 @@ func respawn():
  restore_checkpoint()
  hostiles.reset()
  blaze.reset()
+ lamps.reset()
  for shot in shots: shot[0].queue_free()
  shots.clear()
  for shot in weapons.missiles: shot.body.queue_free()

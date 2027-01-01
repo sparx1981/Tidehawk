@@ -4,7 +4,6 @@ uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D wear : repeat_enable;
 uniform vec3 highland_station;
 uniform bool forward_view=false;
-#include "res://marine.gdshaderinc"
 #include "res://coast.gdshaderinc"
 
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
@@ -37,7 +36,7 @@ void fragment(){
   // Trace toward openings in a drifting cloud layer. Nearby opaque geometry
   // can block the shaft where its projected depth is available.
   float open_sky=clear_sky(pos);
-  vec3 probe=pos+to_sun*(1.3+3.6*jitter);
+  vec3 probe=pos+sky_sun.xyz*(1.3+3.6*jitter);
   vec4 clip=PROJECTION_MATRIX*VIEW_MATRIX*vec4(probe,1.);
   vec3 ndc=clip.xyz/clip.w;
   if(clip.w>0. && max(abs(ndc.x),abs(ndc.y))<1.){
@@ -50,11 +49,11 @@ void fragment(){
   haze+=density;
   light+=density*open_sky;
  }
- float scatter=.48+1.5*pow(max(dot(to_sun,direction),0.),3.);
- vec3 mist_color=mix(vec3(.45,.59,.73),vec3(1.45,1.05,.63),light/max(.001,haze));
+ float scatter=.48+1.5*pow(max(dot(sky_sun.xyz,direction),0.),3.);
+ vec3 mist_color=mix(vec3(.45,.59,.73),vec3(1.45,1.05,.63),light/max(.001,haze))*sky_light.rgb;
  float mist_opacity=1.-exp(-span*(haze*.00029+light*.00092*scatter));
  float rain_opacity=0.;
- if(squall_field.z>.01 && distance(CAMERA_POSITION_WORLD.xz,squall_field.xy)<940.){
+ if(sky_mood.x>.01 || (squall_field.z>.01 && distance(CAMERA_POSITION_WORLD.xz,squall_field.xy)<940.)){
   float rain_span=min(ray_length,415.);
   float rain=0.;
   for(int i=0;i<4;i++){
@@ -65,9 +64,13 @@ void fragment(){
   rain_opacity=1.-exp(-rain_span*rain*.0039);
  }
  // Water is transparent. Use the sea intersection above, not the seabed depth.
- float horizon=forward_view && (direction.y<0. || z>0.) ? smoothstep(155.,695.,ray_length) : 0.;
- vec3 air=marine_air(direction.y);
+ float fog=sky_high.w;
+ float horizon=forward_view && (direction.y<0. || z>0.) ? smoothstep(mix(155.,24.,fog),mix(695.,250.,fog),ray_length) : 0.;
+ vec3 air=marine_air(direction);
+ // Fog thins with height, so climbing gives a clearer view.
+ float bank=fog*min(ray_length,240.)*exp(-max(0.,CAMERA_POSITION_WORLD.y+direction.y*min(ray_length,240.)*.5-14.)*.021);
+ horizon=max(horizon,1.-exp(-bank*.0145));
  float local=rain_opacity+mist_opacity*(1.-rain_opacity);
  ALPHA=local+(1.-local)*horizon;
- ALBEDO=(air*horizon*(1.-local)+vec3(.245,.317,.38)*rain_opacity+mist_color*mist_opacity*(1.-rain_opacity))/max(ALPHA,.00001);
+ ALBEDO=(air*horizon*(1.-local)+vec3(.245,.317,.38)*(sky_light.rgb*(1.+sky_mood.y))*rain_opacity+mist_color*mist_opacity*(1.-rain_opacity))/max(ALPHA,.00001);
 }

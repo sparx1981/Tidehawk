@@ -46,7 +46,7 @@ func simulate():
  assert(absf(profile.get_pixel(7,2).g-profile.get_pixel(6,2).g-.57)<.003)
  assert(profile.get_pixel(4,2).b>.99 and absf(profile.get_pixel(4,2).a)<.001)
  assert(game.sea_material.get_shader_parameter("shore_profile").get_size()==Vector2(game.WorldZones.GRID_SIZE))
- assert(game.sun_vector.y>0.)
+ assert(game.sun.global_basis.z.y>0.)
  game.update_view(.016)
  assert(game.leaves.get_shader_parameter("wash_frame").is_equal_approx(game.atmosphere.wash_frame))
  assert(game.heat_haze.count==2 and game.heat_haze.copy.rect.has_area())
@@ -163,6 +163,8 @@ func simulate():
  game.update_camera(.016)
  print("PASS view-relative movement, reverse without spinning and touch yaw")
  var weather=game.weather
+ game.sky.reset(game.sky.AFTERNOON)
+ game.update_view(.001)
  assert(weather.strength_at(Vector2(game.HOME.x,game.HOME.z))==0. and not weather.rain.visible)
  var front_center:Vector2=weather.center
  var leading_edge:float=weather.strength_at(front_center+Vector2(375.,0.))
@@ -182,7 +184,7 @@ func simulate():
  game.craft.position=original_position
  game.update_view(.05)
  assert(weather.elapsed>rain_time and weather.center.distance_to(rain_center)>0.)
- assert(weather.intensity==0. and not weather.rain.visible and is_equal_approx(weather.sun.light_energy,1.82))
+ assert(weather.intensity==0. and not weather.rain.visible and absf(weather.sun.light_energy-1.82)<.01)
  assert(game.atmosphere.weather_wind==Vector2.ZERO)
  print("PASS moving squall, spatial falloff, lighting, bounded rain, wind and map pause")
  assert(game.WorldZones.NAMES.size()==16 and game.WorldZones.TERRITORIES.size()==6)

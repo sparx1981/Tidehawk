@@ -945,7 +945,7 @@ func saves():
   for id in pair: z.destroyed[id]=true
  assert(z.write_checkpoint(fixture,3,true)==OK)
  var good=JSON.parse_string(FileAccess.get_file_as_string(fixture))
- assert(good.version==11.)
+ assert(good.version==12.)
  var reader=g.WorldZones.new()
  assert(reader.read_checkpoint(fixture).completed)
  assert(reader.liberated.keys()==[4] and reader.destroyed.has(first) and reader.discovered[4])

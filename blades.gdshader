@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, depth_draw_never;
 
-uniform vec3 to_sun;
+#include "res://sky.gdshaderinc"
 uniform float shutter_angle = .57;
 uniform float chord_ratio = .064;
 uniform float sweep_direction = 1.;
@@ -43,7 +43,7 @@ void fragment(){
  // Painted tips occupy the same angular sweep as the blades. Sunlight on the
  // disk changes as the craft banks in the primary and reflected cameras.
  float tip = smoothstep(.9 - pixel_width, .9 + pixel_width, radius);
- float daylight = .48 + .52 * abs(dot(normalize(rotor_axis), to_sun));
- ALBEDO = mix(vec3(.031, .039, .043), vec3(.93, .53, .105) * daylight, tip);
+ float daylight = .48 + .52 * abs(dot(normalize(rotor_axis), sky_sun.xyz));
+ ALBEDO = mix(vec3(.031, .039, .043), vec3(.93, .53, .105) * daylight, tip) * mix(sky_light.rgb, vec3(1.), .18);
  ALPHA = clamp(coverage, 0., 1.) * root * edge;
 }

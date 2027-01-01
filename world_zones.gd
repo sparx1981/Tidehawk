@@ -60,6 +60,7 @@ var port_legs := 0
 var citadel_stops := 0
 var survey_delivered := false
 var waypoint:Variant=null
+var outlook=[]             # Hour of the day and kind of weather.
 var collected_black_boxes := {}
 # Convoys stopped and smuggler crates taken, by ID. Each pays once.
 var jobs := {}
@@ -79,7 +80,7 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 11
+const SAVE_VERSION = 12
 const CACHE_IDS = ["cane-store","barn-yard","marsh-depot"]
 const CACHE_NAMES = ["Cane Valley", "Red Barn Flats", "Marsh depot"]
 const CACHE_POINTS = [Vector2(-69,-39),Vector2(-114.6,5.4),Vector2(-198.8,-84)]
@@ -189,7 +190,7 @@ func read_checkpoint(path:String) -> Dictionary:
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=8 and version!=9 and version!=10 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=8 and version!=9 and version!=10 and version!=11 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
@@ -304,6 +305,10 @@ func read_checkpoint(path:String) -> Dictionary:
  for rank in freed: discovered[rank]=true
  discovered[0]=true
  for rank in range(1,int(rescued)+1): discovered[rank]=true
+ # The hour and weather carry over. A damaged entry starts a fair morning.
+ outlook=[]
+ var sky=data.get("sky")
+ if version>=12 and sky is Array and sky.size()==2 and sky[0] is float and is_finite(sky[0]) and sky[1] is String: outlook=[fposmod(sky[0],24.),sky[1]]
  return {"rescued":int(rescued),"completed":completed}
 
 func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
@@ -318,7 +323,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
   "liberated":liberated.keys(),"jobs":jobs.keys(),"spotted":spotted.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
   "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,"port_legs":port_legs,
-  "citadel_stops":citadel_stops,"survey_delivered":survey_delivered,
+  "citadel_stops":citadel_stops,"survey_delivered":survey_delivered,"sky":outlook if outlook.size()==2 else null,
   "waypoint":[waypoint.x,waypoint.y] if waypoint is Vector2 else null}))
  file.flush()
  var error=file.get_error()

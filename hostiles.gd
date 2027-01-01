@@ -632,7 +632,7 @@ func command(g,site:Site,dt:float):
  # Garrisons hold fire while a timed Blueprint Run is under way.
  var quiet=not held or g.trial.index>0 or g.hp<=0.
  var radio=false
- var cover:float=Armory.stealth(g.world_zones,site.level)
+ var cover:float=Armory.stealth(g.world_zones,site.level)*g.sky.sight(g.weather.intensity)
  var medic:Unit=null
  for u in site.units:
   if u.hp<=0: continue

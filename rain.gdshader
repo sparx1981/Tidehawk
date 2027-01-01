@@ -28,6 +28,6 @@ void vertex(){
 void fragment(){
  float core=1.-smoothstep(.07,.50,abs(UV.x-.5));
  float ends=smoothstep(0.,.24,UV.y)*(1.-smoothstep(.63,1.,UV.y));
- ALBEDO=vec3(.67,.78,.84);
+ ALBEDO=vec3(.67,.78,.84)*(.16+.84*sky_light.rgb)*(1.+sky_mood.y);
  ALPHA=opacity*core*ends;
 }

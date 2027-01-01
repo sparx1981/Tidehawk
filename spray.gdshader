@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 uniform sampler2D wear : repeat_enable;
+#include "res://sky.gdshaderinc"
 varying vec4 tint;
 varying float seed;
 void vertex(){
@@ -23,6 +24,6 @@ void fragment(){
  float r2=dot(q,q)+(noise-.5)*(.58*(1.-hot)+flame*.81);
  vec3 soot=mix(tint.rgb,vec3(.74,.12,.01),smoothstep(.14,.79,r2)*flame);
  float fade=1.-smoothstep(.03,1.,r2);
- ALBEDO=soot*mix(.52+.87*noise,1.,hot);
+ ALBEDO=soot*mix(.52+.87*noise,1.,hot)*mix(sky_light.rgb,vec3(1.),hot);
  ALPHA=tint.a*fade;
 }

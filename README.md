@@ -53,6 +53,15 @@ Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip
 
 Destroyed targets stay destroyed after a loss or a restart. The world map colours held zones red and rings the airspace each garrison can reach.
 
+### Day, night and weather
+
+A full day lasts 24 minutes: about 16 minutes of daylight and 8 of dusk, night and dawn. The clock and weather are shown under the hull and fuel bars and on the world map. They are saved with your progress, and time stops while the game is paused.
+
+- **Weather** changes every few minutes between clear, fair, cloudy, rain, storm and early morning fog.
+- **Guards** see only 60% as far at night, and less in rain or fog. Stealth parts add to this.
+- **Searchlights** sweep the ground at enemy sites after dark. If one finds you, the alarm sounds. Fly above them, go around, or destroy the post that carries one.
+- **Storm wind** pushes the helicopter a little, mostly at speed. Lightning is a single soft pulse and never strobes.
+
 ### Explosions and fire
 
 A rocket does full damage close to the blast and less toward the edge. It also hits whatever stands beside the target, throws nearby troops down, flattens and burns the grass, and knocks over trees. Trucks, tanks and gun posts may explode a second time. Stay back from your own rockets, because a close blast hurts and pushes the helicopter.
@@ -176,6 +185,7 @@ Connect USB or pair Bluetooth through Android first. Mappings depend on the Andr
 
 The game targets Godot's Mobile Vulkan renderer.
 
+- **Sky.** `heavens.gd` holds the clock, the light for each hour and the weather, and writes them to the shared values in `sky.gdshaderinc`. One shadowed light serves as the sun and then the moon, and swaps while it is dark. `lamps.gd` moves five shared lamps and three searchlights to the closest posts.
 - **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Scenery props do not block rounds.

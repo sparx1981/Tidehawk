@@ -17,7 +17,7 @@ uniform vec3 axis;
 uniform vec2 wash_lean;
 uniform vec2 plume_bend;
 uniform float plume_stir;
-uniform vec3 to_sun;
+#include "res://sky.gdshaderinc"
 uniform float age;
 uniform bool smoke;
 uniform float wash_roof_height;
@@ -62,7 +62,7 @@ void fragment(){
    float billow=turbulence(flow*.71);
    float n=turbulence(flow*1.36+billow*.7);
    n=mix(n,billow,.46);
-   float light_side=dot(plume,to_sun.xz)/max(.54,radius);
+   float light_side=dot(plume,sky_sun.xz)/max(.54,radius);
    float exposure=clamp(.55+light_side*.33-1.3*(n-.46),.06,1.);
    plume+=vec2(sin(h*1.9-age*2.),cos(h*2.4-age))*(.26+.26*plume_stir);
    float radial=length(plume)/max(.25,radius)*(.74+.6*billow);
@@ -75,7 +75,7 @@ void fragment(){
    density=fade*smoothstep(-.2,.22,h)*max(0.,1.05-radial+n-.45)*(.22+3.85*n*n);
    float heat=exp(-max(h,0.)*1.84)*max(0.,1.-age*.16);
    tint=mix(vec3(.018,.022,.029),vec3(.33,.316,.296),exposure);
-   tint*=.63+.37*smoothstep(.5,3.2,h);
+   tint*=(.63+.37*smoothstep(.5,3.2,h))*sky_light.rgb;
    float flicker=.59+smoothstep(.29,.76,billow)*.63+.23*sin(age*17.+h*6.);
    tint+=vec3(3.3,.53,.037)*heat*flicker;
   } else {
@@ -107,8 +107,8 @@ void fragment(){
    float box_edge=1.-smoothstep(5.9,7.8,max(abs(offset.x),abs(offset.y)));
    density=wash_frame.w*envelope*layer*box_edge*mix(.34,.24,water);
    density*=smoothstep(.24,.72,n)*(.21+.79*gust);
-   float forward_scatter=.71+.38*pow(max(0.,dot(dir,to_sun)),3.);
-   tint=mix(vec3(.78,.61,.43),vec3(.69,.86,.97),water)*forward_scatter;
+   float forward_scatter=.71+.38*pow(max(0.,dot(dir,sky_sun.xyz)),3.);
+   tint=mix(vec3(.78,.61,.43),vec3(.69,.86,.97),water)*forward_scatter*sky_light.rgb;
    vec3 ray=p-lamp;
    float along=dot(ray,axis);
    float cone=length(ray-axis*along)/max(.001,along);

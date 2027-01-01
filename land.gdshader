@@ -110,9 +110,9 @@ void fragment(){
  NORMAL_MAP=vec3(surface_normal,1.);
  NORMAL_MAP_DEPTH=.83;
  // Intersect two scales of focused rays, then attenuate below the surface.
- vec2 uv=(p+to_sun.xz*world.y*.68)*.14;
+ vec2 uv=(p+sky_sun.xz*world.y*.68)*.14;
  float a=texture(swell,uv-vec2(.031,.052)*TIME).b;
  float b=texture(swell,uv.yx*1.87-vec2(.068,.019)*TIME).b;
  float beam=smoothstep(.24,.97,a*.77+b*.68);
- EMISSION=vec3(.09,.31,.23)*beam*sunlight*shade*smoothstep(-3.4,-.45,world.y)*(1.-smoothstep(-.25,.03,world.y));
+ EMISSION=vec3(.09,.31,.23)*sky_sun.w*beam*sunlight*shade*smoothstep(-3.4,-.45,world.y)*(1.-smoothstep(-.25,.03,world.y));
 }
