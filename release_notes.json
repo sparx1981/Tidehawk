@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.60",
+      "build": 61,
+      "changes": [
+        "Thicker grass with flowers, ferns, reeds and crops that change by region",
+        "Bigger rocket explosions that hurt everything nearby, throw troops down and knock over trees",
+        "Fires spread through dry grass with the wind, so do not hover low over them",
+        "Trucks, tanks and gun posts can explode a second time"
+      ]
+    },
+    {
       "version": "0.59",
       "build": 60,
       "changes": [

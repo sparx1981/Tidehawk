@@ -53,6 +53,12 @@ Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip
 
 Destroyed targets stay destroyed after a loss or a restart. The world map colours held zones red and rings the airspace each garrison can reach.
 
+### Explosions and fire
+
+A rocket does full damage close to the blast and less toward the edge. It also hits whatever stands beside the target, throws nearby troops down, flattens and burns the grass, and knocks over trees. Trucks, tanks and gun posts may explode a second time. Stay back from your own rockets, because a close blast hurts and pushes the helicopter.
+
+Explosions can start fires. In dry and farm country the fire creeps through the grass with the wind, and it burns troops, trucks and fuel. Wet ground stops it. Hovering low over a fire damages the hull, so climb or move away.
+
 ### Side jobs
 
 Side jobs open once the first rescue sortie is complete.
@@ -170,6 +176,7 @@ Connect USB or pair Bluetooth through Android first. Mappings depend on the Andr
 
 The game targets Godot's Mobile Vulkan renderer.
 
+- **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Scenery props do not block rounds.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. Four directional swells and two layers of wind ripples add motion offshore. Two incoming swell trains reach the shallows from different directions and at different intervals. Their height varies by wave group and by the orientation of the shore. Foam follows the stronger crests, while sheltered shores get lighter swash. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction samples opaque surfaces in the current frame.

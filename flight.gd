@@ -25,6 +25,7 @@ var hangar=preload("res://hangar.gd").new()
 var defenses=preload("res://defenses.gd").new()
 const Airframe=preload("res://airframe.gd")
 var airframe=Airframe.new()
+var blaze=preload("res://blaze.gd").new()
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
@@ -979,6 +980,7 @@ func _ready():
  add_child(forest)
  if startup: await startup.stage(.80,"PREPARING VEGETATION AND WORLD DETAIL")
  forest.prepare()
+ forest.scars=meadow.scars
  add_child(weapons)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -1358,7 +1360,8 @@ func resolve_impacts(dt):
    var water=shot.end.y<=.001
    if water: atmosphere.waves.splash(shot.end,.84 if shot.heavy else .23)
    weapons.burst(shot.end,shot.heavy,water,false)
-   hostiles.blast(self,shot.end,Armory.blast(world_zones) if shot.heavy else .9,shot.damage+(Armory.blast_damage(world_zones)-3 if shot.heavy else 0))
+   if shot.heavy: blaze.detonate(self,shot.end,Armory.blast(world_zones),shot.damage+Armory.blast_damage(world_zones)-4,null,"blast")
+   else: hostiles.blast(self,shot.end,.9,shot.damage)
   elif not g is Dictionary: hostiles.struck(self,g,shot.damage,shot.end,shot.heavy,shot.ammo,shot.grade)
   elif g.hp>0:
    g.hp=maxi(0,g.hp-shot.damage)
@@ -1368,6 +1371,7 @@ func resolve_impacts(dt):
      g.charge=-1.
      g.delay=maxf(g.delay,Armory.STALL[shot.grade-1])
    weapons.burst(shot.end,g.hp==0,false,true)
+   if shot.heavy: blaze.detonate(self,shot.end,Armory.blast(world_zones),Armory.blast_damage(world_zones))
    if g.hp==0:
     atmosphere.ignite(g.node.position)
     show_emplacement_wreck(g)
@@ -1632,6 +1636,7 @@ func restore_checkpoint():
  defenses.reset(self)
  trial.reset()
  hostiles.reset()
+ blaze.reset()
  mistfall_crew.visible=not world_zones.mistfall_rescued
  mistfall_carrying=false
  mistfall_hold=0.
@@ -1799,6 +1804,7 @@ func _physics_process(dt):
   combat(dt)
   hostiles.advance(self,dt)
   defenses.advance(self,dt)
+  blaze.advance(self,dt)
   mission(dt)
   if state=="": trial.advance(self,previous,dt)
   if world_zones.scan(craft.position): save_checkpoint()
@@ -2279,6 +2285,7 @@ func respawn():
  var rank=world_zones.nearest_pad(craft.position,stage)
  restore_checkpoint()
  hostiles.reset()
+ blaze.reset()
  for shot in shots: shot[0].queue_free()
  shots.clear()
  for shot in weapons.missiles: shot.body.queue_free()

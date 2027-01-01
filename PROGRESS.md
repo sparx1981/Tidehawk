@@ -2,15 +2,23 @@
 
 ## Current milestone
 
+- Version 0.60 (61) makes the grass thicker and more varied, and makes rocket explosions and fire stronger. It is the first of nine builds from the latest request.
+- `flora/meadow.gd` now fills 49 cells with three detail levels. Each of the seven regions has its own clump shape, colors and height, with flowers, ferns, broad leaves, reeds, crop stalks or seed heads. A view holds 5,000 to 15,000 clumps, up from 500 to 4,700.
+- A rocket blast now reaches 3.6 m, up from 2.6 m, with full damage near the middle and a third of it at the rim. Direct hits also damage neighbors. Nearby troops are thrown down, and a close blast hurts and pushes the helicopter.
+- `blaze.gd` runs ground fires and second explosions. Fire creeps through dry grass with the wind, stops at roads, roofs and wet ground, burns troops and fuel, and damages a helicopter hovering low over it. At most 20 fires burn at once.
+- Blasts knock over trees, which stay down for the session, and leave burnt patches in the grass.
+- A scripted pilot flew 35 matched fights across 12 sites before and after. Average time went from 59 to 58 seconds and average hull lost from 66 to 61, so the difficulty is about the same.
+- All twelve test suites pass on desktop. `tools/blaze/check.gd` is new and covers grass, blasts, fire and falling trees. Android speed with the thicker grass is unmeasured.
+- Next: add a 24-minute day and night, moving clouds and changing weather. After that come rooms behind windows, rockets that lock on at height, collisions and landing, walking in first person, land vehicles, a patrol boat, and settings with save slots.
+
+## Previous milestones
+
 - Version 0.59 (60) adds side jobs across the island: six supply convoys on the roads, four boat patrols, five guarded smuggler crates, and a flight recorder at every site. They pay 10,750 credits in all. Each pays once.
 - `sidework.gd` lists every job, route and last log. `raids.gd` moves each convoy as a single point while it is far away and turns it into a small garrison within 170 m, so `hostiles.gd` drives, aims and damages it like any other. `salvage.gd` places the wrecks and crates and runs the pickups.
 - A stopped convoy marks the closest undiscovered find on the map. Replacements leave after five minutes, without pay, until the site that sends them is free.
 - The world map shows convoys as red arrows that point the way they travel. A waypoint set on one follows it. A new row of filters keeps missions, threats, safe zones or collectibles.
 - Recovering all 15 recorders earns the Rescue orange paint. Every hangar item now costs 75,000 credits, against 75,250 from the main campaign without side jobs. Saves move to version 11, and older saves load with no side jobs done.
 - All eleven test suites pass on desktop. `tools/raids/check.gd` is new and covers routes, combat, pay, pickups, the map and saves. Android timing and touch play are unmeasured.
-- Next: add settings for difficulty, auto-fire, vibration, color-blind colors, less motion and graphics presets, with three save slots and an autosave. Boats, bikes and buggies follow. Radio voices wait until those are done.
-
-## Previous milestones
 
 - Version 0.58 (59) adds two helicopters to fly: a heavy gunship for 4,000 credits, and a stealth helicopter for 5,000 credits and a blueprint. The hangar opens on a new Aircraft page with a live preview and bars that compare each one with the aircraft in use.
 - `armory.gd` holds how each one flies in `FRAMES`: top speed, thrust, turn rate, damage taken, gun and rocket strength, rocket load, size, and how far guards and radar weapons reach it. The scout keeps its old numbers. `airframe.gd` holds the models, paint, weapon mounts and moving parts.

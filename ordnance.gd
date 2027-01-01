@@ -2,7 +2,8 @@ extends Node3D
 
 # One draw batch for exhaust, fire, sparks, spray, and drifting debris.
 const Armory=preload("res://armory.gd")
-const LIMIT := 512
+const LIMIT := 704
+const CHUNKS := 72
 const FLAME := Color(7.,1.72,.22,.89)
 const SPARK := Color(8.,4.,.75,1.)
 const FOG := Color(.48,.46,.43,.29)
@@ -27,6 +28,23 @@ var side:=1
 var carry=0.
 var geometry={}
 var paints={}
+
+class Chunk:
+ var p:Vector3
+ var v:Vector3
+ var axis:Vector3
+ var angle:=0.
+ var turn:float
+ var size:Vector3
+ var tint:Color
+ var age:=0.
+ var life:float
+ var floor:float
+ var hot:bool
+
+var chunks=[]
+var rubble=MultiMesh.new()
+var rings=[]
 
 class Puff:
  var p:Vector3
@@ -57,6 +75,20 @@ func _ready():
  mat.render_priority=4
  node.material_override=mat
  add_child(node)
+ rubble.transform_format=MultiMesh.TRANSFORM_3D
+ rubble.use_colors=true
+ rubble.mesh=BoxMesh.new()
+ rubble.instance_count=CHUNKS
+ rubble.visible_instance_count=0
+ rubble.custom_aabb=batch.custom_aabb
+ var pieces=MultiMeshInstance3D.new()
+ pieces.multimesh=rubble
+ pieces.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var grit=StandardMaterial3D.new()
+ grit.vertex_color_use_as_albedo=true
+ grit.roughness=.92
+ pieces.material_override=grit
+ add_child(pieces)
  for key in SOUNDS:
   var player=AudioStreamPlayer.new()
   player.stream=SOUNDS[key]
@@ -70,11 +102,13 @@ func sound(key,volume):
  player.pitch_scale=random.randf_range(.93,1.07)
  player.play()
 
-func puff(point,velocity,tint,life,size,growth,gravity=0.,stretch=0.):
+# wait holds a puff back, so smoke can follow the fire that makes it.
+func puff(point,velocity,tint,life,size,growth,gravity=0.,stretch=0.,wait=0.):
  if particles.size()>=LIMIT: return
  var particle=Puff.new()
  particle.p=point
  particle.v=velocity
+ particle.age=-wait
  particle.tint=tint
  particle.life=life
  particle.size=size
@@ -143,12 +177,21 @@ func burst(point:Vector3,large:bool,water:bool,metal:bool):
   return
  if large:
   sound("blast",-3.)
-  flash(point+Vector3.UP*.48,28.,7.,.42)
-  for j in 36:
-   var d=scatter(5.,4.6)
-   puff(point+d*.035,d,SPARK if j%5==0 else FLAME,random.randf_range(.17,.45),.46,1.19,4.)
-  for j in 26:
-   puff(point,scatter(4.,4.2),FOG if metal else DUST,random.randf_range(.8,1.6),.46,1.5,1.4)
+  flash(point+Vector3.UP*.9,46.,13.,.5)
+  front(point)
+  # A white core, a rolling fireball, then dirt and a dark column above it.
+  for j in 4: puff(point+scatter(.5,.5),scatter(1.5,1.2),Color(9.,6.8,3.6,1.),.13,1.3,1.5)
+  for j in 40:
+   var d=scatter(7.6,6.)
+   var tint=SPARK if j%6==0 else (FLAME if j%3 else Color(4.6,.82,.07,.92))
+   puff(point+d*.06,d,tint,random.randf_range(.24,.74),.72,2.3,3.,.07)
+  for j in 14:
+   var d=Vector3.RIGHT.rotated(Vector3.UP,j*TAU/14.+random.randf()*.3)*random.randf_range(6.,9.5)
+   puff(point+d*.06,d+Vector3.UP*.7,DUST if not metal else FOG,random.randf_range(.45,.8),.5,1.7,1.2)
+  for j in 15:
+   puff(point+Vector3.UP*.5,scatter(5.2,2.4),FOG if metal else DUST,random.randf_range(.8,1.6),.6,1.9,1.)
+  for j in 11:
+   puff(point+Vector3.UP*random.randf_range(.5,1.7),Vector3(random.randf_range(.2,1.1),random.randf_range(2.2,4.4),random.randf_range(-.8,.1)),Color(.085,.076,.070,.60),random.randf_range(1.8,3.3),.9,3.,.3,0.,random.randf_range(.26,.62))
  elif metal:
   sound("impact",-12.)
   flash(point,3.4,2.,.11)
@@ -157,6 +200,70 @@ func burst(point:Vector3,large:bool,water:bool,metal:bool):
    puff(point,scatter(8.,9.),SPARK,random.randf_range(.17,.65),.067,.01,16.,.073)
  else:
   for i in 10: puff(point,scatter(3.,1.9),DUST,.48,.18,.43,6.)
+
+# Solid fragments that arc, bounce once and settle.
+func debris(point:Vector3,count:int,floor:float):
+ for i in count:
+  if chunks.size()>=CHUNKS: return
+  var chunk=Chunk.new()
+  chunk.p=point
+  chunk.v=scatter(9.5,6.6)+Vector3.UP*2.4
+  chunk.axis=Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),.3).normalized()
+  chunk.turn=random.randf_range(6.,17.)
+  var size=random.randf_range(.07,.24)
+  chunk.size=Vector3(size,size*random.randf_range(.3,.9),size*random.randf_range(.6,1.9))
+  chunk.hot=i%3==0
+  chunk.tint=[Color("2b2420"),Color("4a3a2a"),Color("38332e"),Color("5b4a35")][i%4].srgb_to_linear()
+  chunk.life=random.randf_range(1.9,3.2)
+  chunk.floor=floor
+  chunks.append(chunk)
+
+# The pressure front, drawn as one ring racing over the ground.
+func front(point:Vector3):
+ if rings.size()>=5: return
+ if not geometry.has("ring"):
+  var flat=PlaneMesh.new()
+  flat.size=Vector2(2.,2.)
+  geometry["ring"]=flat
+ var node=MeshInstance3D.new()
+ node.mesh=geometry["ring"]
+ node.material_override=ShaderMaterial.new()
+ node.material_override.shader=preload("res://blast_ring.gdshader")
+ node.material_override.render_priority=3
+ node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(node)
+ node.position=point+Vector3.UP*.35
+ rings.append({"node":node,"age":0.})
+
+func update_chunks(dt:float):
+ for ring in rings.duplicate():
+  ring.age+=dt
+  var t:float=ring.age/.42
+  if t>=1.:
+   ring.node.queue_free()
+   rings.erase(ring)
+   continue
+  ring.node.scale=Vector3.ONE*lerpf(1.2,9.5,1.-pow(1.-t,2.2))
+  ring.node.material_override.set_shader_parameter("progress",t)
+ var n=0
+ for chunk in chunks.duplicate():
+  chunk.age+=dt
+  if chunk.age>=chunk.life:
+   chunks.erase(chunk)
+   continue
+  chunk.v.y-=dt*19.
+  chunk.p+=chunk.v*dt
+  chunk.angle+=chunk.turn*dt
+  if chunk.p.y<chunk.floor+.06 and chunk.v.y<0.:
+   chunk.p.y=chunk.floor+.06
+   chunk.v=Vector3(chunk.v.x*.42,-chunk.v.y*.26 if chunk.v.y<-3. else 0.,chunk.v.z*.42)
+   chunk.turn*=.35
+  if chunk.hot and chunk.age<.8 and dt>0.: puff(chunk.p,Vector3.UP*.5,Color(.13,.12,.11,.42),.55,.16,.5)
+  var shrink=1.-smoothstep(chunk.life-.4,chunk.life,chunk.age)
+  rubble.set_instance_transform(n,Transform3D(Basis(chunk.axis,chunk.angle).scaled_local(chunk.size*shrink),chunk.p))
+  rubble.set_instance_color(n,chunk.tint)
+  n+=1
+ rubble.visible_instance_count=n
 
 func piece(parent,offset,size,code,glow=false,round_body=false):
  var obj=MeshInstance3D.new()
@@ -267,6 +374,7 @@ func advance(dt):
  return impacts
 
 func update_particles(dt):
+ update_chunks(dt)
  for sheet in sheets.duplicate():
   sheet.age+=dt
   if sheet.age>=sheet.span:
@@ -287,16 +395,17 @@ func update_particles(dt):
    particles[i]=particles.back()
    particles.pop_back()
    continue
+  if particle.age<0.: continue
   particle.v.y-=particle.gravity*dt
   particle.p+=particle.v*dt
  for i in particles.size():
   var particle:Puff=particles[i]
-  var f=particle.age/particle.life
+  var f=maxf(0.,particle.age/particle.life)
   var width=particle.size+f*particle.expansion
   var axis=particle.v*particle.stretch if particle.stretch>0. else Vector3.UP*width
   var orient=Basis(Vector3.RIGHT*width,axis,Vector3.BACK*width)
   var tint=particle.tint
-  tint.a*=1.-f*f
+  tint.a*=1.-f*f if particle.age>=0. else 0.
   batch.set_instance_transform(i,Transform3D(orient,particle.p))
   batch.set_instance_custom_data(i,tint)
  batch.visible_instance_count=particles.size()

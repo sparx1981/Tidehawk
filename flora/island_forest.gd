@@ -20,6 +20,88 @@ var ground_materials=[]
 var shadow_map=Image.create(400,400,false,Image.FORMAT_RGBA8)
 var shadow_texture=ImageTexture.create_from_image(shadow_map)
 var stamps=[]
+var scars=[]               # Burnt ground, shared with meadow.gd.
+var downed={}              # Trees knocked over this session, by position.
+var falling=[]
+
+func tag(item) -> Vector2i: return Vector2i((Vector2(item[0].origin.x,item[0].origin.z)*4.).round())
+
+# Trunk radius and height above the ground, for blasts and collisions.
+static func trunk(item) -> Vector2:
+ var wide:float=item[0].basis.x.length()
+ return Vector2([.95,.34,.42,.46,.38,.72][item[2]]*wide,SPANS[item[2]]*item[0].basis.y.length()*.93)
+
+func trees_near(p:Vector2,reach:float) -> Array:
+ var found=[]
+ var from=Vector2i(((p-Vector2.ONE*reach)/SIDE).floor())
+ var to=Vector2i(((p+Vector2.ONE*reach)/SIDE).floor())
+ for z in range(from.y,to.y+1):
+  for x in range(from.x,to.x+1):
+   for item in sectors.get(Vector2i(x,z),[]):
+    if item[2]<TREE_COUNT and Vector2(item[0].origin.x,item[0].origin.z).distance_squared_to(p)<reach*reach: found.append(item)
+ return found
+
+# Knock over every tree within reach of a point. Returns where the crowns land.
+func fell(g,point:Vector3,reach:float) -> Array:
+ var spots=[]
+ for item in trees_near(Vector2(point.x,point.z),reach):
+  var away:Vector3=(item[0].origin-point).slide(Vector3.UP)
+  spots.append(drop(g,item,away))
+ return spots
+
+func drop(g,item,away:Vector3) -> Vector3:
+ var base:Vector3=item[0].origin
+ var key=Vector2i((Vector2(base.x,base.z)/SIDE).floor())
+ downed[tag(item)]=true
+ billboard(item,false)
+ sectors[key].erase(item)
+ active.erase(item)
+ near_dirty=true
+ shade_dirty=true
+ if away.length()<.05: away=Vector3.RIGHT
+ away=away.normalized()
+ var span=trunk(item).y
+ if falling.size()>=7: falling.pop_front().node.queue_free()
+ var node=MultiMeshInstance3D.new()
+ var m=MultiMesh.new()
+ m.transform_format=MultiMesh.TRANSFORM_3D
+ m.use_colors=true
+ m.use_custom_data=true
+ m.mesh=batches[item[2]*4].mesh
+ m.instance_count=1
+ m.set_instance_transform(0,Transform3D(item[0].basis,Vector3.ZERO))
+ m.set_instance_color(0,item[1])
+ # Pinned trees ignore the distance bands that would fade a close mesh.
+ m.set_instance_custom_data(0,Color(1.,0.,0.))
+ node.multimesh=m
+ node.material_override=render_nodes[item[2]*4].material_override
+ node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ node.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+ node.extra_cull_margin=span
+ add_child(node)
+ node.position=base
+ var far=base+away*span*.72
+ var slope=atan2(g.atmosphere.ground_at(Vector2(far.x,far.z))-base.y,span*.72)
+ falling.append({"node":node,"axis":Vector3.UP.cross(away).normalized(),"rest":PI*.5-slope-.10,"angle":0.,"rate":.5,"age":0.,"landed":false,"base":base,"far":far,"span":span})
+ for i in 9: g.weapons.puff(base+Vector3.UP*span*g.weapons.random.randf_range(.45,.9),g.weapons.scatter(1.,2.6),Color(.16,.26,.09,.7),1.2,.10,.06,3.)
+ return base+away*span*.42
+
+func settle(g,dt:float):
+ for tree in falling.duplicate():
+  tree.age+=dt
+  if not tree.landed:
+   tree.rate+=dt*(.5+2.6*sin(tree.angle))
+   tree.angle+=tree.rate*dt
+   if tree.angle>=tree.rest:
+    tree.angle=tree.rest
+    tree.landed=true
+    for i in 12: g.weapons.puff(tree.base.lerp(tree.far,i/11.)+Vector3.UP*.3,g.weapons.scatter(1.2,2.2),Color(.42,.33,.22,.45),1.1,.5,1.5,.4)
+   tree.node.basis=Basis(tree.axis,tree.angle)
+  elif tree.age>16.:
+   tree.node.position.y-=dt*.9
+   if tree.age>21.:
+    tree.node.queue_free()
+    falling.erase(tree)
 
 func bind_ground(material):
  material.set_shader_parameter("canopy_shade",shadow_texture)
@@ -39,6 +121,11 @@ func update_shade():
     var stamp=stamps[radius-1]
     var pixel=Vector2(t.origin.x,t.origin.z)-origin+Vector2(.32,-.24)*radius
     shadow_map.blend_rect(stamp,Rect2i(Vector2i.ZERO,stamp.get_size()),Vector2i(pixel)-Vector2i.ONE*radius)
+ for scar in scars:
+  var radius=clampi(roundi(scar.z*1.25),1,6)
+  var stamp=stamps[radius-1]
+  var pixel=Vector2(scar.x,scar.y)-origin
+  for i in 3: shadow_map.blend_rect(stamp,Rect2i(Vector2i.ZERO,stamp.get_size()),Vector2i(pixel)-Vector2i.ONE*radius)
  shadow_texture.update(shadow_map)
  for mat in ground_materials: mat.set_shader_parameter("canopy_origin",origin)
  shade_dirty=false
@@ -192,6 +279,7 @@ func stream(g,eye:Vector3,budget:int):
  for n in mini(budget,pending.size()):
   var key=pending.pop_front()
   var items=grow(g,key)
+  if not downed.is_empty(): items=items.filter(func(item): return item[2]>=TREE_COUNT or not downed.has(tag(item)))
   sectors[key]=items
   for item in items: billboard(item,true)
   var delta=(key-focus).abs()

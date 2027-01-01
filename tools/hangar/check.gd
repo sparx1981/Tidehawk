@@ -251,7 +251,7 @@ func loadouts(g,path:String):
  assert(is_equal_approx(A.value(z,"cooling",.13),.06) and A.rockets(z)==14 and is_equal_approx(A.plating(z),.6))
  assert(is_equal_approx(A.cannon(z,"tank",true),2.1) and is_equal_approx(A.cannon(z,"rifleman",true),1.))
  z.loadout.extra=["splash","high_ground"]
- assert(is_equal_approx(A.blast(z),4.4) and A.blast_damage(z)==5 and A.rockets(z)==8)
+ assert(is_equal_approx(A.blast(z),5.6) and A.blast_damage(z)==6 and A.rockets(z)==8)
  assert(is_equal_approx(A.cannon(z,"tank",true),3.3) and is_equal_approx(A.cannon(z,"tank",false),2.1))
  # Commanders take half of every bonus.
  assert(is_equal_approx(A.cannon(z,"juggernaut",true),2.15) and is_equal_approx(A.cannon(z,"warden",false),1.))

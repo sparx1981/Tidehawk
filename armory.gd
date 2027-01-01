@@ -22,9 +22,9 @@ const ITEMS={
  "high_ground":{"slot":"extra","name":"High Ground","cost":[0,1200,2400],"value":[1.,1.2,1.4],
   "about":"The cannon hits harder from 8 m above the target. Win Heron Run to unlock it.",
   "levels":["+100% damage from above","+120% damage from above","+140% damage from above"]},
- "splash":{"slot":"extra","name":"Splash extender","cost":[600,1200,2400],"value":[3.4,3.9,4.4],
+ "splash":{"slot":"extra","name":"Splash extender","cost":[600,1200,2400],"value":[4.4,5.,5.6],
   "about":"Rockets damage everything in a wider circle.",
-  "levels":["3.4 m blast, up from 2.6 m","3.9 m blast","4.4 m blast, and it hits harder"]},
+  "levels":["4.4 m blast, up from 3.6 m","5 m blast","5.6 m blast, and it hits harder"]},
  "racks":{"slot":"extra","name":"Rocket racks","cost":[600,1200,2400],"value":[10,12,14],
   "about":"Carry more rockets between refills.",
   "levels":["10 rockets, up from 8","12 rockets","14 rockets"]},
@@ -94,7 +94,7 @@ const BURN=[2.,3.,4.]
 const STALL=[1.2,1.8,2.4]
 const CHARGE=[.25,.34,.5]   # EMP charge per hit. A full charge stalls the target.
 const ROCKETS=8
-const BLAST=2.6
+const BLAST=3.6
 const HEIGHT=8.             # High Ground works from this far above the target.
 
 static func in_slot(slot:String) -> Array:
@@ -151,7 +151,7 @@ static func rockets(z) -> int: return value(z,"racks",ROCKETS)+frame(z).rockets
 
 static func blast(z) -> float: return value(z,"splash",BLAST)
 
-static func blast_damage(z) -> int: return [3,4,4,5][z.power("splash")]
+static func blast_damage(z) -> int: return [4,5,5,6][z.power("splash")]
 
 # Bonuses add rather than multiply, so no pairing runs away. Commanders shrug
 # off half of every bonus.

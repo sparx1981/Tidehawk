@@ -81,7 +81,7 @@ const TITLES={"rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a r
  "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
  "elite":"special forces","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
  "gunship":"an attack gunship","juggernaut":"the Juggernaut",
- "siege":"a heavy tank","jet":"a strike jet","deckgun":"a deck gun","ciws":"the frigate's flak","warden":"the Warden"}
+ "siege":"a heavy tank","jet":"a strike jet","deckgun":"a deck gun","ciws":"the frigate's flak","warden":"the Warden","blast":"your own blast"}
 const SORTIES=3          # Aircraft one hangar can launch per alarm.
 
 class Unit:
@@ -896,7 +896,7 @@ func crash(g,site:Site,u:Unit,dt:float):
  if wet: g.atmosphere.waves.splash(point,.8)
  else:
   g.roads.history.scorch(point)
-  blast(g,point,2.8,5,u)
+  g.blaze.detonate(g,point,3.2,5,u)
  u.node.queue_free()
  site.units.erase(u)
 
@@ -1155,7 +1155,9 @@ func raider() -> Unit:
    if u.hp>0 and u.mode>0 and u.along<4.: return u
  return null
 
-func cause() -> String: return "Shot down by %s. "%TITLES[last_by] if TITLES.has(last_by) else ""
+func cause() -> String:
+ if last_by=="fire": return "Burned by a fire on the ground. "
+ return "Shot down by %s. "%TITLES[last_by] if TITLES.has(last_by) else ""
 
 func incoming() -> int:
  var count=0
@@ -1173,7 +1175,17 @@ func struck(g,u:Unit,damage:int,point:Vector3,heavy:bool,ammo="",grade=0):
   g.weapons.burst(point,u.hp==0 and not u.spec.has("foot"),false,not u.spec.has("foot"))
   if u.hp==0: fell(g,site,u)
   else: coat(u,ammo,grade)
- if heavy: blast(g,point,Armory.blast(g.world_zones),Armory.blast_damage(g.world_zones),u)
+ if heavy: g.blaze.detonate(g,point,Armory.blast(g.world_zones),Armory.blast_damage(g.world_zones),u)
+
+# Full damage in the inner half of a blast, a third of it at the rim.
+static func force(share:float) -> float: return 1. if share<=.55 else lerpf(1.,.34,clampf((share-.55)/.45,0.,1.))
+
+# A ground fire lights soft targets that stand in it.
+func singe(point:Vector3,radius:float):
+ for site in sites.values():
+  for u in site.units:
+   if u.hp<=0 or u.burn>0. or not u.kind in Armory.WEAK.fire or guarded(site,u): continue
+   if Vector2(u.node.position.x-point.x,u.node.position.z-point.z).length()<radius+u.spec.r*.5 and absf(u.node.position.y-point.y)<2.5: u.burn=1.3
 
 # Rockets and burning fuel damage everything nearby, friendly or not.
 func blast(g,point:Vector3,radius:float,damage:int,spare:Unit=null):
@@ -1181,9 +1193,13 @@ func blast(g,point:Vector3,radius:float,damage:int,spare:Unit=null):
   for u in site.units.duplicate():
    if u.hp<=0 or u==spare or guarded(site,u): continue
    var middle=u.node.position+Vector3.UP*minf(u.aim,1.2)
-   if middle.distance_to(point)>radius+u.spec.r*.7: continue
+   var gap=middle.distance_to(point)
+   var reach:float=radius+u.spec.r*.7
+   # Troops just outside the blast are thrown down and stop firing for a moment.
+   if gap<reach*1.7 and u.spec.has("foot"): u.clock=maxf(u.clock,1.6)
+   if gap>reach: continue
    sound_alarm(g,site)
-   u.hp=maxi(0,u.hp-damage)
+   u.hp=maxi(0,u.hp-maxi(1,roundi(damage*force(gap/reach))))
    if u.hp==0: fell(g,site,u)
 
 func owner_of(u:Unit) -> Site:
@@ -1207,11 +1223,8 @@ func fell(g,site:Site,u:Unit):
  if u.spec.has("crate"): drop_crate(g,u.node.position)
  if u.spec.has("blast"):
   g.weapons.burst(point+Vector3.UP,true,false,false)
-  blast(g,point,u.spec.blast,8,u)
-  if g.craft.position.distance_to(point)<u.spec.blast*.8:
-   g.harm(9.)
-   last_by=u.kind
-   g.hit=.3
+  g.blaze.detonate(g,point,u.spec.blast,8,u,u.kind)
+ elif u.kind in g.blaze.COOKS and u.host==null and random.randf()<.6: g.blaze.cook(u.node.position)
  if u.kind=="hangar": say("HANGAR DESTROYED   /   NO MORE AIR ATTACKS")
  if u.host and not guarded(site,u.host): say("DECK GUNS DOWN   /   SINK THE FRIGATE")
  if u.kind=="radar": say("RADAR DOWN   /   MISSILES TRACK POORLY" if not living(site,"radar") else "RADAR DOWN   /   ANOTHER STILL GUIDES MISSILES")

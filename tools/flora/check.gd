@@ -26,7 +26,7 @@ func check():
  b.candidate(game)
  assert(game.cam.global_transform.is_equal_approx(pose))
  assert(game.meadow.visible and game.air_strength==1.)
- assert(game.meadow.cells.size()==25 and game.meadow.pool.is_empty())
+ assert(game.meadow.cells.size()==49 and game.meadow.pool.is_empty())
  assert(b.stand.improved)
  var mid=b.stand.batches[5].mesh
  var far=b.stand.batches[6].mesh
@@ -39,8 +39,8 @@ func check():
  assert(b.stand.batches[5].mesh==mid and b.stand.batches[6].mesh==far)
  print("PASS palm frond tiers and reversible A/B with identical terrain, grass and airflow")
  var first=game.meadow.center
- var count=game.meadow.cells[first].multimesh.visible_instance_count
- var location=game.meadow.cells[first].multimesh.get_instance_transform(0)
+ var count=game.meadow.cells[first].turf.multimesh.visible_instance_count
+ var location=game.meadow.cells[first].turf.multimesh.get_instance_transform(0)
  assert(count>0)
  assert(positions==b.stand.active.map(func(t): return t[0]))
  assert(b.stand.lod(0,31.,false,true)==0 and b.stand.lod(0,32.,false,true)==1)
@@ -67,9 +67,9 @@ func check():
   for item in b.stand.active: seen[item[2]]=true
  assert(seen.size()==9)
  b.pose(game,0.)
- assert(game.meadow.cells.size()==25 and game.meadow.get_child_count()==25)
- assert(game.meadow.cells[first].multimesh.visible_instance_count==count)
- assert(game.meadow.cells[first].multimesh.get_instance_transform(0)==location)
+ assert(game.meadow.cells.size()==49 and game.meadow.get_child_count()==98)
+ assert(game.meadow.cells[first].turf.multimesh.visible_instance_count==count)
+ assert(game.meadow.cells[first].turf.multimesh.get_instance_transform(0)==location)
  print("PASS pooled, repeatable grass across a complete flight loop")
  assert(b.grove_triangles()>0 and b.grove_triangles()!=a)
  b.samples=[16.,16.,17.,18.]

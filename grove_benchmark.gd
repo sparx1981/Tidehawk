@@ -52,7 +52,7 @@ func pose(g,t):
  g.update_view(0.)
  if stand:
   stand.refresh(g.cam.position)
-  g.vegetation(g.craft.position+g.rotor.position,1.,g.craft.position,25 if t==0. else 1)
+  g.vegetation(g.craft.position+g.rotor.position,1.,g.craft.position,49 if t==0. else 1)
 
 # Triangle budget for resident foliage, before frustum culling and shadow passes.
 func grove_triangles():
@@ -174,7 +174,7 @@ func compare_button(g):
 # without the helicopter blocking the camera.
 func inspect_air(g):
  var hub=subject+Vector3(3.5,7.,1.)
- g.vegetation(hub,1. if hover else 0.,subject,25)
+ g.vegetation(hub,1. if hover else 0.,subject,49)
 
 func compare(g):
  stand.swap_variant()
