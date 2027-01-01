@@ -5,6 +5,7 @@ const Kit=preload("res://hostile_kit.gd")
 const Armory=preload("res://armory.gd")
 const Raids=preload("res://raids.gd")
 const Skywatch=preload("res://skywatch.gd")
+const Swell=preload("res://swell.gd")
 const WAKE=125.          # Build a garrison this far beyond its perimeter.
 const SLEEP=185.
 const IDLE=50.          # Beyond this a calm garrison updates ten times a second.
@@ -753,12 +754,16 @@ func airborne(site:Site) -> bool:
 
 func float_boat(g,u:Unit,dt:float):
  var beat=clock*1.5+u.phase
- u.node.position.y=sin(beat)*.06
- u.node.rotation.z=sin(beat*.77)*.045
+ var long:float=u.spec.get("stern",2.7)
+ # A long ship cuts through the small waves and lifts to the big ones.
+ var ride=Swell.ride(g,u.node.position,-u.node.basis.z.slide(Vector3.UP).normalized(),long*.72,1.1 if long<5. else 2.2)
+ var heavy=.75 if long<5. else .45
+ u.node.position.y=ride[0]*heavy+sin(beat)*.02
+ u.node.rotation.x=ride[1]*heavy
+ u.node.rotation.z=ride[2]*heavy*.7+sin(beat*.77)*.03
  u.down-=dt
  if u.down>0. or u.node.position.distance_squared_to(g.player.position)>2200.: return
  u.down=.11
- var long:float=u.spec.get("stern",2.7)
  var stern=u.node.position+u.node.basis.z*long
  g.atmosphere.waves.splash(stern,.10 if long<5. else .24)
  g.weapons.puff(stern+Vector3.UP*.12,u.node.basis.z*1.6+Vector3.UP*.7,Color(.72,.84,.90,.34),.55,.34,.95,2.4)
@@ -1071,7 +1076,7 @@ func aim_at(u:Unit,mount:Node3D,target:Vector3,dt:float):
 func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  var target:Vector3=g.player.position
  var flight=minf(from.distance_to(target)/arm.speed,.9)
- target+=g.speed*flight*lerpf(.30,.66,sharp)
+ target+=g.speed*flight*lerpf(.14,.56,sharp)
  var direction=from.direction_to(target)
  var wobble=arm.spread*lerpf(1.35,.8,sharp)*g.preferences.haze()+(.17 if g.defenses.dazzling() else 0.)+Armory.frame(g.world_zones).blur
  var straight=direction

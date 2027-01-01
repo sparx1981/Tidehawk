@@ -2,6 +2,7 @@ extends Node3D
 # The pilot on foot, seen through their eyes. This node sits at the middle of the body.
 const Kit=preload("res://hostile_kit.gd")
 const Impacts=preload("res://impacts.gd")
+const Swell=preload("res://swell.gd")
 const TALL=1.5            # The same build as the enemy troops.
 const MIDDLE=.75
 const EYE=1.38
@@ -373,7 +374,7 @@ func read(g,dt:float) -> Vector2:
   sights=sights or Input.get_joy_axis(g.pad,JOY_AXIS_TRIGGER_LEFT)>.4
   fast=fast or g.down(JOY_BUTTON_LEFT_STICK)
  for finger in g.fingers.values():
-  if finger.role==g.TouchRole.MOVE: move=g.filtered_axis((finger.point-g.stick_center(g.TouchRole.MOVE))/88.)
+  if finger.role==g.TouchRole.MOVE: move=g.filtered_axis((finger.point-g.stick_center(g.TouchRole.MOVE))/g.THROW)
   elif finger.role==g.TouchRole.GUN: firing=true
  if turn!=Vector2.ZERO: look(turn*turn.length()*Vector2(2.9,1.9)*dt,g)
  move=move.limit_length()
@@ -441,7 +442,7 @@ func stroll(g,move:Vector2,dt:float):
  ground=floor_at(g,feet.x,feet.z,feet.y)
  if swimming:
   velocity.y=0.
-  feet.y=lerpf(feet.y,-.86+sin(g.timer*1.9)*.04,1.-exp(-dt*6.))
+  feet.y=lerpf(feet.y,Swell.height(g,feet)-.86+sin(g.timer*1.9)*.04,1.-exp(-dt*6.))
   feet.y=maxf(feet.y,ground)
   grounded=false
   leap=false
@@ -790,10 +791,10 @@ func draw_touch(g):
  if go!="": tag(g,button(g),"E",go)
  if g.garage.pad_id(g)>=0: tag(g,g.garage.button(g),"G","VEHICLES")
  var base:Vector2=g.stick_center(0)
- g.hud.draw_circle(base,91.,Color(.02,.07,.08,.40))
- g.ring(base,91.,Color(g.BLUE,.72))
- g.hud.draw_circle(base+g.stick*60.,30.,Color(g.BLUE,.72))
- g.label(base+Vector2(0.,122.),"WALK  /  RUN",17,Color.WHITE,true)
+ g.hud.draw_circle(base,g.THROW+3.,Color(.02,.07,.08,.40))
+ g.ring(base,g.THROW+3.,Color(g.BLUE,.72))
+ g.hud.draw_circle(base+g.stick*(g.THROW-34.),34.,Color(g.BLUE,.72))
+ g.label(base+Vector2(0.,g.THROW+27.),"WALK  /  RUN",17,Color.WHITE,true)
  for spec in [[g.TouchRole.GUN,"FIRE",g.BLUE,54.],[g.TouchRole.ROCKET,"JUMP",g.GOLD,48.],[g.TouchRole.DEFENSE,"AIM",Color("5fe0bd"),44.]]:
   var p:Vector2=g.weapon_center(spec[0])
   g.hud.draw_circle(p,spec[3],Color(.018,.055,.074,.77) if not (spec[1]=="AIM" and g.sights) else Color(.08,.34,.30,.85))

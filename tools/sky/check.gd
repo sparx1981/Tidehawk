@@ -2,6 +2,7 @@ extends SceneTree
 # The day, the weather, and what they do to guards, wind, lamps and saves.
 # godot --headless --fixed-fps 60 -s tools/sky/check.gd
 const STEP=1./60.
+const Swell=preload("res://swell.gd")
 var g
 var k
 var h
@@ -89,6 +90,57 @@ func wind():
  assert(most>.9 and most<2.,str(most))
  assert(k.push(0.).length()<.5)
  print("PASS storm wind of %.1f m/s at speed, gentle at a hover, none in fair weather"%most)
+
+# The sea follows the weather, and everything that floats follows the sea.
+func sea():
+ var text=FileAccess.get_file_as_string("res://tide.gdshader")
+ var found=[]
+ var pattern=RegEx.create_from_string("wave\\(p,vec2\\(([-.\\d]+),([-.\\d]+)\\),([.\\d]+)[^,]*?(?:\\(p\\))?,([.\\d]+),mesh_step")
+ for m in pattern.search_all(text): found.append([Vector2(float(m.get_string(1)),float(m.get_string(2))),float(m.get_string(3)),float(m.get_string(4))])
+ var known=Swell.WAVES+Swell.ROLLERS
+ assert(found.size()==known.size(),str(found))
+ for i in known.size():
+  assert(found[i][0].is_equal_approx(known[i][0]) and is_equal_approx(found[i][1],known[i][1]) and is_equal_approx(found[i][2],known[i][2]),str(found[i]))
+ var open=Vector3(420.,0.,300.)
+ assert(g.height(open.x,open.z)<-4.4)
+ var tall={}
+ for kind in ["mist","clear","fair","cloudy","rain","storm"]:
+  k.reset(12.,kind)
+  k.advance(g,.001)
+  g.weather.steady=k.rain
+  g.weather.peak=0.
+  var most=0.
+  for i in 400:
+   g.atmosphere.elapsed+=.21
+   most=maxf(most,absf(Swell.height(g,open)))
+  tall[kind]=most
+ assert(tall.mist<tall.clear and tall.clear<tall.fair and tall.fair<tall.cloudy and tall.cloudy<tall.rain and tall.rain<tall.storm,str(tall))
+ assert(tall.mist<.09 and tall.storm>.75 and tall.storm<1.5 and tall.storm>tall.clear*6.,str(tall))
+ # It builds over the same time as the clouds, without a jump.
+ k.reset(12.,"rain")
+ k.change("storm")
+ var last:float=k.sea
+ for i in 450:
+  k.advance(g,.1)
+  assert(absf(k.sea-last)<.02)
+  last=k.sea
+ assert(close(k.sea,k.KINDS.storm.sea))
+ # The squall lifts the sea beneath it on a fair day.
+ k.reset(12.,"fair")
+ g.weather.peak=.9
+ var under=Vector3(g.weather.center.x,0.,g.weather.center.y)
+ assert(Swell.strength(g,under)>2. and close(Swell.strength(g,under+Vector3(3000.,0.,0.)),.8))
+ # The launch rides the same water.
+ k.reset(12.,"storm")
+ var lift=0.
+ for i in 200:
+  g.atmosphere.elapsed+=.2
+  g.harbor_launch.update_water(g,g.sea_material,g.atmosphere.elapsed,0.,false)
+  lift=maxf(lift,absf(g.harbor_launch.body.position.y))
+ assert(lift>.05 and lift<1.3,str(lift))
+ k.reset(12.,"fair")
+ g.weather.steady=0.
+ print("PASS waves from %.2f m in fog to %.2f m in a storm, the same in the picture and under every hull"%[tall.mist,tall.storm])
 
 func garrison(rank:int):
  h.reset()
@@ -229,6 +281,7 @@ func run():
  day()
  changes()
  wind()
+ sea()
  guards()
  beams()
  lamps()

@@ -212,10 +212,38 @@ func sailing():
  var still=0.
  for i in 60:
   g.atmosphere.elapsed+=.2
-  rough=maxf(rough,absf(s.swell(g,SEA)))
-  still=maxf(still,absf(s.swell(g,Vector3(-150.,0.,-105.))))
+  rough=maxf(rough,absf(s.Swell.height(g,SEA)))
+  still=maxf(still,absf(s.Swell.height(g,Vector3(-150.,0.,-105.))))
  assert(rough>still*1.5,"%s %s"%[rough,still])
  print("PASS %d km/h, stops in %d m, steers, reverses, banks and rides the waves"%[roundi(top*3.6),roundi(stop)])
+
+# Full gas through a storm. The boat leaps, lands and keeps going.
+func storm():
+ put(SEA,0.)
+ g.sky.reset(12.,"storm")
+ g.sky.advance(g,.001)
+ g.weather.steady=1.
+ v.hull=100.
+ var high=-9.
+ var low=9.
+ var leaps=0
+ var least=1.
+ var was=true
+ for i in 1200:
+  g.atmosphere.elapsed+=STEP
+  go(1.,.35,STEP)
+  high=maxf(high,v.base.y)
+  low=minf(low,v.base.y)
+  least=minf(least,v.up.y)
+  if was and not v.grounded: leaps+=1
+  was=v.grounded
+ assert(high>.45 and high<3.5 and low<-.3 and low>-2.2 and least>.7,"%s %s %s"%[high,low,least])
+ assert(v.active and v.hull>70.,str(v.hull))
+ print("PASS a storm at full speed: %d leaps between %.1f and %.1f m, %d hull left"%[leaps,low,high,roundi(v.hull)])
+ v.hull=100.
+ g.sky.reset(12.,"fair")
+ g.sky.advance(g,.001)
+ g.weather.steady=0.
 
 # Full gas and random steering: never on land, and never through a wall.
 func wander():
@@ -501,6 +529,7 @@ func run():
  moorings()
  buying()
  sailing()
+ storm()
  wander()
  shores()
  overboard()

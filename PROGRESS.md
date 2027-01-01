@@ -2,6 +2,18 @@
 
 ## Current milestone
 
+- Version 0.69 (70) answers the first phone feedback: calmer flying, a proper icon and a sea that follows the weather.
+- `flight_motion.gd` eases speed instead of stepping it. Top speed is 42 m/s instead of 64, full speed takes 3.3 s instead of 2, and turning starts and ends softly at 1.7 rad/s instead of 2.2. Turning to a target while firing tops out at 5.5 rad/s instead of 9. The aircraft leans with its acceleration.
+- The touch sticks had 88 pixels of travel, about a centimetre on a phone. They now have 112, with a soft centre. Weapon buttons win where they sit close to the turning stick.
+- New Flight speed setting, 60% to 150%. At 150% the top speed is close to the old one.
+- Balanced for the lower speed: fuel per kilometre, wreck speed, enemy lead, homing rockets, the Heron Run limit (22 s) and the Shark mouth goal (14 s).
+- `tools/icon/make.py` cuts the artwork from its white surround and carries the cardboard frame out to the edge of every launcher shape.
+- `swell.gd` and `tide.gdshader` share one set of waves. Six kinds of weather set their strength, from 6 cm in fog to about a metre in a storm, with rollers, white caps and heavier surf. Boats, the launch, enemy ships, buoys and swimmers ride them.
+- All twenty-one test suites pass on desktop. New checks cover smooth handling, waves in each kind of weather and sailing through a storm. The feel on a real phone still needs the pilot's verdict.
+- Next: road junctions, beaches, better models and more vehicles to drive, from the same feedback.
+
+## Previous milestones
+
 - Version 0.68 (69) adds a full settings menu and three save slots.
 - `flight_settings.gd` holds 34 options in one table, in five tabs: gameplay, graphics, audio, controls and display. Each row is a set of choices or a slider, with an explanation beside it. Older settings files carry over.
 - New options: difficulty, aim assist, auto-fire, camera follow, time of day, four quality levels, frame rate limit, smooth edges, shadows, water reflections, grass, smoke, separate sliders for weather and warnings, look speed, a floating left stick, vibration, opacity, radar, marker colors, damage flash and reduced motion. The defaults play exactly like 0.67.
@@ -11,9 +23,6 @@
 - The title shows CONTINUE once there is a game to go on with. The pause screen gained SAVE GAME and MAIN MENU. The Android back button now closes a screen or pauses instead of quitting. The grove test moved into the GRAPHICS tab as PERFORMANCE TEST.
 - Not done from the design document: changing the button layout, text size and subtitles.
 - All twenty-one test suites pass on desktop. `tools/settings/check.gd` is new, and `test_controls.gd` works again. Vibration, the back button and the speed of each quality level are untested on a real phone.
-- Next: radio voices and music, when wanted.
-
-## Previous milestones
 
 - Version 0.67 (68) adds an armed patrol boat at pads beside water, the fourth vehicle in the VEHICLES menu. It costs 1,800 CR.
 - `boat_kit.gd` builds the model in code: an inflatable hull with grab lines, a wheel stand, two outboard motors and a gunner with twin guns at the bow. It has 8,638 triangles.

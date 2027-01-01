@@ -108,7 +108,17 @@ vec3 swell_train(vec2 shore_point,vec2 outward,vec2 direction,float distance,flo
  float energy=group*exposure;
  return vec3(crest*energy,-sin(angle)*energy,smoothstep(.48,.98,crest)*energy);
 }
-void wave(vec2 p,vec2 k,float amplitude,float speed,inout float level,inout vec2 gradient){
+// Wave strength from heavens.gd: 1 on a breezy day, .3 in fog and 2.7 in a storm.
+global uniform float sea_state;
+varying float sea;
+// The local squall raises the sea under it. swell.gd holds the same numbers.
+float sea_strength(vec2 p){
+ vec2 offset=(p-squall_field.xy)/vec2(520.,312.);
+ return mix(sea_state,max(sea_state,2.3),squall_field.z*(1.-smoothstep(.12,1.,dot(offset,offset))));
+}
+// Waves too short for the spacing of the mesh would turn into jagged triangles.
+void wave(vec2 p,vec2 k,float amplitude,float speed,float mesh_step,inout float level,inout vec2 gradient){
+ amplitude*=1.-smoothstep(.8,2.1,length(k)*mesh_step);
  float theta=dot(k,p)-speed*phase;
  level+=amplitude*(sin(theta)-.12*cos(theta*2.));
  gradient+=k*amplitude*(cos(theta)+.24*sin(theta*2.));
@@ -132,6 +142,8 @@ void vertex(){
  // outer vertices across the full coast. The wave texture stays world aligned.
  vec2 grid=VERTEX.xz/84.;
  VERTEX.xz=grid*(26.+grid*grid*outer_span);
+ vec2 stretch=(26.+3.*grid*grid*outer_span)*.0105;
+ float mesh_step=max(stretch.x,stretch.y);
  vec2 p=VERTEX.xz+MODEL_MATRIX[3].xz;
  vec2 shore_uv=profile_uv(p);
  vec4 shore;
@@ -146,16 +158,25 @@ void vertex(){
  // Small swells plus the depression and raised rim under the rotor disk.
  vec2 gradient=vec2(0.);
  float level=0.;
- wave(p,vec2(.43,.63),.083,2.74,level,gradient);
- wave(p,vec2(.94,.45),.046,3.2,level,gradient);
- wave(p,vec2(-.32,1.6),.023,4.0,level,gradient);
- wave(p,vec2(1.48,1.95),.013,4.9,level,gradient);
- wave(p,vec2(-.65,-.42),.048*squall_strength(p),4.7,level,gradient);
+ sea=sea_strength(p);
+ float ripples=sqrt(sea);
+ wave(p,vec2(.43,.63),.083*sea,2.74,mesh_step,level,gradient);
+ wave(p,vec2(.94,.45),.046*sea,3.2,mesh_step,level,gradient);
+ wave(p,vec2(-.32,1.6),.023*ripples,4.0,mesh_step,level,gradient);
+ wave(p,vec2(1.48,1.95),.013*ripples,4.9,mesh_step,level,gradient);
+ wave(p,vec2(-.65,-.42),.024*sea*squall_strength(p),4.7,mesh_step,level,gradient);
+ float rollers=smoothstep(.95,2.6,sea);
+ if(rollers>0.){
+  wave(p,vec2(.17,.215),.46*rollers,1.64,mesh_step,level,gradient);
+  wave(p,vec2(.27,.10),.25*rollers,1.68,mesh_step,level,gradient);
+ }
  float shoal=1.-smoothstep(.7,4.4,coast.x);
  float shelter=max(marsh_shelter(p),gorge_channel(p)*.82);
  float swell_amplitude=mix(1.,.24,shoal)*(1.-.76*shelter);
+ // The water never climbs far up the land behind a beach.
+ swell_amplitude*=smoothstep(-4.,.4,coast.y);
  VERTEX.y=level*swell_amplitude;
- swell_slope=gradient*swell_amplitude*vec2(-.5,.5);
+ swell_slope=gradient*swell_amplitude*vec2(-1.,1.)*mix(.5,.8,rollers);
  surf_crest=0.;
  surf_energy=0.;
  if(coast.y<9. && coast.y>-.55){
@@ -165,11 +186,11 @@ void vertex(){
   vec3 crossed=swell_train(shoreline,outward,vec2(-.48,.877),coast.y,3.07,2.06);
   vec3 train=incoming+crossed*.48;
   float fade=(1.-smoothstep(5.,9.,coast.y))*smoothstep(-.37,.44,coast.y);
-  float amplitude=.14*shoal*fade*(1.-.87*shelter);
+  float amplitude=.14*mix(.7,1.9,smoothstep(.4,2.6,sea))*shoal*fade*(1.-.87*shelter);
   VERTEX.y+=amplitude*train.x;
   swell_slope+=outward*amplitude*train.y*vec2(-1.36,1.36);
   surf_crest=train.x;
-  surf_energy=clamp(train.z,0.,1.)*(1.-.82*shelter);
+  surf_energy=clamp(train.z*mix(.75,1.6,smoothstep(.4,2.6,sea)),0.,1.)*(1.-.82*shelter);
  }
  float rim=(d-wash_frame.z)*.93;
  VERTEX.y+=wash_frame.w*(.067*exp(-rim*rim)-.12*exp(-d*d*.21));
@@ -184,7 +205,7 @@ void fragment(){
  vec2 uv=p*.074;
  vec3 a=texture(swell,uv-vec2(.031,.052)*t).rgb;
  vec3 b=texture(swell,uv.yx*1.87-vec2(.068,.019)*t).rgb;
- vec2 slope=swell_slope+((a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19))*(1.-.64*shelter);
+ vec2 slope=swell_slope+((a.xy-.5)*vec2(-.32,.32)+(b.yx-.5)*vec2(-.19,.19))*(1.-.64*shelter)*mix(.55,1.75,smoothstep(.2,2.7,sea));
  float storm=squall_strength(p);
  if(storm>.001){
   float near_rain=1.-smoothstep(13.,29.,length(p-aircraft));
@@ -266,6 +287,18 @@ void fragment(){
   float broken=smoothstep(.26,.76,lace+.23*grain);
   float swash=exp(-abs(coast.y-.12-.24*surf_crest)*4.1);
   foam+=broken*(.64*shallow*surf_energy+.17*swash*(.48+.52*surf_energy))*(1.-.9*shelter);
+ }
+ // Wind tears white caps off the crests, in patches that drift downwind.
+ float caps=smoothstep(1.05,2.6,sea)*(1.-.9*shelter)*smoothstep(.8,3.,coast.x);
+ if(caps>.001){
+  float top=.083*sin(dot(vec2(.43,.63),p)-2.74*t)+.046*sin(dot(vec2(.94,.45),p)-3.2*t);
+  top=(top*sea+.46*caps*sin(dot(vec2(.17,.215),p)-1.64*t))/(.129*sea+.46*caps);
+  float gusts=texture(wear,p*.021-vec2(.011,.016)*t).a;
+  float torn=texture(wear,p*vec2(.16,.13)-vec2(.05,.07)*t).a;
+  foam+=caps*smoothstep(.30,.95,top+(gusts-.5)*1.1)*smoothstep(.42,.74,torn+.25*(grain-.5))*.85;
+  // Long streaks of old foam lie along the wind.
+  float streaks=texture(wear,vec2(dot(p,vec2(.82,.573))*.018,dot(p,vec2(-.573,.82))*.16)).a;
+  foam+=caps*caps*smoothstep(.58,.84,streaks)*.20;
  }
  float edgelines=1.-smoothstep(2.,18.,coast.y);
  foam+=river*smoothstep(.53,.87,ribbons+.17*eddy)*edgelines*.27;

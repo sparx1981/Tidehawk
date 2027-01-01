@@ -311,7 +311,7 @@ func paint(g):
  pick(g,"jungle")
  press(g,JOY_BUTTON_A)
  assert(z.loadout.paint==["jungle"] and z.credits(g.stage)==before and not z.modules.has("jungle"))
- for check in [[12000,0],[11999,1]]:
+ for check in [[A.SHARK_MS,0],[A.SHARK_MS-1,1]]:
   z.run_best_ms=check[0]
   assert(z.grade("shark")==check[1])
  # Earned paint survives a save, and a save cannot claim a feat that did not happen.
@@ -388,9 +388,9 @@ func fleet(g):
   g.speed=Vector3.ZERO
   for i in 30: g.advance_flight(Vector2.RIGHT,1./60.)
   climbs[id]=g.speed.length()
-  for i in 270: g.advance_flight(Vector2.RIGHT,1./60.)
+  for i in 600: g.advance_flight(Vector2.RIGHT,1./60.)
   tops[id]=g.speed.length()
- assert(is_equal_approx(tops.scout,64.) and is_equal_approx(tops.heavy,50.) and is_equal_approx(tops.stealth,64.))
+ assert(is_equal_approx(tops.scout,42.) and is_equal_approx(tops.heavy,33.) and is_equal_approx(tops.stealth,42.))
  assert(climbs.heavy<climbs.scout and climbs.scout<climbs.stealth)
  g.speed=Vector3.ZERO
  g.craft.position=g.HOME+Vector3.UP*5.

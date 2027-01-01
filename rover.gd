@@ -199,7 +199,7 @@ func station(g,id:String,at:Vector3,heading:float):
  mount.rotation.y=0.
  barrel.rotation.x=0.
  if water():
-  sea.level=sea.swell(g,at)
+  sea.level=sea.Swell.height(g,at)
   sea.planing=0.
   sea.sinking=0.
   base.y=sea.level
@@ -301,7 +301,7 @@ func read(g,dt:float) -> Vector2:
  for finger in g.fingers.values():
   match finger.role:
    g.TouchRole.MOVE:
-    var v:Vector2=g.filtered_axis((finger.point-g.stick_center(g.TouchRole.MOVE))/88.)
+    var v:Vector2=g.filtered_axis((finger.point-g.stick_center(g.TouchRole.MOVE))/g.THROW)
     g.stick=v
     turn=signf(v.x)*pow(absf(v.x),1.3)
     # Pushing mostly sideways still keeps the power on.
@@ -875,10 +875,10 @@ func draw_touch(g):
  if go!="": g.walker.tag(g,g.walker.button(g),"E",go)
  if swap: g.walker.tag(g,g.garage.button(g),"G","VEHICLES")
  var base_at:Vector2=g.stick_center(0)
- g.hud.draw_circle(base_at,91.,Color(.02,.07,.08,.40))
- g.ring(base_at,91.,Color(g.BLUE,.72))
- g.hud.draw_circle(base_at+g.stick*60.,30.,Color(g.BLUE,.72))
- g.label(base_at+Vector2(0.,122.),"DRIVE  /  STEER",17,Color.WHITE,true)
+ g.hud.draw_circle(base_at,g.THROW+3.,Color(.02,.07,.08,.40))
+ g.ring(base_at,g.THROW+3.,Color(g.BLUE,.72))
+ g.hud.draw_circle(base_at+g.stick*(g.THROW-34.),34.,Color(g.BLUE,.72))
+ g.label(base_at+Vector2(0.,g.THROW+27.),"DRIVE  /  STEER",17,Color.WHITE,true)
  for item in [[g.TouchRole.GUN,"FIRE",g.BLUE,54.],[g.TouchRole.ROCKET,"BRAKE",g.GOLD,48.]]:
   var p:Vector2=g.weapon_center(item[0])
   g.hud.draw_circle(p,item[3],dark)

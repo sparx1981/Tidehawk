@@ -148,15 +148,16 @@ func simulate():
    var projected:Vector3=game.cam.global_basis.x*axis.x+game.cam.global_basis.z.slide(Vector3.UP).normalized()*axis.y
    assert(game.view_axis(axis).distance_to(Vector2(projected.x,projected.z))<.001)
   if mode!=game.CameraMode.TACTICAL:
-   game.capture_touch(28,game.stick_center(0)+Vector2.DOWN*88.)
+   game.capture_touch(28,game.stick_center(0)+Vector2.DOWN*game.THROW)
    for tick in 10: game.controls(1./60.)
    assert(is_equal_approx(game.craft.rotation.y,PI/2.))
-   game.capture_touch(29,game.stick_center(1)+Vector2.RIGHT*88.)
+   game.capture_touch(29,game.stick_center(1)+Vector2.RIGHT*game.THROW)
    game.controls(1./60.)
    assert(game.craft.rotation.y<PI/2.)
    game.fingers.clear()
    game.speed=Vector3.ZERO
    game.motion.vertical_speed=0.
+   game.motion.turning=0.
  game.camera_mode=game.CameraMode.TACTICAL
  game.craft.position=original_position
  game.craft.rotation=Vector3(0.,original_yaw,0.)
@@ -878,7 +879,7 @@ func simulate():
    var movement=Vector2(offset.x,offset.z)
    if movement.length()>2.2:
     game.fingers.erase(99)
-    game.capture_touch(99,game.stick_center(0)+movement.normalized()*minf(86.,88.*pow(sqrt(56.*(movement.length()-2.))/64.,1./3.)))
+    game.capture_touch(99,game.stick_center(0)+movement.normalized()*minf(110.,game.THROW*pow(minf(42.,1.1*(movement.length()-2.))/42.,1./3.)))
    else:
     game.fingers.erase(99)
    game.controls(.05)

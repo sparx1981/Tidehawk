@@ -217,8 +217,8 @@ func bump(g,out:Vector3,what:String,least=0.):
  # Two aircraft glance off each other.
  hurt(g,cost(maxf(into,least) if least==0. else clampf(into,least,20.)),what,into)
 
-# Hull lost for a hit at this speed: 1 at a touch, about 20 at 20 m/s, a wreck above 42.
-static func cost(into:float) -> float: return 1.+maxf(0.,into-3.)*.12+into*into*.05
+# Hull lost for a hit at this speed: 1 at a touch, about 22 at 20 m/s, a wreck above 37.
+static func cost(into:float) -> float: return 1.+maxf(0.,into-3.)*.12+into*into*.05*(1.+maxf(0.,into-20.)*.027)
 
 func hurt(g,damage:float,what:String,into:float):
  if wait>0.: return

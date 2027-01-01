@@ -2,6 +2,7 @@ extends RefCounted
 # How the patrol boat rides the sea: steering, waves, shores, its wake and the moorings.
 # rover.gd owns the boat's place, gun, camera and damage, and asks this file for the rest.
 const BoatKit=preload("res://boat_kit.gd")
+const Swell=preload("res://swell.gd")
 # Pads with open water close by: [x, z, heading]. Made by tools/boats/docks.gd.
 const DOCKS={
  0:[-13.4,13.2,2.09],
@@ -21,8 +22,6 @@ const AROUND=17.         # Metres from a mooring that count as being there.
 const FLOATS=-.30        # The hull touches where the seabed is higher than this.
 const LOW=2.1            # A road lower than this blocks the way.
 const FALL=12.
-# The same four long waves the sea shader draws: direction, height and speed.
-const WAVES=[[Vector2(.43,.63),.083,2.74],[Vector2(.94,.45),.046,3.2],[Vector2(-.32,1.6),.023,4.0],[Vector2(-.65,-.42),.048,4.7]]
 const TRAIL=12
 const SPACING=3.4
 const SINKING=5.
@@ -124,26 +123,6 @@ func at_dock(g,p:Vector3) -> int:
 
 static func depth(g,p:Vector3) -> float: return -g.height(p.x,p.z)
 
-# Height of the sea at a point, from the waves the shader draws.
-func swell(g,p:Vector3) -> float:
- var deep=depth(g,p)
- var calm=lerpf(1.,.24,1.-smoothstep(.7,4.4,deep))*(1.-.76*shelter(p))
- var flat=Vector2(p.x,p.z)
- var time:float=g.atmosphere.elapsed
- var y=0.
- for k in 4:
-  var wave=WAVES[k]
-  var a:float=wave[0].dot(flat)-wave[2]*time
-  y+=wave[1]*(g.weather.intensity if k==3 else 1.)*(sin(a)-.12*cos(a*2.))
- return y*calm
-
-# Marsh channels and the gorge lie still.
-static func shelter(p:Vector3) -> float:
- var river=-117.+sin((p.x+184.)*.041)*12.+(p.x+151.)*.12
- var channel=(1.-smoothstep(12.,26.,absf(p.z-river)))*(1.-smoothstep(-90.,-44.,p.x))*smoothstep(-242.,-218.,p.x)
- var basin=1.-smoothstep(.7,1.25,Vector2((p.x+154.)/27.,(p.z+157.)/19.).length())
- return maxf(channel,basin)
-
 # Too shallow, or under a road too low to pass.
 func barred(g,p:Vector3) -> bool:
  if g.height(p.x,p.z)>FLOATS: return true
@@ -234,10 +213,10 @@ func dock_way(g,v) -> Vector3:
 func settle(v,g,dt:float):
  var f:Vector3=v.facing()
  var side=f.cross(Vector3.UP)
- var bow=swell(g,v.base+f*1.9)
- var stern=swell(g,v.base-f*1.9)
- var port=swell(g,v.base-side*.9)
- var star=swell(g,v.base+side*.9)
+ var bow=Swell.height(g,v.base+f*1.9)
+ var stern=Swell.height(g,v.base-f*1.9)
+ var port=Swell.height(g,v.base-side*.9)
+ var star=Swell.height(g,v.base+side*.9)
  var was=level
  level=(bow+stern+port+star)*.25
  var rise:float=clampf((level-was)/maxf(dt,.0001),-3.,3.)
@@ -333,7 +312,7 @@ func view(v,g,dt:float):
   var turn:float=DOCKS[id][2]
   var p=dock(id)+Vector3(4.6,0.,-1.5).rotated(Vector3.UP,turn)
   if p.distance_squared_to(g.cam.position)>180000.: continue
-  p.y=swell(g,p)
+  p.y=Swell.height(g,p)
   buoy.position=p
   buoy.rotation=Vector3(sin(g.atmosphere.elapsed*1.3+id)*.07,0.,cos(g.atmosphere.elapsed*1.1+id)*.07)
  var live:bool=here and not v.wrecked

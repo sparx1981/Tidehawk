@@ -330,7 +330,7 @@ func touches():
  touch(0,g.stick_center(0),true)
  var drag=InputEventScreenDrag.new()
  drag.index=0
- drag.position=g.stick_center(0)+Vector2(0.,-88.)
+ drag.position=g.stick_center(0)+Vector2(0.,-g.THROW)
  g._input(drag)
  assert(w.read(g,STEP).is_equal_approx(Vector2(0.,-1.)) and w.running)
  var yaw:float=w.yaw

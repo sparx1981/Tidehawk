@@ -3,7 +3,7 @@ extends RefCounted
 # The tidal channel is generated from the same centreline in mainland.gd.
 const Terrain=preload("res://mainland.gd")
 const COUNT=8
-const LIMIT=18.
+const LIMIT=22.
 const RADIUS=7.5
 const GRACE=3.
 const INK=Color("081e27")

@@ -34,12 +34,12 @@ const KEYS=[
 ]
 # next lists what may follow, and a kind listed twice is twice as likely.
 const KINDS={
- "clear":{"name":"CLEAR","cover":.16,"rain":0.,"fog":0.,"wind":.5,"next":["fair","fair","cloudy","mist"]},
- "fair":{"name":"FAIR","cover":.42,"rain":0.,"fog":0.,"wind":.6,"next":["clear","clear","cloudy","cloudy"]},
- "cloudy":{"name":"CLOUDY","cover":.80,"rain":0.,"fog":.10,"wind":.9,"next":["fair","fair","rain","mist"]},
- "rain":{"name":"RAIN","cover":.93,"rain":.62,"fog":.28,"wind":1.1,"next":["cloudy","cloudy","storm"]},
- "storm":{"name":"STORM","cover":1.,"rain":1.,"fog":.38,"wind":2.,"next":["rain","cloudy"]},
- "mist":{"name":"FOG","cover":.66,"rain":0.,"fog":1.,"wind":.2,"next":["fair","cloudy"]}
+ "clear":{"name":"CLEAR","cover":.16,"rain":0.,"fog":0.,"wind":.5,"sea":.55,"next":["fair","fair","cloudy","mist"]},
+ "fair":{"name":"FAIR","cover":.42,"rain":0.,"fog":0.,"wind":.6,"sea":.8,"next":["clear","clear","cloudy","cloudy"]},
+ "cloudy":{"name":"CLOUDY","cover":.80,"rain":0.,"fog":.10,"wind":.9,"sea":1.2,"next":["fair","fair","rain","mist"]},
+ "rain":{"name":"RAIN","cover":.93,"rain":.62,"fog":.28,"wind":1.1,"sea":1.7,"next":["cloudy","cloudy","storm"]},
+ "storm":{"name":"STORM","cover":1.,"rain":1.,"fog":.38,"wind":2.,"sea":2.7,"next":["rain","cloudy"]},
+ "mist":{"name":"FOG","cover":.66,"rain":0.,"fog":1.,"wind":.2,"sea":.3,"next":["fair","cloudy"]}
 }
 const QUIET=300.            # A new game opens with this many seconds of fair weather.
 
@@ -55,6 +55,7 @@ var cover=.42
 var rain=0.
 var fog=0.
 var wind=.6
+var sea=.8                  # Wave strength. 1 is an ordinary breezy day.
 var day=1.
 var lamps=0.
 var gust:=Vector2.ZERO
@@ -116,6 +117,7 @@ func blend():
  rain=lerpf(a.rain,b.rain,t)
  fog=lerpf(a.fog,b.fog,t)
  wind=lerpf(a.wind,b.wind,t)
+ sea=lerpf(a.sea,b.sea,t)
 
 func advance(g,dt:float):
  hour=fposmod(hour+dt/HOUR,24.)
@@ -205,6 +207,7 @@ func apply(at:float,storm:float):
  put("sky_light",lit,lamps)
  put("sky_glow",glow,k.stars)
  RenderingServer.global_shader_parameter_set("sky_mood",Vector4(0. if title else rain,flash*.55,yaw,drift))
+ RenderingServer.global_shader_parameter_set("sea_state",.8 if title else sea)
 
 func put(key:String,v:Vector3,w:float): RenderingServer.global_shader_parameter_set(key,Vector4(v.x,v.y,v.z,w))
 

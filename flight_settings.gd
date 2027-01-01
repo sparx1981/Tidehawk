@@ -47,6 +47,7 @@ const OPTIONS=[
   {"id":"weather","name":"Weather","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Rain and thunder."},
   {"id":"alarms","name":"Warnings","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The missile siren and the lock-on beeps. The display also shows every warning."}],
  [
+  {"id":"pace","name":"Flight speed","low":60,"high":150,"step":10,"unit":"%","base":100,"help":"Top speed of the helicopter, and how hard it speeds up and stops. 100% is 42 m/s. Lower is calmer."},
   {"id":"turn","name":"Turn speed","low":50,"high":150,"step":10,"unit":"%","base":100,"help":"How fast the helicopter turns when you push the right stick sideways."},
   {"id":"climb","name":"Climb speed","low":4,"high":16,"step":2,"unit":" m/s","base":8,"help":"How fast the helicopter climbs and descends."},
   {"id":"vertical","name":"Flight up and down","choices":["NORMAL","INVERTED"],"base":0,"notes":[

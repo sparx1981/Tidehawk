@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.69",
+      "build": 70,
+      "changes": [
+        "Calmer flying. The helicopter is slower, eases in and out of every move, and turns gently. The touch sticks are bigger and softer. A new Flight speed setting lets you tune it.",
+        "Waves follow the weather, from flat water in fog to tall rollers with white caps in a storm. Boats and swimmers ride them.",
+        "The app icon fills its whole shape, without a blue or white edge."
+      ]
+    },
+    {
       "version": "0.68",
       "build": 69,
       "changes": [

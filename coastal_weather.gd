@@ -41,9 +41,12 @@ func setup(light:DirectionalLight3D,port:Vector2):
  rain.hide()
  add_child(rain)
 
-func strength_at(point:Vector2) -> float:
+# The squall alone, without rain over the whole island.
+func front_at(point:Vector2) -> float:
  var offset=(point-center)/FRONT_EXTENT
- return maxf(steady,peak*(1.-smoothstep(.12,1.,offset.length_squared())))
+ return peak*(1.-smoothstep(.12,1.,offset.length_squared()))
+
+func strength_at(point:Vector2) -> float: return maxf(steady,front_at(point))
 
 func advance(dt:float,aircraft:Vector3,camera:Vector3):
  elapsed+=dt

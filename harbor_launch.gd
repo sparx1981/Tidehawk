@@ -1,5 +1,6 @@
 extends Node3D
 
+const Swell=preload("res://swell.gd")
 const LEG_COUNT=preload("res://world_zones.gd").PORT_LEG_COUNT
 const ESCORT_RADIUS=24.
 const CRUISE_SPEED=8.
@@ -49,11 +50,11 @@ func advance(dt:float,aircraft:Vector3) -> bool:
  travelled=0.
  return true
 
-func update_water(ocean:ShaderMaterial,phase:float,dt:float,moving:bool):
+func update_water(g,ocean:ShaderMaterial,phase:float,dt:float,moving:bool):
  # Roll and heave stay on the visual body. The escort position stays on the route.
- body.position.y=.083*sin(position.x*.43+position.z*.63-phase*2.74)
- body.position.y+=.046*sin(position.x*.94+position.z*.45-phase*3.2)
- body.rotation=Vector3(.028*sin(phase*2.1),0.,.041*sin(phase*1.76+1.4))
+ var ride=Swell.ride(g,position,-basis.z,2.1,1.1)
+ body.position.y=ride[0]
+ body.rotation=Vector3(ride[1]*.8+.02*sin(phase*2.1),0.,ride[2]*.7+.028*sin(phase*1.76+1.4))
  if not moving: wake_strength=move_toward(wake_strength,0.,dt*.73)
  ocean.set_shader_parameter("harbor_wake_strength",wake_strength)
  if wake_strength<=0.: return

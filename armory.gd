@@ -54,7 +54,7 @@ const ITEMS={
   "about":"Free Port Sovereign and Citadel Core to earn it, or buy it now.",
   "levels":["Get 15% closer in the city and port"]},
  "shark":{"slot":"paint","name":"Shark mouth","cost":[600],"value":[4],
-  "about":"Finish Heron Run in under 12 seconds to earn it, or buy it now.",
+  "about":"Finish Heron Run in under 14 seconds to earn it, or buy it now.",
   "levels":["Looks fierce. Hides nothing."]},
  "rescue":{"slot":"paint","name":"Rescue orange","cost":[600],"value":[6],"logs":15,
   "about":"Recover all 15 flight recorders to earn it, or buy it now.",
@@ -73,9 +73,9 @@ const ITEMS={
 # damage taken, seen the range guards spot from, and lock the reach of radar
 # weapons and how hard missiles turn. blur spoils aim. rating fills the hangar's bars.
 const FRAMES={
- "scout":{"speed":64.,"thrust":1.,"turn":1.,"hull":1.,"gun":0.,"warhead":6,"rockets":0,"seen":1.,"lock":1.,"blur":0.,"size":1.4,"rating":[.9,.4,.45,.35]},
- "heavy":{"speed":50.,"thrust":.68,"turn":.75,"hull":.6,"gun":.35,"warhead":9,"rockets":6,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"rating":[.6,.9,.95,.2]},
- "stealth":{"speed":64.,"thrust":1.25,"turn":1.2,"hull":.85,"gun":0.,"warhead":6,"rockets":-2,"seen":.6,"lock":.6,"blur":.075,"size":1.5,"rating":[1.,.55,.4,.95]}
+ "scout":{"speed":42.,"thrust":1.,"turn":1.,"hull":1.,"gun":0.,"warhead":6,"rockets":0,"seen":1.,"lock":1.,"blur":0.,"size":1.4,"rating":[.9,.4,.45,.35]},
+ "heavy":{"speed":33.,"thrust":.68,"turn":.75,"hull":.6,"gun":.35,"warhead":9,"rockets":6,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"rating":[.6,.9,.95,.2]},
+ "stealth":{"speed":42.,"thrust":1.25,"turn":1.2,"hull":.85,"gun":0.,"warhead":6,"rockets":-2,"seen":.6,"lock":.6,"blur":.075,"size":1.5,"rating":[1.,.55,.4,.95]}
 }
 const RATINGS=["Speed","Armor","Weapons","Stealth"]
 # Land vehicles, taken out at any open service pad. top is the speed on a road
@@ -99,7 +99,7 @@ const VEHICLES={
 const DRIVES=["Speed","Armor","Gun","Off-road"]
 const HIDES={"desert":[4,5,6,7],"jungle":[8,9,10,11,12,13],"city":[14,15]}
 const SPOTTED=.85           # Sight range against matching camouflage.
-const SHARK_MS=12000
+const SHARK_MS=14000
 const RECHARGE={"smoke":18.,"jammer":20.}
 # Each kind of target is weak to one kind of round.
 const WEAK={

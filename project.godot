@@ -57,6 +57,10 @@ sky_mood={
 "type": "vec4",
 "value": Vector4(0, 0, -0.84, 0)
 }
+sea_state={
+"type": "float",
+"value": 0.8
+}
 
 [physics]
 common/physics_ticks_per_second=60

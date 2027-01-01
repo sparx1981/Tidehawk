@@ -150,6 +150,7 @@ var environment:Environment
 var right_stick=Vector2.ZERO
 var altitude_trim=0.
 enum TouchRole {MOVE,LOOK,GUN,ROCKET,DEFENSE}
+const THROW=112.          # Thumb travel of a touch stick, from the centre to full.
 
 func material(code,light=false):
  var key = str(code)+str(light)
@@ -944,7 +945,7 @@ func lighting():
  sea.mesh.subdivide_width=191
  sea.mesh.subdivide_depth=191
  # Reserve the normal forward-view water bounds. Mountain views can extend these.
- sea.custom_aabb=AABB(Vector3(-850.,-1.,-850.),Vector3(1700.,2.,1700.))
+ sea.custom_aabb=AABB(Vector3(-850.,-2.,-850.),Vector3(1700.,4.,1700.))
  sea.layers=2
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  sea.material_override=shader(preload("res://tide.gdshader"))
@@ -1496,7 +1497,8 @@ func flight_surface(p:Vector2) -> float:
 
 func advance_flight(axis:Vector2,dt:float):
  var frame=Armory.frame(world_zones)
- speed=Motion.horizontal(speed,axis,dt,frame.speed,frame.thrust)
+ var pace=preferences.share("pace")
+ speed=motion.horizontal(speed,axis,dt,frame.speed*pace,frame.thrust*pace)
  craft.position+=(speed+sky.push(speed.length()))*dt
  var bounds=WorldZones.FOOTPRINT
  craft.position.x=clampf(craft.position.x,bounds.position.x,bounds.end.x)
@@ -1525,7 +1527,7 @@ func advance_flight(axis:Vector2,dt:float):
 func stick_center(i):
  if i==TouchRole.MOVE:
   for finger in fingers.values(): if finger.role==i and finger.has("anchor"): return finger.anchor
- return Vector2(157. if i==TouchRole.MOVE else hud.size.x-157.,hud.size.y-143.)
+ return Vector2(164. if i==TouchRole.MOVE else hud.size.x-164.,hud.size.y-160.)
 
 func weapon_center(i):
  if i==TouchRole.DEFENSE: return hud.size-Vector2(456.,151.)
@@ -1536,17 +1538,18 @@ func floats(point:Vector2) -> bool:
 
 func grip(role:int,point:Vector2) -> Dictionary:
  if role!=TouchRole.MOVE or not floats(point): return {"role":role,"point":point}
- return {"role":role,"point":point,"anchor":point.clamp(Vector2(108.,108.),hud.size-Vector2(108.,108.))}
+ return {"role":role,"point":point,"anchor":point.clamp(Vector2.ONE*(THROW+17.),hud.size-Vector2.ONE*(THROW+17.))}
 
 func capture_touch(index,point):
  if floats(point):
   for finger in fingers.values(): if finger.role==TouchRole.MOVE: return
   fingers[index]=grip(TouchRole.MOVE,point)
   return
- for role in TouchRole.values():
+ # Weapon buttons come first. They sit right beside the turning stick.
+ for role in [TouchRole.GUN,TouchRole.ROCKET,TouchRole.DEFENSE,TouchRole.MOVE,TouchRole.LOOK]:
   if role==TouchRole.DEFENSE and defenses.fitted(self)=="": continue
   var center=stick_center(role) if role<=TouchRole.LOOK else weapon_center(role)
-  if point.distance_to(center)>(109. if role<=TouchRole.LOOK else 60.): continue
+  if point.distance_to(center)>(THROW+18. if role<=TouchRole.LOOK else 60.): continue
   for finger in fingers.values():
    if finger.role==role: return
   fingers[index]={"role":role,"point":point}
@@ -1580,14 +1583,15 @@ func controls(dt):
   if Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)>.4: defenses.use(self)
  for finger in fingers.values():
   match finger.role:
-   TouchRole.MOVE: stick=filtered_axis((finger.point-stick_center(TouchRole.MOVE))/88.)
-   TouchRole.LOOK: right_stick=filtered_axis((finger.point-stick_center(TouchRole.LOOK))/88.)
+   TouchRole.MOVE: stick=filtered_axis((finger.point-stick_center(TouchRole.MOVE))/THROW)
+   TouchRole.LOOK: right_stick=filtered_axis((finger.point-stick_center(TouchRole.LOOK))/THROW)
    TouchRole.GUN: cannon=true
    TouchRole.ROCKET: missile=true
- var climb=right_stick.y*(1. if preferences.on("vertical") else -1.)
+ var climb=Motion.soft(right_stick.y,preferences.share("dead"))*(1. if preferences.on("vertical") else -1.)
  altitude_trim=0. if impacts.landed else clampf(altitude_trim+climb*preferences.of("climb")*dt,-1.2,60.)
  var agility:float=Armory.frame(world_zones).turn
- if not impacts.landed: craft.rotation.y-=right_stick.x*dt*2.2*preferences.share("turn")*agility
+ if impacts.landed: motion.turning=0.
+ else: craft.rotation.y-=motion.turn(Motion.soft(right_stick.x,preferences.share("dead"))*Motion.TURN*preferences.share("turn")*agility,dt)
  var axis=view_axis(stick)
  # Only deliberate yaw and firing at a locked target may change heading.
  var dir=Vector3.ZERO
@@ -1617,10 +1621,10 @@ func controls(dt):
  locked=target!=null
  held_target=target
  if locked and not impacts.landed and preferences.on("autofire"): cannon=true
- if cannon and (not cannon_held or cooldown<=0.): trigger_buffer=.41
+ if cannon and (not cannon_held or cooldown<=0.): trigger_buffer=.6
  cannon_held=cannon
  if missile and reload_time<=0 and (not rocket_held or locked):
-  rocket_buffer=.42
+  rocket_buffer=.6
   free_rocket=not locked
  rocket_held=missile
  var want_rocket=rocket_buffer>0. and rockets>0 and (locked or free_rocket)
@@ -1628,7 +1632,9 @@ func controls(dt):
  if locked and shooting and assisted: dir=target.node.position-craft.position
  var yaw=atan2(-dir.x,-dir.z)
  if Vector2(dir.x,dir.z).length()>.08 and not impacts.landed:
-  craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*9.*agility)
+  # Swing to the target quickly, then settle on it.
+  var gap=absf(angle_difference(craft.rotation.y,yaw))
+  craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*clampf(gap*9.,1.2,Motion.AIM)*agility)
  else: yaw=craft.rotation.y
  aim_point=target.node.position+Vector3.UP*hostiles.aim_height(target) if locked else free_aim()
  var aligned=impacts.landed or absf(angle_difference(craft.rotation.y,yaw))<.26
@@ -1651,8 +1657,9 @@ func controls(dt):
   impacts.pose(self,dt)
   return
  var local= speed.rotated(Vector3.UP,-craft.rotation.y)
- craft.rotation.x=lerpf(clampf(local.z*.014,-.27,.27),craft.rotation.x,impacts.ease)
- craft.rotation.z=lerpf(clampf(-local.x*.021,-.36,.36),craft.rotation.z,impacts.ease)
+ var lean=motion.push.rotated(Vector3.UP,-craft.rotation.y)
+ craft.rotation.x=lerpf(clampf(local.z*.0055+lean.z*.007,-.27,.27),craft.rotation.x,impacts.ease)
+ craft.rotation.z=lerpf(clampf(-local.x*.007-lean.x*.010,-.36,.36),craft.rotation.z,impacts.ease)
 
 # Damage of the next cannon round, from the fitted ammo and High Ground.
 func cannon_power(target) -> float:
@@ -1771,7 +1778,7 @@ func mission(dt):
   return
  port_moving=false
  var away=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
- var burn=.12+speed.length()*.0025 if sortie_complete and away else .35+speed.length()*.032
+ var burn=.08+speed.length()*.0025 if sortie_complete and away else .23+speed.length()*.032
  if not impacts.landed: fuel-=dt*burn*preferences.thirst()
  active_service=world_zones.service_pad_at(craft.position,stage) if speed.length()<3. else -1
  if active_service>=0:
@@ -2000,7 +2007,7 @@ func update_view(dt):
  var strength=0. if state=="AIRCRAFT LOST" else impacts.spin
  if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin if flying() else player.position)
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed if flying() else Vector3.ZERO,null if flying() else player.position)
- harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
+ harbor_launch.update_water(self,sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.visible=not preferences.calm() and preferences.on("effects")
  if heat_haze.visible: heat_haze.update_effects(cam,craft,speed if flying() else Vector3.ZERO,atmosphere.plumes,atmosphere.elapsed)
  leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)
@@ -2089,7 +2096,7 @@ func update_camera(dt:float):
  sea_material.set_shader_parameter("outer_span",spread)
  if spread+26.>sea.custom_aabb.end.x:
   var radius=ceilf((spread+26.)/100.)*100.
-  sea.custom_aabb=AABB(Vector3(-radius,-1.,-radius),Vector3(radius*2.,2.,radius*2.))
+  sea.custom_aabb=AABB(Vector3(-radius,-2.,-radius),Vector3(radius*2.,4.,radius*2.))
  var across_water=Vector3(1.,-1.,1.)
  reflected.position=cam.position*across_water
  reflected.look_at(focus*across_water)
@@ -2335,13 +2342,13 @@ func display():
  var heading=Vector3.FORWARD.rotated(Vector3.UP,facing())
  hud.draw_line(radar,radar+Vector2(heading.x,heading.z)*11.,BLUE,2.,true)
  if pad<0: label(Vector2(w-65,63),"II",30,Color.WHITE,true)
- var dest=guide_position(goal()+Vector3.UP*1.6,Rect2(55.,154.,w-110.,h-224.))
+ var dest=guide_position(goal()+Vector3.UP*1.6,Rect2(55.,204.,w-110.,h-274.))
  ring(dest,23+3*sin(timer*4),GOLD)
  label(dest+Vector2(0,6),"H" if goal_rank()==0 else "+",20,GOLD,true)
  if world_zones.waypoint!=null:
   var pin:Vector2=world_zones.waypoint
   var projected=Vector3(pin.x,maxf(0.,height(pin.x,pin.y))+1.5,pin.y)
-  var hud_pin=guide_position(projected,Rect2(48.,154.,w-96.,h-240.))
+  var hud_pin=guide_position(projected,Rect2(48.,204.,w-96.,h-290.))
   # Keep the objective readable when both guides point to the same site.
   if hud_pin.distance_to(dest)<32.:
    hud_pin.y=dest.y-35. if dest.y>189. else dest.y+35.
@@ -2392,12 +2399,12 @@ func draw_sticks():
  for i in 2:
   var base=stick_center(i)
   var accent=BLUE if i==0 else GOLD
-  hud.draw_circle(base,91,Color(.02,.07,.08,.48))
-  ring(base,91,Color(accent,.72))
+  hud.draw_circle(base,THROW+3.,Color(.02,.07,.08,.48))
+  ring(base,THROW+3.,Color(accent,.72))
   for axis in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
-   hud.draw_line(base+axis*73.,base+axis*86.,accent,3.,true)
-  hud.draw_circle(base+(stick if i==0 else right_stick)*60.,30.,Color(accent,.72))
-  label(base+Vector2(0,122),["MOVE  /  STRAFE","TURN  /  ALTITUDE"][i],17,Color.WHITE,true)
+   hud.draw_line(base+axis*(THROW-15.),base+axis*(THROW-2.),accent,3.,true)
+  hud.draw_circle(base+(stick if i==0 else right_stick)*(THROW-34.),34.,Color(accent,.72))
+  label(base+Vector2(0,THROW+27.),["MOVE  /  STRAFE","TURN  /  ALTITUDE"][i],17,Color.WHITE,true)
  for i in 2:
   var p=weapon_center(TouchRole.GUN+i)
   hud.draw_circle(p,54,dark)
