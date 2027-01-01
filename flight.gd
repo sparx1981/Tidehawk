@@ -52,6 +52,7 @@ var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
 var missions=preload("res://missions.gd").new()
 var radio=preload("res://radio.gd").new()
+var music=preload("res://music.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var survey_hold=0.
@@ -942,6 +943,9 @@ func _ready():
  Input.joy_connection_changed.connect(controller_changed)
  sync_controllers(Input.get_connected_joypads())
  engine.play()
+ radio.build(self)
+ add_child(music)
+ music.build()
  add_child(heat_haze)
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1142,6 +1146,7 @@ func _input(e):
   atlas.handle(self,e,tap,map_key or close_map)
   return
  if state=="" and walker.handle(self,e,tap): return
+ if state=="" and music.handle(self,e,tap): return
  if state=="" and pad>=0 and (e is InputEventScreenTouch or e is InputEventScreenDrag): return
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
   atlas.open(self)
@@ -1904,6 +1909,8 @@ func _physics_process(dt):
   mission(dt)
   if state=="" and flying() and not mayday.falling: trial.advance(self,previous,dt)
   if world_zones.scan(player.position): save_checkpoint()
+  radio.advance(dt)
+  radio.watch(self,dt)
  elif state=="AIRCRAFT LOST": mayday.smoulder(self,dt)
 
 func _process(dt):
@@ -1912,6 +1919,8 @@ func _process(dt):
   return
  dt=min(dt,.066)
  update_view(dt)
+ music.advance(self,dt)
+ radio.voice.stream_paused=state!=""
 
 var air_strength=0.
 func vegetation(hub:Vector3,strength:float,focus:Vector3,budget=1):
@@ -2326,6 +2335,8 @@ func display():
   salvage.flight_hud(self,radar)
   missions.flight_hud(self,radar)
  if flying(): trial.draw_hud(self,radar)
+ radio.draw(self)
+ music.draw(self)
  hostiles.draw_hud(self,radar)
  arrivals.draw(self)
  if world_zones.waypoint!=null:
@@ -2516,6 +2527,8 @@ func respawn():
  held_target=null
  place_at(rank)
  state=""
+ music.reset()
+ radio.tell("lost")
 
 func place_at(rank:int):
  walker.board(self)

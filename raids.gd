@@ -276,6 +276,8 @@ func lost(g,site,u):
  var clue:String=g.salvage.tip(g,u.node.position)
  if clue!="": text+="   /   MAP MARKED: "+clue
  g.hostiles.say(text,7.)
+ g.radio.tell("patrol" if raid.loop else "convoy")
+ g.music.celebrate()
  g.save_checkpoint()
 
 # The line under a convoy's name while the player is over it.

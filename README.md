@@ -94,11 +94,11 @@ Open **Settings** from the title or pause screen by touch, LB or F2. Tap a choic
 
 | Tab | What you can change |
 | --- | --- |
-| Gameplay | Difficulty, aim assist, auto-fire, camera view, camera follow, time of day |
+| Gameplay | Difficulty, aim assist, auto-fire, camera view, camera follow, time of day, radio talk |
 | Graphics | Quality level, render scale, frame rate limit, smooth edges, shadows, water reflections, grass, trees and plants, smoke and debris, bloom |
-| Audio | Master, engines, weapons and effects, weather, nature and people, warnings |
+| Audio | Master, engines, weapons and effects, music, Radio Pelican, radio voices, enemy radio, weather, nature and people, warnings |
 | Controls | Turn, climb and look speed, up and down for flight and for looking, stick dead zone, fixed or floating left stick, vibration |
-| Display | Display and touch button opacity, radar, marker colors, damage flash, reduced motion |
+| Display | Display and touch button opacity, radar, radio text, marker colors, damage flash, reduced motion |
 
 - **Difficulty.** Story halves the damage from hits and fire, spreads enemy fire wider and uses 40% less fuel. Tactical adds half as much damage again and tightens enemy fire.
 - **Quality.** High is the full look. Low turns off reflections, draws a third of the grass and renders at 70%. Ultra keeps full trees much further away and is meant for strong phones. The performance test in the Graphics tab opens from the title. It flies the same loop at all four levels in under a minute, and one button then sets the best level for your phone.
@@ -224,6 +224,15 @@ Each job pays 600 CR, and 300 CR more if nobody saw you. It is done once you are
 - **From behind.** Walk up behind a guard and press KNOCK OUT. Nobody hears it.
 - **The alarm.** The job goes on, but you lose the bonus. A siren sounds and three more soldiers come down the road, twice at most. CUT POWER on the small generator stops that and turns the floodlights off.
 
+### Radio and music
+
+Four voices share the radio, and everything they say also appears on the left of the screen. Headquarters and your co-pilot are green, Radio Pelican is amber and the enemy is red.
+
+- **What matters comes first.** Missiles, a low tank and a broken hull cut in at once. Orders wait for a gap. Remarks come once every quarter minute at most, and never while somebody is talking.
+- **Your say.** Settings has the volume of the voices, the size of the text, how much people talk, and a switch for the enemy radio.
+- **Music follows the danger.** Most of the time there is none, apart from a few quiet notes now and then. A low pulse fades in near the enemy. Hand drums and guitar join when they see you. Reinforcements, heavy machines or an alarm inside a base bring in the rest. Freeing a site, stopping a convoy or finishing a job ends with a short victory tune.
+- **Radio Pelican.** Press **MUSIC** (B on a keyboard, D-pad right on a controller) in any vehicle to hear the island's pirate station: three songs, with the host in between. It plays instead of the other music until you switch it off.
+
 ### World map
 
 One map covers the whole 88 km² island. Zoom in for the southern sites, camps, supply caches, city streets and scan roofs. Zoomed out, the ten southern sites share one **Kestrel Sound** symbol. Tap it to fly in.
@@ -329,6 +338,8 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Buildings.** `walls/mason.gd` builds houses, shops, flats, offices and halls in code, with balconies, shutters, awnings, coolers, water tanks and stairs to the roof. `landmarks.gd` holds one-off places such as the barn, the lookout and the cranes, `forts.gd` the enemy bases, and `raiders.gd` enemy aircraft, ships and wrecks. `walls/trim.gd` has the shared pieces. Each building lists the boxes it is made of, so you can land on any roof and fly under an overhang. From far away thin parts are left out, and masts get a simpler frame.
 - **Walls and wear.** `walls/structure.gdshader` covers surfaces with eleven scans packed by `tools/walls/surfaces.py`. `walls/age.webp` says where paint peels, rust runs, cracks open and grime gathers. `tools/walls/age.py` layers it in SubCraft. `weathering.gdshaderinc` reads it: plaster falls off to brick, concrete to gravel, iron to rust and planks to grey wood. Every building, base and vehicle has its own age and its own part of the sheet.
 - **Jobs inside bases.** `sidework.gd` lists the nine bases and `missions.gd` runs them: three layouts, guards with rounds, eyes and ears, a walking grid for each base that is measured while you approach, the jobs and the prisoners. `outposts.gd` models the fences, sheds and machines. `radio.gd` shows the messages. The ground shader wears the grass down around the two closest bases.
+- **Radio.** `chatter.gd` holds every line with its speaker and weight, and `radio.gd` decides who may speak. Most lines come from comparing the game with a moment ago, so other code rarely calls the radio. `tools/radio/speak.py` records the lines with a free voice model and adds the radio effect. Each file is named after its words, so the radio check fails until a changed line is recorded.
+- **Music.** `music.gd` plays four loops of equal length together and fades each one with the danger. `tools/music/band.py` makes the instruments out of plain arithmetic, such as plucked strings, drum skins and brass, and `tools/music/compose.py` writes the pieces.
 - **Damage.** `demolition.gd` finds what a round meets, keeps up to twelve wounds for each building and brings small ones down. `walls/wounds.gdshaderinc` draws the holes, soot, broken glass and bullet pits from those wounds, so only damaged buildings cost more to draw. `blaze.gd` runs the fires and `flora/island_forest.gd` the falling trees.
 - **Windows.** `walls/facade.gdshader` sets each window back into the wall and finds where your line of sight lands in a room behind the glass, so the room shifts as you move. This adds no geometry. The 16 rooms in `materials/rooms.png` are built from plain shapes by `tools/rooms/render.gd`; run it again after changing a room. Glass reflects the sky, and about half the rooms are lit at night.
 - **Sky.** `heavens.gd` holds the clock, the light for each hour and the weather, and writes them to the shared values in `sky.gdshaderinc`. One shadowed light serves as the sun and then the moon, and swaps while it is dark. `lamps.gd` moves five shared lamps and three searchlights to the closest posts.
@@ -370,6 +381,7 @@ godot --headless --fixed-fps 60 -s tools/mayday/check.gd
 godot --headless --fixed-fps 60 -s tools/demolition/check.gd
 godot --headless --fixed-fps 60 -s tools/rides/check.gd
 godot --headless --fixed-fps 60 -s tools/missions/check.gd
+godot --headless --fixed-fps 60 -s tools/radio/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
@@ -382,11 +394,13 @@ apksigner verify --verbose ../Tidehawk.apk
 
 For a visual check, run `godot --audio-driver Dummy -- --capture` from the project root on a Vulkan display. The game saves eight PNGs to the parent directory covering launch, rotor wash, rocket flight, splash, ripples, gunfire, detonation and smoke. Simulation steps are fixed for these captures. Shader animation uses the render clock, so results can vary between runs.
 
-Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python tools/life/voices.py` with NumPy to regenerate the nature sounds in `sounds/`. After changing a script that shapes buildings, bases, soldiers, vehicles, small items, animals or villagers, run `godot --headless --path . -s tools/models/bake.gd` to write the models in `models/` again. The model check fails until you do. After a change to the shape of the starting islands, run `tools/land/shelf.gd`, and after any change to the heights, `tools/land/distant.gd`. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
+Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python tools/life/voices.py` with NumPy to regenerate the nature sounds in `sounds/`. Run `python tools/music/compose.py music` with NumPy, SciPy and ffmpeg to regenerate the music. After changing a line in `chatter.gd`, follow the steps at the top of `tools/radio/speak.py`. After changing a script that shapes buildings, bases, soldiers, vehicles, small items, animals or villagers, run `godot --headless --path . -s tools/models/bake.gd` to write the models in `models/` again. The model check fails until you do. After a change to the shape of the starting islands, run `tools/land/shelf.gd`, and after any change to the heights, `tools/land/distant.gd`. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
 
 ## Material credits
 
 The weathering uses the CC0 scans below, procedural maps generated by `generate.py`, and masks authored in Godot shaders. The red cargo containers use 1K PBR maps authored in Subcraft 0.8.4 from the project’s container mesh. The blue and yellow containers use the Godot weathering shader. The wear sheet `walls/age.webp` was layered with [SubCraft](https://github.com/sparx1981/subcraft), © Aalzard and the SubCraft contributors, MIT or Apache-2.0.
+
+The radio voices were recorded with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M), an open voice model by hexgrad under the Apache 2.0 license, run through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). No real person speaks. The music uses no recordings.
 
 Poly Haven distributes the following [CC0 assets](https://polyhaven.com/license). The scans directory contains a 1K HDR panorama alongside diffuse, OpenGL normal and packed ambient occlusion, roughness and metallic maps. The runtime uses the diffuse and normal maps and the first two packed channels. The plants were reduced to a few thousand triangles each by `tools/flora/nursery.py`. The ground scans are packed by `tools/land/soils.py` and the wall and roof scans by `tools/walls/surfaces.py`. The airframe has separately tuned metallic response.
 

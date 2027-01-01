@@ -65,7 +65,10 @@ func fresh():
  g.player=g.craft
  g.craft.position=Vector3(900.,300.,900.)
 
-func tick(seconds:float): for i in roundi(seconds/STEP): h.advance(g,STEP)
+func tick(seconds:float):
+ for i in roundi(seconds/STEP):
+  h.advance(g,STEP)
+  g.radio.advance(STEP)
 
 # On foot at a spot of the yard, looking at another.
 func stand(y,x:float,at_z:float,look=Vector2.ZERO):
@@ -494,14 +497,11 @@ func calls():
  r.advance(.1)
  assert(r.now.text=="three")
  r.say("hq","three")
- assert(r.queue.size()==1)
+ assert(r.queue.size()==2)
  r.advance(r.span("three")+.01)
  r.advance(r.GAP+.01)
- assert(r.now.text=="two")
- for file in ["res://missions.gd","res://radio.gd"]:
-  for line in FileAccess.get_file_as_string(file).split("\n"):
-   if not "radio.say(\"" in line: continue
-   for part in line.split("\"").slice(3): if " " in part.strip_edges() and part.ends_with("."): assert(part.split(" ",false).size()<=12,part)
+ assert(r.now.text=="one") # Cut off early, so it comes back.
+ for line in r.Chatter.all(): assert(line[1].split(" ",false).size()<12,line[1])
  # Nobody calls while the first story is still running.
  fresh()
  m.quiet=.1

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.80",
+      "build": 81,
+      "changes": [
+        "The radio speaks. Hear headquarters, your co-pilot, the enemy and a pirate radio host, with the words on screen.",
+        "Music follows the danger, from a low pulse near the enemy to drums, guitar and brass in a big fight.",
+        "Press MUSIC in any vehicle to hear Radio Pelican, the island's pirate station.",
+        "New settings for music, voices, text size and how much people talk."
+      ]
+    },
+    {
       "version": "0.79",
       "build": 80,
       "changes": [

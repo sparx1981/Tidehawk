@@ -326,7 +326,6 @@ func advance(g,dt:float):
   tread=1.
   show_wear(g,g.player.position)
  if not g.sortie_complete: return
- g.radio.advance(dt)
  call_in(g,dt)
  for y in yards:
   var far=apart(g.player.position,y.center)
@@ -334,7 +333,7 @@ func advance(g,dt:float):
   if site:
    if far>SLEEP:
     if not done(g,y) and (y.goal or y.fuse>0. or y.gens.any(func(gen): return gen.charge!=null)):
-     g.radio.say("hq","You left %s half done. We can try again."%y.job.name)
+     g.radio.tell("left",y.job.name)
     dress(g,y)
     continue
    map_out(g,y)
@@ -379,7 +378,7 @@ func run(g,y:Yard,site,far:float,dt:float):
   y.seen=true
   y.wail=14.
   sound(g,y)
-  g.radio.say("hq","They have seen you. Carry on, only faster.",true)
+  g.radio.tell("seen")
  if y.siren and y.siren.playing:
   y.wail-=dt
   if y.wail<=0. or not y.powered or not site.alert: y.siren.stop()
@@ -409,7 +408,8 @@ func blow(g,y:Yard):
   if gap<8.: g.harm(lerpf(110.,15.,gap/8.))
   if g.atmosphere.plumes.size()<3: g.atmosphere.ignite(gen.node.position+Vector3.UP*.4)
  power(y,false)
- g.radio.say("hq","Lights out at %s. Now leave, please."%y.job.name,true)
+ g.radio.tell("blown",y.job.name)
+ g.radio.tell("dark","",true)
 
 func finish(g,y:Yard):
  var z=g.world_zones
@@ -431,7 +431,8 @@ func finish(g,y:Yard):
  g.hangar.banner="JOB DONE    /    +%d CR"%Sidework.BASE_PAY+("" if y.seen else "    /    NEVER SEEN  +%d CR"%Sidework.HIDDEN_PAY)
  g.hangar.until=g.timer+6.
  if clue!="": g.hostiles.say(clue,8.)
- g.radio.say("hq",("Nobody saw a thing. I am almost impressed." if not y.seen else "Loud, but done. I will handle the paperwork."))
+ g.radio.tell("done_seen" if y.seen else "done_hidden")
+ g.music.celebrate()
  if offered==y.key-KEY: offered=-1
  quiet=16.
 
@@ -471,10 +472,7 @@ func offer(g,i:int,close:bool):
  if fresh:
   g.world_zones.spotted[job.id]=true
   g.save_checkpoint()
- match job.work:
-  "power": g.radio.say("hq",("%s is right there. Two generators. Blow up both." if close else "%s runs on two generators. Blow up both.")%job.name)
-  "plans": g.radio.say("hq",("%s is right there. Plans in the tent. Borrow them." if close else "%s has plans we want. Borrow them. Forever.")%job.name)
-  "prisoners": g.radio.say("hq",("%s is right there. Two of ours in a cage." if close else "%s holds two of ours. Bring them home.")%job.name)
+ g.radio.tell(("near/" if close else "offer/")+job.work,job.name)
 
 # ---- Work on foot ----
 
@@ -557,22 +555,24 @@ func work(g,dt:float):
    if y.gens.all(func(gen): return gen.charge!=null):
     y.goal=true
     y.fuse=FUSE
-    g.radio.say("hq","Both charges set. Kindly be somewhere else.",true)
-   else: g.radio.say("hq","One down. There is another generator in there.",true)
+    g.radio.tell("both_charges")
+   else: g.radio.tell("one_charge")
   "CUT POWER":
    power(y,false)
    g.hostiles.say("POWER CUT   /   NO REINFORCEMENTS FOR %s"%y.job.name.to_upper(),5.)
   "TAKE PLANS":
    y.paper.hide()
    y.goal=true
-   g.radio.say("hq","You have the plans. Leave as if nothing happened.",true)
+   g.radio.tell("plans_taken")
+   g.radio.tell("plans_gone","",true)
   "OPEN CAGE":
    y.goal=true
    swing(g,y,true)
    y.trail=PackedVector3Array([y.cage*Vector3(.05,.12,.7),y.cage*Vector3(.1,0.,2.3)])
    for c in y.captives: c.free=true
    g.walker.say(g,"step",-10.,.6)
-   g.radio.say("hq","They will follow you. Get them to a seat.",true)
+   g.radio.tell("cage_open")
+   g.radio.tell("cage_empty","",true)
 
 # ---- The prisoners ----
 
@@ -722,7 +722,7 @@ func hear(g,point:Vector3,reach:float,alarm:float):
   # The bays are thick concrete. Rockets do nothing to what is inside.
   if alarm>=1. and not y.nagged and not y.goal and y.job.work=="power" and y.gens.any(func(gen): return gen.spot.distance_to(point)<6.):
    y.nagged=true
-   g.radio.say("hq","That concrete laughs at rockets. Go in on foot.",true)
+   g.radio.tell("concrete")
   if site.alert or apart(point,y.center)>reach+AREA+8.: continue
   for u in site.units:
    if u.hp<=0 or u.beat==null or apart(point,u.node.position)>reach: continue
@@ -925,7 +925,6 @@ func flight_hud(g,radar:Vector2):
   var p:Vector2=g.guide_position(y.center+Vector3.UP*4.,Rect2(60.,204.,g.hud.size.x-120.,g.hud.size.y-300.))
   symbol(g,p,y.job.work,.9)
   g.label(p+Vector2(0.,31.),y.job.name.to_upper()+"  "+g.distance_text(way.length()),14,TEAL.lightened(.35),true)
- g.radio.draw(g,346.)
  if inside==null or done(g,inside): return
  draw_targets(g,inside)
  draw_looks(g,inside)

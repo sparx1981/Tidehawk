@@ -2,6 +2,18 @@
 
 ## Current milestone
 
+- Version 0.80 (81) gives the radio a voice. Headquarters, your co-pilot, the enemy and the host of Radio Pelican speak 156 lines, recorded with a free computer voice and a radio effect. The words appear on screen too.
+- Warnings cut in at once and the order they interrupted comes back. Remarks wait for silence and come once every quarter minute at most.
+- Music follows the danger: nothing in calm air, a low pulse near the enemy, drums and guitar in a fight, and brass and fast guitar once help arrives or an alarm rings in a base. It fades over 1.5 to 3 seconds, and warnings halve it.
+- The MUSIC button plays Radio Pelican in any vehicle: three songs with the host in between.
+- All music is written in code, with no recordings and no paid tools.
+- Settings has new rows for music, voices, text size, how much people talk and the enemy radio.
+- `tools/radio/check.gd` is new and covers the lines, who may speak, 20 things that set off a line, the music and the station.
+- All thirty test suites pass on desktop. The sound was checked by measurement and by speech recognition, not by ear. Nobody has tried this on a phone yet.
+- Next: a jet ski, a quiet dirt bike and a transport helicopter.
+
+## Previous milestones
+
 - Version 0.79 (80) adds jobs inside nine small walled bases: three sabotage jobs, three thefts and three rescues. You walk or drive in, do the job and get out again.
 - Headquarters calls each job in over the radio with a short written message. A teal sign shows it on the radar and the map. Voices follow in the next version.
 - Guards walk rounds, look ahead and hear running, engines, shots and blasts. Arcs on the screen show who is looking. You can knock a guard out from behind.
@@ -11,9 +23,6 @@
 - Rockets can bring down the fence panels. The ground inside the bases and the tracks to them are worn bare, and the trees around them were planted again.
 - `tools/missions/check.gd` is new and covers all of this.
 - All twenty-nine test suites pass on desktop. Nobody has tried this on a phone yet.
-- Next: radio voices and music.
-
-## Previous milestones
 
 - Version 0.78 (79) makes every land and sea vehicle in the world drivable. Walk up to one and press GET IN.
 - 67 parked pickups, farm trucks and freight trucks and 25 moored fishing boats are there to take. Stopped drivers and fishers lend theirs too. Parked ones return home after you leave the area.

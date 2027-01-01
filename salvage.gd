@@ -181,9 +181,11 @@ func collect(g,f:Find):
   g.rockets=maxi(g.rockets,g.WorldZones.Armory.rockets(z))
   g.hangar.banner="SMUGGLER CRATE    /    +%d CR"%Sidework.DROP_PAY
   g.hostiles.say("FUEL AND ROCKETS FILLED FROM THE CRATE",4.)
+  g.radio.tell("crate")
  else:
   g.hangar.banner="FLIGHT RECORDER    /    +%d CR"%Sidework.RECORDER_PAY
   play(g,f.rank)
+  g.radio.tell("recorder")
  g.hangar.until=g.timer+4.
 
 # Show what the last crew said. The map card keeps it.

@@ -684,6 +684,7 @@ func command(g,site:Site,dt:float):
     site.call=0.
     site.waves+=1
     reinforce(g,site)
+    g.radio.tell("reinforced")
   else: site.call=0.
  if site.alert and living(site,"hangar") and site.sorties<SORTIES and not airborne(site):
   site.launch-=dt
@@ -978,6 +979,7 @@ func sound_alarm(g,site:Site):
  site.alert=true
  site.calm=0.
  site.pulse=.8
+ g.radio.tell("alarm" if g.flying() else "intruder")
  if clock>=notice_until: say("%s   /   HOSTILES ALERTED"%site.title.to_upper(),2.6)
 
 # Terrain and rooftops hide the aircraft. Sample the sightline between them.
@@ -1268,7 +1270,9 @@ func struck(g,u:Unit,damage:int,point:Vector3,heavy:bool,ammo="",grade=0):
  if u.hp>0:
   u.hp=maxi(0,u.hp-damage)
   g.weapons.burst(point,u.hp==0 and not u.spec.has("foot"),false,not u.spec.has("foot"))
-  if u.hp==0: fell(g,site,u,not heavy)
+  if u.hp==0:
+   fell(g,site,u,not heavy)
+   if heavy and u.spec.has("foot"): g.radio.tell("overkill")
   else: coat(u,ammo,grade)
  if heavy: g.blaze.detonate(g,point,Armory.blast(g.world_zones),Armory.blast_damage(g.world_zones),u)
 
@@ -1326,6 +1330,8 @@ func fell(g,site:Site,u:Unit,guns=false):
   g.weapons.burst(point+Vector3.UP,true,false,false)
   g.blaze.detonate(g,point,u.spec.blast,8,u,u.kind)
  elif u.kind in g.blaze.COOKS and u.host==null and random.randf()<.6: g.blaze.cook(u.node.position)
+ if u.kind in ["depot","mast","tower"]: g.radio.tell(u.kind,"",u.kind!="tower")
+ elif u.kind in ["tank","siege","juggernaut"]: g.radio.tell("armor")
  if u.kind=="hangar": say("HANGAR DESTROYED   /   NO MORE AIR ATTACKS")
  if u.host and not guarded(site,u.host): say("DECK GUNS DOWN   /   SINK THE FRIGATE")
  if u.kind=="radar": say("RADAR DOWN   /   MISSILES TRACK POORLY" if not living(site,"radar") else "RADAR DOWN   /   ANOTHER STILL GUIDES MISSILES")
@@ -1337,6 +1343,7 @@ func fell(g,site:Site,u:Unit,guns=false):
   return
  g.world_zones.destroyed[u.id]=true
  if remaining(site.rank,g)==0: liberate(g,site)
+ elif remaining(site.rank,g)*2<total(site.rank): g.radio.tell("losing")
  g.save_checkpoint()
 
 func has_radio(site:Site) -> bool:

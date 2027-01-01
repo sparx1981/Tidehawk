@@ -24,7 +24,11 @@ const OPTIONS=[
    "The camera stays right behind you."],"tail":"This affects the chase view and the vehicles."},
   {"id":"day","name":"Time of day","choices":["CHANGES","ALWAYS DAY"],"base":0,"notes":[
    "A full day and night lasts 24 minutes.",
-   "The clock stops before sunset, so it never gets dark. The weather still changes."]}],
+   "The clock stops before sunset, so it never gets dark. The weather still changes."]},
+  {"id":"chatter","name":"Radio talk","choices":["MISSIONS ONLY","LESS","ALL"],"base":2,"notes":[
+   "Only orders and warnings.",
+   "Orders, warnings and now and then a remark.",
+   "Everybody talks: your co-pilot, the enemy and the host of Radio Pelican."]}],
  [
   {"id":"quality","name":"Quality","choices":["LOW","MEDIUM","HIGH","ULTRA","CUSTOM"],"base":2,"notes":[
    "For older phones, or to save battery.",
@@ -45,6 +49,13 @@ const OPTIONS=[
   {"id":"master","name":"Master volume","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"All sound in the game."},
   {"id":"engines","name":"Engines","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The rotor, and the engines of the vehicles and the boat."},
   {"id":"sounds","name":"Weapons and effects","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Guns, rockets, explosions, impacts, footsteps and splashes."},
+  {"id":"music","name":"Music","low":0,"high":100,"step":10,"unit":"%","base":80,"help":"The score that follows the danger, and the songs on the radio."},
+  {"id":"cockpit","name":"Radio Pelican","choices":["OFF","ON"],"base":0,"notes":[
+   "No songs on the move. The music follows the danger instead.",
+   "Songs play while you fly, drive or sail."],"tail":"The MUSIC button changes this during play."},
+  {"id":"voices","name":"Radio voices","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"How loud people on the radio speak. At 0% you still see the words."},
+  {"id":"enemies","name":"Enemy radio","choices":["OFF","ON"],"base":1,"notes":[
+   "You never hear the enemy talk.","You listen in on the enemy."]},
   {"id":"weather","name":"Weather","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Rain and thunder."},
   {"id":"nature","name":"Nature and people","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Waves, wind, birdsong, insects, animals and car horns."},
   {"id":"alarms","name":"Warnings","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The missile siren and the lock-on beeps. The display also shows every warning."}],
@@ -66,6 +77,7 @@ const OPTIONS=[
   {"id":"touch","name":"Touch button opacity","low":30,"high":100,"step":10,"unit":"%","base":100,"help":"How solid the on-screen sticks and buttons look."},
   {"id":"radar","name":"Radar","choices":["OFF","ON"],"base":1,"notes":[
    "A MAP button takes the place of the radar.","The round radar shows nearby targets and places."]},
+  {"id":"words","name":"Radio text","choices":["OFF","SMALL","NORMAL","LARGE"],"base":2,"help":"The words of everybody on the radio, shown on the left of the screen."},
   {"id":"colors","name":"Marker colors","choices":["STANDARD","RED-GREEN","BLUE-YELLOW","BRIGHT"],"base":0,"notes":[
    "Red for enemies, green for freed sites and gold for goals.",
    "Easier to tell apart if red and green look alike to you.",
@@ -236,6 +248,11 @@ func apply(g):
  g.weather_db=decibels(share("weather"))
  g.nature_db=decibels(share("nature"))
  g.alarm_db=decibels(share("alarms"))
+ g.music.music_db=decibels(share("music"))
+ g.radio.voice_db=decibels(share("voices"))
+ g.radio.most=values.chatter
+ g.radio.enemy=on("enemies")
+ g.radio.size=values.words
  g.sky.steady=on("day")
  g.sky.soft=calm()
  var tones=PALETTES[values.colors]
