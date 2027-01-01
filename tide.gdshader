@@ -15,6 +15,7 @@ uniform sampler2D world_shore_profile : filter_linear,repeat_disable;
 uniform vec2 world_origin;
 uniform float world_cell;
 uniform float outer_span=110.;
+uniform float horizon_span=0.;   // Extra reach of the outermost rings, for the open sea.
 uniform vec2 field_center;
 uniform vec2 aircraft;
 const float pitch=1./96.;
@@ -141,8 +142,9 @@ void vertex(){
  // Concentrate mesh detail near the active wave field and spread the
  // outer vertices across the full coast. The wave texture stays world aligned.
  vec2 grid=VERTEX.xz/84.;
- VERTEX.xz=grid*(26.+grid*grid*outer_span);
- vec2 stretch=(26.+3.*grid*grid*outer_span)*.0105;
+ vec2 brim=grid*grid*grid*grid*grid*grid*horizon_span;
+ VERTEX.xz=grid*(26.+grid*grid*outer_span+brim);
+ vec2 stretch=(26.+3.*grid*grid*outer_span+7.*brim)*.0105;
  float mesh_step=max(stretch.x,stretch.y);
  vec2 p=VERTEX.xz+MODEL_MATRIX[3].xz;
  vec2 shore_uv=profile_uv(p);

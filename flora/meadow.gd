@@ -10,9 +10,13 @@ const EXTRA=72              # Flowers and other plants in a full cell.
 const STEP=1.               # Ground samples inside a cell, in metres.
 const FAR_SHARE=.46
 const SCARS=48
+const CROP_GREEN=Color(.11,.21,.04)
+const CROP_RIPE=Color(.32,.28,.075)
 var close_share=1.
 var far_share=FAR_SHARE
 const Zones=preload("res://world_zones.gd")
+const Ecology=preload("res://flora/ecology.gd")
+const Soil=preload("res://land/soil.gd")
 
 # One clump per region: blades, spread, lowest and tallest blade, width, lean,
 # share of blades with a seed head, and the head color.
@@ -26,8 +30,9 @@ const TURF=[
  {"blades":14,"spread":.47,"low":.11,"high":.24,"width":.018,"lean":.10,"heads":0.,"seed":"b9a26c"}]
 # Share of ground covered, a lush tone and a dry tone.
 const COVER=[.60,1.,.92,.66,.94,.74,.72]
-const LUSH=["7f8f49","3f6f40","6f8a38","94893f","436c30","5f7746","66873a"]
-const DRY=["b3a468","7a8446","a9a050","c0a257","76863c","94935a","8d9a4c"]
+const LUSH=Ecology.FRESH
+const DRY=Ecology.FADED
+const LIGHT=.80             # Blades stand in more sun than the ground between them.
 # Plants mixed into each region, with petal colors. Each cell picks one.
 const PLANTS=[
  [["flower","f4efe0"],["flower","e58fb0"],["stalk","cdb27a"]],
@@ -237,6 +242,11 @@ func survey(g,corner:Vector2):
  for z in n:
   for x in n: grid[z*n+x]=g.atmosphere.ground_at(corner+Vector2(x,z)*STEP)
 
+# Fields lie above the shore, on gentle ground. land.gdshader follows the same rule.
+func level_ground(local:Vector2,side:int) -> bool:
+ var at=int(local.y/STEP)*side+int(local.x/STEP)
+ return grid[at]>6. and Vector2(grid[at+1]-grid[at],grid[at+side]-grid[at]).length()<.17*STEP
+
 func fill(g,key:Vector2i,patch:Patch):
  rng.seed=hash(key)
  var m=patch.turf.multimesh
@@ -266,8 +276,9 @@ func fill(g,key:Vector2i,patch:Patch):
  var elevation=g.atmosphere.ground_at(middle_point)
  var region:int=g.forest.biome(middle_point,elevation,g.forest.patches.get_noise_2dv(middle_point))
  var cover:float=COVER[region]*(1.-smoothstep(205.,315.,elevation))
- var lush=Color(LUSH[region]).srgb_to_linear()
- var dry=Color(DRY[region]).srgb_to_linear()
+ var lush=Color(LUSH[region]).srgb_to_linear()*LIGHT
+ var dry=Color(DRY[region]).srgb_to_linear()*LIGHT
+ var farmed:bool=region==Ecology.FARM
  var ash=Color(.012,.011,.010)
  # Roofs are rare, so test blocks first and single clumps only inside them.
  var covered={}
@@ -290,8 +301,18 @@ func fill(g,key:Vector2i,patch:Patch):
   var shade=rng.randf()
   var p=corner+local
   var swell=noise.get_noise_2dv(p)
+  # Crops stand in rows. Bare furrows stay bare.
+  var ripe=-1.
+  if farmed:
+   var field=Soil.field_at(p)
+   if field.x>.1 and field.y>4.4 and level_ground(local,side):
+    if field.x<.6 or not turf: continue
+    local+=Soil.to_row(p)*.84
+    local=local.clamp(Vector2.ZERO,Vector2.ONE*(SIDE-.01))
+    p=corner+local
+    ripe=field.w
   # Flowers and ferns gather in drifts. Grass thins out on worn ground.
-  if turf and roll>.90+swell*1.1: continue
+  if turf and ripe<0. and roll>.90+swell*1.1: continue
   if not turf and roll>-.05+noise.get_noise_2dv(p+Vector2(311.,97.))*2.4: continue
   var cell=Vector2i((local/STEP).floor()).min(Vector2i.ONE*(side-2))
   var f=local/STEP-Vector2(cell)
@@ -317,6 +338,9 @@ func fill(g,key:Vector2i,patch:Patch):
   var tall=lerpf(.66,1.30,size)*clampf(1.+swell*1.1,.55,1.5)
   var color=lush.lerp(dry,tone)*lerpf(.74,1.22,shade)
   if not turf: tall=lerpf(.78,1.24,size)
+  if ripe>=0.:
+   tall=lerpf(1.15,1.7,size*.5+ripe*.5)
+   color=CROP_GREEN.lerp(CROP_RIPE,ripe)*lerpf(.74,1.22,shade)
   for scar in burnt:
    var gap=p.distance_to(Vector2(scar.x,scar.y))/scar.z
    if gap>=1.: continue

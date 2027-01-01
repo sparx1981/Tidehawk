@@ -37,6 +37,11 @@ var terrain_material:Material
 var tiles={}
 var tile_focus:=Vector2i(-1,-1)
 var pending:Array[Vector2i]=[]
+var distance_material:ShaderMaterial
+var shelf:Node3D             # The detailed islands at the start.
+var distance:Node3D
+var standing=Image.create(32,32,false,Image.FORMAT_R8)   # Tiles with fine ground.
+var standing_texture:ImageTexture
 
 func prepare():
  add_child(district)
@@ -117,6 +122,17 @@ func height_at(p:Vector2) -> float:
  if beaches.cells.has(cell): return beaches.height(self,p,cell)
  return sample_height(surface,grid)
 
+# Is there sea, a lake or a river this close? Looks at every third height.
+func water_within(p:Vector2,reach:float) -> bool:
+ var c=Vector2i(((p-ORIGIN)/CELL).round())
+ var n=ceili(reach/CELL/3.)
+ for j in range(-n,n+1):
+  for i in range(-n,n+1):
+   var k=c+Vector2i(i,j)*3
+   if k.x<0 or k.y<0 or k.x>=SIZE.x or k.y>=SIZE.y: return true
+   if i*i+j*j<=n*n and elevations[k.y*SIZE.x+k.x]<.3: return true
+ return false
+
 # The same, from the numbers the image is made of.
 func grid_height(grid:Vector2) -> float:
  var i=Vector2i(grid.floor()).clamp(Vector2i.ZERO,SIZE-Vector2i(2,2))
@@ -147,6 +163,27 @@ func blend_detail(p:Vector2,detail:float) -> float:
   detail=maxf(detail,lerpf(-6.,3.,bridge))
  return lerpf(height_at(p),detail,smoothstep(0.,24.,edge))
 
+# The rest of the island, in less detail. Each tile folds away while its fine ground stands.
+func add_distance(ground:ShaderMaterial,forest):
+ distance_material=ground.duplicate()
+ distance_material.set_shader_parameter("distant",true)
+ standing_texture=ImageTexture.create_from_image(standing)
+ distance_material.set_shader_parameter("standing",standing_texture)
+ forest.bind_ground(distance_material)
+ distance=Node3D.new()
+ if ResourceLoader.exists("res://land/distant.scn"): distance=load("res://land/distant.scn").instantiate()
+ for mesh in distance.get_children():
+  mesh.material_override=distance_material
+  mesh.layers=2
+ add_child(distance)
+
+func mark_standing():
+ standing.fill(Color.BLACK)
+ for key in tiles: standing.set_pixelv(key,Color.WHITE)
+ if district.visible: for z in 2: for x in 2: standing.set_pixel(16+x,8+z,Color.WHITE)
+ if shelf.visible: standing.set_pixel(31,31,Color.WHITE)
+ standing_texture.update(standing)
+
 # Squares of a tile that finer ground replaces.
 func coverings(key:Vector2i) -> Array[Rect2i]:
  var list:Array[Rect2i]=[DETAIL_CELLS]
@@ -156,7 +193,15 @@ func coverings(key:Vector2i) -> Array[Rect2i]:
 func refresh(point:Vector3,budget:int=2):
  var grid=(Vector2(point.x,point.z)-ORIGIN)/(CELL*TILE)
  var focus=Vector2i(grid.floor())
- district.visible=Rect2(district.origin,Vector2.ONE*798.).grow(1500.).has_point(Vector2(point.x,point.z))
+ var changed=false
+ var pass_near=Rect2(district.origin,Vector2.ONE*798.).grow(1500.).has_point(Vector2(point.x,point.z))
+ if district.visible!=pass_near:
+  district.visible=pass_near
+  changed=true
+ var shelf_near=Rect2(DETAIL_MIN,DETAIL_MAX-DETAIL_MIN).grow(1100.).has_point(Vector2(point.x,point.z))
+ if shelf!=null and shelf.visible!=shelf_near:
+  shelf.visible=shelf_near
+  changed=true
  if focus!=tile_focus:
   tile_focus=focus
   pending.clear()
@@ -165,6 +210,7 @@ func refresh(point:Vector3,budget:int=2):
    if maxi(offset.x,offset.y)>RADIUS:
     tiles[key].queue_free()
     tiles.erase(key)
+    changed=true
   for radius in range(RADIUS+1):
    for z in range(-radius,radius+1):
     for x in range(-radius,radius+1):
@@ -180,3 +226,5 @@ func refresh(point:Vector3,budget:int=2):
   add_child(mesh)
   tiles[key]=mesh
   mesh.create_trimesh_collision()
+  changed=true
+ if changed and standing_texture!=null: mark_standing()

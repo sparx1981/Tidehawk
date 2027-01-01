@@ -51,7 +51,7 @@ def main():
         if apk.read("assets/release_notes.json") != notes:
             parser.error("the APK contains a different changelog from the current checkout")
 
-        for field in ("pass.f32", "island.f32", "erosion.f32", "network.json", "forest.u8"):
+        for field in ("pass.f32", "island.f32", "erosion.f32", "network.json", "regions.u8", "flora/grove.dat", "land/shelf.f32"):
             path = f"assets/{field}"
             if path not in apk.namelist() or apk.read(path) != (root / field).read_bytes():
                 parser.error(f"the APK has missing or stale map data in {field}")

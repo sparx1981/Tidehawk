@@ -1,139 +1,179 @@
 extends SceneTree
 
-func _initialize():
- call_deferred("check")
+# Plants near and far: no gap and no jump between the models and the pictures, smooth loading,
+# and the graphics test.
+const Garden=preload("res://flora/garden.gd")
+var g
+var f
+
+func _initialize(): call_deferred("check")
 
 func check():
- var game=load("res://main.tscn").instantiate()
- game.checkpoint_path=""
- game.camera_settings_path=""
- root.add_child(game)
- game.set_process(false)
- # The test starts from the GRAPHICS tab of the settings.
+ g=load("res://main.tscn").instantiate()
+ g.checkpoint_path=""
+ g.preferences.path=""
+ g.camera_settings_path=""
+ root.add_child(g)
+ g.set_process(false)
+ f=g.forest
+ models()
+ distance()
+ flight()
+ fall()
+ meadow()
+ survey()
+ g.queue_free()
+ await process_frame
+ await process_frame
+ quit()
+
+func models():
+ var most=0
+ for s in Garden.NAMES.size():
+  var last=INF
+  for tier in Garden.TIERS:
+   var mesh=Garden.mesh(s,tier)
+   var arrays=mesh.surface_get_arrays(0)
+   var count=arrays[Mesh.ARRAY_INDEX].size()/3 if arrays[Mesh.ARRAY_INDEX] else arrays[Mesh.ARRAY_VERTEX].size()/3
+   assert(count<=last and count>0,str(Garden.NAMES[s],tier))
+   last=count
+   most=maxi(most,count)
+   if s>=Garden.ROCKS: continue
+   # Cards carry a rank. A lighter model holds the lowest ranks only.
+   var extra:PackedByteArray=arrays[Mesh.ARRAY_CUSTOM0]
+   var highest=0.
+   for i in range(6,extra.size(),8): highest=maxf(highest,extra.decode_half(i))
+   assert(highest<=Garden.SHARES[tier]+.01,str(Garden.NAMES[s],tier,highest))
+  assert(Garden.mesh(s,0).get_aabb().size.y>Garden.SPANS[s]*.55)
+ assert(most<4000)
+ for s in Garden.TREES:
+  assert(Garden.FRAMES[s].x>Garden.SPANS[s]*.4)
+ print("PASS ",Garden.NAMES.size()," plants and boulders in three weights, at most ",most," triangles")
+
+func distance():
+ for level in 4:
+  f.set_level(level)
+  var band:Vector2=f.BAND*f.spread_scale
+  for start in [f.full,f.full*.62]:
+   for j in 2400:
+    var d=j*.1
+    # The list in use holds every card the shader draws, from wherever the camera moved since.
+    for drift in [-3.4,0.,3.4]:
+     var held=Garden.SHARES[f.tier_at(maxf(0.,d+drift),start)]
+     assert(held+.001>=minf(1.,f.share_at(d,start)),str(level," ",d," ",held))
+  assert(band.x>f.full*1.4 and f.limit>band.y*3.)
+  f.stream(g,Vector3(-1700.,90.,-1700.),1000)
+  # Blocks without pictures lie wholly inside the reach of the models, and the squares reach past it.
+  var eye=f.watched
+  for key in f.blocks:
+   var node=f.blocks[key]
+   if node==null or node.layers!=0: continue
+   for item in f.decode(key*2): assert(item[0].origin.distance_to(eye)<band.x+4.)
+  for i in 32:
+   var p=Vector2(eye.x,eye.z)+Vector2.from_angle(TAU*i/32.)*band.y
+   assert(f.sectors.has(Vector2i((p/f.SIDE).floor())),str(level,i))
+   p=Vector2(eye.x,eye.z)+Vector2.from_angle(TAU*i/32.)*f.limit*.97
+   assert(f.blocks.has(Vector2i((p/f.SIDE/f.BLOCK).floor())))
+ f.set_level(2)
+ print("PASS leaf cards, models and far pictures meet without a gap on all four levels")
+
+# 64 m/s is faster than any aircraft. One small job each frame must keep up.
+func flight():
+ var eye=Vector3(-2600.,130.,-2400.)
+ f.stream(g,eye,1000)
+ var worst=0
+ for i in 600:
+  eye+=Vector3(.8,0.,.6)*64./60.
+  var t=Time.get_ticks_usec()
+  f.stream(g,eye,1)
+  worst=maxi(worst,Time.get_ticks_usec()-t)
+  for k in 24:
+   var p=Vector2(eye.x,eye.z)+Vector2.from_angle(TAU*k/24.)*f.BAND.x
+   assert(f.sectors.has(Vector2i((p/f.SIDE).floor())),str(i))
+   p=Vector2(eye.x,eye.z)+Vector2.from_angle(TAU*k/24.)*(f.limit-90.)
+   assert(f.blocks.has(Vector2i((p/f.SIDE/f.BLOCK).floor())),str(i))
+ assert(f.growing.size()<40)
+ var count=f.get_child_count()
+ for i in 300:
+  eye+=Vector3(-.8,0.,-.6)*64./60.
+  f.stream(g,eye,1)
+ assert(f.get_child_count()<count+60)
+ print("PASS flight at 64 m/s with every tree in place, slowest frame ",worst," us here")
+
+func fall():
+ var at=Vector2(-1700.,-1700.)
+ f.stream(g,Vector3(at.x,60.,at.y),1000)
+ var item=f.trees_near(at,30.)[0]
+ var key=Vector2i((Vector2(item[0].origin.x,item[0].origin.z)/f.SIDE).floor())
+ var block=Vector2i((Vector2(key)/f.BLOCK).floor())
+ var far:int=f.blocks[block].multimesh.instance_count
+ f.drop(g,item,Vector3.RIGHT)
+ assert(not item in f.sectors[key] and f.blocks[block].multimesh.instance_count==far-1)
+ assert(f.falling.size()==1 and f.falling[0].node.multimesh.instance_count==1)
+ for i in 400: f.settle(g,1./60.)
+ assert(f.falling[0].landed)
+ f.stream(g,Vector3(1300.,160.,-3600.),1000)
+ f.stream(g,Vector3(at.x,60.,at.y),1000)
+ assert(not f.sectors[key].any(func(o): return o[0]==item[0]) and f.blocks[block].multimesh.instance_count==far-1)
+ var stones=f.trees_near(at,130.,true).size()-f.trees_near(at,130.).size()
+ assert(stones>0)
+ print("PASS a felled tree stays down, near and far, and ",stones," boulders stay put")
+
+func meadow():
+ var m=g.meadow
+ var spot=Vector3(-1700.,31.,-1700.)
+ m.stream(g,spot,1000)
+ assert(m.cells.size()==49 and m.pool.is_empty())
+ var first=m.center
+ var count=m.cells[first].turf.multimesh.visible_instance_count
+ var place=m.cells[first].turf.multimesh.get_instance_transform(0)
+ assert(count>0)
+ m.stream(g,spot+Vector3(300.,0.,0.),1000)
+ m.stream(g,spot,1000)
+ assert(m.cells[first].turf.multimesh.visible_instance_count==count and m.cells[first].turf.multimesh.get_instance_transform(0)==place)
+ # Crops stand in rows. The ground shader draws the same fields from the same numbers.
+ var Soil=preload("res://land/soil.gd")
+ var crops=0
+ var kinds={}
+ for j in 4000:
+  var p=Vector2(900.,-1700.)+Vector2(j%80,j/80)*13.7
+  var field=Soil.field_at(p)
+  kinds[snappedf(field.x,.1)]=kinds.get(snappedf(field.x,.1),0)+1
+  if field.y<5.: continue
+  var q:Vector2=p+Soil.to_row(p)
+  assert(Soil.field_at(q).z<.01 and p.distance_to(q)<=Soil.ROW*.5+.01,str(p))
+  crops+=1
+ assert(kinds.size()==3 and kinds.values().min()>300,str(kinds))
+ var text=FileAccess.get_file_as_string("res://land/fields.gdshaderinc")
+ for part in ["mat2(vec2(%.4f,%.4f)"%[cos(Soil.PLOUGH),sin(Soil.PLOUGH)],"FIELD=vec2(%.1f,%.1f)"%[Soil.FIELD.x,Soil.FIELD.y],"6.2831853/%.2f"%Soil.ROW]:
+  assert(part.replace(".0,",".,").replace(".0)",".)").replace("vec2(0.","vec2(.").replace(",0.",",.") in text,part)
+ print("PASS repeatable grass, and ",crops," places in fields with their rows")
+
+func survey():
  var tap=InputEventScreenTouch.new()
  tap.pressed=true
- tap.position=game.settings_button_rect().get_center()
- game._input(tap)
- game.preferences.select_tab(1)
- tap.position=game.preferences.test_rect(game).get_center()
- game._input(tap)
- var b=game.benchmark
- assert(b and game.state=="GROVE TEST" and not game.is_physics_processing())
- var pose=game.cam.global_transform
- var positions=b.stand.active.map(func(t): return t[0])
- var a=b.grove_triangles()
- assert(a>0)
- assert(game.meadow.visible and game.air_strength==1.)
- b.pose(game,.5)
- b.samples=[16.,16.,17.,18.]
- b.finish(.067)
- b.candidate(game)
- assert(game.cam.global_transform.is_equal_approx(pose))
- assert(game.meadow.visible and game.air_strength==1.)
- assert(game.meadow.cells.size()==49 and game.meadow.pool.is_empty())
- assert(b.stand.improved)
- var mid=b.stand.batches[5].mesh
- var far=b.stand.batches[6].mesh
- assert(mid.surface_get_array_index_len(0)==2030*3 and far.surface_get_array_index_len(0)==1130*3)
- assert(b.stand.render_nodes[5].material_override.get_shader_parameter("spray").get_image().has_mipmaps())
- b.compare(game)
- assert(not b.stand.improved and b.stand.batches[5].mesh!=mid and b.stand.batches[6].mesh!=far)
- assert(b.grove_triangles()==a)
- b.compare(game)
- assert(b.stand.batches[5].mesh==mid and b.stand.batches[6].mesh==far)
- print("PASS palm frond tiers and reversible A/B with identical terrain, grass and airflow")
- var first=game.meadow.center
- var count=game.meadow.cells[first].turf.multimesh.visible_instance_count
- var location=game.meadow.cells[first].turf.multimesh.get_instance_transform(0)
- assert(count>0)
- assert(positions==b.stand.active.map(func(t): return t[0]))
- assert(b.stand.lod(0,31.,false,true)==0 and b.stand.lod(0,32.,false,true)==1)
- assert(b.stand.lod(1,65.,false,true)==2 and b.stand.lod(2,54.,false,true)==1)
- assert(b.stand.lod(0,40.,false)==0 and b.stand.lod(1,40.,false)==1)
- assert(b.stand.lod(3,147.,false)==2 and b.stand.lod(2,161.,false)==3)
- assert(b.stand.colliders.get_child_count()>0)
- for bands in [b.stand.TREES,b.stand.SHRUBS]:
-  for i in range(1,bands.size()):
-   assert(bands[i-1].z==bands[i].x and bands[i-1].w==bands[i].y)
-  for j in 1901:
-   var distance=j*.1
-   for travel in [-2.99,0.,2.99]:
-    var total=0.
-    for band in bands:
-     if b.stand.resident(band,distance+travel):
-      total+=smoothstep(band.x,band.y,distance)-smoothstep(band.z,band.w,distance)
-    var expected=1. if bands.size()==4 else 1.-smoothstep(55.,71.,distance)
-    assert(is_equal_approx(total,expected))
- print("PASS continuous coverage in both directions and gradual understory fade")
- var seen={}
- for i in 40:
-  b.pose(game,i/40.)
-  for item in b.stand.active: seen[item[2]]=true
- assert(seen.size()==9)
- b.pose(game,0.)
- assert(game.meadow.cells.size()==49 and game.meadow.get_child_count()==98)
- assert(game.meadow.cells[first].turf.multimesh.visible_instance_count==count)
- assert(game.meadow.cells[first].turf.multimesh.get_instance_transform(0)==location)
- print("PASS pooled, repeatable grass across a complete flight loop")
- assert(b.grove_triangles()>0 and b.grove_triangles()!=a)
- b.samples=[16.,16.,17.,18.]
- b.finish(.067)
- assert(b.rows.size()==2 and b.rows[1][1]==18.)
- for i in [0,1,-1]:
-  game._input(tap)
-  assert(b.preview==i)
- tap.position=b.inspect_button(game).get_center()
- game._input(tap)
- assert(b.inspecting and not game.craft.visible)
- for i in 6:
-  assert(b.selected==i and b.subject.distance_to(game.cam.position)>=8.)
-  var camera=game.cam.global_transform
-  var mesh=b.stand.tree_nodes[i*2].multimesh.mesh
-  assert(mesh.surface_get_array_index_len(0)>45000)
-  var mat=b.stand.tree_nodes[i*2].material_override
-  assert(mat.get_shader_parameter("pigment")!=null)
-  assert(mat.get_shader_parameter("spray").get_image().has_mipmaps())
-  tap.position=b.compare_button(game).get_center()
-  game._input(tap)
-  assert(game.meadow.visible and game.air_strength==1.)
-  assert(not b.stand.improved and (b.stand.tree_nodes[i*2].material_override!=mat)==(i==1))
-  game._input(tap)
-  assert(game.meadow.visible and game.air_strength==1.)
-  assert(b.stand.improved and game.cam.global_transform.is_equal_approx(camera))
-  assert(b.stand.tree_nodes[i*2].multimesh.mesh==mesh)
-  var next=InputEventJoypadButton.new()
-  next.pressed=true
-  next.button_index=JOY_BUTTON_DPAD_RIGHT
-  game._input(next)
- assert(b.selected==0)
- tap.position=b.GROUND_BUTTON.get_center()
- game._input(tap)
- assert(b.ground_view and b.radius==9.)
- game._input(tap)
- assert(not b.ground_view)
- tap.position=b.WASH_BUTTON.get_center()
- game._input(tap)
- assert(not b.hover and game.air_strength==0. and game.meadow.visible)
- var wash=InputEventJoypadButton.new()
- wash.pressed=true
- wash.button_index=JOY_BUTTON_A
- game._input(wash)
- assert(b.hover and game.air_strength==1.)
- print("PASS wind-only and rotor preview on touch and controller")
- tap.position=Vector2(game.hud.size.x-92,175.)
- game._input(tap)
- assert(b.radius==85. and b.stand.pinned==Vector3.INF)
- var scrub=InputEventScreenDrag.new()
- scrub.position=Vector2(tap.position.x,475.)
- for j in 78:
-  scrub.position.y=175.+300.*j/77.
-  game._input(scrub)
-  assert(is_equal_approx(b.radius,85.-j))
- assert(b.rows.size()==2)
- print("PASS interactive distance sweep from 85 m to 8 m")
- tap.position=b.inspect_button(game).get_center()
- game._input(tap)
- assert(not b.inspecting and game.craft.visible and b.rows.size()==2)
- print("PASS six species inspection and scorecard return")
- print("PASS grove A/B, same pose, all nine plants, collision, tier margins, timing and result cycling")
- quit()
+ tap.position=g.settings_button_rect().get_center()
+ g._input(tap)
+ g.preferences.select_tab(1)
+ tap.position=g.preferences.test_rect(g).get_center()
+ var mine=g.preferences.values.duplicate()
+ g._input(tap)
+ var b=g.benchmark
+ assert(b and g.state=="GROVE TEST" and not g.is_physics_processing())
+ for i in 4:
+  assert(b.phase==i and g.preferences.quality()==i and f.level==i and Engine.max_fps==0)
+  for k in 5: b.pose(g,k*.2)
+  assert(f.sectors.size()>10)
+  b.samples=[16.,16.,16.,16.5] if i<3 else [24.,25.,24.,24.]
+  b.finish(g,(.0645 if i<3 else .097))
+  g.hud.queue_redraw()
+ assert(b.phase==4 and b.rows.size()==4 and g.preferences.values==mine)
+ assert(b.choose(60.)==2 and b.choose(30.)==3)
+ b.best=b.choose(60.)
+ assert("HIGH" in b.advice())
+ assert(not b.use_button(g).intersects(b.leave_button(g)) and b.use_button(g).end.y<g.hud.size.y)
+ for i in 4: b.rows[i][0]=20.
+ assert(b.choose(60.)==0)
+ b.best=0
+ assert("LOW" in b.advice())
+ print("PASS graphics test on all four levels, its advice, and your own settings afterwards")

@@ -269,16 +269,16 @@ func sounds():
   g.sky.reset(hour,kind)
   return a.judge(g,Vector3(p.x,maxf(0.,g.height(p.x,p.y))+1.6,p.y))
  var beach=at.call(Vector2(2461,-742),12.)
- var woods=at.call(Vector2(-1580,-1450),6.5)
- var noon=at.call(Vector2(-1580,-1450),12.)
- var late=at.call(Vector2(-1580,-1450),22.)
+ var woods=at.call(Vector2(-1700,-1700),6.5)
+ var noon=at.call(Vector2(-1700,-1700),12.)
+ var late=at.call(Vector2(-1700,-1700),22.)
  var river=at.call(Vector2(-120,-110),22.)
- var storm=at.call(Vector2(-1580,-1450),6.5,"storm")
+ var storm=at.call(Vector2(-1700,-1700),6.5,"storm")
  assert(beach.surf>.4 and woods.surf==0. and woods.chorus>noon.chorus*1.5 and late.chorus<.02)
  assert(late.crickets>.6 and noon.crickets<.02 and river.frogs>.7 and storm.chorus<.1)
  # Birds stop singing after a blast and start again later.
  g.sky.reset(7.,"clear")
- visit(Vector3(-1580,g.height(-1580,-1450),-1450),8.)
+ visit(Vector3(-1700,g.height(-1700,-1700),-1700),8.)
  g.cam.position=g.craft.position
  g.impacts.spin=0.
  a.hush=0.

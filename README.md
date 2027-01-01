@@ -23,7 +23,7 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 | Cycle camera | View | Right stick click (R3) | V |
 | Pause | II | Start | Esc |
 
-Both sticks work together. Movement follows the camera and keeps the aircraft heading until you turn or fire at a locked target. The altitude display shows metres above ground and the selected height adjustment. Releasing the stick holds that adjustment as terrain changes. The climb setting defaults to 8 m/s. Touch sticks have 112 pixels of travel and are soft near the middle, so a small slip of the thumb does very little. Terrain preview, rooftop clearance and sling clearance can override a descent. At speed the helicopter also rises over tree trunks, masts and low roofs in its path. Fast travel resets the adjustment.
+Both sticks work together. Movement follows the camera and keeps the aircraft heading until you turn or fire at a locked target. The altitude display shows metres above ground and the selected height adjustment. Releasing the stick holds that adjustment as terrain changes. The climb setting defaults to 8 m/s. Touch sticks have 112 pixels of travel and are soft near the middle, so a small slip of the thumb does very little. Terrain preview, rooftop clearance and sling clearance can override a descent. At speed the helicopter also rises over tree trunks, masts and low roofs in its path. Over thick forest it skims the treetops, and sinks between the trees only when you stop. Leaves between the camera and you fade out. Fast travel resets the adjustment.
 
 To land, slow to a hover and hold altitude down. The helicopter settles on any pad, road, roof, beach or field that is flat enough and clear of trees. It will not land on water or with cargo on the hook. Once down, the rotor slows and no fuel is used. Pads still repair and refuel. Climb, or push the move stick fully, to take off.
 
@@ -74,13 +74,13 @@ Open **Settings** from the title or pause screen by touch, LB or F2. Tap a choic
 | Tab | What you can change |
 | --- | --- |
 | Gameplay | Difficulty, aim assist, auto-fire, camera view, camera follow, time of day |
-| Graphics | Quality level, render scale, frame rate limit, smooth edges, shadows, water reflections, grass, smoke and debris, bloom |
+| Graphics | Quality level, render scale, frame rate limit, smooth edges, shadows, water reflections, grass, trees and plants, smoke and debris, bloom |
 | Audio | Master, engines, weapons and effects, weather, nature and people, warnings |
 | Controls | Turn, climb and look speed, up and down for flight and for looking, stick dead zone, fixed or floating left stick, vibration |
 | Display | Display and touch button opacity, radar, marker colors, damage flash, reduced motion |
 
 - **Difficulty.** Story halves the damage from hits and fire, spreads enemy fire wider and uses 40% less fuel. Tactical adds half as much damage again and tightens enemy fire.
-- **Quality.** High is the full look. Low turns off reflections, draws a third of the grass and renders at 70%. The performance test in the Graphics tab opens from the title. It takes about a minute and says whether the phone keeps up.
+- **Quality.** High is the full look. Low turns off reflections, draws a third of the grass and renders at 70%. Ultra keeps full trees much further away and is meant for strong phones. The performance test in the Graphics tab opens from the title. It flies the same loop at all four levels in under a minute, and one button then sets the best level for your phone.
 - **Marker colors.** Two sets are easier to tell apart with red-green or blue-yellow color blindness, and a third is brighter. They change the map, the radar and the display.
 
 ### Saved games
@@ -123,6 +123,20 @@ A full day lasts 24 minutes: about 16 minutes of daylight and 8 of dusk, night a
 - **Guards** see only 60% as far at night, and less in rain or fog. Stealth parts add to this.
 - **Searchlights** sweep the ground at enemy sites after dark. If one finds you, the alarm sounds. Fly above them, go around, or destroy the post that carries one.
 - **Storm wind** pushes the helicopter a little, mostly at speed. Lightning is a single soft pulse and never strobes.
+
+### Landscapes
+
+Each part of the island looks different from the ground and from the air. Its name fades in when you cross into it, except during a fight.
+
+| Landscape | Where | What grows there |
+| --- | --- | --- |
+| Palm coast | Along most shores | Leaning coconut palms over pale sand and low shrubs |
+| Mangrove delta | Heron Delta and the river mouths in the south-west | Low mangroves on dark mud, with reeds and ferns |
+| Red farmland | The first mainland sites and the plains of the south-east | Red soil, ploughed fields, crops in rows, hedges with royal palms |
+| Golden savanna | The north-west | Dry yellow grass and scattered flat trees |
+| Rainforest | The west, with Mistfall Gorge | A closed canopy with giant kapoks, broad leaves and ferns below |
+| Pine highlands | The mountains of the north | Tall pines on brown needles, mossy grass and pale rock |
+| City gardens | The east, around Port Sovereign and Citadel Core | Purple jacarandas, royal palms and lawns |
 
 ### Life on the islands
 
@@ -269,6 +283,8 @@ The game targets Godot's Mobile Vulkan renderer.
 
 - **Windows.** `citadel_facade.gdshader` sets each window back into the wall and finds where your line of sight lands in a room behind the glass, so the room shifts as you move. This adds no geometry. The 16 rooms in `materials/rooms.png` are built from plain shapes by `tools/rooms/render.gd`; run it again after changing a room. Glass reflects the sky, and about half the rooms are lit at night.
 - **Sky.** `heavens.gd` holds the clock, the light for each hour and the weather, and writes them to the shared values in `sky.gdshaderinc`. One shadowed light serves as the sun and then the moon, and swaps while it is dark. `lamps.gd` moves five shared lamps and three searchlights to the closest posts.
+- **Trees and plants.** `tools/flora/plant.gd` plants 466,730 trees and boulders once and saves them in `flora/grove.dat`, ten bytes each. `flora/ecology.gd` says what grows in each landscape. `flora/island_forest.gd` loads them in 40 m squares, one small job per frame. Near trees are real models made from scans. Their leaf cards fold together one by one with distance while the others grow, so no model is ever swapped. Between 64 and 94 m the tree fades into a picture of itself, taken from 16 sides and 3 heights and lit by the same sun. Forests beyond the last tree are part of the ground. Water reflects the pictures only. See [how the plants are made](tools/flora/README.md).
+- **Ground.** `land/land.gdshader` blends the grass, soil and rock of each landscape from eleven scans in one texture array, set in `land/soil.gd` and laid out by the map in `regions.u8`. Fields, furrows and crops share their numbers with the grass that grows on them. `land/distant.scn` holds the whole island at low detail, so mountains stay in sight up to 5.8 km away, and each far tile folds away when the full ground loads over it.
 - **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Beaches.** `beaches.gd` holds a list of sandy bays: the middle of the waterline, the way out to sea, half the length and a scale. On the mainland a 5 m patch of ground replaces the 20 m squares under a bay. Green below red in the vertex color marks sand for `land.gdshader`, and `tide.gdshader` rolls surf over any shallow shelf.
@@ -281,8 +297,8 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Rotor blur.** The main and tail rotor shaders integrate blade coverage over a fixed simulated shutter. The blades and painted tips spread along the same angular sweep in the main camera and in water reflections. Each rotor uses a single transparent disk for the moving blades. The hub and blade roots remain opaque, and the fast-moving blade sections do not cast individual shadows.
 - **Dust, spray and smoke.** The renderer integrates density inside local boxes with up to fourteen samples per pixel. The terrain height map switches the downdraft from dust to spray along shorelines. Destroyed guns emit heated smoke that drifts, expands and fades over fourteen seconds. Nearby rotor outflow bends the plume and spreads it lower to the ground. It relaxes as the aircraft leaves. These are shader approximations of fluid motion.
 - **Heat haze.** Two exhaust streams and up to two nearby fires produce local screen-space shimmer. A bounded copy samples the composited scene before the HUD draws, including water and smoke. Screen-space haze approximates depth ordering near overlapping scene objects.
-- **Materials.** Terrain samples and packed maps provide ambient occlusion. The sand and turf layers share a height-weighted blend across color, normals, roughness and occlusion. Displacement-map peaks stay visible where the two surfaces meet. The fuselage material adds panel seams, worn rivets, paint bands and exhaust stains. Cargo containers show faded roof paint, drainage rust, salt deposits, and polished scuffs at handling height. The helipad has broken paint, dirt, and skid residue. Leaf transmission approximates subsurface scattering. The final image uses HDR environment lighting, glow, and ACES tone mapping. There is no custom color-grading LUT.
-- **Exposed rock.** Steep island slopes blend into bedrock using terrain normals and coastal noise. The shader projects the coast rock scans along three axes to keep the grain consistent across flat and steep surfaces. Normal detail is transformed into a common basis before blending. The shader skips the rock samples on flat terrain and omits projections with little contribution.
+- **Materials.** The fuselage material adds panel seams, worn rivets, paint bands and exhaust stains. Cargo containers show faded roof paint, drainage rust, salt deposits, and polished scuffs at handling height. The helipad has broken paint, dirt, and skid residue. Leaf transmission approximates subsurface scattering. The final image uses HDR environment lighting, glow, and ACES tone mapping. There is no custom color-grading LUT.
+- **Exposed rock.** Steep island slopes blend into bedrock using terrain normals and coastal noise. The shader projects rock scans from the sides to keep the grain consistent, and layers of stone follow the height of the cliff.
 
 ## Build and test
 
@@ -298,6 +314,8 @@ godot --headless --fixed-fps 60 -s tools/settings/check.gd
 godot --headless --fixed-fps 60 -s tools/beaches/check.gd
 godot --headless --fixed-fps 60 -s tools/models/check.gd
 godot --headless --fixed-fps 60 -s tools/life/check.gd
+godot --headless -s tools/flora/check.gd
+godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
 zipalign -P 16 -f 4 ../normalized.apk ../aligned.apk
@@ -309,20 +327,30 @@ apksigner verify --verbose ../Tidehawk.apk
 
 For a visual check, run `godot --audio-driver Dummy -- --capture` from the project root on a Vulkan display. The game saves eight PNGs to the parent directory covering launch, rotor wash, rocket flight, splash, ripples, gunfire, detonation and smoke. Simulation steps are fixed for these captures. Shader animation uses the render clock, so results can vary between runs.
 
-Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python tools/life/voices.py` with NumPy to regenerate the nature sounds in `sounds/`. After changing a script that shapes soldiers, vehicles, small items, animals or villagers, run `godot --headless --path . -s tools/models/bake.gd` to write the models in `models/` again. The model check fails until you do. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
+Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python tools/life/voices.py` with NumPy to regenerate the nature sounds in `sounds/`. After changing a script that shapes soldiers, vehicles, small items, animals or villagers, run `godot --headless --path . -s tools/models/bake.gd` to write the models in `models/` again. The model check fails until you do. After a change to the shape of the starting islands, run `tools/land/shelf.gd`, and after any change to the heights, `tools/land/distant.gd`. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
 
 ## Material credits
 
 The weathering uses the CC0 scans below, procedural maps generated by `generate.py`, and masks authored in Godot shaders. The red cargo containers use 1K PBR maps authored in Subcraft 0.8.4 from the project’s container mesh. The blue and yellow containers use the Godot weathering shader.
 
-Poly Haven distributes the following [CC0 assets](https://polyhaven.com/license). The scans directory contains a 1K HDR panorama alongside diffuse, OpenGL normal and packed ambient occlusion, roughness and metallic maps. The runtime uses the diffuse and normal maps and the first two packed channels. The shore height texture packs the Coast Sand 02 and Aerial Grass Rock displacement maps into red and green respectively. Both channels are linear data with mipmaps. The airframe has separately tuned metallic response.
+Poly Haven distributes the following [CC0 assets](https://polyhaven.com/license). The scans directory contains a 1K HDR panorama alongside diffuse, OpenGL normal and packed ambient occlusion, roughness and metallic maps. The runtime uses the diffuse and normal maps and the first two packed channels. The plants were reduced to a few thousand triangles each by `tools/flora/nursery.py`. The ground scans are packed by `tools/land/soils.py`. The airframe has separately tuned metallic response.
 
 | Asset | Artist | Use |
 | --- | --- | --- |
 | [Ivy Beach Afternoon](https://polyhaven.com/a/ivy_beach_afternoon) | Dimitrios Savva and Jarod Guest | HDR environment lighting and reflections |
-| [Coast Sand 02](https://polyhaven.com/a/coast_sand_02) | Rob Tuytel | Beach and seabed |
-| [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | Upper shore |
-| [Coast Land Rocks 01](https://polyhaven.com/a/coast_land_rocks_01) | Rob Tuytel and Rico Cilliers | Triplanar rock surfaces |
+| [Coast Sand 02](https://polyhaven.com/a/coast_sand_02), [Red Dirt Mud 01](https://polyhaven.com/a/red_dirt_mud_01), [Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01), [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks), [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | Sand and soil |
+| [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | Meadows and road shoulders |
+| [Leafy Grass](https://polyhaven.com/a/leafy_grass), [Withered Grass](https://polyhaven.com/a/withered_grass) | Charlotte Baglioni | Lawns and dry grass |
+| [Mud Forest](https://polyhaven.com/a/mud_forest) | eye-candy.xyz | Delta mud |
+| [Coast Land Rocks 01](https://polyhaven.com/a/coast_land_rocks_01) | Rob Tuytel and Rico Cilliers | Rock |
+| [Cliff Side](https://polyhaven.com/a/cliff_side) | James Ray Cock, Jenelle van Heerden and Dario Barresi | Cliffs |
+| [Island Tree 01](https://polyhaven.com/a/island_tree_01), [Island Tree 02](https://polyhaven.com/a/island_tree_02), [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small), [Pachira Aquatica 01](https://polyhaven.com/a/pachira_aquatica_01), [Fern 02](https://polyhaven.com/a/fern_02), [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01), [Anthurium Botany 01](https://polyhaven.com/a/anthurium_botany_01), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) | Rob Tuytel and Rico Cilliers | Trees, undergrowth and grass |
+| [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Shrub 02](https://polyhaven.com/a/shrub_02) | Rico Cilliers | Savanna trees and scrub |
+| [Searsia Lucida](https://polyhaven.com/a/searsia_lucida), [Searsia Burchellii](https://polyhaven.com/a/searsia_burchellii), [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) | James Ray Cock and Jenelle van Heerden | Bushes |
+| [Periwinkle Plant](https://polyhaven.com/a/periwinkle_plant) | Amal Kumar | Flowers |
+| [Namaqualand Boulder 02](https://polyhaven.com/a/namaqualand_boulder_02) | Greg Zaal and Rico Cilliers | Boulders |
+| [Namaqualand Boulder 03](https://polyhaven.com/a/namaqualand_boulder_03), [04](https://polyhaven.com/a/namaqualand_boulder_04) | Jenelle van Heerden and Dario Barresi | Boulders |
+| [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | Boulders |
 | [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) | Dimitrios Savva | Helipads |
 | [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) | Rob Tuytel | Aircraft paint |
 

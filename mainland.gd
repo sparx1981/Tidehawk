@@ -166,6 +166,6 @@ static func build_mangroves(parent:Node3D,surface:Image,origin:Vector2i,contact,
     var branch=top-foot
     var axis=Quaternion(Vector3.UP,branch.normalized())
     roots.append(Transform3D(Basis(axis).scaled_local(Vector3(.115,branch.length(),.115)),foot+branch*.5))
-   forest.anchor(base,0,Vector3(width*.117,h*.151,width*.117),i*2.4)
+   forest.anchor(base,0,Vector3(width*.21,h*.33,width*.21),i*2.4)
    contact.stamp(base,Vector2.ONE*width*.32,.28,.48)
   preload("res://scenery.gd").batch_instances(parent,root_mesh,bark,roots)

@@ -90,14 +90,17 @@ func gear(g) -> float:
 
 # Height needed to pass over trunks, masts and walls ahead. Slow flight stays low.
 func clear(g,here:Vector3,velocity:Vector2,need:float) -> float:
- var quick=smoothstep(3.,8.,velocity.length())
- if quick<=0.: return need
+ if velocity.length()<1.: return need
  var ahead=velocity*1.4
  var span=maxf(ahead.length(),.01)
  var way=ahead/span
  var from=Vector2(here.x,here.z)
  var high=need
- for spot in obstacles(g,from,ahead,here.y):
+ var found=obstacles(g,from,ahead,here.y)
+ # Over thick forest stay above the leaves. A near stop still sinks between them.
+ var quick=lerpf(smoothstep(3.,8.,velocity.length()),smoothstep(1.,4.,velocity.length()),thick)
+ if quick<=0.: return need
+ for spot in found:
   var gap:Vector2=spot[0]-from
   var along=gap.dot(way)
   var beside=gap.length()<spot[1]+3.2
@@ -107,14 +110,19 @@ func clear(g,here:Vector3,velocity:Vector2,need:float) -> float:
   high=maxf(high,over if beside else lerpf(over,need,smoothstep(.44,1.,along/span)))
  return lerpf(need,high,quick)
 
+var thick=0.               # How close the trees stand, from single trees (0) to jungle (1).
+
 # Tall things near a path, as [middle, radius, top].
 func obstacles(g,from:Vector2,ahead:Vector2,level:float) -> Array:
  var found=[]
  var middle=from+ahead*.5
  var reach=ahead.length()*.5+4.
- for item in g.forest.trees_near(middle,reach):
+ var woods=g.forest.trees_near(middle,reach)
+ thick=smoothstep(.004,.012,woods.size()/(PI*reach*reach))
+ var share=lerpf(SOLID,1.05,thick)
+ for item in woods:
   var size:Vector2=g.forest.trunk(item)
-  found.append([Vector2(item[0].origin.x,item[0].origin.z),size.x,item[0].origin.y+size.y*SOLID])
+  found.append([Vector2(item[0].origin.x,item[0].origin.z),size.x,item[0].origin.y+size.y*share])
  var steps=ceili(ahead.length()/10.)
  for i in steps+1:
   var p=from+ahead*float(i)/maxf(1.,steps)

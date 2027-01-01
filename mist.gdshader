@@ -65,7 +65,11 @@ void fragment(){
  }
  // Water is transparent. Use the sea intersection above, not the seabed depth.
  float fog=sky_high.w;
- float horizon=forward_view && (direction.y<0. || z>0.) ? smoothstep(mix(155.,24.,fog),mix(695.,250.,fog),ray_length) : 0.;
+ // Air between you and the mountains turns them blue, then hides them.
+ float clarity=mix(2100.,190.,sqrt(fog));
+ float horizon=forward_view && (direction.y<0. || z>0.) ? 1.-exp(-pow(ray_length/clarity,1.35)) : 0.;
+ // The far edge of the world always ends in haze.
+ if(forward_view && (direction.y<0. || z>0.)) horizon=max(horizon,smoothstep(3900.,5600.,ray_length));
  vec3 air=marine_air(direction);
  // Fog thins with height, so climbing gives a clearer view.
  float bank=fog*min(ray_length,240.)*exp(-max(0.,CAMERA_POSITION_WORLD.y+direction.y*min(ray_length,240.)*.5-14.)*.021);

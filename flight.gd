@@ -3,6 +3,7 @@ extends Node3D
 const WorldZones = preload("res://world_zones.gd")
 const Terrain=preload("res://mainland.gd")
 const FullWorld=preload("res://world_scale.gd")
+const Soil=preload("res://land/soil.gd")
 const RECORDER_OFFSET = Vector2(-5.,2.4)
 const RECOVERY_SECONDS = 2.
 const MISTFALL_PICKUP = Vector2(-1508.,-1476.)
@@ -31,6 +32,7 @@ var blaze=preload("res://blaze.gd").new()
 var wildlife=preload("res://wildlife.gd").new()
 var townsfolk=preload("res://townsfolk.gd").new()
 var ambience=preload("res://ambience.gd").new()
+var arrivals=preload("res://arrivals.gd").new()
 var impacts=preload("res://impacts.gd").new()
 var walker=preload("res://walker.gd").new()
 var rover=preload("res://rover.gd").new()
@@ -219,6 +221,11 @@ func height(x,z):
  var p=Vector2(x,z)
  if not FullWorld.contains_detail(p): return full_world.height_at(p)
  if terrain_surface: return FullWorld.sample_height(terrain_surface,p/Terrain.CELL+Vector2(WorldZones.GRID_ORIGIN))
+ return shape_height(x,z)
+
+# The height of the starting islands from their rules. tools/land/shelf.gd stores the result.
+func shape_height(x:float,z:float) -> float:
+ var p=Vector2(x,z)
  var h=-6.
  var coast=noise.get_noise_2d(x*1.34+12,z*1.34)*4.7
  for center in SITES+[HOME]:
@@ -234,22 +241,27 @@ func height(x,z):
  h+=lerpf(1.2,.14,smoothstep(.9,1.45,h))*n+.12*noise.get_noise_2d(x*7,z*7)
  return full_world.blend_detail(p,h)
 
-func terrain():
- noise.frequency=.105
- add_child(full_world)
- full_world.prepare()
+func shape_islands() -> PackedFloat32Array:
  var size=WorldZones.GRID_SIZE
  var origin=WorldZones.GRID_ORIGIN
  var values=PackedFloat32Array()
  values.resize(size.x*size.y)
- var encoded=PackedByteArray()
- encoded.resize(values.size())
  for row in size.y:
   var z=(row-origin.y)*Terrain.CELL
-  for col in size.x:
-   var index=row*size.x+col
-   var y=height((col-origin.x)*Terrain.CELL,z)
-   values[index]=y
+  for col in size.x: values[row*size.x+col]=shape_height((col-origin.x)*Terrain.CELL,z)
+ return values
+
+func terrain():
+ noise.frequency=.105
+ add_child(full_world)
+ full_world.prepare()
+ forest.survey(full_world)
+ var size=WorldZones.GRID_SIZE
+ var origin=WorldZones.GRID_ORIGIN
+ var values=FileAccess.get_file_as_bytes("res://land/shelf.f32").to_float32_array()
+ if values.size()!=size.x*size.y: values=shape_islands()
+ var encoded=PackedByteArray()
+ encoded.resize(values.size())
  add_child(roads)
  full_world.beaches.carve_detail(values,size,origin,Terrain.CELL)
  roads.grade(values)
@@ -257,15 +269,15 @@ func terrain():
  elevation=Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,encoded)
  terrain_surface=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RF,values.to_byte_array())
  terrain_surface.convert(Image.FORMAT_RH)
- var ground=shader(preload("res://land.gdshader"))
+ var ground=Soil.material(preload("res://land/land.gdshader"),full_world)
+ ground.set_shader_parameter("wear",WEAR)
+ ground.set_shader_parameter("swell",preload("res://swell.png"))
  forest.bind_ground(ground)
- ground.set_shader_parameter("shore_height",preload("res://scans/shore_height.png"))
- Scenery.maps(ground,"sand","coast_sand_02")
- Scenery.maps(ground,"grass","aerial_grass_rock")
- Scenery.maps(ground,"rock","coast_land_rocks_01")
- Terrain.build_meshes(self,ground,values,size,origin,full_world.beaches)
- full_world.terrain_material=FullWorld.Pass.basalt(ground)
- forest.bind_ground(full_world.terrain_material)
+ full_world.shelf=Node3D.new()
+ add_child(full_world.shelf)
+ Terrain.build_meshes(full_world.shelf,ground,values,size,origin,full_world.beaches)
+ full_world.terrain_material=ground
+ full_world.add_distance(ground,forest)
  full_world.refresh(HOME,25)
  full_world.district.add_landscape(full_world.terrain_material)
  full_world.beaches.build(full_world,full_world.terrain_material)
@@ -336,7 +348,7 @@ func terrain():
    randi()
    var yaw=randf()*TAU
    var spread=randf_range(.72,1.12)*.48
-   forest.anchor(p,forest.PALM,Vector3(spread,trunk*.122,spread),yaw)
+   forest.anchor(p,forest.PALM,Vector3(spread*1.05,trunk*.15,spread*1.05),yaw)
   var base=center+Vector3.UP*1.19
   contact.stamp(base,Vector2.ONE*2.95,.76,.62)
   var pad_mesh=part(self,base,Vector3(6,.54,6),"404644",2)
@@ -947,7 +959,8 @@ func lighting():
  add_child(mirror)
  mirror.add_child(reflected)
  reflected.fov=cam.fov
- reflected.cull_mask=1
+ reflected.cull_mask=1|4    # 4: trees as seen in the water.
+ cam.cull_mask&=~4
  reflected.far=140
  sea.mesh=PlaneMesh.new()
  sea.mesh.size=Vector2(168,168)
@@ -972,6 +985,15 @@ func lighting():
  fog.material_override.render_priority=5
  cam.add_child(fog)
  fog.position.z=-1
+
+# Stop drawing each object once it would cover only a few pixels.
+# The ground, the sea, the sky and the plants look after themselves.
+func trim_view(node:Node):
+ if node in [sea,cam,sky,forest,meadow,full_world.shelf,full_world.distance]: return
+ if node is GeometryInstance3D and node.visibility_range_end==0. and not node is GPUParticles3D:
+  var size:float=(node.global_transform*node.get_aabb()).size.length()
+  node.visibility_range_end=clampf(size*130.,300.,2400.)+size*.5
+ for child in node.get_children(): trim_view(child)
 
 var startup
 var title_art=preload("res://title_art.gd").new()
@@ -1037,6 +1059,7 @@ func _ready():
  touch.draw.connect(draw_touch)
  atlas.setup(self)
  preferences.restore(self)
+ trim_view(self)
  # The Android back button closes a screen or pauses. It only quits from the title.
  get_tree().quit_on_go_back=false
  var capturing=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args()
@@ -1119,7 +1142,7 @@ func start_benchmark():
 
 func _notification(what):
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-  if benchmark and benchmark.phase<2:
+  if benchmark and benchmark.phase<benchmark.LEVELS.size():
    benchmark.interrupted=true
    hud.queue_redraw()
   fingers.clear()
@@ -1949,6 +1972,7 @@ func _physics_process(dt):
   if rover.placed and not rover.active and rover.water(): rover.sea.idle(rover,self,dt)
   combat(dt)
   hostiles.advance(self,dt)
+  arrivals.advance(self,dt)
   defenses.advance(self,dt)
   blaze.advance(self,dt)
   lamps.advance(self,dt)
@@ -1972,9 +1996,10 @@ func vegetation(hub:Vector3,strength:float,focus:Vector3,budget=1):
  meadow.visible=strength>=0.
  if meadow.visible: meadow.stream(self,focus,budget)
 
-func populate_forest(budget=2):
- forest.visible=state!="GROVE TEST"
- if forest.visible: forest.stream(self,cam.position,budget)
+func populate_forest(budget=1):
+ forest.stream(self,cam.position,budget)
+ var seen=state=="" and camera_mode!=CameraMode.NOSE and not walker.active and not benchmark
+ forest.part(player.position,(6.5 if player==craft else 4.5) if seen else 0.)
 
 func update_view(dt):
  airframe.display(self,hangar.model(self),hangar.coat(self))
@@ -2030,7 +2055,7 @@ func update_view(dt):
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24+sky.gust*.6
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
  var strength=0. if state=="AIRCRAFT LOST" else impacts.spin
- if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin if flying() else player.position)
+ vegetation(air_pose*rotor.position,strength,air_pose.origin if flying() else player.position)
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed if flying() else Vector3.ZERO,null if flying() else player.position)
  harbor_launch.update_water(self,sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.visible=not preferences.calm() and preferences.on("effects")
@@ -2048,6 +2073,23 @@ func update_view(dt):
   touch.modulate.a=preferences.share("touch")
   touch.queue_redraw()
 
+# Reflections cost a second view of the world, so they rest when no water is near.
+var water_near=true
+var water_clock=0.
+func reflect():
+ var on=preferences.on("water") and water_near
+ mirror.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if on else SubViewport.UPDATE_DISABLED
+ sea_material.set_shader_parameter("mirrored",1. if on else 0.)
+
+func look_for_water(p:Vector3,dt:float):
+ water_clock-=dt
+ if water_clock>0.: return
+ water_clock=.4
+ var wet:bool=full_world.water_within(Vector2(p.x,p.z),460.)
+ if wet!=water_near:
+  water_near=wet
+  reflect()
+
 func update_camera(dt:float):
  var body=player if not hangar.opened and state!="TIDEHAWK" else craft
  var afoot:bool=walker.active and body==walker
@@ -2060,7 +2102,7 @@ func update_camera(dt:float):
  mist_material.set_shader_parameter("forward_view",forward_view)
  cam.fov=[32.,52.,63.][mode] if not afoot else lerpf(66.,44.,smoothstep(0.,1.,walker.aim))
  if driven: cam.fov=42. if garage.opened else rover.zoom(self)
- var view_depth=780. if outside or forward_view else 140.
+ var view_depth=5800. if outside or forward_view else 140.
  reflected.fov=cam.fov
  var mirror_depth=420. if outside or forward_view else 140.
  var reflection_size=Vector2i(get_viewport().get_visible_rect().size/(2.5 if preferences.of("water")!=1 else 5.))
@@ -2117,10 +2159,13 @@ func update_camera(dt:float):
   # tide.gdshader maps the edge to 26 + outer_span metres.
   spread=maxf(spread,reach.y-26.)
  cam.far=view_depth
+ look_for_water(cam.position,dt)
  reflected.far=mirror_depth
  sea_material.set_shader_parameter("outer_span",spread)
- if spread+26.>sea.custom_aabb.end.x:
-  var radius=ceilf((spread+26.)/100.)*100.
+ var open_sea=5000. if view_depth>1000. else 0.
+ sea_material.set_shader_parameter("horizon_span",open_sea)
+ if spread+open_sea+26.>sea.custom_aabb.end.x:
+  var radius=ceilf((spread+open_sea+26.)/100.)*100.
   sea.custom_aabb=AABB(Vector3(-radius,-2.,-radius),Vector3(radius*2.,4.,radius*2.))
  var across_water=Vector3(1.,-1.,1.)
  reflected.position=cam.position*across_water
@@ -2156,7 +2201,7 @@ func guide_position(point:Vector3,limits:Rect2) -> Vector2:
 func label(p,t,size=20,color=Color.WHITE,center=false):
  var font=ThemeDB.fallback_font
  if center: p.x-=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x*.5
- hud.draw_string_outline(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,size,5,Color(0,0,0,.63))
+ hud.draw_string_outline(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,size,5,Color(0,0,0,.63*color.a))
  hud.draw_string(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
 
 func ring(p,r,c):
@@ -2354,6 +2399,7 @@ func display():
   salvage.flight_hud(self,radar)
  if flying(): trial.draw_hud(self,radar)
  hostiles.draw_hud(self,radar)
+ arrivals.draw(self)
  if world_zones.waypoint!=null:
   var relative:Vector2=world_zones.waypoint-Vector2(player.position.x,player.position.z)
   var pin_offset=(relative*1.65).limit_length(64.)

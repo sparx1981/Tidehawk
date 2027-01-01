@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.74",
+      "build": 75,
+      "changes": [
+        "All trees, plants and ground are new. Seven landscapes, from palm coast and rainforest to savanna and pine highlands, now look clearly different, and their names appear as you enter.",
+        "Trees no longer change shape as you get closer, forests have no gaps, and you can see mountains across the whole island.",
+        "Over thick jungle the helicopter skims the treetops, and leaves in front of you fade out.",
+        "New Trees and plants setting. The performance test now finds the best quality level for your phone."
+      ]
+    },
+    {
       "version": "0.73",
       "build": 74,
       "changes": [

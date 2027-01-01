@@ -17,7 +17,7 @@ var turn=0
 
 func build(g):
  var skip={}
- for node in [g.craft,g.sea,g.cam,g.hostiles,g.weapons,g.atmosphere,g.weather,g.heat_haze,g.forest,g.meadow,g.roads,g.salvage,g.lamps,g.sky,g.blaze,g.harbor_launch,g.supply,g.recorder,g.mistfall_crew,g.recovery_cable,g.full_world.beaches]:
+ for node in [g.craft,g.sea,g.cam,g.hostiles,g.weapons,g.atmosphere,g.weather,g.heat_haze,g.forest,g.meadow,g.roads,g.salvage,g.lamps,g.sky,g.blaze,g.harbor_launch,g.supply,g.recorder,g.mistfall_crew,g.recovery_cable,g.full_world.beaches,g.full_world.shelf,g.full_world.distance]:
   if node is Node: skip[node]=true
  for list in [g.survivors,g.cloudspire_gates]:
   for node in list: skip[node]=true

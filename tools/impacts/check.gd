@@ -48,7 +48,7 @@ func shapes():
  print("PASS %d solid shapes, %d city blocks with firm walls and roofs"%[s.into.size(),tried])
 
 func find_tree(low:float,high:float) -> Variant:
- for spot in [Vector2(-95,-60),Vector2(-158,42),Vector2(-130,-40),Vector2(-60,-90)]:
+ for spot in [Vector2(-95,-60),Vector2(-158,42),Vector2(-130,-40),Vector2(-60,-90),Vector2(3700,-2650),Vector2(-1500,-1500)]:
   g.forest.stream(g,Vector3(spot.x,10.,spot.y),100000)
   for item in g.forest.trees_near(spot,70.):
    var size=g.forest.trunk(item)

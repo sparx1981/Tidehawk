@@ -1,3 +1,22 @@
+# Plants and regions of the island • build 75
+
+All trees, bushes, ferns and boulders come from CC0 scans by Poly Haven, apart from the coconut and royal palms, which `nursery.py` draws because no free scan exists. The steps below write everything in `flora/plants`, `flora/grove.dat`, `regions.u8` and `land/`. FOLDER is any empty folder outside the project.
+
+1. `python tools/flora/nursery.py` reduces the scans to leaf cards and simple wood. It needs numpy, pillow, scipy, bpy and fast-simplification. `press.gd` then writes three weights of each model and its leaf and bark pictures.
+2. `regions.gd` exports the ground heights and `regions.py` draws the map of landscapes: `regions.u8` for the game and `land/regions_a.png` and `land/regions_b.png` for the ground shader.
+3. `plant.gd` plants every tree. Run it in parts to use all cores, then once more with `join`.
+4. `portrait.gd` photographs each tree from 16 sides and 3 heights, on a screen or under xvfb. `portraits.py` packs the pictures for the far trees.
+5. `tools/land/soils.py` packs the ground scans. `tools/land/distant.gd` builds the far island. Run it again when heights, roads or beaches change.
+
+What grows where is in `flora/ecology.gd`, and the names, sizes and trunk widths of the plants in `flora/garden.gd`.
+
+```sh
+godot --headless -s tools/flora/check.gd
+godot --headless -s tools/check_biomes.gd
+```
+
+The files of the earlier plants (`flora/branch*`, `crown*`, `spray*`, `card*`, `palm_*`, `plant?_?.res`, `stand.gd`, `materials/botany`, `materials/basalt` and the tools for them) are kept in the project for reference. `export_presets.cfg` leaves them out of the app. The notes on them follow.
+
 # Island flight vegetation and horizon • build 45
 
 Flight uses the improved Grove Survey meshes, Subcraft maps, wind, wash and

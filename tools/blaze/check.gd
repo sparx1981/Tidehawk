@@ -34,7 +34,7 @@ func open_ground(region:int,from:Vector2) -> Vector3:
 
 func grass():
  var looks={}
- for place in [[1,Vector2(-292,-95)],[2,Vector2(-158,42)],[3,Vector2(-1900,-2900)],[4,Vector2(-1620,-1500)],[5,Vector2(1180,-3250)]]:
+ for place in [[1,Vector2(-140,-160)],[2,Vector2(-158,42)],[3,Vector2(-2400,-4700)],[4,Vector2(-1620,-1500)],[5,Vector2(1180,-3250)]]:
   hover(open_ground(place[0],place[1]),5.)
   var m=g.meadow
   assert(m.cells.size()==49 and m.pool.is_empty())
@@ -123,7 +123,7 @@ func blasts():
 func fires():
  # Dry grass carries a fire, wet ground does not, and burnt grass stays burnt.
  var spread={}
- for place in [[3,Vector2(-1900,-2900)],[1,Vector2(-292,-95)]]:
+ for place in [[3,Vector2(-2400,-4700)],[1,Vector2(-140,-160)]]:
   h.reset()
   b.reset()
   g.meadow.scars.clear()

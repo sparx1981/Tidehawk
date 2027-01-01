@@ -38,6 +38,7 @@ const OPTIONS=[
   {"id":"shadows","name":"Shadows","choices":["OFF","LOW","MEDIUM","HIGH","ULTRA"],"base":3,"help":"Shadows cast by the sun and the moon. Higher settings are sharper and reach further."},
   {"id":"water","name":"Water reflections","choices":["OFF","LOW","HIGH"],"base":2,"help":"Mirrors the coast and sky in the water. Turning this off helps a lot on slower phones."},
   {"id":"grass","name":"Grass","choices":["LOW","MEDIUM","HIGH","ULTRA"],"base":2,"help":"How thick the grass and flowers grow around you."},
+  {"id":"plants","name":"Trees and plants","choices":["LOW","MEDIUM","HIGH","ULTRA"],"base":2,"help":"How much detail trees and bushes keep, and how far away you can see them."},
   {"id":"effects","name":"Smoke and debris","choices":["LOW","MEDIUM","HIGH"],"base":2,"help":"How much smoke, fire, spray and flying debris is drawn at once."},
   {"id":"bloom","name":"Bloom","choices":["OFF","ON"],"base":1,"help":"A soft glow around very bright lights and explosions."}],
  [
@@ -76,10 +77,10 @@ const OPTIONS=[
    "No head bob, sway, speed zoom, heat shimmer or lightning flashes."]}]]
 # What each quality level sets.
 const PRESETS=[
- {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"effects":0,"bloom":0},
- {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"effects":1,"bloom":1},
- {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"effects":2,"bloom":1},
- {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"effects":2,"bloom":1}]
+ {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"effects":0,"bloom":0},
+ {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"effects":1,"bloom":1},
+ {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"effects":2,"bloom":1},
+ {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"effects":2,"bloom":1}]
 # Shadow map size, reach in metres and filter.
 const SHADOWS=[[1024,40.,0],[1024,40.,0],[1024,52.,1],[2048,62.,2],[4096,80.,3]]
 const PALETTES=[
@@ -221,8 +222,8 @@ func apply(g):
   RenderingServer.directional_soft_shadow_filter_set_quality(shade[2])
   g.sun.directional_shadow_max_distance=shade[1]
  g.environment.glow_enabled=on("bloom")
- g.mirror.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if on("water") else SubViewport.UPDATE_DISABLED
- g.sea_material.set_shader_parameter("mirrored",1. if on("water") else 0.)
+ g.reflect()
+ g.forest.set_level(values.plants)
  g.meadow.thin([.34,.68,1.,1.][values.grass],[0.,.30,.46,.86][values.grass])
  g.weapons.most=[240,460,g.weapons.LIMIT][values.effects]
  g.weapons.lumps=[18,42,g.weapons.CHUNKS][values.effects]
@@ -255,7 +256,7 @@ func section(g,i:int) -> Rect2:
 
 func line(g,i:int) -> Rect2:
  var pitch=minf(62.,(g.hud.size.y-142.-46.)/OPTIONS[tab].size())
- return Rect2(24.,142.+i*pitch,g.hud.size.x-48.-SIDE-14.,pitch-6.)
+ return Rect2(24.,142.+i*pitch,g.hud.size.x-48.-SIDE-14.,pitch-5.)
 
 func panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-SIDE,142.,SIDE,g.hud.size.y-142.-52.)
 

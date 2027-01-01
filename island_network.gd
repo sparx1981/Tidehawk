@@ -7,7 +7,6 @@ var streets=0 # Roads before the short drives to the helipads.
 var towns=[]
 var lots=[]
 var blocks={}
-var density:PackedByteArray
 func prepare():
  var data=JSON.parse_string(FileAccess.get_file_as_string("res://network.json"))
  lots=data.lots
@@ -27,7 +26,6 @@ func prepare():
    for dz in [-80.,80.]:
     var key=Vector2i(((town.center+Vector2(dx,dz))/BLOCK).floor())
     blocks[key]=town
- density=FileAccess.get_file_as_bytes("res://forest.u8")
 
 func build(height_at:Callable,part:Callable,facade:ShaderMaterial,cargo:Material):
  for i in lots.size():

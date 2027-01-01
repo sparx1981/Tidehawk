@@ -2,6 +2,20 @@
 
 ## Current milestone
 
+- Version 0.74 (75) rebuilds all plants and the ground, with seven landscapes that look clearly different.
+- 466,730 trees and boulders are planted once by `tools/flora/plant.gd` and stored in `flora/grove.dat`. The models come from free Poly Haven scans. Rainforest has up to several hundred trees in each 120 m block, and a check makes sure no forest has holes.
+- Trees no longer change model as you move. Leaf cards fold together with distance, then the tree fades into a picture of itself taken from 16 sides and 3 heights.
+- The ground has its own grass, soil and rock in each landscape. Farmland has ploughed fields and crops in rows. The whole island stays in view to 5.8 km.
+- `arrivals.gd` shows the name of a landscape when you enter it.
+- Over thick forest the helicopter skims the treetops, and leaves between the camera and the player fade out.
+- The settings have a new Trees and plants choice. The performance test now tries all four quality levels and sets the best one for the phone.
+- The game starts about 1.4 seconds faster on the test computer, because the heights of the starting islands are stored in `land/shelf.f32`.
+- The earlier plant files stay in the project but are left out of the app.
+- All twenty-four test suites pass on desktop. Nobody has tried the new forests on a phone yet.
+- Next: buildings and bases, then every land and sea vehicle to drive, then a new phone test app.
+
+## Previous milestones
+
 - Version 0.73 (74) brings the islands to life with animals, people, traffic and sound.
 - `creatures.gd` shapes thirteen kinds of animal in code: gulls, parrots, egrets, black kites, bats, goats, cows, deer, monkeys, dolphins, turtles, fish and crabs. `flock.gdshader` beats wings and tails for whole flocks in one draw call. `beast.gdshader` walks, gallops and grazes.
 - `wildlife.gd` picks the animals from the plants that grow on each patch of land, so egrets keep to the delta and goats to dry ground. Bats replace parrots and kites at night.
@@ -13,9 +27,6 @@
 - Fixed a rare crash at the start, present since build 73. Models were shaped on every core at once, and Godot can crash when two threads run a line of script for the first time together. `foundry.gd` now loads ready-made models from `models/`, written by `tools/models/bake.gd`.
 - The start takes 6.5 seconds on the build machine, 5.5 of them for terrain. That is part of the terrain work.
 - All twenty-four test suites pass on desktop. Nobody has listened to the new sounds on a phone yet.
-- Next: plants and terrain in the style of Far Cry 6, with a distinct look for each region, then buildings and bases, then every land and sea vehicle to drive.
-
-## Previous milestones
 
 - Version 0.72 (73) replaces the boxy soldiers, parked vehicles and small items, from the phone feedback.
 - `forge.gd` is the shared modelling kit: soft-edged boxes, round tubes, and skins stretched over curved sections, each with lighter versions for distance. `paintwork.gdshaderinc` gives them worn paint, cloth, glass and bare metal.

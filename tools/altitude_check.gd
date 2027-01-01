@@ -58,7 +58,9 @@ func run():
  for mode in [g.CameraMode.CHASE,g.CameraMode.NOSE]:
   g.camera_mode=mode
   g.update_camera(0.)
-  assert(g.cam.far==780. and g.reflected.far==420. and g.sea_material.get_shader_parameter("outer_span")==820.)
+  assert(g.cam.far==5800. and g.reflected.far==420. and g.sea_material.get_shader_parameter("outer_span")==820.)
+  # The sea reaches the horizon.
+  assert(g.sea_material.get_shader_parameter("horizon_span")==5000. and g.sea.custom_aabb.end.x>=5800.)
  print("PASS highland bounds, ultrawide corner, chase and nose defaults")
  g.queue_free()
  await process_frame
