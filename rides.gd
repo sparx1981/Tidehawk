@@ -191,11 +191,12 @@ func model(g,kind:String,seed:int) -> Node3D:
  g.hostiles.kit.settle(node,seed,.2,1.)
  return node
 
-func wet(ride:Ride) -> bool: return spec_of(ride.kind).has("water") if found(ride.kind) else ride.kind=="petrel"
+func wet(ride:Ride) -> bool: return (spec_of(ride.kind) if found(ride.kind) else get_parent().rover.Armory.VEHICLES[ride.kind]).has("water")
 
 func outline(ride:Ride) -> Dictionary:
  if found(ride.kind): return shape_of(ride.kind)
  var rover=get_parent().rover
+ if rover.SaddleKit.SHAPES.has(ride.kind): return rover.SaddleKit.SHAPES[ride.kind]
  return rover.Boat.BoatKit.SHAPE if ride.kind=="petrel" else rover.RoverKit.SHAPES[ride.kind]
 
 # ---- Standing still ----

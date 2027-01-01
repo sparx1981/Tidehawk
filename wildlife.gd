@@ -476,7 +476,7 @@ func hear(g):
  var spin:float=g.impacts.spin
  if spin>.15 and g.state!="AIRCRAFT LOST": sources.append([g.craft.position,44.*spin])
  if g.walker.active: sources.append([g.player.position,48. if g.walker.firing else 15. if g.walker.running else 9.])
- elif g.rover.active: sources.append([g.player.position,60. if g.rover.firing else 11.+g.rover.velocity.length()*1.1])
+ elif g.rover.active: sources.append([g.player.position,60. if g.rover.firing else (11.+g.rover.velocity.length()*1.1)*(.5 if g.rover.quiet() else 1.)])
  for n in noises: sources.append([n.p,n.reach])
 
 # The loudest thing for an animal here, or null when it is calm.

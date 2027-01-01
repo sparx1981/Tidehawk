@@ -525,8 +525,8 @@ func facts(g) -> Dictionary:
    return {"title":"Camp at "+Zones.NAMES[rank],"chip":"FIELD CAMP","tone":FREED,"rows":rows}
  for id in g.rover.sea.DOCKS:
   if not cursor.is_equal_approx(flat(g.rover.sea.dock(id))) or not z.pad_unlocked(id,g.stage): continue
-  rows.append(["The patrol boat starts here. Press VEHICLES at the pad%s."%("" if z.grade("petrel")>0 else " to buy it for %s CR"%comma(Zones.Armory.price("petrel",1))),g.GOLD])
-  rows.append(["Stop beside the teal light to repair the boat or swap vehicles.",Color.WHITE])
+  rows.append(["The patrol boat and the jet ski start here. Press VEHICLES at the pad.",g.GOLD])
+  rows.append(["Stop beside the teal light for repairs, more mines or another vehicle.",Color.WHITE])
   return {"title":Zones.NAMES[id]+" mooring","chip":"BOAT MOORING","tone":FREED,"rows":rows}
  for i in g.citadel.rooftops.size():
   if cursor.is_equal_approx(flat(g.citadel.rooftops[i])):

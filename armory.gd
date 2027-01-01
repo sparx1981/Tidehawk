@@ -67,25 +67,33 @@ const ITEMS={
   "levels":["Takes 40% less damage and hits harder"]},
  "stealth":{"slot":"craft","name":"Stealth helicopter","cost":[5000],"blueprint":true,"value":[0],
   "about":"Hard to spot, hard to aim at, and missiles follow it poorly. Its hidden bays hold 2 fewer rockets.",
-  "levels":["Get 40% closer before guards see you"]}
+  "levels":["Get 40% closer before guards see you"]},
+ "transport":{"slot":"craft","name":"Transport helicopter","cost":[3000],"value":[0],
+  "about":"Two door gunners cover the sides, and a bike or the scout 4x4 rides inside. It burns 30% less fuel and holds 2 fewer rockets.",
+  "levels":["Takes a vehicle and two gunners along"]}
 }
 # How each helicopter flies. speed is in metres a second. hull multiplies
 # damage taken, seen the range guards spot from, and lock the reach of radar
 # weapons and how hard missiles turn. blur spoils aim. rating fills the hangar's bars.
+# thirst scales fuel use. gunners cover both sides, and a bay carries a small vehicle.
 const FRAMES={
  "scout":{"speed":42.,"thrust":1.,"turn":1.,"hull":1.,"gun":0.,"warhead":6,"rockets":0,"seen":1.,"lock":1.,"blur":0.,"size":1.4,"rating":[.9,.4,.45,.35]},
  "heavy":{"speed":33.,"thrust":.68,"turn":.75,"hull":.6,"gun":.35,"warhead":9,"rockets":6,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"rating":[.6,.9,.95,.2]},
- "stealth":{"speed":42.,"thrust":1.25,"turn":1.2,"hull":.85,"gun":0.,"warhead":6,"rockets":-2,"seen":.6,"lock":.6,"blur":.075,"size":1.5,"rating":[1.,.55,.4,.95]}
+ "stealth":{"speed":42.,"thrust":1.25,"turn":1.2,"hull":.85,"gun":0.,"warhead":6,"rockets":-2,"seen":.6,"lock":.6,"blur":.075,"size":1.5,"rating":[1.,.55,.4,.95]},
+ "transport":{"speed":37.,"thrust":.82,"turn":.85,"hull":.72,"gun":0.,"warhead":6,"rockets":-2,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"thirst":.7,"gunners":true,"bay":true,"rating":[.75,.72,.65,.2]}
 }
 const RATINGS=["Speed","Armor","Weapons","Stealth"]
 # Land vehicles, taken out at any open service pad. top is the speed on a road
 # and rough the speed off it. climb is the steepest bank, wade the deepest water.
 # hull multiplies damage taken, land is the drop it shrugs off, ram its push.
 # gun scales each round, pace is seconds between rounds and warm the heat of one.
+# heard is how far off guards notice the engine, 24 m when not given. cover scales how
+# far they can see it. seats is the room for passengers, and fits marks what goes in the
+# transport helicopter. A negative sway leans into bends.
 const VEHICLES={
  "badger":{"name":"Scout 4x4","cost":[0],"about":"Nimble, and climbs almost anything. A light gun sits on the roof.",
   "top":31.,"rough":24.,"power":11.5,"grip":15.,"turn":.60,"climb":1.05,"wade":.62,"travel":.24,"land":9.5,"hull":.78,"ram":1.,"sway":1.,
-  "gun":1.,"pace":.105,"warm":.030,"reach":62.,"swing":7.,"tone":1.12,"rating":[.75,.45,.45,1.]},
+  "gun":1.,"pace":.105,"warm":.030,"reach":62.,"swing":7.,"fits":true,"tone":1.12,"rating":[.75,.45,.45,1.]},
  "drover":{"name":"Patrol wagon","cost":[2000],"about":"Tall and tough. It rams through barricades and gun trucks, but turns slowly.",
   "top":25.,"rough":18.,"power":7.6,"grip":12.5,"turn":.47,"climb":.80,"wade":.74,"travel":.20,"land":8.,"hull":.36,"ram":2.3,"sway":1.35,
   "gun":1.25,"pace":.10,"warm":.026,"reach":66.,"swing":4.2,"tone":.80,"rating":[.5,1.,.75,.6]},
@@ -94,7 +102,13 @@ const VEHICLES={
   "gun":1.9,"pace":.145,"warm":.040,"reach":74.,"swing":5.,"tone":.92,"rating":[1.,.5,.95,.85]},
  "petrel":{"name":"Patrol boat","cost":[1800],"about":"Quick over open sea and up rivers, with twin guns at the bow. It starts from pads near water.","water":true,
   "top":24.,"rough":24.,"power":8.5,"grip":9.,"turn":1.15,"climb":0.,"wade":0.,"travel":.1,"land":6.,"hull":.60,"ram":1.15,"sway":1.,
-  "gun":1.6,"pace":.105,"warm":.034,"reach":70.,"swing":6.,"tone":1.34,"rating":[.6,.65,.85,.9],"bars":["Speed","Armor","Gun","Turning"]}
+  "gun":1.6,"pace":.105,"warm":.034,"reach":70.,"swing":6.,"tone":1.34,"rating":[.6,.65,.85,.9],"bars":["Speed","Armor","Gun","Turning"]},
+ "moth":{"name":"Quiet dirt bike","cost":[1500],"about":"Electric and almost silent, so guards only hear it from close by. It climbs anything, but has no gun and no armor.",
+  "top":33.,"rough":30.,"power":13.5,"grip":14.5,"turn":.46,"climb":1.25,"wade":.50,"travel":.30,"land":15.,"hull":1.35,"ram":.35,"sway":-5.,
+  "heard":7.,"cover":.62,"seats":0,"fits":true,"tone":1.,"rating":[.9,.1,1.,1.],"bars":["Speed","Armor","Silence","Off-road"]},
+ "tern":{"name":"Jet ski","cost":[1200],"about":"The fastest thing on the water, and the smallest target. It drops floating mines that sink patrol boats.","water":true,
+  "top":32.,"rough":32.,"power":13.,"grip":10.,"turn":1.55,"carve":1.45,"climb":0.,"wade":0.,"travel":.1,"land":7.5,"hull":1.25,"ram":.4,"sway":1.7,
+  "mines":3,"cover":.72,"seats":0,"tone":1.72,"rating":[1.,.15,.6,1.],"bars":["Speed","Armor","Mines","Turning"]}
 }
 const DRIVES=["Speed","Armor","Gun","Off-road"]
 const HIDES={"desert":[4,5,6,7],"jungle":[8,9,10,11,12,13],"city":[14,15]}

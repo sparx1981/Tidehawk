@@ -25,6 +25,7 @@ const FALL=12.
 const TRAIL=12
 const SPACING=3.4
 const SINKING=5.
+const HALF=Vector2(1.9,.9) # Where a hull feels the waves: metres ahead and to the side of its middle.
 var kit=BoatKit.new()
 var crew:=MeshInstance3D.new()
 var buoys={}
@@ -160,7 +161,7 @@ func drive(v,g,push_on:float,turn:float,hand:bool,dt:float):
   v.wheel_turn=move_toward(v.wheel_turn,turn,dt*3.4)
   # An outboard steers with its thrust, and with the water running past it.
   var bite=minf(1.,absf(along)/6.+absf(push_on)*.55)
-  var most=minf(spec.turn,17.5/maxf(absf(along),4.))*(1.45 if hand and absf(along)>5. else 1.)
+  var most=minf(spec.turn,17.5*spec.get("carve",1.)/maxf(absf(along),4.))*(1.45 if hand and absf(along)>5. else 1.)
   v.spin=lerpf(v.spin,v.wheel_turn*most*bite*(1. if along>-.6 else -1.),1.-exp(-dt*3.4))
  else: v.spin*=exp(-dt*.5)
  v.yaw=wrapf(v.yaw-v.spin*dt,-PI,PI)
@@ -168,7 +169,7 @@ func drive(v,g,push_on:float,turn:float,hand:bool,dt:float):
  # The bow lifts while it climbs onto the plane. The hull banks into turns.
  var hump=smoothstep(1.5,6.5,along)*(1.-smoothstep(9.,17.,along))
  var trim=.105*hump*clampf(push_on,0.,1.)+.040*planing+clampf((along-old)/maxf(dt,.0001)*.004,-.07,.06)
- v.lean=v.lean.lerp(Vector2(trim,clampf(v.spin*along*-.019,-.34,.34)),1.-exp(-dt*3.6))
+ v.lean=v.lean.lerp(Vector2(trim,clampf(v.spin*along*-.019,-.34,.34)*spec.sway),1.-exp(-dt*3.6))
  v.velocity=f*along+side*slide+Vector3.UP*v.velocity.y
  var step:Vector3=v.velocity.slide(Vector3.UP)*dt
  v.base+=step
@@ -214,10 +215,11 @@ func dock_way(g,v) -> Vector3:
 func settle(v,g,dt:float):
  var f:Vector3=v.facing()
  var side=f.cross(Vector3.UP)
- var bow=Swell.height(g,v.base+f*1.9)
- var stern=Swell.height(g,v.base-f*1.9)
- var port=Swell.height(g,v.base-side*.9)
- var star=Swell.height(g,v.base+side*.9)
+ var half:Vector2=v.shape.get("half",HALF)
+ var bow=Swell.height(g,v.base+f*half.x)
+ var stern=Swell.height(g,v.base-f*half.x)
+ var port=Swell.height(g,v.base-side*half.y)
+ var star=Swell.height(g,v.base+side*half.y)
  var was=level
  level=(bow+stern+port+star)*.25
  var rise:float=clampf((level-was)/maxf(dt,.0001),-3.,3.)
@@ -233,7 +235,7 @@ func settle(v,g,dt:float):
   v.grounded=deep>-.22
  v.base.y=clampf(v.base.y+v.velocity.y*dt,-.6,6.)
  var calm=1.-.45*planing
- var normal=(Vector3.UP-f*(bow-stern)/3.8*calm-side*(star-port)/1.8*calm).normalized()
+ var normal=(Vector3.UP-f*(bow-stern)/(half.x*2.)*calm-side*(star-port)/(half.y*2.)*calm).normalized()
  v.up=v.up.slerp(normal if v.grounded else Vector3.UP,1.-exp(-dt*5.5)).normalized()
  v.sprung=0.
  pose(v,f)
@@ -253,6 +255,9 @@ func pose(v,f:Vector3):
  v.chassis.rotation=Vector3(v.lean.x,0.,v.lean.y)
  v.bodywork.position=Vector3.ZERO
  v.mount.position=v.shape.get("mount",Vector3.ZERO)
+ if v.ridden():
+  v.steer()
+  for i in v.shape.racks.size(): v.wheels[i].transform=v.chassis.transform*Transform3D(Basis.IDENTITY,v.shape.racks[i])
  if not v.shape.has("motors"): return
  for i in 2:
   # The motors hang on the hull, so they follow its trim.
@@ -284,19 +289,22 @@ func wake(v,g,along:float,dt:float):
  var fast=absf(along)
  var f:Vector3=v.facing()
  var side=f.cross(Vector3.UP)
+ var size:float=v.shape.get("half",HALF).x/HALF.x
  ripple-=dt*maxf(1.,fast)
  if ripple<=0. and v.grounded and fast>1.5:
   ripple=1.3
-  g.atmosphere.waves.splash(v.base-f*2.3,lerpf(.05,.17,clampf(fast/20.,0.,1.)))
-  for x in [-1.,1.]: g.atmosphere.waves.splash(v.base+f*.9+side*x*1.15,lerpf(.03,.11,clampf(fast/20.,0.,1.)))
+  g.atmosphere.waves.splash(v.base-f*2.3*size,lerpf(.05,.17,clampf(fast/20.,0.,1.)))
+  for x in [-1.,1.]: g.atmosphere.waves.splash(v.base+f*.9*size+side*x*1.15*size,lerpf(.03,.11,clampf(fast/20.,0.,1.)))
  spray-=dt
  if spray<=0. and v.grounded and fast>3.:
   spray=lerpf(.10,.040,clampf(fast/22.,0.,1.))
   var force=clampf(fast/22.,0.,1.)
   # Sheets of water leave both sides of the hull, and the motors churn up a tail.
-  var from:Vector3=v.base+f*lerpf(1.5,-.2,planing)
-  for x in [-1.,1.]: g.weapons.puff(from+side*x*.95+Vector3.UP*.08,side*x*randf_range(1.6,3.6)*(.5+force)+v.velocity*.38+Vector3.UP*randf_range(.7,2.)*(.4+force),Color(.86,.93,.95,.42),.50,.13,.55,6.5)
-  g.weapons.puff(v.base-f*2.9+side*randf_range(-.5,.5)+Vector3.UP*.06,-f*randf_range(1.,3.)+v.velocity*.25+Vector3.UP*randf_range(.8,2.4)*(.4+force*.9),Color(.88,.94,.96,.46),.60,.17,.85,5.)
+  var from:Vector3=v.base+f*lerpf(1.5,-.2,planing)*size
+  for x in [-1.,1.]: g.weapons.puff(from+side*x*.95*size+Vector3.UP*.08,side*x*randf_range(1.6,3.6)*(.5+force)+v.velocity*.38+Vector3.UP*randf_range(.7,2.)*(.4+force),Color(.86,.93,.95,.42),.50,.13,.55,6.5)
+  # The jet throws a tall plume behind the ski.
+  if v.ridden() and fast>9.: g.weapons.puff(v.base-f*1.6+Vector3.UP*.1,v.velocity*.55+Vector3.UP*randf_range(3.,5.2)*force+side*randf_range(-.6,.6),Color(.90,.95,.97,.44),.62,.10,.75,7.)
+  g.weapons.puff(v.base-f*2.9*size+side*randf_range(-.5,.5)*size+Vector3.UP*.06,-f*randf_range(1.,3.)+v.velocity*.25+Vector3.UP*randf_range(.8,2.4)*(.4+force*.9),Color(.88,.94,.96,.46),.60,.17,.85,5.)
  var share=clampf(fast/v.spec.rough,0.,1.1)
  var want=lerpf(.16,1.,share)
  if absf(v.gas)>.1: want=maxf(want,.42+.5*share)
@@ -306,7 +314,7 @@ func wake(v,g,along:float,dt:float):
 # Runs every drawn frame, for the foam trail, the buoys and the sound.
 func view(v,g,dt:float):
  var here:bool=v.placed and v.water()
- crew.visible=here and v.active and v.shape.has("helm") and not (g.camera_mode==g.CameraMode.NOSE and not g.garage.opened)
+ crew.visible=v.placed and v.active and v.shape.has("helm") and not (g.camera_mode==g.CameraMode.NOSE and not g.garage.opened)
  for id in buoys:
   var buoy:MeshInstance3D=buoys[id]
   buoy.visible=g.sortie_complete and g.world_zones.pad_unlocked(id,g.stage)

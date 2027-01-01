@@ -122,6 +122,15 @@ func puff(point,velocity,tint,life,size,growth,gravity=0.,stretch=0.,wait=0.):
  particle.stretch=stretch
  particles.append(particle)
 
+# A glowing round on its way: three short streaks, one after another, between the muzzle and its mark.
+func tracer(from:Vector3,to:Vector3,width:float,glow:float):
+ var far=from.distance_to(to)
+ var way=from.direction_to(to)
+ var long=clampf(far*.2,.5,3.2)
+ for i in 3:
+  var along=clampf(far*(.10+.27*i),long*.6,maxf(long*.6,far-long*.6-4.5))
+  puff(from+way*along,way*90.,Color(5.,3.2,1.3,glow),.05,width,0.,0.,long/90.,i*.012)
+
 func flash(point,energy,radius,span,color=Color("ffb457")):
  if flashes.size()>=lights: return
  var light=OmniLight3D.new()

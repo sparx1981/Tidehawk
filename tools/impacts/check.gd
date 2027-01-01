@@ -119,7 +119,7 @@ func settle_down(climb:float,limit:float) -> float:
  return -1.
 
 func landing():
- for id in ["scout","heavy","stealth"]:
+ for id in ["scout","heavy","stealth","transport"]:
   g.airframe.display(g,id,"")
   var drop:float=m.gear(g)
   assert(drop>.5 and drop<1.9,"%s %.2f"%[id,drop])

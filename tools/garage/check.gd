@@ -66,7 +66,7 @@ func go(push:float,turn:float,seconds:float,hand=false):
 
 func models():
  var A=g.world_zones.Armory
- assert(A.VEHICLES.keys()==IDS+["petrel"] and "badger" in A.gifts(0,{}))
+ assert(A.VEHICLES.keys()==IDS+["petrel","moth","tern"] and "badger" in A.gifts(0,{}))
  for id in IDS:
   var s=v.RoverKit.SHAPES[id]
   var total=0

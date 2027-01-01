@@ -83,7 +83,7 @@ func model():
  var Sidework=g.hostiles.raids.Sidework
  var pay:int=g.world_zones.recorders().size()*Sidework.RECORDER_PAY
  for job in Sidework.jobs(): pay+=Sidework.pay(job)
- assert(A.spent(all)==5300 and A.spent(all)<=pay,str(pay))
+ assert(A.spent(all)==8000 and A.spent(all)<=pay,str(pay))
  # The smooth tubes face outward.
  var data=s.kit.mesh("body").surface_get_arrays(0)
  var wrong=0

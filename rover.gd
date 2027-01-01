@@ -6,6 +6,8 @@ extends Node3D
 const Armory=preload("res://armory.gd")
 const RoverKit=preload("res://rover_kit.gd")
 const Boat=preload("res://boat.gd")
+const SaddleKit=preload("res://saddle_kit.gd")
+const Mines=preload("res://mines.gd")
 const Rides=preload("res://rides.gd")
 const MIDDLE=.85
 const STEP_UP=.5
@@ -19,6 +21,9 @@ const MOUSE_LOOK=.0026
 const TRACKS=220
 var kit=RoverKit.new()
 var sea=Boat.new()
+var saddle=SaddleKit.new()
+var mines=Mines.new()
+var engines={}           # The two loops a motor can play.
 var active=false         # The player is driving.
 var placed=false         # It stands somewhere in the world.
 var wrecked=false
@@ -118,7 +123,8 @@ func build(g):
  marks.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
  marks.top_level=true
  add_child(marks)
- motor.stream=engine_loop()
+ engines={false:engine_loop(),true:hum()}
+ motor.stream=engines[false]
  motor.volume_db=-80.
  skid.stream=g.impacts.noise(.5,420.,.9)
  add_child(motor)
@@ -150,6 +156,24 @@ func engine_loop() -> AudioStreamWAV:
  wave.loop_end=rate
  return wave
 
+# An electric motor: a few clean tones, with the whine of the gears on top.
+func hum() -> AudioStreamWAV:
+ var rate=22050
+ var bytes=PackedByteArray()
+ bytes.resize(rate*2)
+ for i in rate:
+  var t=float(i)/rate
+  var v=0.
+  for h in [[110.,.34],[220.,.30],[331.,.12],[660.,.16],[990.,.07],[1320.,.05]]: v+=sin(TAU*h[0]*t+h[0])*h[1]
+  bytes.encode_s16(i*2,int(v*(.90+.10*sin(TAU*9.*t))*11000.))
+ var wave=AudioStreamWAV.new()
+ wave.format=AudioStreamWAV.FORMAT_16_BITS
+ wave.mix_rate=rate
+ wave.data=bytes
+ wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ wave.loop_end=rate
+ return wave
+
 # ---- Choosing, entering and leaving ----
 
 func water() -> bool: return spec.has("water")
@@ -158,6 +182,11 @@ func water() -> bool: return spec.has("water")
 func found() -> bool: return Rides.found(kind)
 
 func armed() -> bool: return spec.has("gun")
+
+# The pilot sits astride and steers with bars.
+func ridden() -> bool: return shape.has("fork")
+
+func quiet() -> bool: return spec.has("heard")
 
 func dress(id:String):
  if kind==id: return
@@ -168,12 +197,18 @@ func dress(id:String):
   dress_found()
   return
  spec=Armory.VEHICLES[id]
+ motor.stream=engines[quiet()]
+ mount.basis=Basis.IDENTITY
+ if SaddleKit.SHAPES.has(id):
+  dress_ridden(id)
+  return
  if water():
   shape=Boat.BoatKit.SHAPE
   bodywork.mesh=sea.kit.mesh("body")
   cradle.mesh=sea.kit.mesh("cradle")
   barrel.mesh=sea.kit.mesh("barrel")
   barrel.position=Vector3(0.,shape.tip.y,-.16)
+  sea.crew.mesh=sea.kit.mesh("driver")
   sea.crew.position=shape.helm
   for i in 4:
    wheels[i].visible=i<2
@@ -195,10 +230,29 @@ func dress(id:String):
  lamp.position=Vector3(0.,shape.belt+1.1,-shape.long*.5-.25) # High, so that it does not skim the road.
  lamp.rotation.x=-.24
 
+# The bike and the jet ski. Their bars turn, and the wheels or the mines hang on the body.
+func dress_ridden(id:String):
+ shape=SaddleKit.SHAPES[id]
+ bodywork.mesh=saddle.mesh(id,"body")
+ cradle.mesh=saddle.mesh(id,"bars")
+ barrel.mesh=null
+ mount.position=shape.mount
+ sea.crew.mesh=saddle.mesh(id,"rider")
+ sea.crew.position=shape.helm
+ for i in 4:
+  wheels[i].visible=i<(2 if not water() else shape.racks.size())
+  rolls[i].transform=Transform3D.IDENTITY
+  rolls[i].mesh=saddle.mesh(id,"wheel" if not water() else "mine")
+ lamp.position=Vector3(0.,1.5,shape.mount.z-.5)
+ lamp.rotation.x=-.22
+ mines.load(self)
+
 # A found vehicle is one mesh, wheels and all. Some carry a gun or a turret on top.
 func dress_found():
  spec=Rides.spec_of(kind)
  shape=Rides.shape_of(kind)
+ motor.stream=engines[false]
+ mount.basis=Basis.IDENTITY
  var made:Array=Rides.parts(get_parent(),kind)
  bodywork.mesh=made[0]
  bodywork.scale=Vector3.ONE*shape.scale
@@ -210,7 +264,9 @@ func dress_found():
  for hub in wheels: hub.hide()
  lamp.position=Vector3(0.,shape.belt+1.1,-shape.long*.5-.25)
  lamp.rotation.x=-.24
- if water() and shape.has("helm"): sea.crew.position=shape.helm
+ if water() and shape.has("helm"):
+  sea.crew.mesh=sea.kit.mesh("driver")
+  sea.crew.position=shape.helm
 
 # Paint and wear for every part.
 func coat(g):
@@ -260,6 +316,7 @@ func station(g,id:String,at:Vector3,heading:float):
  hull=100.
  heat=0.
  jammed=false
+ mines.load(self)
  base=at
  yaw=heading
  velocity=Vector3.ZERO
@@ -269,7 +326,7 @@ func station(g,id:String,at:Vector3,heading:float):
  lean=Vector2.ZERO
  sprung=0.
  up=Vector3.UP
- mount.rotation.y=0.
+ mount.basis=Basis.IDENTITY
  barrel.rotation.x=0.
  if water():
   sea.level=sea.Swell.height(g,at)
@@ -278,6 +335,7 @@ func station(g,id:String,at:Vector3,heading:float):
   base.y=sea.level
   sea.settle(self,g,1./60.)
  else: for i in 3: rest(g,1./60.)
+ prop()
  show()
  reset_physics_interpolation()
 
@@ -303,11 +361,13 @@ func enter(g):
  look_pitch=-.10
  idle=9.
  target=null
+ honked=false
  g.walker.release(g)
  motor.play()
  if not taught.has(spec.name):
   taught[spec.name]=true
-  g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("LEFT STICK DRIVES   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD %s   /   SPACE BRAKES   /   MOUSE AIMS AND FIRES"%("STEERS" if water() else "DRIVES")),5.)
+  var trigger="MOUSE AIMS AND FIRES" if armed() else ("MOUSE DROPS A MINE" if spec.has("mines") else "MOUSE LOOKS")
+  g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("LEFT STICK DRIVES   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD %s   /   SPACE BRAKES   /   %s"%["STEERS" if water() else "DRIVES",trigger]),5.)
 
 func leave():
  active=false
@@ -316,6 +376,15 @@ func leave():
  braking=true
  velocity=Vector3.ZERO
  motor.stop()
+ prop()
+
+# An empty bike leans on its stand.
+func prop():
+ if not ridden() or water(): return
+ wheel_turn=-.8
+ lean.y=.16
+ chassis.rotation=Vector3(0.,0.,lean.y)
+ in_line()
 
 func can_leave() -> bool: return grounded and velocity.length()<LEAVE
 
@@ -507,18 +576,20 @@ func deep(g):
  told=4.
  g.hostiles.say("TOO DEEP FOR THE %s"%spec.name.to_upper(),1.8)
 
-# Follow the ground with four wheels, or fly when it falls away.
+# Follow the ground with four wheels, or two in line, and fly when it falls away.
 func rest(g,dt:float):
  var f=facing()
  var side=f.cross(Vector3.UP)
  var hs=[]
  for i in 4:
-  var d=side*(shape.wide*.5-shape.tyre*.5)*(-1. if i%2==0 else 1.)+f*shape.axle*(1. if i<2 else -1.)
+  var d=side*(0. if ridden() else shape.wide*.5-shape.tyre*.5)*(-1. if i%2==0 else 1.)+f*shape.axle*(1. if i<2 else -1.)
   hs.append(floor_at(g,base+d,base.y-(up.x*d.x+up.z*d.z)/up.y))
  var middle=floor_at(g,base,base.y)
  var want=maxf((hs[0]+hs[1]+hs[2]+hs[3])*.25,middle-.10)
  var fore=(hs[0]+hs[1]-hs[2]-hs[3])*.5/(shape.axle*2.)
  var cant=(hs[1]+hs[3]-hs[0]-hs[2])*.5/(shape.wide-shape.tyre)
+ # Two wheels in line hardly feel a side slope.
+ if ridden(): cant=(floor_at(g,base+side*.3,base.y)-floor_at(g,base-side*.3,base.y))/.6*.25
  var normal=(Vector3.UP-f*clampf(fore,-1.5,1.5)-side*clampf(cant,-1.2,1.2)).normalized()
  var was=base.y
  if grounded:
@@ -566,6 +637,10 @@ func rest(g,dt:float):
   steps=fposmod(steps+(velocity.dot(f)*dt*(0. if braking and grounded and not spec.has("pivot") else 1.)+(absf(spin)*.5*dt if spec.has("pivot") else 0.))/shape.scale,900.)
   bodywork.set_instance_shader_parameter("motion",Vector4(steps,-wheel_turn*spec.turn*.9,shape.track,0.))
   return
+ if ridden():
+  for i in 2: rolls[i].rotate_x(-velocity.dot(f)*dt/shape.r*(0. if braking and grounded else 1.))
+  in_line()
+  return
  for i in 4:
   var x:float=(shape.wide*.5-shape.tyre*.5)*(-1. if i%2==0 else 1.)
   var z:float=-shape.axle if i<2 else shape.axle
@@ -576,6 +651,15 @@ func rest(g,dt:float):
   wheels[i].position.y=lerpf(wheels[i].position.y,shape.r-MIDDLE+drop,1.-exp(-dt*22.))
   if i<2: wheels[i].rotation.y=-wheel_turn*spec.turn*.9
   rolls[i].rotate_x(-velocity.dot(f)*dt/shape.r*(0. if braking and grounded else 1.))
+
+# The bike's wheels follow its frame, and the front one turns with the bars.
+func in_line():
+ steer()
+ var turned=chassis.transform*Transform3D(mount.basis,shape.mount)
+ wheels[0].transform=turned*Transform3D(Basis.IDENTITY,shape.fore-shape.mount)
+ wheels[1].transform=chassis.transform*Transform3D(Basis.IDENTITY,shape.aft)
+
+func steer(): mount.basis=Basis(shape.rake.normalized(),-wheel_turn*lerpf(.50,.14,clampf(velocity.length()/18.,0.,1.)))
 
 # ---- Bumps ----
 
@@ -704,6 +788,7 @@ func service(g,dt:float) -> int:
  var id:int=sea.at_dock(g,base) if water() else g.world_zones.nearest_pad(position,g.stage)
  if id<0 or not water() and g.walker.flat(g.world_zones.pad_point(id),position)>12.: return -1
  hull=minf(100.,hull+REPAIR*dt)
+ mines.load(self)
  return id
 
 # All damage to the vehicle, before its armor.
@@ -748,7 +833,8 @@ func muzzle() -> Vector3:
 var twin=1.              # Which of two barrels fires next.
 
 func horn(g):
- if firing and not honked and spec.hp>5.: g.ambience.play(g,"horn",position)
+ if firing and not honked and spec.get("hp",0.)>5.: g.ambience.play(g,"horn",position)
+ if firing and not honked and spec.has("mines"): mines.drop(g,self)
  honked=firing
 
 func gunnery(g,dt:float):
@@ -805,7 +891,7 @@ func gunnery(g,dt:float):
  if not target:
   met=g.demolition.stop(g,tip,tip+way*spec.reach*g.walker.reach_ground(g,tip,tip+way*spec.reach),false)
   end=met.p
- for i in 3: g.weapons.puff(tip.lerp(end,.10+.2*i),way*95.,Color(5.,3.2,1.3,.6),.05,.026,0.,0.,1.9,i*.012)
+ g.weapons.tracer(tip,end,.034,.7)
  if target:
   mark=.16
   g.walker.strike(g,target.foe,target.point,spec.gun,true)
@@ -889,7 +975,7 @@ func wear(g,along:float,slide:float,wet:float,dt:float):
  dust-=dt
  if dust<=0. and grounded and fast>4.:
   dust=lerpf(.11,.045,clampf(fast/26.,0.,1.))
-  for x in [-1.,1.]:
+  for x in ([-1.,1.] if not ridden() else [0.]):
    var p=base-f*(shape.axle+.35)+side*x*shape.wide*.38
    if wet>.05: g.weapons.puff(Vector3(p.x,.1,p.z),-velocity*.12+side*x*1.6+Vector3.UP*randf_range(1.4,2.8),Color(.84,.92,.94,.45),.5,.12,.5,6.)
    elif not paved and g.weather.intensity<.35: g.weapons.puff(p+Vector3.UP*.18,velocity*.16+Vector3(randf_range(-.5,.5),randf_range(.5,1.2),randf_range(-.5,.5)),Color(.66,.57,.42,.26),1.1,.28,1.5,-.1)
@@ -899,7 +985,7 @@ func wear(g,along:float,slide:float,wet:float,dt:float):
   tread=0.
   var travelled=velocity.slide(Vector3.UP).normalized()
   var lie=Basis(travelled.cross(up).normalized(),up,-travelled.slide(up).normalized())
-  for x in [-1.,1.]:
+  for x in ([-1.,1.] if not ridden() else [0.]):
    var p=base-f*shape.axle+side*x*(shape.wide*.5-shape.tyre*.5)
    p.y=floor_at(g,p,base.y)+.025
    prints.set_instance_transform(print_next,Transform3D(lie,p))
@@ -916,6 +1002,7 @@ func wear(g,along:float,slide:float,wet:float,dt:float):
 
 func view(g,dt:float):
  sea.view(self,g,dt)
+ mines.view(self)
  if placed and not water():
   var pose=get_global_transform_interpolated() if g.is_physics_processing() else global_transform
   track=lerpf(track,minf(9.,velocity.length()*.7),.06)
@@ -926,7 +1013,7 @@ func view(g,dt:float):
  if not active:
   return
  motor.pitch_scale=clampf((.62+revs*1.05)*spec.tone,.3,3.)
- motor.volume_db=(g.engine_db-3.+4.*revs+2.*absf(gas)) if g.state=="" else -80.
+ motor.volume_db=(g.engine_db-3.+4.*revs+2.*absf(gas)-(13. if quiet() else 0.)) if g.state=="" else -80.
  if g.player==self: g.walker.capture(g.state=="" and g.pad<0)
 
 # Camera aim and offset for the three views.
@@ -944,7 +1031,7 @@ func lens(g,pose:Transform3D,dt:float) -> Array:
   # Waves rock the boat, not the camera.
   sea.smooth=pose.origin.y if absf(sea.smooth-pose.origin.y)>1.5 else lerpf(sea.smooth,pose.origin.y,1.-exp(-dt*2.2))
   pivot.y+=sea.smooth-pose.origin.y
- var far=(6.9+1.9*fast)*(shape.long/3.9) if not high else 17.+7.*fast
+ var far=(6.9+1.9*fast)*maxf(.72,shape.long/3.9) if not high else 17.+7.*fast
  var eye=pivot-way*far
  # Stay out of walls and above the ground.
  var clear:float=g.impacts.solids.cast(pivot,eye)
@@ -1036,8 +1123,8 @@ func draw_touch(g):
  g.ring(base_at,g.THROW+3.,Color(g.BLUE,.72))
  g.hud.draw_circle(base_at+g.stick*(g.THROW-34.),34.,Color(g.BLUE,.72))
  g.label(base_at+Vector2(0.,g.THROW+27.),"DRIVE  /  STEER",17,Color.WHITE,true)
- for item in [[g.TouchRole.GUN,"FIRE" if armed() else "HORN",g.BLUE,54.],[g.TouchRole.ROCKET,"BRAKE",g.GOLD,48.]]:
-  if not armed() and item[0]==g.TouchRole.GUN and water(): continue
+ for item in [[g.TouchRole.GUN,"FIRE" if armed() else ("MINE  %d"%mines.stock if spec.has("mines") else "HORN"),g.BLUE,54.],[g.TouchRole.ROCKET,"BRAKE",g.GOLD,48.]]:
+  if not armed() and item[0]==g.TouchRole.GUN and (water() or ridden()) and not spec.has("mines"): continue
   var p:Vector2=g.weapon_center(item[0])
   g.hud.draw_circle(p,item[3],dark)
   g.ring(p,item[3],item[2])

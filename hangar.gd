@@ -461,11 +461,12 @@ func glyph(g,id:String,c:Vector2,s:float,hue:Color):
    for r in [14.,24.]:
     h.draw_arc(c+Vector2(0,-6)*s,r*s,-.75,.75,12,hue,3.5*s,true)
     h.draw_arc(c+Vector2(0,-6)*s,r*s,PI-.75,PI+.75,12,hue,3.5*s,true)
-  "scout","heavy","stealth":
+  "scout","heavy","stealth","transport":
    # Seen from the side, nose to the right.
    var body={"scout":[Vector2(-27,-4),Vector2(-4,-9),Vector2(11,-9),Vector2(24,2),Vector2(21,9),Vector2(0,10),Vector2(-9,3),Vector2(-27,0)],
     "heavy":[Vector2(-28,-2),Vector2(-9,-9),Vector2(3,-10),Vector2(8,-4),Vector2(16,-4),Vector2(20,2),Vector2(27,4),Vector2(26,10),Vector2(-2,12),Vector2(-10,5),Vector2(-28,2)],
-    "stealth":[Vector2(-25,-3),Vector2(-8,-10),Vector2(8,-10),Vector2(28,5),Vector2(8,11),Vector2(-6,9),Vector2(-25,3)]}[id]
+    "stealth":[Vector2(-25,-3),Vector2(-8,-10),Vector2(8,-10),Vector2(28,5),Vector2(8,11),Vector2(-6,9),Vector2(-25,3)],
+    "transport":[Vector2(-30,-6),Vector2(-12,-8),Vector2(-6,-11),Vector2(8,-11),Vector2(13,-7),Vector2(21,-6),Vector2(28,1),Vector2(26,8),Vector2(-8,8),Vector2(-14,0),Vector2(-30,-3)]}[id]
    var shape=PackedVector2Array()
    for p in body: shape.append(c+p*s)
    h.draw_colored_polygon(shape,hue)
@@ -482,6 +483,13 @@ func glyph(g,id:String,c:Vector2,s:float,hue:Color):
      h.draw_line(c+Vector2(-9,5)*s,c+Vector2(11,5)*s,INK,5.*s)
      h.draw_line(c+Vector2(13,15)*s,c+Vector2(30,15)*s,hue,3.5*s)
      h.draw_circle(c+Vector2(0,15)*s,4.5*s,hue)
+    "transport":
+     h.draw_rect(Rect2(c+Vector2(-5,-5)*s,Vector2(15,10)*s),INK)
+     h.draw_circle(c+Vector2(3,-2)*s,2.6*s,hue)
+     h.draw_line(c+Vector2(3,1)*s,c+Vector2(3,5)*s,hue,5.*s)
+     h.draw_line(c+Vector2(-29,-4)*s,c+Vector2(-35,-15)*s,hue,5.*s)
+     h.draw_circle(c+Vector2(16,13)*s,4.5*s,hue)
+     h.draw_circle(c+Vector2(-20,10)*s,3.*s,hue)
     "stealth":
      h.draw_circle(c+Vector2(-27,-2)*s,8.*s,hue)
      h.draw_circle(c+Vector2(-27,-2)*s,4.5*s,INK)

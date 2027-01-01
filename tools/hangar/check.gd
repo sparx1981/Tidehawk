@@ -390,8 +390,8 @@ func fleet(g):
   climbs[id]=g.speed.length()
   for i in 600: g.advance_flight(Vector2.RIGHT,1./60.)
   tops[id]=g.speed.length()
- assert(is_equal_approx(tops.scout,42.) and is_equal_approx(tops.heavy,33.) and is_equal_approx(tops.stealth,42.))
- assert(climbs.heavy<climbs.scout and climbs.scout<climbs.stealth)
+ assert(is_equal_approx(tops.scout,42.) and is_equal_approx(tops.heavy,33.) and is_equal_approx(tops.stealth,42.) and tops.transport>tops.heavy and tops.transport<tops.scout,str(tops))
+ assert(climbs.heavy<climbs.transport and climbs.transport<climbs.scout and climbs.scout<climbs.stealth)
  g.speed=Vector3.ZERO
  g.craft.position=g.HOME+Vector3.UP*5.
  # The bays open to fire and close again.
@@ -437,7 +437,7 @@ func fleet(g):
  z.collected_caches=kept[3]
  g.checkpoint_path=kept[4]
  g.update_view(.016)
- print("PASS three helicopters, previews, purchase, handling, weapon bays and saved choice")
+ print("PASS four helicopters, previews, purchase, handling, weapon bays and saved choice")
 
 # Prices stay inside what a full campaign pays, and every enemy has a weakness.
 func catalogue(g):
@@ -450,7 +450,14 @@ func catalogue(g):
   for i in info.cost.size()-1: assert(info.cost[i+1]>info.cost[i],id)
   everything[id]=A.top(id)
  print("Every level costs ",A.spent(everything)," CR and ",A.blueprints(everything)," blueprints")
- assert(A.spent(everything)<=75250 and A.blueprints(everything)<=6)
+ # Side jobs and base jobs pay for the rest, vehicles included.
+ var garage={}
+ for id in A.VEHICLES: garage[id]=1
+ var Sidework=g.hostiles.raids.Sidework
+ var extra:int=g.world_zones.recorders().size()*Sidework.RECORDER_PAY
+ for job in Sidework.jobs(): extra+=Sidework.pay(job)
+ print("Vehicles cost ",A.spent(garage)," CR, and side work pays ",extra)
+ assert(A.spent(everything)+A.spent(garage)<=75250+extra and A.blueprints(everything)<=6)
  for kind in g.hostiles.KINDS:
   var count=0
   for id in A.WEAK: count+=int(kind in A.WEAK[id])

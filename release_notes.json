@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.81",
+      "build": 82,
+      "changes": [
+        "New to drive: a quiet dirt bike that guards barely hear, and a jet ski that drops floating mines.",
+        "New transport helicopter with two door gunners. It carries the bike or the scout 4x4, and you unload them anywhere you land.",
+        "The vehicle menu shows each vehicle from a clear side, and bullets draw as short streaks."
+      ]
+    },
+    {
       "version": "0.80",
       "build": 81,
       "changes": [

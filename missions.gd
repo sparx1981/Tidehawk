@@ -576,9 +576,17 @@ func work(g,dt:float):
 
 # ---- The prisoners ----
 
+var refused=-99.         # When somebody last found no room.
+
+# How many people are on their way home.
+func carried() -> int:
+ var count=0
+ for y in yards: if y.goal and not y.blown: count+=y.captives.filter(func(c): return c.aboard).size()
+ return count
+
 func vehicle(g) -> Dictionary:
  if g.walker.active: return {}
- if g.rover.active: return {"p":g.rover.base,"reach":g.rover.shape.long*.5+2.2,"still":g.rover.velocity.length()<2.5}
+ if g.rover.active: return {"p":g.rover.base,"reach":g.rover.shape.long*.5+2.2,"still":g.rover.velocity.length()<2.5,"full":g.rover.spec.get("seats",2)==0}
  return {"p":g.craft.position,"reach":4.6,"still":g.speed.length()<2.5 and (g.impacts.landed or g.craft.position.y-g.atmosphere.ground_at(flat(g.craft.position))<4.)}
 
 func follow(g,y:Yard,c:Captive,dt:float):
@@ -592,7 +600,12 @@ func follow(g,y:Yard,c:Captive,dt:float):
   aim=seat.p
   stop=seat.reach
   if apart(p,aim)<stop+.1:
-   if seat.still: board(g,y,c)
+   if seat.still and seat.get("full",false):
+    pose(c,0.,dt)
+    if g.hostiles.clock>refused+9.:
+     refused=g.hostiles.clock
+     g.hostiles.say("ONLY ONE SEAT   /   FETCH A CAR OR THE HELICOPTER",3.5)
+   elif seat.still: board(g,y,c)
    else: pose(c,0.,dt)
    return
  elif apart(p,aim)<stop:
@@ -696,7 +709,7 @@ func notices(g,site,u,cover:float,dt:float) -> bool:
   return b.mind>=1.
  var loud=0.
  if g.walker.active: loud=.8 if level<7.5 and g.walker.grounded and Vector2(g.walker.velocity.x,g.walker.velocity.z).length()>g.walker.WALK*1.25 else 0.
- elif g.rover.active: loud=.4 if level<24. and g.rover.velocity.length()>1.5 else 0.
+ elif g.rover.active: loud=.4 if level<g.rover.spec.get("heard",24.) and g.rover.velocity.length()>1.5 else 0.
  if loud>0. and b.mind<.66:
   b.mind=minf(.66,b.mind+span*loud)
   b.spot=g.player.position

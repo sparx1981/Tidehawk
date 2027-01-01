@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+- Version 0.81 (82) adds a quiet dirt bike, a jet ski and a transport helicopter.
+- Guards hear the electric bike from 7 metres instead of 24. It leans into bends, rests on its stand and has one seat, so freed prisoners wait for something bigger.
+- The jet ski is the fastest thing on the water and turns tightest. It carries three floating mines that arm after a second and sink a patrol boat each. A mooring loads new ones.
+- The transport helicopter has an open cabin with two door gunners. They shoot only at enemies who are already alerted, and they cover you when you get out. It burns 30% less fuel and holds two fewer rockets.
+- Land the transport anywhere and press VEHICLES to unload the bike or the scout 4x4. Park it beside the helicopter and choose FLY to take it along again.
+- The vehicle list fits seven rows, and its camera now picks a side without huts or trees in the way.
+- Tracers of the rifle, the vehicle guns and the door guns are short streaks. They used to be lines of 170 metres.
+- `tools/carriers/check.gd` is new and covers all three vehicles, the mines, the door gunners and the bay.
+- All thirty-one test suites pass on desktop. Nobody has tried this on a phone yet.
+- Next: new places and wild animals: waterfalls, a dam, a cathedral, billboards, crocodiles and big cats.
+
+## Previous milestones
+
 - Version 0.80 (81) gives the radio a voice. Headquarters, your co-pilot, the enemy and the host of Radio Pelican speak 156 lines, recorded with a free computer voice and a radio effect. The words appear on screen too.
 - Warnings cut in at once and the order they interrupted comes back. Remarks wait for silence and come once every quarter minute at most.
 - Music follows the danger: nothing in calm air, a low pulse near the enemy, drums and guitar in a fight, and brass and fast guitar once help arrives or an alarm rings in a base. It fades over 1.5 to 3 seconds, and warnings halve it.
@@ -10,9 +23,6 @@
 - Settings has new rows for music, voices, text size, how much people talk and the enemy radio.
 - `tools/radio/check.gd` is new and covers the lines, who may speak, 20 things that set off a line, the music and the station.
 - All thirty test suites pass on desktop. The sound was checked by measurement and by speech recognition, not by ear. Nobody has tried this on a phone yet.
-- Next: a jet ski, a quiet dirt bike and a transport helicopter.
-
-## Previous milestones
 
 - Version 0.79 (80) adds jobs inside nine small walled bases: three sabotage jobs, three thefts and three rescues. You walk or drive in, do the job and get out again.
 - Headquarters calls each job in over the radio with a short written message. A teal sign shows it on the radar and the map. Voices follow in the next version.

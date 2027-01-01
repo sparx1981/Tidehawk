@@ -52,9 +52,15 @@ When you are stopped at an open pad, press **VEHICLES** (G on a keyboard, D-pad 
 | Scout 4x4 | Free | 112 / 86 km/h | Steep banks and quick turns, with a light roof gun |
 | Patrol wagon | 2,000 CR | 90 / 65 km/h | Taking hits and ramming barricades and gun trucks, with twin guns in a turret |
 | Supply truck | 1,500 CR | 137 / 112 km/h | Jumps, with a heavy gun in the bed |
+| Quiet dirt bike | 1,500 CR | 119 / 108 km/h | Getting close unheard and climbing anything. No gun, no armor, one seat |
 | Patrol boat | 1,800 CR | 86 km/h on water | Rivers, coasts and sinking boat patrols, with twin guns at the bow |
+| Jet ski | 1,200 CR | 115 km/h on water | Speed, tight turns and three floating mines. No gun, one seat |
 
-The patrol boat is moored beside an orange buoy with a teal light, up to 110 m from its pad. Twelve pads have a mooring: Tidehawk Atoll, every southern site and Port Sovereign. Mistfall Gorge, Ironclad Pass, Cloudspire Peak and Citadel Core have no water near them. Zoom in on the world map to see the moorings as anchors. Stop beside an open one to repair the boat or swap vehicles. The boat handles like the land vehicles, but it takes longer to stop, and it rides the waves. Waves follow the weather: almost flat in fog, low when it is clear, and up to a metre high with white caps in a storm. In rough water the boat leaps from crest to crest. Slow down near a shore, because hitting one at speed costs hull. From the boat you step out onto a beach or into the water, and you can climb back in. If you are swimming with no boat, call the helicopter and it winches you up. A destroyed boat sinks, and a new one waits at the next mooring.
+Guards hear the electric bike only from 7 metres, and other vehicles from 24. The jet ski's FIRE button drops a mine behind it. A mine arms after about a second, goes off beside an enemy hull or after 14 seconds, and hurts you too if you stay close. Deck guns protect a frigate's hull, so silence those first. A mooring fills the rack again.
+
+The transport helicopter from the hangar takes the bike or the scout 4x4 along. Land anywhere, press **VEHICLES** and choose one. To load it again, park within 12 m, open the same menu and choose FLY. Vehicles must be bought at a pad first.
+
+The patrol boat and the jet ski are moored beside an orange buoy with a teal light, up to 110 m from its pad. Twelve pads have a mooring: Tidehawk Atoll, every southern site and Port Sovereign. Mistfall Gorge, Ironclad Pass, Cloudspire Peak and Citadel Core have no water near them. Zoom in on the world map to see the moorings as anchors. Stop beside an open one to repair the boat or swap vehicles. The boat handles like the land vehicles, but it takes longer to stop, and it rides the waves. Waves follow the weather: almost flat in fog, low when it is clear, and up to a metre high with white caps in a storm. In rough water the boat leaps from crest to crest. Slow down near a shore, because hitting one at speed costs hull. From the boat you step out onto a beach or into the water, and you can climb back in. If you are swimming with no boat, call the helicopter and it winches you up. A destroyed boat sinks, and a new one waits at the next mooring.
 
 | Driving | Touch | Controller | Keyboard and mouse |
 | --- | --- | --- | --- |
@@ -263,12 +269,13 @@ Tap a site or any spot on the map, then tap **Set waypoint** to mark it. A purpl
 
 Open **HQ hangar** from the title or pause screen. Hover slowly over Tidehawk Atoll to buy or change parts. Credits come from rescues, targets, contracts and freed sites. Blueprints come from supply caches and commanders.
 
-The **Aircraft** page holds three helicopters. Select one to see it live, with bars that compare it to the one you fly. A white mark shows yours. Every part and paint job you own fits all three, and swapping is free.
+The **Aircraft** page holds four helicopters. Select one to see it live, with bars that compare it to the one you fly. A white mark shows yours. Every part and paint job you own fits all four, and swapping is free.
 
 | Helicopter | Price | What it does |
 | --- | --- | --- |
 | Light scout | Yours from the start | Quick, turns fast and is the smallest target |
 | Heavy gunship | 4,000 CR | Takes 40% less damage, hits harder and carries 6 more rockets. Slower, turns less sharply and is easier to hit |
+| Transport helicopter | 3,000 CR | Two door gunners fire at alerted enemies on their own side, and cover you on foot. Takes the dirt bike or the scout 4x4 along. Takes 28% less damage, burns 30% less fuel, and carries 2 fewer rockets |
 | Stealth helicopter | 5,000 CR and a blueprint | Gets 40% closer before guards see it. Everyone aims worse, and radar weapons reach less far. Carries 2 fewer rockets |
 
 The strip at the bottom shows your loadout: one kind of ammo, two extras, one armor part and one defense. Fitting a part you own is free, and a full slot gives up the part fitted first. Each part has three levels. The first is cheap and the later ones cost more.
@@ -382,6 +389,7 @@ godot --headless --fixed-fps 60 -s tools/demolition/check.gd
 godot --headless --fixed-fps 60 -s tools/rides/check.gd
 godot --headless --fixed-fps 60 -s tools/missions/check.gd
 godot --headless --fixed-fps 60 -s tools/radio/check.gd
+godot --headless --fixed-fps 60 -s tools/carriers/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk

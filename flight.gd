@@ -42,6 +42,7 @@ var walker=preload("res://walker.gd").new()
 var rover=preload("res://rover.gd").new()
 var rides=preload("res://rides.gd").new()
 var garage=preload("res://garage.gd").new()
+var gunners=preload("res://door_guns.gd").new()
 var player:Node3D               # The helicopter, or the pilot on foot.
 var sights=false                # AIM is switched on by touch.
 var engine_db=-17.
@@ -1752,7 +1753,7 @@ func mission(dt):
   return
  port_moving=false
  if mayday.falling: return
- if not impacts.landed: fuel-=dt*mayday.burn(speed.length())*preferences.thirst()
+ if not impacts.landed: fuel-=dt*mayday.burn(speed.length())*preferences.thirst()*Armory.frame(world_zones).get("thirst",1.)
  active_service=world_zones.service_pad_at(craft.position,stage) if speed.length()<3. else -1
  if active_service>=0:
   fuel=min(100.,fuel+dt*28.)
@@ -1899,6 +1900,8 @@ func _physics_process(dt):
   elif mayday.falling: mayday.fall(self,dt)
   else: controls(dt)
   if rover.placed and not rover.active and rover.water(): rover.sea.idle(rover,self,dt)
+  rover.mines.advance(self,dt)
+  gunners.advance(self,dt)
   combat(dt)
   hostiles.advance(self,dt)
   rides.advance(self,dt)
@@ -2510,6 +2513,8 @@ func respawn():
  var rank=world_zones.nearest_pad(player.position,stage)
  if rover.wrecked: rover.remove(self)
  rides.reset()
+ rover.mines.reset()
+ gunners.reset()
  restore_checkpoint()
  hostiles.reset()
  missions.reset(self)

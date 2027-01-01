@@ -635,7 +635,7 @@ func fire(g,way:Vector3,target):
  g.weapons.puff(tip+way*.1,way*2.+velocity,Color(6.,3.4,1.1,.85),.05,.07,.10)
  var far=from.distance_to(end)
  # A short streak leaves the barrel, so most of its path is already behind it.
- for i in 3: g.weapons.puff(tip.lerp(end,.12+.2*i),way*90.,Color(5.,3.2,1.3,.55),.05,.018,0.,0.,1.6,i*.012)
+ g.weapons.tracer(tip,end,.024,.65)
  if target:
   strike(g,target.foe,target.point)
   return
