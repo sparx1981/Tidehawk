@@ -305,9 +305,12 @@ var gun=Vector3(0.,-.61,-2.84)
 var pod=Vector3(1.86,-.31,-.95)
 var warhead=6               # Damage of a direct rocket hit, set before firing.
 
+func barrel(craft,heavy:bool) -> Vector3: return craft.to_global(pod*Vector3(side,1.,1.) if heavy else gun)
+
 # power is the damage of one cannon round. Fractions carry over to later rounds.
-func launch(craft,destination,target,heavy,power=1.,ammo="",grade=0):
- var start=craft.to_global(pod*Vector3(side,1.,1.) if heavy else gun)
+# met tells what stands in the way of a round without a target. See demolition.gd.
+func launch(craft,destination,target,heavy,power=1.,ammo="",grade=0,met={}):
+ var start=barrel(craft,heavy)
  var dir=start.direction_to(destination)
  var body=Node3D.new()
  add_child(body)
@@ -343,7 +346,7 @@ func launch(craft,destination,target,heavy,power=1.,ammo="",grade=0):
   carry-=damage
  if target!=null: target.pending+=damage
  missiles.append({"body":body,"start":start,"end":destination,"target":target,"damage":damage,
-  "age":0.,"duration":maxf(.105,length/(25. if heavy else 76.)),"heavy":heavy,
+  "age":0.,"duration":maxf(.105,length/(25. if heavy else 76.)),"heavy":heavy,"met":met,
   "ammo":"" if heavy else ammo,"grade":grade,"trail":Color(4.,1.44,.32,.55) if ammo=="" else Color(tint_of(ammo)*3.4,.55)})
 
 func tint_of(ammo:String) -> Color: return Color(Armory.ITEMS[ammo].tint[0])

@@ -24,17 +24,18 @@ varying flat vec4 tint;
 varying float deep;
 varying vec3 facing;
 void vertex(){
- // INSTANCE_CUSTOM: a tint, and how much of the crown is in flower. 2 and more pins a falling tree.
+ // INSTANCE_CUSTOM: a tint, and how much of the crown is in flower. 2 and more pins a falling
+ // tree, and each whole number above that is a tenth of its leaves lost to fire.
  vec3 root=MODEL_MATRIX[3].xyz;
  bool pinned=INSTANCE_CUSTOM.a>1.5;
  float d=distance(root,CAMERA_POSITION_WORLD);
- float share=pinned?1.34:clamp(pow(full/max(d,1.),1.5),.28,1.34);
+ float share=pinned?1.34*(1.-.095*floor(INSTANCE_CUSTOM.a-2.)):clamp(pow(full/max(d,1.),1.5),.28,1.34);
  if(fixed_share>0.) share=fixed_share;
  gone=(band.y>0. && !pinned)?smoothstep(band.x,band.y,d):0.;
  wood=1.-step(.5,COLOR.a);
  player=(VIEW_MATRIX*vec4(watched.xyz,1.)).xyz;
  if(CUSTOM0.w>=0.){
-  float size=clamp((share-CUSTOM0.w)/(.25*share),0.,1.)*pow(min(1.,share*.87),-swell);
+  float size=clamp((share-CUSTOM0.w)/(.25*share),0.,1.)*pow(min(1.,(pinned?1.34:share)*.87),-swell);
   VERTEX=CUSTOM0.xyz+(VERTEX-CUSTOM0.xyz)*size;
  }
  facing=NORMAL;

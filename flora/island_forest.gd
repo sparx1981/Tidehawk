@@ -57,6 +57,7 @@ var stamps=[]
 var scars=[]               # Burnt ground, shared with meadow.gd.
 var downed={}              # Trees knocked over this session, by position.
 var falling=[]
+var chips={}               # Rounds that trunks have taken, by position.
 var rng=RandomNumberGenerator.new()
 
 func prepare():
@@ -569,9 +570,82 @@ func stamp(p:Vector2,radius:int):
 func fell(g,point:Vector3,reach:float) -> Array:
  var spots=[]
  for item in trees_near(Vector2(point.x,point.z),reach):
+  if point.y>item[0].origin.y+trunk(item).y+reach: continue
   var away:Vector3=(item[0].origin-point).slide(Vector3.UP)
   spots.append(drop(g,item,away))
  return spots
+
+# The first tree or rock on a straight line, as its share of the line and the plant, or nothing.
+# Rockets go off in the branches. Rounds pass between the leaves and only meet trunks.
+func along(g,from:Vector3,to:Vector3,heavy:bool) -> Array:
+ var span=to-from
+ var length=span.length()
+ if length<.5: return []
+ var seen={}
+ var best=1.
+ var found=null
+ var steps=ceili(length/14.)
+ for i in steps+1:
+  var p=from+span*(float(i)/steps)
+  if p.y>g.atmosphere.ground_at(Vector2(p.x,p.z))+34.: continue
+  for dz in [-10.,10.]:
+   for dx in [-10.,10.]:
+    var key=Vector2i(floori((p.x+dx)/SIDE),floori((p.z+dz)/SIDE))
+    if seen.has(key): continue
+    seen[key]=true
+    for item in (sectors[key] if sectors.has(key) else decode(key) if heavy else []):
+     var s:int=item[2]
+     if s>=TREE_COUNT and s<Garden.ROCKS: continue
+     var size=trunk(item)
+     var base:Vector3=item[0].origin
+     var t=pierce(from-base,span,size.x*.9,0.,size.y) if s>=Garden.ROCKS else pierce(from-base,span,size.x+(.25 if heavy else .10),0.,size.y*.7)
+     if heavy and s<TREE_COUNT: t=minf(t,pierce(from-base,span,Garden.CROWNS[s]*item[0].basis.x.length()*.6,size.y*.5,size.y*1.02))
+     # Nothing goes off right at the muzzle.
+     if t<best and t*length>(9. if heavy else 1.5):
+      best=t
+      found=item
+ return [best,found] if found!=null else []
+
+# Share of a line at which it enters an upright cylinder, or INF.
+static func pierce(from:Vector3,span:Vector3,r:float,low:float,high:float) -> float:
+ var a=span.x*span.x+span.z*span.z
+ var c=from.x*from.x+from.z*from.z-r*r
+ var enter=0.
+ var leave=1.
+ if a<.0001:
+  if c>0.: return INF
+ else:
+  var b=from.x*span.x+from.z*span.z
+  var root=b*b-a*c
+  if root<0.: return INF
+  root=sqrt(root)
+  enter=maxf(0.,(-b-root)/a)
+  leave=minf(1.,(-b+root)/a)
+ if absf(span.y)<.0001: return enter if enter<leave and from.y>low and from.y<high else INF
+ var t0=(low-from.y)/span.y
+ var t1=(high-from.y)/span.y
+ enter=maxf(enter,minf(t0,t1))
+ leave=minf(leave,maxf(t0,t1))
+ return enter if enter<leave else INF
+
+# Rounds eat through a trunk until the tree comes down.
+func chip(g,item,power:float,way:Vector3):
+ if item[2]>=Garden.ROCKS: return
+ var key=tag(item)
+ if downed.has(key): return
+ chips[key]=chips.get(key,0.)+power
+ if chips[key]>=3.+34.*trunk(item).x: drop(g,item,way.slide(Vector3.UP))
+
+# A tree in flames. It stands for a while, then goes over and carries the fire with it.
+func torch(g,item,way:Vector3,hold:float) -> Dictionary:
+ if item[2]>=Garden.ROCKS or downed.has(tag(item)): return {}
+ drop(g,item,way)
+ var tree=falling[-1]
+ tree.hold=hold
+ tree.lit=true
+ return tree
+
+func burning() -> int: return falling.filter(func(tree): return tree.lit and not tree.landed).size()
 
 func drop(g,item,away:Vector3) -> Vector3:
  var base:Vector3=item[0].origin
@@ -587,7 +661,7 @@ func drop(g,item,away:Vector3) -> Vector3:
  if away.length()<.05: away=Vector3.RIGHT
  away=away.normalized()
  var span=trunk(item).y
- if falling.size()>=7: falling.pop_front().node.queue_free()
+ if falling.size()>=12: falling.pop_front().node.queue_free()
  var node=MultiMeshInstance3D.new()
  node.multimesh=MultiMesh.new()
  node.multimesh.transform_format=MultiMesh.TRANSFORM_3D
@@ -603,12 +677,24 @@ func drop(g,item,away:Vector3) -> Vector3:
  node.position=base
  var far=base+away*span*.72
  var slope=atan2(g.atmosphere.ground_at(Vector2(far.x,far.z))-base.y,span*.72)
- falling.append({"node":node,"axis":Vector3.UP.cross(away).normalized(),"rest":PI*.5-slope-.10,"angle":0.,"rate":.5,"age":0.,"landed":false,"base":base,"far":far,"span":span})
+ # lit trees char from the leaves in. hold keeps one on its feet.
+ falling.append({"lit":false,"hold":0.,"scorch":0.,"dye":tint,"embers":null,"node":node,"axis":Vector3.UP.cross(away).normalized(),"rest":PI*.5-slope-.10,"angle":0.,"rate":.5,"age":0.,"landed":false,"base":base,"far":far,"span":span})
  for i in 9: g.weapons.puff(base+Vector3.UP*span*g.weapons.random.randf_range(.45,.9),g.weapons.scatter(1.,2.6),Color(.16,.26,.09,.7),1.2,.10,.06,3.)
  return base+away*span*.42
 
 func settle(g,dt:float):
  for tree in falling.duplicate():
+  if tree.lit and tree.scorch<1.:
+   var before=int(tree.scorch*20.)
+   tree.scorch=minf(1.,tree.scorch+dt/9.)
+   if int(tree.scorch*20.)!=before:
+    var dye:Color=tree.dye*(1.-.90*tree.scorch)
+    # The whole part of alpha counts the leaves that have burnt away.
+    dye.a=tree.dye.a+floorf(tree.scorch*9.9)
+    tree.node.multimesh.set_instance_custom_data(0,dye)
+  if tree.hold>0.:
+   tree.hold-=dt
+   continue
   tree.age+=dt
   if not tree.landed:
    tree.rate+=dt*(.5+2.6*sin(tree.angle))
@@ -616,6 +702,7 @@ func settle(g,dt:float):
    if tree.angle>=tree.rest:
     tree.angle=tree.rest
     tree.landed=true
+    if tree.embers!=null: g.blaze.scatter_embers(g,tree)
     for i in 12: g.weapons.puff(tree.base.lerp(tree.far,i/11.)+Vector3.UP*.3,g.weapons.scatter(1.2,2.2),Color(.42,.33,.22,.45),1.1,.5,1.5,.4)
    tree.node.basis=Basis(tree.axis,tree.angle)
   elif tree.age>16.:

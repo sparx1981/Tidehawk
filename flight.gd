@@ -31,6 +31,7 @@ var airframe=Airframe.new()
 var sky=preload("res://heavens.gd").new()
 var lamps=preload("res://lamps.gd").new()
 var blaze=preload("res://blaze.gd").new()
+var demolition=preload("res://demolition.gd").new()
 var wildlife=preload("res://wildlife.gd").new()
 var townsfolk=preload("res://townsfolk.gd").new()
 var ambience=preload("res://ambience.gd").new()
@@ -911,6 +912,7 @@ func _ready():
  forest.scars=meadow.scars
  add_child(impacts)
  impacts.build(self)
+ add_child(demolition)
  player=craft
  add_child(walker)
  walker.build(self)
@@ -1343,7 +1345,17 @@ func resolve_impacts(dt):
  for shot in weapons.advance(dt):
   if shot.heavy and shot.end.y>.001: roads.history.scorch(shot.end)
   var g=shot.target
-  if g==null:
+  if g==null and shot.met.has("hard"):
+   var point:Vector3=shot.end+shot.met.out*(.3 if shot.heavy else .05)
+   var way:Vector3=shot.start.direction_to(shot.end)
+   weapons.burst(point,shot.heavy,false,false)
+   if shot.heavy:
+    if shot.met.tree!=null and not forest.downed.has(forest.tag(shot.met.tree)): blaze.fell(self,shot.met.tree,way.slide(Vector3.UP),true)
+    blaze.detonate(self,point,Armory.blast(world_zones),shot.damage+Armory.blast_damage(world_zones)-4,null,"blast")
+   else:
+    demolition.nick(self,shot.met,way,shot.damage)
+    hostiles.blast(self,shot.end,.9,shot.damage)
+  elif g==null:
    var water=shot.end.y<=.001
    if water: atmosphere.waves.splash(shot.end,.84 if shot.heavy else .23)
    weapons.burst(shot.end,shot.heavy,water,false)
@@ -1577,7 +1589,17 @@ func controls(dt):
   var ammo=Armory.ammo(world_zones)
   weapons.warhead=Armory.frame(world_zones).warhead
   haptics.pulse(self,.45 if heavy else .14,.12 if heavy else .04)
-  weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0)
+  # Without a target a round stops at the first wall, trunk or rock on its way.
+  var met={}
+  if target==null:
+   if camera_mode!=CameraMode.TACTICAL:
+    # Aim at what the sight rests on, beyond the aircraft itself.
+    var eye=cam.global_position
+    var gaze=eye.direction_to(aim_point)
+    aim_point=demolition.stop(self,eye+gaze*(maxf(0.,(craft.position-eye).dot(gaze))+2.),aim_point,heavy).p
+   met=demolition.stop(self,weapons.barrel(craft,heavy),aim_point,heavy)
+   aim_point=met.p
+  weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0,met)
  trigger_buffer-=dt
  rocket_buffer-=dt
  if impacts.landed:

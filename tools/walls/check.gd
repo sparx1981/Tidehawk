@@ -111,7 +111,8 @@ func world():
  assert(Mason.stock.size()==Mason.KEYS.size(),"buildings are shaped while the game starts")
  for key in Mason.KEYS: assert(used.has(Mason.stock[key]),"no building uses %s"%key)
  assert(Landmarks.stock.size()==Landmarks.KEYS.size())
- for key in Landmarks.KEYS: assert(used.has(Landmarks.stock[key]),"nothing uses %s"%key)
+ # Rubble only appears once something has come down. tools/demolition/check.gd looks after it.
+ for key in Landmarks.KEYS: if key not in ["rubble","rubble_b","rubble_light","spill"]: assert(used.has(Landmarks.stock[key]),"nothing uses %s"%key)
  print("PASS %d buildings and %d landmarks come ready-made and all of them stand somewhere"%[Mason.KEYS.size(),Landmarks.KEYS.size()])
  # Roofs: where the pilot is told there is a roof, there is one in the picture at that height.
  var n=0

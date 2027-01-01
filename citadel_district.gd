@@ -128,6 +128,14 @@ func build_plaza(height_at:Callable,part:Callable):
    Landmarks.piece(self,"streetlamp",foot-Vector3.UP*.14,0. if side>0. else PI)
  beacons.append(part.call(self,plaza+Vector3(4.6,.19,-3.2),Vector3(.47,.24,.47),"e0a955",1,true))
 
+# The building over this point has come down.
+func clear(point:Vector2):
+ for i in buildings.size():
+  var volume=buildings[i]
+  if not Rect2(Vector2(volume.position.x,volume.position.z),Vector2(volume.size.x,volume.size.z)).has_point(point): continue
+  pieces[i]=[]
+  heights[i]=-INF
+
 func roof_at(point:Vector2,margin:float=0.) -> AABB:
  var nearest=AABB()
  if (point-center).abs().length_squared()>165.*165.: return nearest

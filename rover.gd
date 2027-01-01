@@ -695,13 +695,18 @@ func gunnery(g,dt:float):
  g.haptics.pulse(g,.16,.04)
  g.weapons.flash(tip,2.6,6.,.05)
  g.weapons.puff(tip+way*.15,way*2.+velocity,Color(6.,3.4,1.1,.85),.06,.11,.16)
- var end=goal if target else tip+way*spec.reach*minf(g.impacts.solids.cast(tip,tip+way*spec.reach),g.walker.reach_ground(g,tip,tip+way*spec.reach))
+ var end=goal
+ var met={}
+ if not target:
+  met=g.demolition.stop(g,tip,tip+way*spec.reach*g.walker.reach_ground(g,tip,tip+way*spec.reach),false)
+  end=met.p
  for i in 3: g.weapons.puff(tip.lerp(end,.10+.2*i),way*95.,Color(5.,3.2,1.3,.6),.05,.026,0.,0.,1.9,i*.012)
  if target:
   mark=.16
   g.walker.strike(g,target.foe,target.point,spec.gun,true)
   felled=g.walker.felled
  elif tip.distance_to(end)<spec.reach*.98:
+  g.demolition.nick(g,met,way,1.5)
   if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.15)
   else: for i in 3: g.weapons.puff(end-way*.1,Vector3(randf_range(-1.,1.),randf_range(.5,2.),randf_range(-1.,1.)),Color(.55,.5,.42,.5),.45,.08,.6,3.)
 

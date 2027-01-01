@@ -312,6 +312,7 @@ func flee(person:Person,from:Vector3):
  if person.street>=0:
   var best=60.
   for lot in get_parent().full_world.network.lots:
+   if get_parent().demolition.fallen(Vector2(lot[1],lot[2])): continue
    var middle=Vector3(lot[1],person.p.y,lot[2])
    var gap=flat(middle,person.p)
    if (middle-person.p).dot(away)<0.: gap+=14.
@@ -324,6 +325,17 @@ func flee(person:Person,from:Vector3):
    var d=Vector2(person.p.x-lot[1],person.p.z-lot[2])
    var edge=d.clamp(-half,half)
    person.goal=Vector3(lot[1]+edge.x,person.p.y,lot[2]+edge.y)
+
+# A house is coming down. Whoever hid inside is already out of the back door.
+func evacuate(g,middle:Vector2,reach:float):
+ for person in people:
+  if person.shelter==null or Vector2(person.shelter[1],person.shelter[2]).distance_to(middle)>reach: continue
+  if person.doing=="inside":
+   var out=(Vector2(person.p.x,person.p.z)-middle).normalized()*(reach+3.)+middle
+   person.p=Vector3(out.x,g.atmosphere.ground_at(out),out.y)
+   person.node.show()
+  person.doing="walk"
+  flee(person,Vector3(middle.x,person.p.y,middle.y))
 
 func greet(person:Person,on:bool):
  if person.waving==on: return

@@ -610,10 +610,12 @@ func fire(g,way:Vector3,target):
  var right=way.cross(Vector3.UP).normalized()
  var tip=from+way*.62+right*lerpf(.13,0.,aim)-Vector3.UP*lerpf(.12,.05,aim)
  var end=from+way*RANGE
+ var met={}
  if target: end=target.point
  else:
-  var share=minf(g.impacts.solids.cast(from,end),reach_ground(g,from,end))
-  end=from+way*RANGE*share
+  end=from+way*RANGE*reach_ground(g,from,end)
+  met=g.demolition.stop(g,from,end,false)
+  end=met.p
  say(g,"shot",-13.)
  g.haptics.pulse(g,.22,.05)
  g.weapons.flash(tip,2.2,5.,.05)
@@ -624,6 +626,7 @@ func fire(g,way:Vector3,target):
  if target:
   strike(g,target.foe,target.point)
   return
+ g.demolition.nick(g,met,way,.5)
  if far<RANGE*.99:
   if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.12)
   else: for i in 3: g.weapons.puff(end-way*.1,Vector3(random.randf_range(-1.,1.),random.randf_range(.5,2.),random.randf_range(-1.,1.)),Color(.55,.5,.42,.5),.4,.06,.5,3.)

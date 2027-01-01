@@ -7,7 +7,7 @@ const Foundry=preload("res://foundry.gd")
 const SOURCES=["res://forge.gd","res://walls/trim.gd","res://landmarks.gd"]
 const KEYS=["helipad","roofpad","beacon","emplacement","operations","barn","silo","airstrip","shed","fieldhut","stilthut","lock","lockhouse",
  "walk_1.68","walk_2.1","walk_5.2","lookout","ranger","ledge","gatehouse","rampart","platform","dispatch","payload","yardlamp","relay","mast",
- "crane","buoy","lighthouse","boathouse","radar","planter","bollard","streetlamp","bench"]
+ "crane","buoy","lighthouse","boathouse","radar","planter","bollard","streetlamp","bench","rubble","rubble_b","rubble_light","spill"]
 const DARK="2b2f2e"
 const STEEL="6f7674"
 const CREAM="cfc7b2"
@@ -39,6 +39,7 @@ static func piece(parent:Node3D,key:String,p:Vector3,yaw=0.,size=Vector3.ONE) ->
  node.position=p
  node.rotation.y=yaw
  node.scale=size
+ node.set_meta("piece",key)
  return node
 
 # ---- Places to land ----
@@ -624,3 +625,124 @@ func bench(t:Trim):
  t.clad("8c6a48",Trim.PLANKS)
  for i in 4: t.slab(Vector3(-.22+i*.12,.43,-1.05),Vector3(-.12+i*.12,.47,1.05))
  for i in 3: t.beam(Vector3(-.235-i*.04,.58+i*.14,-1.05),Vector3(-.235-i*.04,.58+i*.14,1.05),.03,.11)
+
+# ---- What is left of a building ----
+
+# A heap that fills ten by ten metres. demolition.gd stretches it over the ground plan.
+func mound(t:Trim,rng:RandomNumberGenerator,reach:float,high:float,code:String,layer:int,parts:int):
+ var at={}
+ for z in parts+1:
+  for x in parts+1:
+   var p=Vector2(x,z)/parts*2.-Vector2.ONE
+   var r=p.length()
+   var y=high*maxf(0.,1.-pow(r,1.7))*(.55+.45*sin(p.x*4.1+p.y*2.3+high)*cos(p.y*3.7-p.x))+rng.randf_range(-.16,.20)*high*(1.-r*.5)
+   if r>.96: y=-.7
+   var loose=.28/parts if x%parts and z%parts else 0.
+   at[Vector2i(x,z)]=Vector3((p.x+rng.randf_range(-loose,loose)*2.)*reach,y,(p.y+rng.randf_range(-loose,loose)*2.)*reach)
+ for z in parts:
+  for x in parts:
+   var c=[at[Vector2i(x,z)],at[Vector2i(x+1,z)],at[Vector2i(x+1,z+1)],at[Vector2i(x,z+1)]]
+   var shade=rng.randf_range(.70,1.15)
+   t.clad(Color(code).darkened(maxf(0.,1.-shade)).lightened(maxf(0.,shade-1.)).to_html(false),layer)
+   t.face([c[0],c[1],c[2]],Vector3.UP)
+   t.face([c[0],c[2],c[3]],Vector3.UP)
+
+# A broken slab of wall, lying as it fell.
+func shard(t:Trim,rng:RandomNumberGenerator,p:Vector3,size:float,thick:float,tilt:float):
+ var out=Vector3.UP.rotated(Vector3.RIGHT.rotated(Vector3.UP,rng.randf()*TAU),rng.randf_range(.1,tilt))
+ var side=out.cross(Vector3.FORWARD).normalized()
+ var up=side.cross(out)
+ var outline=[]
+ var n=rng.randi_range(4,6)
+ for i in n:
+  var a=TAU*(i+rng.randf_range(-.25,.25))/n
+  outline.append(p+(side*cos(a)*1.25+up*sin(a))*size*rng.randf_range(.72,1.1))
+ t.plate(outline,thick,out)
+
+# What still stands of a corner: two lengths of wall with a torn top edge.
+func stump(t:Trim,rng:RandomNumberGenerator,x:float,z:float,tall:float,paint:Callable,thick=.24):
+ for along_x in [true,false]:
+  var run=rng.randf_range(1.5,3.4)
+  var sx=-signf(x)
+  var sz=-signf(z)
+  var dir=Vector3(sx,0.,0.) if along_x else Vector3(0.,0.,sz)
+  var out=Vector3(0.,0.,-sz) if along_x else Vector3(-sx,0.,0.)
+  var base=Vector3(x,-.8,z)
+  var parts=5
+  var line=[]
+  for i in parts+1: line.append(maxf(.25,tall*(1.-pow(i/float(parts),1.3)*.85)+rng.randf_range(-.28,.28)))
+  for i in parts:
+   paint.call()
+   var a=base+dir*run*i/parts
+   var b=base+dir*run*(i+1.)/parts
+   t.plate([a,b,b+Vector3.UP*(line[i+1]+.8),a+Vector3.UP*(line[i]+.8)],thick,out)
+
+func wreckage(t:Trim,start:int,light:bool):
+ var rng=RandomNumberGenerator.new()
+ rng.seed=start
+ var inside=func(r:float) -> Vector3:
+  var d=Vector2.from_angle(rng.randf()*TAU)*sqrt(rng.randf())*r
+  return Vector3(d.x,1.05*maxf(0.,1.-pow(d.length()/5.3,1.7)),d.y)
+ mound(t,rng,5.3,1.05 if light else 1.5,"6f6658" if light else "7d7468",Trim.GRAVEL if light else Trim.STONE,11)
+ var own=func(): t.own(rng.randf_range(.46,.80))
+ for x in [-4.7,4.7]:
+  for z in [-4.7,4.7]: stump(t,rng,x,z,rng.randf_range(.9,2.5)*(.6 if light else 1.),own,.10 if light else .24)
+ if light:
+  # Bent sheets and boards.
+  for i in 17:
+   t.clad(["8c8f89","80624b","9a958a"][i%3],[Trim.IRON,Trim.RUST,Trim.IRON][i%3])
+   var p=inside.call(4.3)+Vector3.UP*rng.randf_range(.12,.55)
+   var out=Vector3.UP.rotated(Vector3.RIGHT.rotated(Vector3.UP,rng.randf()*TAU),rng.randf_range(.1,.75))
+   var side=out.cross(Vector3.FORWARD).normalized()
+   var up=side.cross(out)
+   side=side.rotated(out,rng.randf()*TAU)
+   up=up.rotated(out,0.)
+   up=side.cross(out)
+   var w=rng.randf_range(.45,.7)
+   var l=rng.randf_range(.9,1.7)
+   var fold=out*rng.randf_range(.1,.5)
+   t.plate([p-side*w-up*l,p+side*w-up*l,p+side*w,p-side*w],.02,out)
+   t.plate([p-side*w,p+side*w,p+side*w+up*l+fold,p-side*w+up*l+fold],.02,(out-up*fold.length()/l).normalized())
+ else:
+  for i in 20:
+   if i%3==2: t.clad("8f6a55",Trim.BRICK)
+   else: own.call()
+   shard(t,rng,inside.call(4.6)+Vector3.UP*rng.randf_range(.0,.45),rng.randf_range(.45,1.15),rng.randf_range(.16,.26),.85)
+  # Twisted reinforcement.
+  t.tint("4a3a2e")
+  for i in 9:
+   var p=inside.call(4.)
+   var lean=Vector3(rng.randf_range(-.7,.7),0.,rng.randf_range(-.7,.7))
+   t.rod([p,p+Vector3.UP*.8+lean*.4,p+Vector3.UP*1.2+lean*1.5],.014,5)
+ # Rafters and posts.
+ for i in 15 if light else 11:
+  t.clad(["65523d","4c3d2e","7a6044"][i%3],Trim.PLANKS)
+  var p=inside.call(4.2)+Vector3.UP*.1
+  var way=Vector3.RIGHT.rotated(Vector3.UP,rng.randf()*TAU)+Vector3.UP*rng.randf_range(-.06,.62)
+  var long=rng.randf_range(1.4,3.6)
+  t.beam(p-way.normalized()*long*.35,p+way.normalized()*long*.65,rng.randf_range(.09,.17),-1.,.01)
+ # Loose bricks or splinters, also round the edge.
+ for i in 85:
+  t.clad(["8f5a45","9a9286","7c5040","a59b8c"][i%4] if not light else ["6b5945","57493a","8c8f89","7a6044"][i%4],Trim.BRICK if i%2==0 and not light else Trim.CONCRETE if not light else Trim.PLANKS)
+  var p=inside.call(6.1)+Vector3.UP*rng.randf_range(.02,.10)
+  var s=rng.randf_range(.10,.30)
+  t.box(p,Vector3(s*rng.randf_range(1.,2.4),s*rng.randf_range(.5,1.),s*rng.randf_range(.8,1.4)),Vector3(rng.randf_range(-.7,.7),rng.randf()*TAU,rng.randf_range(-.7,.7)),Vector2.ONE,.008)
+
+func rubble(t:Trim): wreckage(t,71,false)
+func rubble_b(t:Trim): wreckage(t,1204,false)
+func rubble_light(t:Trim): wreckage(t,388,true)
+
+# Two or three barrows of broken wall, under a hole.
+func spill(t:Trim):
+ var rng=RandomNumberGenerator.new()
+ rng.seed=97
+ mound(t,rng,1.05,.34,"7d7468",Trim.STONE,6)
+ for i in 6:
+  t.own(rng.randf_range(.46,.80))
+  var d=Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(.1,.8)
+  shard(t,rng,Vector3(d.x,.30-d.length()*.2,d.y),rng.randf_range(.14,.36),.12,.9)
+ for i in 26:
+  t.clad(["8f5a45","9a9286","7c5040","a59b8c"][i%4],Trim.BRICK if i%2 else Trim.CONCRETE)
+  var d=Vector2.from_angle(rng.randf()*TAU)*sqrt(rng.randf())*1.7
+  var s=rng.randf_range(.07,.17)
+  t.box(Vector3(d.x,maxf(.03,.30-d.length()*.24),d.y),Vector3(s*rng.randf_range(1.,2.2),s*.6,s),Vector3(rng.randf_range(-.6,.6),rng.randf()*TAU,rng.randf_range(-.6,.6)),Vector2.ONE,.006)

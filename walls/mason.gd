@@ -104,6 +104,7 @@ static func raise(key:String,paint:Color,layer:int) -> MeshInstance3D:
  node.mesh=mesh(key)
  for i in node.mesh.get_surface_count(): node.set_surface_override_material(i,coats()[i])
  node.set_instance_shader_parameter("cladding",Color(paint,layer/16.))
+ node.set_meta("piece",key)
  return node
 
 # ---- Walls ----

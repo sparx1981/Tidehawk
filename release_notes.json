@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.77",
+      "build": 78,
+      "changes": [
+        "Buildings take damage: broken windows, holes, soot and bullet marks. Sheds, barns and small houses collapse after enough hits.",
+        "Rockets knock trees down and can set them alight. Long gunfire cuts through a trunk.",
+        "In dry country a grass fire sometimes catches the wind and runs until a road, water or burnt ground stops it.",
+        "Shots without a target now stop at walls, trees and rocks."
+      ]
+    },
+    {
       "version": "0.76",
       "build": 77,
       "changes": [

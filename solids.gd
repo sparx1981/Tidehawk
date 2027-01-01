@@ -12,6 +12,8 @@ var rise:=PackedFloat32Array()   # Top, in world height.
 var base:=PackedFloat32Array()
 var round_shape:=PackedByteArray()
 var cells={}
+var owner:Array=[]               # The node a shape belongs to, or null.
+var struck=-1                    # What the last line of cast() met.
 var stamp:=PackedInt32Array()
 var turn=0
 
@@ -28,18 +30,17 @@ func build(g):
  gather(g,skip)
  for prop in g.roads.standing: add(prop[1],prop[0],false)
  g.roads.standing.clear()
- stamp.resize(into.size())
 
 func gather(node:Node,skip:Dictionary):
  for child in node.get_children():
   if skip.has(child): continue
   if child is MeshInstance3D and child.mesh and child.is_visible_in_tree():
    # Buildings say which boxes they are made of.
-   if child.mesh.has_meta("blocks"): for box in child.mesh.get_meta("blocks"): add(child.global_transform,box,false)
-   else: add(child.global_transform,child.mesh.get_aabb(),child.mesh is CylinderMesh)
+   if child.mesh.has_meta("blocks"): for box in child.mesh.get_meta("blocks"): add(child.global_transform,box,false,child)
+   else: add(child.global_transform,child.mesh.get_aabb(),child.mesh is CylinderMesh,child)
   gather(child,skip)
 
-func add(where:Transform3D,box:AABB,tube:bool) -> int:
+func add(where:Transform3D,box:AABB,tube:bool,node=null) -> int:
  var scale:Vector3=where.basis.get_scale().abs()
  var size:Vector3=box.size*scale
  if size.x>LARGE or size.z>LARGE or maxf(size.y,minf(size.x,size.z))<SMALL: return -1
@@ -49,6 +50,7 @@ func add(where:Transform3D,box:AABB,tube:bool) -> int:
  var id=into.size()
  into.append(Transform3D(frame,center).affine_inverse())
  half.append(h)
+ owner.append(node)
  middle.append(center)
  var extent=Vector3.ZERO
  for i in 3: extent+=frame[i].abs()*h[i]
@@ -61,7 +63,20 @@ func add(where:Transform3D,box:AABB,tube:bool) -> int:
    var key=Vector2i(x,z)
    if not cells.has(key): cells[key]=PackedInt32Array()
    cells[key].append(id)
+ stamp.resize(into.size())
  return id
+
+# For what has come down. Numbers of the other shapes stay as they are.
+func remove(id:int):
+ var m=middle[id]
+ var far=spread[id]
+ for z in range(floori((m.z-far)/CELL),floori((m.z+far)/CELL)+1):
+  for x in range(floori((m.x-far)/CELL),floori((m.x+far)/CELL)+1):
+   var key=Vector2i(x,z)
+   if not cells.has(key): continue
+   var at=cells[key].find(id)
+   if at>=0: cells[key].remove_at(at)
+ owner[id]=null
 
 # Shapes whose outline comes within reach of a point.
 func close_to(p:Vector3,reach:float) -> Array[int]:
@@ -143,6 +158,7 @@ func top(x:float,z:float,from:float) -> float:
 # How far a straight line gets before something solid, from 0 to 1. Shapes it starts inside do not count.
 func cast(from:Vector3,to:Vector3) -> float:
  var best=1.
+ struck=-1
  var span=to-from
  var steps=ceili(Vector2(span.x,span.z).length()/2.)
  turn+=1
@@ -180,5 +196,7 @@ func cast(from:Vector3,to:Vector3) -> float:
     var high=(h[k]-a[k])/d[k]
     enter=maxf(enter,minf(low,high))
     leave=minf(leave,maxf(low,high))
-   if enter<leave and enter>0.: best=enter
+   if enter<leave and enter>0.:
+    best=enter
+    struck=id
  return best
