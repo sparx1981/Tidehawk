@@ -2,6 +2,15 @@
 
 ## Current milestone
 
+- Version 0.57 (58) adds four paint jobs: desert tan, jungle digital, city gray and a shark mouth. The hangar shows each one on the live aircraft as soon as it is selected, and the aircraft returns to its fitted color when the page closes.
+- `livery.gdshaderinc` holds the patterns. `hull.gdshader` uses them on the fuselage and the new `panel.gdshader` on wings, fins and cowlings. Factory green keeps its scanned metal and its old shader path, so its look is unchanged. `airframe.gd` swaps the materials.
+- Each color costs 400 or 600 credits, or comes free for a feat: freeing a territory, or finishing Heron Run in under 12 seconds. Feats are derived from the liberated sites and the best time, so a save cannot claim one that did not happen.
+- Camouflage that matches the territory cuts the range garrisons spot the aircraft from by 15%. It has no effect once the alarm sounds. The shark mouth is for looks only.
+- Every item now costs 65,400 credits and five blueprints. All ten test suites pass on desktop. The patterns are procedural and run only on aircraft pixels. Android timing and touch play are unmeasured.
+- Next: add the heavy gunship and the stealth helicopter as aircraft to fly.
+
+## Previous milestones
+
 - Version 0.56 (57) adds protection to the loadout: reactive armor and a defense slot with flares, a smoke screen or a radar jammer. `defenses.gd` runs them, and missiles and garrisons ask it what they can still see. The first level of each needs a blueprint.
 - A fitted defense adds a third touch button left of GUN and RKT. X or the left trigger does the same on a controller, and F on a keyboard. The ring shows what is left of the effect, then the wait. Pads and camps reload it.
 - Flares draw every guided missile within 60 m away from the aircraft and spoil gunners' aim for 2.6 seconds. Smoke blocks all aim at an aircraft inside a 7.5 m cloud. The jammer stops anti-air guns, launchers, aircraft and radio calls within 60 m. Starter island guns obey smoke and the jammer too.
@@ -9,9 +18,6 @@
 - Muzzle flashes, sparks, debris, missile trails and impact smoke were not drawn beyond about 72 m from the starting pad unless it was in view, because their batch had a fixed culling box. The box now covers the whole world, and the hostiles suite checks it.
 - `tools/hostiles/pilot.gd` flew nine clears at Silt Basin, Ironclad Pass and Port Sovereign with each defense. Hull damage fell from 825 in all to 693 with flares, 633 with smoke and 570 with the jammer at level 1, and to 363 with composite armor and flares at level 3. Two runs at each site cost 497 without armor, 373 with composite and 395 with reactive at level 1.
 - Every level of every part now costs 63,600 credits and five blueprints, against 75,250 and six from a full campaign. All ten test suites pass on desktop. Android timing, touch play and sound balance are unmeasured.
-- Next: add paint jobs unlocked by feats or credits, then the heavy gunship and the stealth helicopter.
-
-## Previous milestones
 
 - Version 0.55 (56) turns the hangar into a loadout: one kind of ammo, two extras and one armor part. Parts are bought once and swapped free of charge at HQ. Each has three levels, cheap first and dearer after. `armory.gd` lists every part with its prices, levels and effects, and `hangar.gd` draws the screen beside the live helicopter.
 - Armor-piercing, incendiary and EMP rounds each suit one group of targets, and every enemy belongs to exactly one group. Incendiary rounds set soft targets alight and flames jump to others within about 2.5 m. EMP rounds stall a machine after two to four hits, silence a radio and blind a radar while it lasts, then leave a gap before the next stall. The map card names the rounds that suit a held site it has details for.

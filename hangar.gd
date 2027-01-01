@@ -14,7 +14,7 @@ const TEAL=Color("5fe0bd")
 const SLOT_NAMES={"ammo":"AMMO","extra":"EXTRA","armor":"ARMOR","defense":"DEFENSE"}
 # Names that fit the strip at the bottom.
 const SHORT={"ap":"Piercing","emp":"EMP","cooling":"Cooling","splash":"Splash","racks":"Racks","composite":"Composite","reactive":"Reactive","smoke":"Smoke","jammer":"Jammer"}
-const RULES={"ammo":"one kind of ammo","extra":"two extras","armor":"one armor part","defense":"one defense"}
+const RULES={"ammo":"one kind of ammo","extra":"two extras","armor":"one armor part","defense":"one defense","paint":"one paint job"}
 var crates=[]
 var hold=0.
 var target=-1
@@ -163,6 +163,10 @@ func buy(g,id:String):
  status="%s level %d is yours."%[name_of(id),level] if level>1 else name_of(id)+" bought and fitted."
  if out!="": status+=" "+name_of(out)+" came off to make room."
 
+# The paint to show: the one under review, or the one fitted.
+func coat(g) -> String:
+ return item() if opened and Armory.TABS[tab][0]=="paint" else Armory.paint(g.world_zones)
+
 func name_of(id:String) -> String: return Armory.ITEMS[id].name
 
 # ---- Layout ----
@@ -197,6 +201,7 @@ const BAR=76.
 func sockets() -> Array:
  var list=[]
  for slot in Armory.SLOTS:
+  if slot=="paint": continue # The aircraft itself shows its paint.
   for i in Armory.SLOTS[slot]: list.append([slot,i])
  return list
 
@@ -279,6 +284,7 @@ func draw(g):
  for i in items().size(): draw_row(g,items()[i],row(g,i),i==selected)
  a.write(g,Vector2(26.,611.),status if status!="" else hint(g),17,g.GOLD if status!="" else SOFT)
  for i in sockets().size(): draw_socket(g,sockets()[i],slot_rect(i))
+ if Armory.TABS[tab][0]=="paint" and not z.fitted(item()): a.write(g,Vector2(window(g).get_center().x,BAR+34.),"PREVIEW",18,Color.WHITE,true,a.bold,6)
  draw_card(g)
 
 func hint(g) -> String:
@@ -306,7 +312,7 @@ func draw_row(g,id:String,box:Rect2,active:bool):
  var tag="FITTED" if fitted else ("OWNED" if level>0 else ("HERON RUN" if id=="high_ground" else a.comma(Armory.price(id,1))+" CR"))
  a.write(g,Vector2(side,box.position.y+37.),tag,17,TEAL if fitted else (Color.WHITE if level>0 else g.GOLD),false,a.bold)
  if level==0 and Armory.ITEMS[id].has("blueprint"): a.write(g,Vector2(side+a.width(tag,17,a.bold)+8.,box.position.y+37.),"+ 1 BP",15,g.BLUE,false,a.bold)
- pips(g,id,Vector2(side,box.position.y+53.),20.)
+ if Armory.top(id)>1: pips(g,id,Vector2(side,box.position.y+53.),20.)
 
 func draw_socket(g,socket:Array,box:Rect2):
  var a=g.atlas
@@ -330,7 +336,8 @@ func draw_card(g):
  var level:int=z.grade(id)
  a.plate(g,box,GLASS,a.EDGE)
  a.write(g,box.position+Vector2(18.,36.),info.name,24,Color.WHITE,false,a.bold)
- var state="Not owned" if level==0 else "Level %d of %d"%[level,Armory.top(id)]
+ var single:bool=Armory.top(id)==1
+ var state="Not owned" if level==0 else ("Owned" if single else "Level %d of %d"%[level,Armory.top(id)])
  a.write(g,Vector2(box.end.x-18.-a.width(state,16),box.position.y+34.),state,16,TEAL if level>0 else SOFT)
  var y=box.position.y+62.
  for line in fold(a,info.about,16,box.size.x-36.):
@@ -350,6 +357,7 @@ func draw_card(g):
  var home=at_base(g)
  if level>0:
   a.button(g,fit_rect(g),"REMOVE" if z.fitted(id) else "FIT","A",Color("1d5564") if home else Color("22343c"),Color.WHITE if home else Color("7e9098"))
+ if single and level>0: return
  var why=blocked(g,id)
  var words="CONFIRM  %s CR"%a.comma(Armory.price(id,level+1)) if confirming else ("BUY" if level==0 else "BUY LEVEL %d"%(level+1))
  var ready=why==""
@@ -363,9 +371,30 @@ func fold(a,text:String,size:int,room:float) -> PackedStringArray:
   else: lines[-1]=longer
  return lines
 
-# A small line drawing for each part.
+const SWATCH={"desert":["8f6a3c","c9a266","5f3f22"],"jungle":["2f4a22","5c7a34","1a2414"],"city":["4a4f57","8b9198","23272d"],"shark":["31465a","b9c0c2","9c1410"]}
+
+# A small line drawing for each part, or a swatch for paint.
 func glyph(g,id:String,c:Vector2,s:float,hue:Color):
  var h=g.hud
+ if SWATCH.has(id):
+  var box=Rect2(c-Vector2(25.,20.)*s,Vector2(50.,40.)*s)
+  var tones=SWATCH[id]
+  h.draw_rect(box,Color(tones[0]))
+  match id:
+   "desert":
+    h.draw_rect(Rect2(box.position+Vector2(0,11)*s,Vector2(34,9)*s),Color(tones[1]))
+    h.draw_rect(Rect2(box.position+Vector2(18,27)*s,Vector2(32,7)*s),Color(tones[2]))
+   "jungle":
+    for spot in [Vector2(5,5),Vector2(15,5),Vector2(15,15),Vector2(35,20),Vector2(25,30)]: h.draw_rect(Rect2(box.position+spot*s,Vector2(10,10)*s),Color(tones[1]))
+    for spot in [Vector2(30,0),Vector2(40,10),Vector2(0,25),Vector2(10,30)]: h.draw_rect(Rect2(box.position+spot*s,Vector2(10,10)*s),Color(tones[2]))
+   "city":
+    h.draw_colored_polygon(PackedVector2Array([box.position,box.position+Vector2(26,0)*s,box.position+Vector2(9,24)*s,box.position+Vector2(0,20)*s]),Color(tones[1]))
+    h.draw_colored_polygon(PackedVector2Array([box.end,box.end-Vector2(30,0)*s,box.end-Vector2(8,27)*s,box.end-Vector2(0,22)*s]),Color(tones[2]))
+   "shark":
+    h.draw_rect(Rect2(box.position+Vector2(0,22)*s,Vector2(50,18)*s),Color(tones[2]))
+    for j in 5: h.draw_colored_polygon(PackedVector2Array([box.position+Vector2(j*10,22)*s,box.position+Vector2(j*10+10,22)*s,box.position+Vector2(j*10+5,33)*s]),Color(tones[1]))
+  h.draw_rect(box,hue,false,2.)
+  return
  match id:
   "ap":
    h.draw_colored_polygon(PackedVector2Array([c+Vector2(-26,-7)*s,c+Vector2(6,-7)*s,c+Vector2(27,0)*s,c+Vector2(6,7)*s,c+Vector2(-26,7)*s]),hue)

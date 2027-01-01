@@ -97,9 +97,9 @@ static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionar
  if boxes.has(DUSTBOWL_RECORDER): total+=400
  return total+600*contracts.count(true)
 
-# The level owned. Winning Heron Run gives the first level of High Ground.
+# The level owned. Feats give the first level of High Ground and some paint.
 func grade(id:String) -> int:
- return maxi(modules.get(id,0),int(id=="high_ground" and run_best_ms>0))
+ return maxi(modules.get(id,0),int(id in Armory.gifts(run_best_ms,liberated)))
 
 func fitted(id:String) -> bool: return id in loadout[Armory.ITEMS[id].slot]
 
@@ -243,8 +243,8 @@ func read_checkpoint(path:String) -> Dictionary:
   found=read_ids(data.get("found_caches"),CACHE_IDS)
   collected=read_ids(data.get("collected_caches"),CACHE_IDS)
   if version>=10:
-   mods=Armory.read_modules(data.get("modules"),best>0)
-   gear=Armory.read_loadout(data.get("loadout"),mods,best>0) if mods!=null else null
+   mods=Armory.read_modules(data.get("modules"),Armory.gifts(best,freed))
+   gear=Armory.read_loadout(data.get("loadout"),mods,Armory.gifts(best,freed)) if mods!=null else null
   else:
    mods=read_ids(data.get("installed"),["cooling","composite"])
    if mods!=null:

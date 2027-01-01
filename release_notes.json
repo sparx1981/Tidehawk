@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.57",
+      "build": 58,
+      "changes": [
+        "Four paint jobs arrive at the HQ hangar: desert tan, jungle digital, city gray and a shark mouth.",
+        "Select a color to see it on your helicopter at once. Buy it, or earn it by freeing a territory or flying a fast Heron Run.",
+        "Camouflage that matches the ground lets you get 15% closer before guards spot you."
+      ]
+    },
+    {
       "version": "0.56",
       "build": 57,
       "changes": [

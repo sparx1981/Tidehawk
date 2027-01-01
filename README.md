@@ -99,6 +99,15 @@ The strip at the bottom shows your loadout: one kind of ammo, two extras, one ar
 | Smoke screen | Nobody can aim at you while you stay inside the cloud |
 | Radar jammer | Stops anti-air guns, missile launchers, aircraft and radio calls within 60 m |
 
+Paint shows on the aircraft as soon as you select it, and stays once you fit it. Buy a color or earn it with a feat.
+
+| Paint | Earn it | Effect |
+| --- | --- | --- |
+| Desert tan | Free all four Western Agricultural sites | Get 15% closer to guards there before they spot you |
+| Jungle digital | Free all three Central Wetlands sites | The same in the wetlands and highlands |
+| City gray | Free Port Sovereign and Citadel Core | The same at both |
+| Shark mouth | Finish Heron Run in under 12 seconds | Looks only |
+
 The first level of any armor or defense also needs a blueprint. A fitted defense adds a third button beside **GUN** and **RKT**. Its ring fills as it gets ready again, and a pad or camp reloads it at once.
 
 The card on the world map names the best rounds for a held site once you have scouted it. Commanders take only half of any cannon bonus.

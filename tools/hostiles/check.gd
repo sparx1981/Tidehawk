@@ -380,6 +380,21 @@ func defenses():
   d.advance(g,STEP)
   fired=maxi(fired,h.rounds.size())
  assert(not d.hidden(g) and fired>0)
+ # Camouflage that matches the ground shortens the range guards see from.
+ site=ready_for(6)
+ var guard=one(site,"rifleman")
+ for other in site.units.duplicate():
+  if other!=guard:
+   other.node.queue_free()
+   site.units.erase(other)
+ fit("desert",1)
+ guard.node.position=site.center+Vector3.UP*12. # Nothing in the way.
+ g.craft.position=guard.node.position+Vector3(guard.spec.sight*.93,1.,0.)
+ h.advance(g,STEP)
+ assert(not site.alert)
+ z.loadout=z.Armory.empty()
+ h.advance(g,STEP)
+ assert(site.alert)
  # The jammer silences anti-air, launchers, aircraft and radios. Rifles fire on.
  fit("jammer",3)
  d.reset(g)
@@ -946,7 +961,9 @@ func saves():
  past.run_best_ms=9000
  write(past)
  assert(reader.read_checkpoint(fixture).completed)
- assert(reader.modules=={"cooling":1} and reader.loadout=={"ammo":[],"extra":["cooling","high_ground"],"armor":[],"defense":[]})
+ var kept=z.Armory.empty()
+ kept.extra=["cooling","high_ground"]
+ assert(reader.modules=={"cooling":1} and reader.loadout==kept)
  past.run_best_ms=0
  write(past)
  assert(reader.read_checkpoint(fixture).is_empty())

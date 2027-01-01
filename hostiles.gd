@@ -624,12 +624,13 @@ func command(g,site:Site,dt:float):
  # Garrisons hold fire while a timed Blueprint Run is under way.
  var quiet=not held or g.trial.index>0 or g.hp<=0.
  var radio=false
+ var cover:float=Armory.stealth(g.world_zones,site.rank)
  var medic:Unit=null
  for u in site.units:
   if u.hp<=0: continue
   if u.kind in ["mast","comms"] and u.stall<=0. and not g.defenses.jamming(): radio=true
   if u.kind=="medic": medic=u
-  if not site.alert and not quiet and sees(g,u): sound_alarm(g,site)
+  if not site.alert and not quiet and sees(g,u,cover): sound_alarm(g,site)
  if site.alert:
   site.calm=0. if distance<site.radius+22. and not quiet else site.calm+dt
   if site.calm>CALM_AFTER:
@@ -920,8 +921,8 @@ func sight_floor(g,p:Vector3) -> float:
  var q=Vector2(p.x,p.z)
  return maxf(g.height(p.x,p.z),maxf(g.roof_at(q).end.y,g.roads.deck(q)))
 
-func sees(g,u:Unit) -> bool:
- return u.spec.sight>0. and u.node.position.distance_to(g.craft.position)<u.spec.sight and in_view(g,u)
+func sees(g,u:Unit,cover=1.) -> bool:
+ return u.spec.sight>0. and u.node.position.distance_to(g.craft.position)<u.spec.sight*cover and in_view(g,u)
 
 func sound_alarm(g,site:Site):
  if site.alert: return

@@ -23,6 +23,7 @@ var world_zones=WorldZones.new()
 var trial=preload("res://blueprint_run.gd").new()
 var hangar=preload("res://hangar.gd").new()
 var defenses=preload("res://defenses.gd").new()
+var airframe=preload("res://airframe.gd").new()
 var hostiles=preload("res://hostiles.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
@@ -826,6 +827,7 @@ func aircraft():
   part(craft,Vector3(i*.71,-.75,.01),Vector3(.13,.13,2.96),steel)
   for z in [-.8,.78]:
    part(craft,Vector3(i*.61,-.51,z),Vector3(.1,.62,.11),steel).rotation.z=-i*.42
+ airframe.fit(self,hull,paint)
  craft.add_child(rotor)
  rotor.position.y=1.23
  add_rotor_disk(rotor, 9.1, MAIN_ROTOR_SPEED, .079)
@@ -1809,6 +1811,7 @@ func populate_forest(budget=2):
  if forest.visible: forest.stream(self,cam.position,budget)
 
 func update_view(dt):
+ airframe.paint(hangar.coat(self))
  trial.refresh(self)
  roads.history.tick(craft.position,dt)
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")

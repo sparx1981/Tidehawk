@@ -2,8 +2,8 @@ extends RefCounted
 
 # Everything the hangar sells and what it does. world_zones.gd stores which
 # levels are owned and fitted. Flight, weapons and garrisons read numbers here.
-const SLOTS={"ammo":1,"extra":2,"armor":1,"defense":1}
-const TABS=[["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"],["defense","DEFENSE"]]
+const SLOTS={"ammo":1,"extra":2,"armor":1,"defense":1,"paint":1}
+const TABS=[["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"],["defense","DEFENSE"],["paint","PAINT"]]
 # cost: credits for each level. blueprint: the first level also needs one.
 # value: the number each level gives. The caller supplies the unfitted number.
 const ITEMS={
@@ -42,8 +42,24 @@ const ITEMS={
   "levels":["Hides you for 5 s","Hides you for 7 s","Hides you for 9 s"]},
  "jammer":{"slot":"defense","name":"Radar jammer","tag":"JAM","cost":[1500,2200,3600],"blueprint":true,"value":[5.,7.,9.],
   "about":"Stops anti-air guns, missile launchers, aircraft and radio calls within 60 m. Ready again in 20 s.",
-  "levels":["Jams for 5 s","Jams for 7 s","Jams for 9 s"]}
+  "levels":["Jams for 5 s","Jams for 7 s","Jams for 9 s"]},
+ # Paint is earned by a feat or bought. value is its pattern in livery.gdshaderinc.
+ "desert":{"slot":"paint","name":"Desert tan","cost":[400],"value":[2],"feat":[4,5,6,7],
+  "about":"Free all four Western Agricultural sites to earn it, or buy it now.",
+  "levels":["Get 15% closer to farmland guards unseen"]},
+ "jungle":{"slot":"paint","name":"Jungle digital","cost":[400],"value":[1],"feat":[8,9,10],
+  "about":"Free all three Central Wetlands sites to earn it, or buy it now.",
+  "levels":["Get 15% closer in wetlands and highlands"]},
+ "city":{"slot":"paint","name":"City gray","cost":[400],"value":[3],"feat":[14,15],
+  "about":"Free Port Sovereign and Citadel Core to earn it, or buy it now.",
+  "levels":["Get 15% closer in the city and port"]},
+ "shark":{"slot":"paint","name":"Shark mouth","cost":[600],"value":[4],
+  "about":"Finish Heron Run in under 12 seconds to earn it, or buy it now.",
+  "levels":["Looks fierce. Hides nothing."]}
 }
+const HIDES={"desert":[4,5,6,7],"jungle":[8,9,10,11,12,13],"city":[14,15]}
+const SPOTTED=.85           # Sight range against matching camouflage.
+const SHARK_MS=12000
 const RECHARGE={"smoke":18.,"jammer":20.}
 # Each kind of target is weak to one kind of round.
 const WEAK={
@@ -87,6 +103,20 @@ static func ammo(z) -> String: return z.loadout.ammo[0] if not z.loadout.ammo.is
 
 static func defense(z) -> String: return z.loadout.defense[0] if not z.loadout.defense.is_empty() else ""
 
+static func paint(z) -> String: return z.loadout.paint[0] if not z.loadout.paint.is_empty() else ""
+
+# How much of its usual range a garrison can spot the aircraft from.
+static func stealth(z,rank:int) -> float: return SPOTTED if rank in HIDES.get(paint(z),[]) else 1.
+
+# Everything given for a feat, without payment.
+static func gifts(best_ms:int,freed:Dictionary) -> Array:
+ var list=[]
+ if best_ms>0: list.append("high_ground")
+ if best_ms>0 and best_ms<SHARK_MS: list.append("shark")
+ for id in ITEMS:
+  if ITEMS[id].has("feat") and freed.has_all(ITEMS[id].feat): list.append(id)
+ return list
+
 static func plates(z) -> int: return value(z,"reactive",0)
 
 static func plating(z) -> float: return 1.-value(z,"composite",0.)
@@ -116,13 +146,13 @@ static func best_rounds(posts:Array,kinds:Dictionary) -> String:
  return best
 
 # Saved levels, or null when the data is not one this game could write.
-static func read_modules(data,run_won:bool):
+static func read_modules(data,given:Array):
  if not data is Dictionary: return null
  var modules={}
  for id in data:
   var level=data[id]
   if not ITEMS.has(id) or not (level is float or level is int) or level!=floor(level) or level<1 or level>top(id): return null
-  if id=="high_ground" and not run_won: return null
+  if id=="high_ground" and id not in given: return null
   modules[id]=int(level)
  return modules
 
@@ -131,13 +161,13 @@ static func empty() -> Dictionary:
  for slot in SLOTS: fitted[slot]=[]
  return fitted
 
-static func read_loadout(data,modules:Dictionary,run_won:bool):
+static func read_loadout(data,modules:Dictionary,given:Array):
  if not data is Dictionary: return null
  var fitted=empty()
  for slot in data:
   if not SLOTS.has(slot) or not data[slot] is Array or data[slot].size()>SLOTS[slot]: return null
   for id in data[slot]:
    if not id is String or not ITEMS.has(id) or ITEMS[id].slot!=slot or id in fitted[slot]: return null
-   if not modules.has(id) and not (id=="high_ground" and run_won): return null
+   if not modules.has(id) and id not in given: return null
    fitted[slot].append(id)
  return fitted

@@ -133,6 +133,7 @@ func run():
  assert(g.hp==94)
  print("PASS live cannon interval and reduced flak damage")
  loadouts(g,path)
+ paint(g)
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  data.credits=999999
  data.blueprints=999
@@ -268,6 +269,65 @@ func loadouts(g,path:String):
  g.checkpoint_path=path
  g.craft.position=g.HOME+Vector3.UP*5.
  assert(g.save_checkpoint()==OK)
+
+# Paint shows while it is looked at, and only stays once fitted.
+func paint(g):
+ var z=g.world_zones
+ var h=g.hangar
+ var A=z.Armory
+ var kept=[z.modules.duplicate(),z.loadout.duplicate(true),z.run_best_ms,z.liberated.duplicate(),g.checkpoint_path]
+ g.checkpoint_path=""
+ z.modules={}
+ z.loadout=A.empty()
+ z.run_best_ms=0
+ z.liberated.clear()
+ g.state="PAUSED"
+ h.opened=true
+ var frame=g.airframe
+ assert(not frame.trim.is_empty() and frame.trim.all(func(p): return p.material_override==frame.factory))
+ pick(g,"jungle")
+ g.update_view(.016)
+ assert(frame.coat=="jungle" and A.paint(z)=="" and frame.hull.get_shader_parameter("livery")==1)
+ assert(frame.trim.all(func(p): return p.material_override==frame.panels))
+ h.opened=false
+ g.update_view(.016)
+ assert(frame.coat=="" and frame.trim.all(func(p): return p.material_override==frame.factory))
+ h.opened=true
+ # Bought with credits, or given for a feat.
+ var before=z.credits(g.stage)
+ pick(g,"desert")
+ for i in 2: tap(g,h.buy_rect(g).get_center())
+ assert(z.fitted("desert") and z.credits(g.stage)==before-400)
+ assert(A.stealth(z,5)==.85 and A.stealth(z,9)==1.)
+ assert(z.grade("jungle")==0 and z.grade("shark")==0)
+ for rank in [8,9]: z.liberated[rank]=true
+ assert(z.grade("jungle")==0)
+ z.liberated[10]=true
+ before=z.credits(g.stage)
+ assert(z.grade("jungle")==1)
+ pick(g,"jungle")
+ press(g,JOY_BUTTON_A)
+ assert(z.loadout.paint==["jungle"] and z.credits(g.stage)==before and not z.modules.has("jungle"))
+ for check in [[12000,0],[11999,1]]:
+  z.run_best_ms=check[0]
+  assert(z.grade("shark")==check[1])
+ # Earned paint survives a save, and a save cannot claim a feat that did not happen.
+ var file="user://paint-%d.json"%Time.get_ticks_usec()
+ assert(z.write_checkpoint(file,3,true)==OK)
+ var reader=g.WorldZones.new()
+ assert(reader.read_checkpoint(file).completed and A.paint(reader)=="jungle")
+ var data=JSON.parse_string(FileAccess.get_file_as_string(file))
+ data.loadout.paint=["city"]
+ store_at(file,data)
+ assert(reader.read_checkpoint(file).is_empty() and A.paint(reader)=="jungle")
+ DirAccess.remove_absolute(file)
+ h.opened=false
+ z.modules=kept[0]
+ z.loadout=kept[1]
+ z.run_best_ms=kept[2]
+ z.liberated=kept[3]
+ g.checkpoint_path=kept[4]
+ print("PASS paint preview, purchase, feats, camouflage and saved colors")
 
 # Prices stay inside what a full campaign pays, and every enemy has a weakness.
 func catalogue(g):
