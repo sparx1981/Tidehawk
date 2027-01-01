@@ -1,5 +1,6 @@
 extends RefCounted
 const Forge=preload("res://forge.gd")
+const Foundry=preload("res://foundry.gd")
 
 # Hostile models are welded into one vertex-coloured mesh per moving part.
 # A gun truck costs two draws. Every copy shares the mesh and one material.
@@ -47,14 +48,15 @@ func shape(key:String) -> RefCounted:
  else: call("make_"+key,f)
  return f
 
-# Shapes every model now, not during a fight. Each core takes the next one waiting.
+static func catalogue() -> Dictionary:
+ var kit=new()
+ return {"name":"kit","keys":PARTS+PARKED+FRIENDS.keys(),"shape":func(key): return kit.shape(key),
+  "sources":["res://forge.gd","res://people.gd","res://motor_pool.gd","res://stores.gd","res://hostile_kit.gd"]}
+
+# Has every model ready now, not during a fight.
 func weld():
- var keys=PARTS+PARKED+FRIENDS.keys()
- var drafts=[]
- drafts.resize(keys.size())
- var crew=WorkerThreadPool.add_group_task(func(i:int): drafts[i]=shape(keys[i]).draft(),keys.size(),-1,true)
- WorkerThreadPool.wait_for_group_task_completion(crew)
- for i in keys.size(): meshes[keys[i]]=drafts[i].get_mesh()
+ var group=catalogue()
+ meshes.merge(Foundry.supply(group.name,group.sources,group.keys,group.shape),true)
 
 # A phone shows no more than this, and a busy base has thirty of them.
 const LESS=.22

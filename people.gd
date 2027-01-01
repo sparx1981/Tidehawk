@@ -256,6 +256,11 @@ static func hold(f,kind:String,look:Dictionary) -> Array:
   "hoe":
    f.cloth(WOOD).tube(Vector3(.05,1.02,-.33),.013,.013,1.45,Vector3(.35,0.,.30))
    return [[Vector3(-.020,1.250,-.290),Vector3(-.8,-.8,.2)],[Vector3(.160,1.020,-.230),Vector3(.9,-.4,.6)]]
+  "rod":
+   f.cloth(WOOD).limb([Vector3(.06,1.02,-.22),Vector3(.05,1.20,-.60),Vector3(.02,1.62,-1.45),Vector3(0.,1.86,-2.05),Vector3(0.,1.90,-2.35)],[.015,.013,.010,.007,.004],5)
+   f.tint(DARK).tube(Vector3(.06,1.05,-.34),.032,.032,.05,Vector3(0.,0.,PI*.5),8)
+   f.cloth("e8e6df").limb([Vector3(0.,1.90,-2.35),Vector3(0.,.9,-2.75),Vector3(0.,-.30,-2.95)],[.003,.003,.003],3)
+   return [[Vector3(-.010,1.120,-.400),Vector3(-.9,-.8,.1)],[Vector3(.110,1.000,-.240),Vector3(.9,-.6,.6)]]
   "basket":
    f.cloth("a98146").limb([Vector3(0.,.97,-.33),Vector3(0.,1.00,-.33),Vector3(0.,1.10,-.34),Vector3(0.,1.13,-.34)],[Vector2(.13,.10),Vector2(.17,.13),Vector2(.20,.15),Vector2(.19,.14)],12)
    for k in 6: f.cloth("d8612c" if k%2 else "c9b23a").ball(Vector3(sin(k*1.1)*.10,1.145,-.34+cos(k*1.1)*.07),Vector3.ONE*.045,Vector3.ZERO,6)

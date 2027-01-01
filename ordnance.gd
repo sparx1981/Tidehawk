@@ -22,6 +22,8 @@ var flashes=[]
 var sheets=[]
 var batch:=MultiMesh.new()
 var sound_bank={}
+# Something loud here. Animals and villagers within reach get away from it.
+signal bang(point:Vector3,reach:float)
 var effects_db=0.
 var most=LIMIT              # The SMOKE AND DEBRIS setting lowers these.
 var lumps=CHUNKS
@@ -135,6 +137,7 @@ func scatter(up:float,spread:float) -> Vector3:
  return dir*random.randf_range(.16,1.)*spread+Vector3.UP*random.randf_range(.22,1.)*up
 
 func muzzle(point,dir,heavy=false,hostile=false):
+ bang.emit(point,75. if heavy else 50.)
  var light=Color("ff4919") if hostile else Color("ffbd56")
  flash(point,7. if heavy else 4.,3.8 if heavy else 2.6,.14 if heavy else .085,light)
  for j in 7:
@@ -166,6 +169,7 @@ func water_sheet(point,large):
  sheets.append({"node":jet,"age":0.,"span":.67 if large else .34})
 
 func burst(point:Vector3,large:bool,water:bool,metal:bool):
+ bang.emit(point,95. if large else 32.)
  if water:
   water_sheet(point,large)
   sound("splash",-3. if large else -12.)

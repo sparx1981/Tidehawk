@@ -75,7 +75,7 @@ Open **Settings** from the title or pause screen by touch, LB or F2. Tap a choic
 | --- | --- |
 | Gameplay | Difficulty, aim assist, auto-fire, camera view, camera follow, time of day |
 | Graphics | Quality level, render scale, frame rate limit, smooth edges, shadows, water reflections, grass, smoke and debris, bloom |
-| Audio | Master, engines, weapons and effects, weather, warnings |
+| Audio | Master, engines, weapons and effects, weather, nature and people, warnings |
 | Controls | Turn, climb and look speed, up and down for flight and for looking, stick dead zone, fixed or floating left stick, vibration |
 | Display | Display and touch button opacity, radar, marker colors, damage flash, reduced motion |
 
@@ -123,6 +123,18 @@ A full day lasts 24 minutes: about 16 minutes of daylight and 8 of dusk, night a
 - **Guards** see only 60% as far at night, and less in rain or fog. Stealth parts add to this.
 - **Searchlights** sweep the ground at enemy sites after dark. If one finds you, the alarm sounds. Fly above them, go around, or destroy the post that carries one.
 - **Storm wind** pushes the helicopter a little, mostly at speed. Lightning is a single soft pulse and never strobes.
+
+### Life on the islands
+
+Animals live where they belong: egrets and monkeys in the delta, cows on the farms, parrots and deer in the rainforest, goats and black kites on dry hills, gulls and crabs on the beaches, and dolphins, turtles and fish in the sea. Bats replace parrots and kites at night.
+
+- **Animals always get away.** They flee from shots, blasts, the rotor, vehicles and running feet. Nothing you do can hurt them.
+- **Villagers** walk along the town roads and wave when you fly slowly nearby. They run indoors from a fight and come back later. Most stay in at night and in heavy rain. Farm hands return to their fields once you free the land.
+- **Fishers** stand on the beaches and work from small boats.
+- **Cars and trucks** use the paved roads. They take turns at crossroads and stop for you. They are solid, so you cannot walk or drive through them.
+- **Sound** follows the place, hour and weather: surf on the shore, birdsong at dawn, crickets and frogs at night, and silence during a fight. Settings has a Nature and people volume.
+
+Lower quality levels show fewer animals, people and cars.
 
 ### Flying high near enemy sites
 
@@ -260,7 +272,7 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Beaches.** `beaches.gd` holds a list of sandy bays: the middle of the waterline, the way out to sea, half the length and a scale. On the mainland a 5 m patch of ground replaces the 20 m squares under a bay. Green below red in the vertex color marks sand for `land.gdshader`, and `tide.gdshader` rolls surf over any shallow shelf.
-- **Models.** `forge.gd` shapes people, vehicles and small items in code: soft-edged boxes, tubes, and skins stretched over curved sections. `people.gd`, `motor_pool.gd` and `stores.gd` describe them, `hostile_kit.gd` names them, and every model is shaped at the start on all processor cores with lighter versions for distance. One mesh holds the whole person or vehicle. A second texture coordinate marks the legs, arms, wheels, tracks and tank barrels, so `people.gdshader` and `machine.gdshader` can move them without a skeleton. `parking.gd` chooses the level places where vehicles stand.
+- **Models.** `forge.gd` shapes people, vehicles and small items in code: soft-edged boxes, tubes, and skins stretched over curved sections. `people.gd`, `motor_pool.gd` and `stores.gd` describe them, `hostile_kit.gd` names them. `tools/models/bake.gd` shapes every model, with lighter versions for distance, and writes them to `models/`. `foundry.gd` loads them from there. One mesh holds the whole person or vehicle. A second texture coordinate marks the legs, arms, wheels, tracks and tank barrels, so `people.gdshader` and `machine.gdshader` can move them without a skeleton. `parking.gd` chooses the level places where vehicles stand.
 - **Roads.** `tools/roads/plan.py` turns the baked paths into `network.json`. `road_junctions.gd` finds where roads meet, stops each road short and fills the middle with one level piece with rounded corners. Each vertex holds its place across the lane, the distance to the next mouth and how that mouth is painted, so `road.gdshader` draws edge lines, stop lines and zebra crossings without decals.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Scenery props do not block rounds.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. Five directional swells and two layers of wind ripples add motion offshore. Their height, the surf and the white caps follow the weather, and two long rollers build up in strong wind. `swell.gd` holds the same waves for everything that floats: your boat, the harbor launch, enemy boats and ships, buoys and swimmers. Waves too short for the distant mesh fade out. Two incoming swell trains reach the shallows from different directions and at different intervals. Their height varies by wave group and by the orientation of the shore. Foam follows the stronger crests, while sheltered shores get lighter swash. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction samples opaque surfaces in the current frame.
@@ -285,6 +297,7 @@ godot --headless -s test_controls.gd
 godot --headless --fixed-fps 60 -s tools/settings/check.gd
 godot --headless --fixed-fps 60 -s tools/beaches/check.gd
 godot --headless --fixed-fps 60 -s tools/models/check.gd
+godot --headless --fixed-fps 60 -s tools/life/check.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
 zipalign -P 16 -f 4 ../normalized.apk ../aligned.apk
@@ -296,7 +309,7 @@ apksigner verify --verbose ../Tidehawk.apk
 
 For a visual check, run `godot --audio-driver Dummy -- --capture` from the project root on a Vulkan display. The game saves eight PNGs to the parent directory covering launch, rotor wash, rocket flight, splash, ripples, gunfire, detonation and smoke. Simulation steps are fixed for these captures. Shader animation uses the render clock, so results can vary between runs.
 
-Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
+Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python tools/life/voices.py` with NumPy to regenerate the nature sounds in `sounds/`. After changing a script that shapes soldiers, vehicles, small items, animals or villagers, run `godot --headless --path . -s tools/models/bake.gd` to write the models in `models/` again. The model check fails until you do. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
 
 ## Material credits
 

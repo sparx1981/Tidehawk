@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.73",
+      "build": 74,
+      "changes": [
+        "The islands are alive. Gulls, parrots, egrets, kites, goats, cows, deer, monkeys, dolphins, turtles, fish and crabs live where they belong, and bats come out at night.",
+        "Animals always get away and can never be hurt. Fixed a rare crash while the game starts.",
+        "Villagers walk through the towns, wave at you and run indoors from a fight. People fish from beaches and boats.",
+        "Cars and trucks drive the roads and stop for you. Surf, birdsong, crickets and frogs follow the place and the hour. Settings has a volume for them."
+      ]
+    },
+    {
       "version": "0.72",
       "build": 73,
       "changes": [

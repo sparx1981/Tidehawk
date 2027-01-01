@@ -45,6 +45,7 @@ const OPTIONS=[
   {"id":"engines","name":"Engines","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The rotor, and the engines of the vehicles and the boat."},
   {"id":"sounds","name":"Weapons and effects","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Guns, rockets, explosions, impacts, footsteps and splashes."},
   {"id":"weather","name":"Weather","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Rain and thunder."},
+  {"id":"nature","name":"Nature and people","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Waves, wind, birdsong, insects, animals and car horns."},
   {"id":"alarms","name":"Warnings","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The missile siren and the lock-on beeps. The display also shows every warning."}],
  [
   {"id":"pace","name":"Flight speed","low":60,"high":150,"step":10,"unit":"%","base":100,"help":"Top speed of the helicopter, and how hard it speeds up and stops. 100% is 42 m/s. Lower is calmer."},
@@ -232,6 +233,7 @@ func apply(g):
  g.engine.volume_db=g.engine_db
  g.weapons.effects_db=decibels(share("sounds"))
  g.weather_db=decibels(share("weather"))
+ g.nature_db=decibels(share("nature"))
  g.alarm_db=decibels(share("alarms"))
  g.sky.steady=on("day")
  g.sky.soft=calm()

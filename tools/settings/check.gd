@@ -222,11 +222,12 @@ func sound():
  p.put(g,"engines",50)
  p.put(g,"sounds",20)
  p.put(g,"weather",10)
+ p.put(g,"nature",40)
  p.put(g,"alarms",70)
- assert(close(g.engine_db,-23.02,.05) and close(g.weapons.effects_db,-13.98,.05) and close(g.weather_db,-20.,.05) and close(g.alarm_db,-3.1,.05))
+ assert(close(g.engine_db,-23.02,.05) and close(g.weapons.effects_db,-13.98,.05) and close(g.weather_db,-20.,.05) and close(g.nature_db,-7.96,.05) and close(g.alarm_db,-3.1,.05))
  fresh()
- assert(g.engine_db==-17. and g.weapons.effects_db==0. and g.weather_db==0. and g.alarm_db==0.)
- print("PASS five volume sliders")
+ assert(g.engine_db==-17. and g.weapons.effects_db==0. and g.weather_db==0. and g.nature_db==0. and g.alarm_db==0.)
+ print("PASS six volume sliders")
 
 # Simulated sight, after Machado, Oliveira and Fernandes, 2009.
 const SIGHT=[

@@ -2,6 +2,21 @@
 
 ## Current milestone
 
+- Version 0.73 (74) brings the islands to life with animals, people, traffic and sound.
+- `creatures.gd` shapes thirteen kinds of animal in code: gulls, parrots, egrets, black kites, bats, goats, cows, deer, monkeys, dolphins, turtles, fish and crabs. `flock.gdshader` beats wings and tails for whole flocks in one draw call. `beast.gdshader` walks, gallops and grazes.
+- `wildlife.gd` picks the animals from the plants that grow on each patch of land, so egrets keep to the delta and goats to dry ground. Bats replace parrots and kites at night.
+- Animals always get away. They flee shots, blasts, the rotor, vehicles and running feet. Nothing can hit them.
+- `townsfolk.gd` puts up to twelve villagers in each town. They stroll by the road, stop to rest, wave at a calm helicopter and run indoors from a fight. Farm hands return once their land is free. People fish from beaches and from small boats.
+- Up to seven civilian cars and trucks drive the paved roads near you. They keep to their lane, take turns at crossroads, and stop and sound the horn for somebody in the road. They are solid.
+- `ambience.gd` mixes surf, wind, birdsong, crickets and frogs by place, hour and weather. It falls silent for storms and fights. `tools/life/voices.py` makes all 22 recordings from scratch. The settings have a Nature and people volume.
+- Lower quality levels show fewer animals, people and cars.
+- Fixed a rare crash at the start, present since build 73. Models were shaped on every core at once, and Godot can crash when two threads run a line of script for the first time together. `foundry.gd` now loads ready-made models from `models/`, written by `tools/models/bake.gd`.
+- The start takes 6.5 seconds on the build machine, 5.5 of them for terrain. That is part of the terrain work.
+- All twenty-four test suites pass on desktop. Nobody has listened to the new sounds on a phone yet.
+- Next: plants and terrain in the style of Far Cry 6, with a distinct look for each region, then buildings and bases, then every land and sea vehicle to drive.
+
+## Previous milestones
+
 - Version 0.72 (73) replaces the boxy soldiers, parked vehicles and small items, from the phone feedback.
 - `forge.gd` is the shared modelling kit: soft-edged boxes, round tubes, and skins stretched over curved sections, each with lighter versions for distance. `paintwork.gdshaderinc` gives them worn paint, cloth, glass and bare metal.
 - `people.gd` sculpts every person: ten kinds of soldier, the tower guard, your gunner and boat driver, the Mistfall crew and the survivors. `people.gdshader` bends them, so they walk, raise a weapon at you, fall over and get up again. Shots leave the end of the raised weapon.
@@ -10,9 +25,6 @@
 - `stores.gd` holds crates, supply cases, drums, sacks, hay bales, rafts, flight recorders and missiles.
 - All models are shaped at the start on every processor core, in 0.2 seconds on the build machine.
 - All twenty-three test suites pass on desktop. The new model check covers size, moving parts, steps, falls, wheels, parked spots and faces that point the wrong way.
-- Next: island life with birds, sea life, land animals, villagers and traffic, then buildings and bases, then every land and sea vehicle to drive.
-
-## Previous milestones
 
 - Version 0.71 (72) adds sandy beaches, from the phone feedback. Before, every shore was a brown rocky bank.
 - `beaches.gd` lists 16 bays: 13 on the mainland, two on the farm coast and one on the home island. Each is a smooth profile from the shallows over dry sand to low dunes, blended into the rocky coast at both ends.

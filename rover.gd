@@ -530,6 +530,7 @@ func contact(g,dt:float):
    shove(g,(d-along*clampf(d.dot(along),-2.6,1.9)).normalized()*(r-near),rib,"your helicopter")
  meet(g,r,f)
  for gun in g.guns: if gun.hp>0: post(g,gun.node.position,1.1,r,"a gun post")
+ for bumper in g.townsfolk.bumpers(base,3.): post(g,bumper[0],bumper[1],r,"a car")
  for crate in g.hangar.crates: if crate.visible: post(g,crate.position,.55,r,"a crate")
 
 func post(g,at:Vector3,wide:float,r:float,what:String):

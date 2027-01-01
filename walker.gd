@@ -501,6 +501,7 @@ func clear(g):
    var gap=feet-u.node.position
    if gap.y<2.6 and gap.y>-2.: away(u.node.position,u.spec.r*.8+WIDE)
  feet+=g.rover.push(feet,WIDE)
+ for bumper in g.townsfolk.bumpers(feet,1.): if absf(bumper[0].y-feet.y)<2.2: away(bumper[0],bumper[1]+WIDE)
  for crate in g.hangar.crates: if crate.visible and absf(crate.position.y-feet.y)<1.: away(crate.position,.62+WIDE)
  for gun in g.guns: if gun.hp>0: away(gun.node.position,1.1+WIDE)
 

@@ -28,6 +28,9 @@ var airframe=Airframe.new()
 var sky=preload("res://heavens.gd").new()
 var lamps=preload("res://lamps.gd").new()
 var blaze=preload("res://blaze.gd").new()
+var wildlife=preload("res://wildlife.gd").new()
+var townsfolk=preload("res://townsfolk.gd").new()
+var ambience=preload("res://ambience.gd").new()
 var impacts=preload("res://impacts.gd").new()
 var walker=preload("res://walker.gd").new()
 var rover=preload("res://rover.gd").new()
@@ -36,6 +39,7 @@ var player:Node3D               # The helicopter, or the pilot on foot.
 var sights=false                # AIM is switched on by touch.
 var engine_db=-17.
 var weather_db=0.
+var nature_db=0.
 var alarm_db=0.
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
@@ -1007,6 +1011,15 @@ func _ready():
  add_child(rover)
  rover.build(self)
  add_child(weapons)
+ add_child(wildlife)
+ wildlife.build(self)
+ weapons.bang.connect(wildlife.startle)
+ add_child(townsfolk)
+ townsfolk.build(self)
+ weapons.bang.connect(townsfolk.startle)
+ add_child(ambience)
+ ambience.build(self)
+ weapons.bang.connect(ambience.startle)
  add_child(lamps)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
@@ -2010,6 +2023,9 @@ func update_view(dt):
  weather.advance(dt if state=="" else 0.,player.position,cam.position)
  sky.advance(self,dt if state=="" else 0.)
  atmosphere.night=sky.lamps
+ if state in ["","TIDEHAWK"]: wildlife.advance(self,dt,player.position if state=="" else cam.position)
+ if state=="": townsfolk.advance(self,dt)
+ ambience.advance(self,dt)
  atmosphere.spin=impacts.spin
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24+sky.gust*.6
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform

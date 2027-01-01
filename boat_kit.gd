@@ -313,3 +313,58 @@ func motor(f):
  for k in 3:
   var a=TAU*k/3.
   f.box(Vector3(cos(a)*.10,-.76+sin(a)*.10,.42),Vector3(.14,.08,.02),Vector3(.0,.5,a))
+
+# ---- A wooden fishing boat ----
+
+# Half width, keel depth and height of the side at s, from 0 at the bow to 1 at the stern.
+static func plank(s:float,k:float,inset:float) -> Vector3:
+ var wide=.84*pow(sin(s*PI*.5),.72)*(1.-.10*s*s)-inset
+ var deep=.34*(1.-pow(1.-s,3.))+.02-inset
+ var high=.50+.36*pow(1.-s,2.2)+.05*s*s
+ var a=k*PI*.5
+ return Vector3(maxf(.012,wide)*signf(sin(a))*pow(absf(sin(a)),.80),lerpf(high,-deep,pow(cos(a),.72)),lerpf(-2.75,2.35,s)+.55*pow(1.-s,3.)*pow(cos(a),.72))
+
+static func fishing(f,paint:String):
+ var n=12
+ var m=10
+ for side in 2:
+  var inset=0. if side==0 else .055
+  for i in n:
+   for j in m:
+    var k0=-1.+2.*j/m
+    var k1=-1.+2.*(j+1)/m
+    var a=plank(float(i)/n,k0,inset)
+    var b=plank(float(i+1)/n,k0,inset)
+    var c=plank(float(i+1)/n,k1,inset)
+    var d=plank(float(i)/n,k1,inset)
+    var out=(a+b+c+d)*.25
+    out=Vector3(out.x,out.y-.45,-.25 if i==0 else 0.)
+    var row=mini(j,m-1-j)
+    if side==0: f.cloth("f0ece0" if row==0 else paint if row<4 else "7a3b2c")
+    else: f.cloth("a7794c" if row%2 else "9a6e43")
+    f.face([a,b,c,d],out if side==0 else -out)
+ # The transom, the rail, the floor and two seats.
+ var back=[]
+ for j in m+1: back.append(plank(1.,-1.+2.*j/m,0.))
+ f.cloth(paint)
+ for j in range(1,m): f.face([back[0],back[j],back[j+1]],Vector3.BACK)
+ f.cloth("9a6e43")
+ for j in range(1,m): f.face([back[0]-Vector3(0.,0.,.05),back[j]-Vector3(0.,0.,.05),back[j+1]-Vector3(0.,0.,.05)],Vector3.FORWARD)
+ for side in [-1.,1.]:
+  var path=[]
+  for i in n+1: path.append(plank(float(i)/n,side,0.)+Vector3(0.,.015,0.))
+  f.cloth("6f4a2c").limb(path,Array(range(n+1)).map(func(_i): return .035),6)
+ f.limb([back[0],(back[0]+back[-1])*.5,back[-1]],[.035,.035,.035],6)
+ var stem=[]
+ for k in [1.,.7,.45,.25,0.]: stem.append(plank(0.,k,0.)*Vector3(0.,1.,1.)+Vector3(0.,.03*k,-.01))
+ f.limb(stem,[.045,.045,.045,.045,.04],6)
+ f.cloth("b58a58").box(Vector3(0.,.10,.55),Vector3(.86,.05,2.9))
+ for seat in [[-.75,1.08],[1.15,1.38]]: f.cloth("8c6238").box(Vector3(0.,.36,seat[0]),Vector3(seat[1],.05,.30))
+ # Net, floats, a crate of fish, oars and a small outboard.
+ f.cloth("5b7d6a").ball(Vector3(.05,.22,-1.55),Vector3(.36,.20,.42),Vector3.ZERO,9).ball(Vector3(-.16,.28,-1.35),Vector3(.24,.15,.26),Vector3.ZERO,8)
+ for k in 4: f.cloth("e2692f").ball(Vector3(.20*cos(k*1.7),.38,-1.5+.24*sin(k*1.7)),Vector3.ONE*.06,Vector3.ZERO,6)
+ f.cloth("3f6f9a").box(Vector3(-.28,.26,.10),Vector3(.44,.24,.60),Vector3(0.,.1,0.),Vector2.ONE,.02)
+ for k in 5: f.cloth("b9c4c9").ball(Vector3(-.28+.10*(k%2)-.05,.39,-.08+k*.09),Vector3(.045,.03,.13),Vector3(0.,k*.7,0.),6)
+ for side in [-1.,1.]: f.cloth("b58a58").limb([Vector3(side*.34,.47,-1.0),Vector3(side*.52,.47,1.1)],[.022,.022],6).box(Vector3(side*.54,.47,1.34),Vector3(.12,.02,.50))
+ f.tint("2d3136").box(Vector3(0.,.78,2.52),Vector3(.26,.30,.36),Vector3.ZERO,Vector2(.85,.85),.05).tube(Vector3(0.,.20,2.52),.05,.05,.95)
+ f.tint("20252a").limb([Vector3(0.,.84,2.36),Vector3(.05,.88,1.95)],[.018,.018],6)
