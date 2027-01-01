@@ -107,5 +107,5 @@ func raid(rank:int,id:String,s:int):
  var left:int=g.hostiles.remaining(rank,g)
  print("rank %2d %-6s %s after %4.1f s in range, hull %3d, targets %d -> %d%s"%[rank,id,"LOST " if v.hull<=0. else ("SANK " if not v.active else "alive"),engaged,maxi(0,roundi(v.hull)),first,left,"  CLEARED" if not z.contested(rank) else ""])
  g.walker.active=false
- g.walker.rifle.hide()
+ g.walker.hands.hide()
  v.remove(g)

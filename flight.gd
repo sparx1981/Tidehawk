@@ -123,6 +123,7 @@ var contact=preload("res://contact.gd").new()
 var atmosphere=preload("res://atmosphere.gd").new()
 var heat_haze=preload("res://heat_haze.gd").new()
 var rush=preload("res://rush.gd").new()
+var optics=preload("res://optics.gd").new()
 var elevation=Image.create(WorldZones.GRID_SIZE.x,WorldZones.GRID_SIZE.y,false,Image.FORMAT_R8)
 var terrain_surface:Image
 var surfaces = {}
@@ -963,6 +964,7 @@ func _ready():
  music.build()
  add_child(heat_haze)
  add_child(rush)
+ add_child(optics)
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
@@ -2003,6 +2005,7 @@ func update_view(dt):
  rover.ruts.advance(self,dt)
  update_camera(dt)
  rush.view(self)
+ optics.view(self,dt)
  populate_forest()
  weather.steady=sky.rain if state!="TIDEHAWK" else 0.
  weather.advance(dt if state=="" else 0.,player.position,cam.position)
@@ -2061,7 +2064,7 @@ func update_camera(dt:float):
  var mode=CameraMode.NOSE if afoot or driven else (CameraMode.TACTICAL if state=="TIDEHAWK" or hangar.opened else camera_mode)
  var forward_view=mode!=CameraMode.TACTICAL
  mist_material.set_shader_parameter("forward_view",forward_view)
- cam.fov=[32.,52.,63.][mode] if not afoot else lerpf(66.,44.,smoothstep(0.,1.,walker.aim))
+ cam.fov=[32.,52.,63.][mode] if not afoot else walker.zoom()
  if driven: cam.fov=42. if garage.opened else rover.zoom(self)
  elif not afoot: cam.fov+=rush.kick(self,mode)
  var view_depth=5800. if outside or forward_view else 140.
@@ -2261,11 +2264,12 @@ func display():
   hud.draw_rect(button,GOLD)
   hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED"] else "RETRY    /    A",HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
   return
+ if walker.scoped() and not optics.visible: walker.scope(self)
  if not flying(): walker.draw_pain(self)
  elif hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit*preferences.share("flash")))
  hud.draw_rect(Rect2(32,24,314,86),dark)
  var names=["HEALTH","AMMO"] if walker.active else (["HULL","GUN" if rover.armed() else "SPEED"] if rover.active else ["HULL","FUEL"])
- var levels=[walker.health,100.*walker.loaded/walker.MAGAZINE] if walker.active else ([rover.hull,100.*(1.-rover.heat) if rover.armed() else minf(100.,100.*rover.velocity.length()/rover.spec.top)] if rover.active else [hp,fuel])
+ var levels=[walker.health,100.*walker.loaded/walker.full()] if walker.active else ([rover.hull,100.*(1.-rover.heat) if rover.armed() else minf(100.,100.*rover.velocity.length()/rover.spec.top)] if rover.active else [hp,fuel])
  for i in 2:
   var amount=clampf(levels[i],0.,100.)
   var c=RED if amount<25 and names[i]!="SPEED" else [BLUE,GOLD][i]

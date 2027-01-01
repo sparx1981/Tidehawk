@@ -31,7 +31,14 @@ To land, slow to a hover and hold altitude down. The helicopter settles on any p
 
 Bumps hurt. A slow touch costs 1 or 2 hull and pushes you away. At 12 m/s a wall or thick tree costs about 9 hull, at 20 m/s about 22, and above 37 m/s it is a wreck. Thin trees snap. Ramming an enemy aircraft damages both of you. Brushing through leaves is free.
 
-Once landed, press **GET OUT** (E on a keyboard, Y on a controller) to walk in first person. You carry a short rifle with 30 rounds a magazine and no limit on magazines.
+Once landed, press **GET OUT** (E on a keyboard, Y on a controller) to walk in first person. You see the pilot's gloved hands, flight suit and watch, and carry four guns with no limit on magazines. The watch shows the time on the island.
+
+| Gun | Rounds | Reach | Heard from | Good at |
+| --- | --- | --- | --- | --- |
+| Carbine | 30 | 70 m | 34 m | Everything at short and middle range, with a red dot sight |
+| Quiet pistol | 15 | 45 m | 9 m | Quiet work inside bases |
+| Shotgun | 6 | 38 m | 46 m | One shot up close. Shells go in one at a time, and firing stops the loading |
+| Long rifle | 5 | 320 m | 62 m | One round for a soldier, five for a gun truck. Hold still: the view breathes through the telescope |
 
 | On foot | Touch | Controller | Keyboard and mouse |
 | --- | --- | --- | --- |
@@ -40,10 +47,11 @@ Once landed, press **GET OUT** (E on a keyboard, Y on a controller) to walk in f
 | Fire | FIRE, and drag it to turn | RT or RB | Left button or Ctrl |
 | Aim | AIM switches on and off | Hold LT | Hold the right button |
 | Jump | JUMP | A | Space |
+| Change gun | Tap the gun above FIRE | LB | 1 to 4, Q or the wheel |
 | Reload | Automatic when empty | X | R |
 | Get in, get out, call the helicopter | Teal button | Y | E |
 
-Two rounds stop a rifleman. Trucks and guns take far more, and tanks shrug most of it off, so clear big sites from the air. Troops notice you much later on foot, above all when you stand still and hold fire. Walls, trees, hills and the parked helicopter stop their rounds. Red edges and a wedge show who is shooting. Health returns after five quiet seconds. Supply caches, flight recorders and smuggler crates can be picked up on foot. You can swim. A fall of more than about four metres hurts. If you are more than 25 m away and nobody is firing, call the helicopter and it lands close by. If you go down, you continue from the nearest open pad.
+Two rounds from the carbine stop a rifleman. Trucks and guns take far more, and tanks shrug most of it off, so clear big sites from the air. Troops notice you much later on foot, above all when you stand still and hold fire. Walls, trees, hills and the parked helicopter stop their rounds. Red edges and a wedge show who is shooting. Health returns after five quiet seconds. Supply caches, flight recorders and smuggler crates can be picked up on foot. You can swim. A fall of more than about four metres hurts. If you are more than 25 m away and nobody is firing, call the helicopter and it lands close by. If you go down, you continue from the nearest open pad.
 
 When you are stopped at an open pad, press **VEHICLES** (G on a keyboard, D-pad up on a controller) to swap the helicopter for a land vehicle or, near water, a boat. The vehicle stands beside the pad while you choose. The helicopter waits where you left it, and the same menu at any other open pad brings it there. A vehicle you have bought stays yours. The four small starting islands have little room to drive, so take the boat there or begin at a mainland pad.
 
@@ -102,7 +110,7 @@ Open **Settings** from the title or pause screen by touch, LB or F2. Tap a choic
 | --- | --- |
 | Gameplay | Difficulty, aim assist, auto-fire, camera view, camera follow, time of day, radio talk |
 | Graphics | Quality level, render scale, frame rate limit, smooth edges, water reflections, grass, trees and plants, smoke and debris |
-| Light | Shadows, soft corner shade, sunbeams, haze, bloom, lamp glow, lens flare, motion blur, wider view at speed |
+| Light | Shadows, soft corner shade, sunbeams, haze, bloom, lamp glow, lens flare, scope and focus, motion blur, wider view at speed |
 | Audio | Master, engines, weapons and effects, music, Radio Pelican, radio voices, enemy radio, weather, nature and people, warnings |
 | Controls | Turn, climb and look speed, up and down for flight and for looking, stick dead zone, fixed or floating left stick, vibration |
 | Display | Display and touch button opacity, radar, radio text, marker colors, damage flash, reduced motion |
@@ -383,6 +391,8 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Sunbeams and haze.** `shafts.gdshader` bends a flat sheet into a wheel around the sun. Each of its corners samples the depth on the way to the sun, which costs far less than sampling for every pixel. Things outside the picture cannot block the beams. `canopy.gdshader` stands rays between the trees of the jungle, always in the same gaps. `mist.gdshader` adds haze that thins out with height, set for each landscape in `radiance.gd`. It also takes eight samples along each camera ray for the drifting low mist.
 - **Lamps, flare and picture.** `radiance.gd` draws the glow of up to 64 lamps, headlights, fires and blasts in one batch, and light on the ground below street lamps and in front of cars. It also sets exposure, contrast, color and bloom by the hour, the weather and the shade you are in. The Ivy Beach Afternoon HDR panorama lights shaded areas and provides reflections. A cool fill, a shadowed aircraft searchlight and short-lived explosion lights illuminate the scene, and drifting clouds dim the light below them.
 - **Speed.** `rush.gd` opens the view by up to eight degrees near top speed. `rush.gdshader` streaks the rim of the picture away from the point you move toward. The middle stays sharp, and the display is drawn on top.
+- **Arms and guns.** `hands.gd` holds the pilot's arms and the four guns in front of the camera. Each wrist sits where the gun wants it, and the forearm, elbow and shoulder follow within the limits of a real arm. `holds.gd` stores every finger, solved against the gun by `tools/gear/holds.py`. `firearms.gd` is the table of what each gun does. `gear.gdshader` gives them a field of view of their own and squeezes their depth to the front, so walls never cut into them. Cloth and leather soak up rain. The flash of a shot lights the world with a light and the gun with a term in its own shader.
+- **Scope and focus.** `optics.gdshader` reads the finished picture, before the display is drawn. Through the telescope it bends the view toward the rim, splits it into colours there, adds drops in rain and lets the sun glare on the glass. Over plain sights it softens the part of the gun close to the eye and the edges of the view. Each sample stands for one colour of light, so the fringe costs no extra reads.
 - **Wheel tracks.** `ruts.gd` lays up to 720 short pieces in one batch. `ruts.gdshader` shapes the groove, the crumbled lips and the tread with light alone, and fills the groove with water as the ground gets wet. How deep a track goes depends on the landscape, the sand, the sea and the rain.
 - **Rotor wash.** A projected footprint drives water displacement, foam, spray, dust, and gusts in the palms. The main footprint follows the aircraft immediately with a bounded, smoothed airflow offset. Up to eight wake packets preserve their emitted position, radius, and strength, then spread and fade in world space as the aircraft brakes or climbs. Turbulence divides the foam and spray into clumps. The flow uses the aircraft transform independently of its visual mesh.
 - **Rotor blur.** The main and tail rotor shaders integrate blade coverage over a fixed simulated shutter. The blades and painted tips spread along the same angular sweep in the main camera and in water reflections. Each rotor uses a single transparent disk for the moving blades. The hub and blade roots remain opaque, and the fast-moving blade sections do not cast individual shadows.
@@ -415,6 +425,7 @@ godot --headless --fixed-fps 60 -s tools/radio/check.gd
 godot --headless --fixed-fps 60 -s tools/carriers/check.gd
 godot --headless --fixed-fps 60 -s tools/sway/check.gd
 godot --headless --fixed-fps 60 -s tools/light/check.gd
+godot --headless --fixed-fps 60 -s tools/gear/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
@@ -427,11 +438,13 @@ apksigner verify --verbose ../Tidehawk.apk
 
 For a visual check, run `godot --audio-driver Dummy -- --capture` from the project root on a Vulkan display. The game saves eight PNGs to the parent directory covering launch, rotor wash, rocket flight, splash, ripples, gunfire, detonation and smoke. Simulation steps are fixed for these captures. Shader animation uses the render clock, so results can vary between runs.
 
-Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python tools/life/voices.py` with NumPy to regenerate the nature sounds in `sounds/`. Run `python tools/music/compose.py music` with NumPy, SciPy and ffmpeg to regenerate the music. After changing a line in `chatter.gd`, follow the steps at the top of `tools/radio/speak.py`. After changing a script that shapes buildings, bases, soldiers, vehicles, small items, animals or villagers, run `godot --headless --path . -s tools/models/bake.gd` to write the models in `models/` again. The model check fails until you do. After a change to the shape of the starting islands, run `tools/land/shelf.gd`, and after any change to the heights, `tools/land/distant.gd`. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
+Run `python generate.py` with NumPy and Pillow to regenerate the source maps and original effects. Run `python weapon_audio.py` with NumPy to regenerate the cannon, launch, metal impact and splash audio. Run `python tools/life/voices.py` with NumPy to regenerate the nature sounds in `sounds/`. The steps at the top of `tools/gear/make.py` build the arms, the guns and their textures in `gear/` again, `python tools/gear/rack.py gear` draws the gun pictures, and `python tools/gear/sounds.py` makes the gun sounds. Run `python tools/music/compose.py music` with NumPy, SciPy and ffmpeg to regenerate the music. After changing a line in `chatter.gd`, follow the steps at the top of `tools/radio/speak.py`. After changing a script that shapes buildings, bases, soldiers, vehicles, small items, animals or villagers, run `godot --headless --path . -s tools/models/bake.gd` to write the models in `models/` again. The model check fails until you do. After a change to the shape of the starting islands, run `tools/land/shelf.gd`, and after any change to the heights, `tools/land/distant.gd`. Run `python sea_maps.py` with NumPy and Pillow to rebuild swell.png. The red and green channels contain directional surface slopes and blue stores light concentration from a refracted ray lattice. The generated assets are checked in. For rendering changes, compare the same camera and lighting with one effect changed at a time. Target 60 fps on a mid-range Android device and record frame times during a full sortie, including shoreline hover and rocket impacts. Check touch layout, USB and Bluetooth controller reconnects, and app resume on Android hardware.
 
 ## Material credits
 
 The weathering uses the CC0 scans below, procedural maps generated by `generate.py`, and masks authored in Godot shaders. The red cargo containers use 1K PBR maps authored in Subcraft 0.8.4 from the project’s container mesh. The blue and yellow containers use the Godot weathering shader. The wear sheet `walls/age.webp` was layered with [SubCraft](https://github.com/sparx1981/subcraft), © Aalzard and the SubCraft contributors, MIT or Apache-2.0.
+
+The pilot's arms start from the MakeHuman base mesh that ships with [MPFB2](https://github.com/makehumancommunity/mpfb2), released under CC0. The finger poses start from [Handcraft](https://github.com/kevintngo/handcraft), © 2026 Kevin Ngo, MIT. The gloves, the flight suit, the watch and the four guns are modelled by the scripts in `tools/gear`, and their cloth, leather, steel, polymer and wood were layered with SubCraft. The guns are original designs and carry no maker's marks. `gear/NOTICE.txt` holds the full notices and ships with the app.
 
 The radio voices were recorded with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M), an open voice model by hexgrad under the Apache 2.0 license, run through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). No real person speaks. The music uses no recordings.
 

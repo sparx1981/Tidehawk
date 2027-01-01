@@ -5,45 +5,16 @@
 #   alpha  grime, in clouds and streaks
 # The patterns are layered in SubCraft (https://github.com/sparx1981/subcraft), without its window:
 #   python tools/walls/age.py path/to/subcraft-mcp scratch_folder walls/age.webp     (needs Pillow and NumPy)
-import json,os,subprocess,sys
+import os,sys
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
 import numpy as np
 from PIL import Image
+from subcraft import SubCraft,fill,noise,sieve
 
 SIZE=1024
 program,scratch,out=sys.argv[1:4]
 scratch=os.path.abspath(scratch)
 os.makedirs(scratch,exist_ok=True)
-
-class SubCraft:
-    """Talks to subcraft-mcp: one JSON message per line."""
-    def __init__(self):
-        self.count=0
-        home=dict(os.environ,SUBCRAFT_LIBRARY=os.path.join(scratch,"library"))
-        self.run=subprocess.Popen([program],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1,env=home)
-        self.ask("initialize",{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"age","version":"1"}})
-        self.say({"jsonrpc":"2.0","method":"notifications/initialized"})
-    def say(self,message):
-        self.run.stdin.write(json.dumps(message)+"\n")
-        self.run.stdin.flush()
-    def ask(self,method,params):
-        self.count+=1
-        self.say({"jsonrpc":"2.0","id":self.count,"method":method,"params":params})
-        for line in self.run.stdout:
-            answer=json.loads(line)
-            if answer.get("id")!=self.count: continue
-            if "error" in answer: raise SystemExit(answer["error"])
-            return answer["result"]
-        raise SystemExit("SubCraft stopped")
-    def __call__(self,tool,**arguments):
-        answer=self.ask("tools/call",{"name":tool,"arguments":arguments})
-        text="\n".join(part["text"] for part in answer["content"] if part["type"]=="text")
-        if answer.get("isError"): raise SystemExit(f"{tool}: {text}")
-        return text
-
-def noise(kind,scale,seed,balance=.5,contrast=0.,invert=False):
-    return {"kind":kind,"scale":scale,"seed":seed,"balance":balance,"contrast":contrast,"invert":invert}
-def fill(pattern,wide=1,tall=1): return {"type":"fill","value":1.,"procedural":pattern,"projection":{"mode":"uv","scale":[wide,tall]}}
-def sieve(kind,**settings): return {"type":"filter","kind":kind,**settings}
 
 # Each layer: effects from the bottom up, with how they blend.
 LAYERS={
@@ -66,7 +37,7 @@ LAYERS={
 wall=os.path.join(scratch,"wall.obj")
 with open(wall,"w") as f:
     f.write("o Wall\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1 4/4/1\n")
-craft=SubCraft()
+craft=SubCraft(program,scratch)
 craft("project_new",model_path=wall,resolution=SIZE)
 sheets=[]
 for name,effects in LAYERS.items():

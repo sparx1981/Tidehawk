@@ -227,7 +227,7 @@ func take(g,id:String):
   g.impacts.spin=maxf(g.impacts.spin,.10)
   return
  g.walker.active=false
- g.walker.rifle.hide()
+ g.walker.hands.hide()
  g.rides.recall(g,id)
  g.rover.enter(g)
 

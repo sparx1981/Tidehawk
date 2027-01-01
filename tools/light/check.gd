@@ -125,15 +125,15 @@ func rows():
   taps.append(g.occlusion.material_override.get_shader_parameter("taps"))
  assert(taps[2]>taps[1])
  p.put(g,"quality",0)
- assert(not g.occlusion.visible and p.of("beams")==0 and p.of("blur")==0)
+ assert(not g.occlusion.visible and p.of("beams")==0 and p.of("blur")==0 and p.of("focus")==0)
  p.put(g,"quality",3)
- assert(g.occlusion.visible and p.of("beams")==2 and p.of("blur")==2)
+ assert(g.occlusion.visible and p.of("beams")==2 and p.of("blur")==2 and p.of("focus")==2)
  p.put(g,"quality",2)
  # A settings file from before these rows existed keeps its level.
  var folder=OS.get_cache_dir().path_join("tidehawk_light_%d.cfg"%Time.get_ticks_usec())
  for level in 4:
   var old=ConfigFile.new()
-  for id in p.PRESETS[level]: if id not in ["corners","beams","haze","halos","flare","blur"]: old.set_value("options",id,p.PRESETS[level][id])
+  for id in p.PRESETS[level]: if id not in ["corners","beams","haze","halos","flare","blur","focus"]: old.set_value("options",id,p.PRESETS[level][id])
   assert(old.save(folder)==OK)
   p.path=folder
   p.restore(g)

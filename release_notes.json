@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.84",
+      "build": 85,
+      "changes": [
+        "New first-person arms with a flight suit, leather gloves and a working watch",
+        "Four guns: carbine, quiet pistol, shotgun and long rifle. Tap the gun above FIRE to change",
+        "Scope glass that bends light and glares in the sun, and soft focus when you aim",
+        "Fixed a dark band at the left edge of the screen"
+      ]
+    },
+    {
       "version": "0.83",
       "build": 84,
       "changes": [

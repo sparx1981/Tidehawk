@@ -26,6 +26,8 @@ void fragment(){
   vec3 r=spot(SCREEN_UV+vec2(px.x,0.),INV_PROJECTION_MATRIX)-p;
   vec3 u=p-spot(SCREEN_UV-vec2(0.,px.y),INV_PROJECTION_MATRIX);
   vec3 d=spot(SCREEN_UV+vec2(0.,px.y),INV_PROJECTION_MATRIX)-p;
+  if(SCREEN_UV.x<px.x) l=r; else if(SCREEN_UV.x>1.-px.x) r=l;
+  if(SCREEN_UV.y<px.y) u=d; else if(SCREEN_UV.y>1.-px.y) d=u;
   vec3 n=normalize(cross(abs(u.z)<abs(d.z)?u:d,abs(l.z)<abs(r.z)?l:r));
   if(dot(n,p)>0.) n=-n;
   vec2 disk=RADIUS*.5/away*vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]);
@@ -34,7 +36,12 @@ void fragment(){
   for(int i=0;i<taps;i++){
    float f=(float(i)+.35+turn*.5)/float(taps);
    float a=float(i)*2.399963+turn*6.2831853;
-   vec3 v=spot(SCREEN_UV+vec2(cos(a),-sin(a))*disk*f,INV_PROJECTION_MATRIX)-p;
+   vec2 off=vec2(cos(a),-sin(a))*disk*f;
+   // Nothing is known past the edge of the picture, so look the other way there.
+   vec2 at=SCREEN_UV+off;
+   if(at.x<0. || at.x>1.) off.x=-off.x;
+   if(at.y<0. || at.y>1.) off.y=-off.y;
+   vec3 v=spot(SCREEN_UV+off,INV_PROJECTION_MATRIX)-p;
    float gap=dot(v,v);
    float fade=max(0.,1.-gap/(RADIUS*RADIUS*1.6));
    shade+=max(0.,dot(v,n)-.012-away*.0016)/(sqrt(gap)+.04)*fade;

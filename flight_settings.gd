@@ -51,6 +51,7 @@ const OPTIONS=[
   {"id":"bloom","name":"Bloom","choices":["OFF","ON"],"base":1,"help":"A soft glow around very bright lights and explosions."},
   {"id":"halos","name":"Lamp glow","choices":["OFF","ON"],"base":1,"help":"Light that hangs around lamps, headlights and fires, most of all at night."},
   {"id":"flare","name":"Lens flare","choices":["OFF","ON"],"base":1,"help":"A star and faint rings when you look toward the sun."},
+  {"id":"focus","name":"Scope and focus","choices":["OFF","SCOPE","ON"],"base":2,"help":"On foot: glass that bends the view and catches the sun in the telescope, and soft edges when you aim."},
   {"id":"blur","name":"Motion blur","choices":["OFF","LOW","ON"],"base":1,"help":"The edges of the picture streak at high speed. Reduced motion turns this off."},
   {"id":"wide","name":"Wider view at speed","choices":["OFF","ON"],"base":1,"help":"The view opens up as you speed up. Reduced motion turns this off."}],
  [
@@ -97,10 +98,10 @@ const OPTIONS=[
    "No head bob, sway, speed zoom, motion blur, heat shimmer or lightning flashes."]}]]
 # What each quality level sets.
 const PRESETS=[
- {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"effects":0,"bloom":0,"corners":0,"beams":0,"haze":0,"halos":0,"flare":0,"blur":0},
- {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"effects":1,"bloom":1,"corners":0,"beams":1,"haze":1,"halos":1,"flare":1,"blur":0},
- {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"effects":2,"bloom":1,"corners":1,"beams":2,"haze":1,"halos":1,"flare":1,"blur":1},
- {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2}]
+ {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"effects":0,"bloom":0,"corners":0,"beams":0,"haze":0,"halos":0,"flare":0,"blur":0,"focus":0},
+ {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"effects":1,"bloom":1,"corners":0,"beams":1,"haze":1,"halos":1,"flare":1,"blur":0,"focus":1},
+ {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"effects":2,"bloom":1,"corners":1,"beams":2,"haze":1,"halos":1,"flare":1,"blur":1,"focus":2},
+ {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2,"focus":2}]
 # Shadow map size, reach in metres and filter.
 const SHADOWS=[[1024,50.,0],[1024,50.,0],[2048,90.,1],[2048,150.,2],[4096,220.,3]]
 const PALETTES=[
@@ -184,11 +185,10 @@ func restore(g):
   if older and cfg.get_value("GRAPHICS","Sun shadows",1) is int and cfg.get_value("GRAPHICS","Sun shadows",1)==0: values.shadows=0
  apply(g)
 
-# Files from before version 0.83 have no light options. Keep the quality level they were set to.
+# Files from older versions lack the newer options. Keep the quality level they were set to.
 func complete(cfg:ConfigFile,older:bool):
- if older or cfg.has_section_key("options","beams"): return
  var known=PRESETS[0].keys().filter(func(id): return cfg.has_section_key("options",id))
- if known.is_empty(): return
+ if older or known.is_empty() or known.size()==PRESETS[0].size(): return
  var level=values.plants
  for i in PRESETS.size(): if known.all(func(id): return values[id]==PRESETS[i][id]): level=i
  for id in PRESETS[level]: if not id in known: values[id]=PRESETS[level][id]

@@ -248,8 +248,9 @@ func shooting():
   shots+=before-w.loaded
   clock+=STEP
  assert(shots==30 and clock>2.8 and clock<3.9,"%d in %.1f s"%[shots,clock])
- for i in 110: w.shoot(g,STEP)
- assert(w.loaded>=25)
+ # A full magazine is in after the time that the gun's own reload takes, and the trigger still held fires on.
+ for i in ceili(w.spec().reload*1.15/STEP)+6: w.shoot(g,STEP)
+ assert(w.reload<=0. and w.loaded>=25,str(w.loaded))
  w.firing=false
  print("PASS rifle: %s rounds for a rifleman, machine gunner, gun truck and tank. 30 rounds last %.1f s"%[results,clock])
 

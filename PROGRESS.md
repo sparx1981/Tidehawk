@@ -2,6 +2,21 @@
 
 ## Current milestone
 
+- Version 0.84 (85) gives the pilot real arms and hands, and four detailed guns instead of one.
+- The arms start from the open MakeHuman body. They wear a flight suit, leather gloves and a watch that shows the time on the island. Wrists are as thick as real ones and never bend further than a real arm does.
+- Carbine, quiet pistol, shotgun and long rifle, each with its own rounds, sound, recoil, reload and reach. Change with the button above FIRE, LB, the keys 1 to 4, Q or the mouse wheel.
+- Hands hold the guns with solved finger poses. They change magazines, push in shells, work the pump and the bolt, and the trigger finger pulls.
+- Cloth, leather, steel, polymer and wood were layered with SubCraft. Rain soaks the cloth and the leather, and edges show wear.
+- The telescope bends the view at its rim, splits colours there, carries drops in rain and glares toward the sun. Aiming over plain sights softens what is close to the eye and the edges of the view.
+- The Light tab has a new row, Scope and focus. The quality level sets it: off on Low, the telescope only on Medium, both on High and Ultra.
+- The quiet pistol is heard from 9 m instead of 34 m, which helps missions inside bases.
+- A dark band down the left edge of the screen on sloping ground, on the highest corner shade setting, is gone.
+- `tools/gear/check.gd` is new and covers the models, the wrists, the hands on the guns, reloads, changing guns, the glass and what each gun does. The walking test now waits for the reload time of each gun.
+- All 34 test suites pass. Nobody has tried this version on a phone yet.
+- Next: enemies with real human bodies, then buttons you can move, a credits screen and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.83 (84) adds sunbeams, haze, lamp glow, real tree shadows, speed effects, wheel tracks and an edge to the map.
 - Sunbeams fan out behind trees, buildings and clouds, and rays fall between the trees of the jungle. They are strongest at sunrise and sunset.
 - Every landscape has its own haze, and the sea no longer turns white under a low sun. The picture brightens slowly under trees, and a blast close by dazzles for a moment.
@@ -14,9 +29,6 @@
 - Past the edge of the map you get ten seconds to turn back. Then one homing missile comes after another until you are inside again. Flares work on them.
 - `tools/light/check.gd` is new and covers the light, the shadows, the speed effects and the ruts. `tools/mayday/check.gd` also covers the edge of the map.
 - All 33 test suites pass. Nobody has tried this version on a phone yet.
-- Next: buttons you can move, a credits screen and small things to hang in the cockpit.
-
-## Previous milestones
 
 - Version 0.82 (83) adds Mistfall Gorge with its waterfalls and dam, a cathedral in Citadel Core, enemy posters, crocodiles and jaguars.
 - The gorge in the western rainforest has cliffs 50 metres high, a lake with a fishing boat at each end, and streams that fall from both rims. You hear the falls from across the lake.

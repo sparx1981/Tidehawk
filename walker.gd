@@ -3,6 +3,9 @@ extends Node3D
 const Kit=preload("res://hostile_kit.gd")
 const Impacts=preload("res://impacts.gd")
 const Swell=preload("res://swell.gd")
+const Firearms=preload("res://firearms.gd")
+const Hands=preload("res://hands.gd")
+const RACK=preload("res://gear/rack.png")
 const TALL=1.5            # The same build as the enemy troops.
 const MIDDLE=.75
 const EYE=1.38
@@ -17,10 +20,6 @@ const STEEP=1.25          # Steepest ground to climb, as rise over run.
 const WOUND=2.1           # Enemy rounds are rated against a hull.
 const HEAL_AFTER=5.
 const HEAL=13.
-const MAGAZINE=30
-const RELOAD=1.7
-const PACE=.105           # Seconds between rounds.
-const RANGE=70.
 const USE=1.7             # Arm's length from a vehicle.
 const CALL_FROM=25.       # Call the helicopter over from farther than this.
 const HARD=["tank","siege","juggernaut","bunker","frigate","warden","gunship","sam","ciws","deckgun","mast"]
@@ -35,8 +34,15 @@ var grounded=true
 var swimming=false
 var health=100.
 var calm=0.
-var loaded=MAGAZINE
+var gun="rifle"
+var loaded=30
+var stowed={}             # Rounds left in the guns on the pilot's back.
+var coming=""             # The gun to raise next.
+var swap=0.
 var reload=0.
+var work=0.               # 1 while the gun is tipped for reloading.
+var dry=false             # Reloading from empty: the action needs working too.
+var racking=0.
 var cooldown=0.
 var spread=0.
 var kick=0.               # Recoil still to settle.
@@ -55,83 +61,28 @@ var leap=false
 var trunks:Array=[]
 var trunk_time=0.
 var taught=false
-var rifle:Node3D
+var hands:Hands
 var sounds={}
 var random=RandomNumberGenerator.new()
 
 func build(g):
- rifle=Node3D.new()
- g.cam.add_child(rifle)
- var model=MeshInstance3D.new()
- model.mesh=weapon()
- model.material_override=g.hostiles.kit.paint
- model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- model.layers=2            # Keep it out of the water's mirror.
- rifle.add_child(model)
- rifle.hide()
+ hands=Hands.new()
+ g.cam.add_child(hands)
+ hands.build()
  for spec in [["shot",.20,150.,.96],["step",.11,70.,.5],["click",.07,900.,.7],["splash",.30,60.,.9]]:
-  var player=AudioStreamPlayer.new()
-  player.stream=g.impacts.noise(spec[1],spec[2],spec[3])
-  player.max_polyphony=3
-  add_child(player)
-  sounds[spec[0]]=player
+  add_sound(spec[0],g.impacts.noise(spec[1],spec[2],spec[3]))
+ for key in ["rifle","pistol","shotgun","longshot","mag_out","mag_in","action","bolt_open","bolt_close","pump","shell","draw","dry"]: add_sound(key,load("res://sounds/guns/%s.wav"%key))
 
-# A limb or barrel between two points.
-func rod(f,from:Vector3,to:Vector3,low:float,high:float,sides=8):
- f.tube((from+to)*.5,low,high,from.distance_to(to),Basis(Quaternion(Vector3.UP,from.direction_to(to))).get_euler(),sides)
+func add_sound(key:String,stream:AudioStream):
+ var player=AudioStreamPlayer.new()
+ player.stream=stream
+ player.max_polyphony=4
+ add_child(player)
+ sounds[key]=player
 
-# A short carbine in two gloved hands. Forward is -Z.
-func weapon() -> ArrayMesh:
- var f=Kit.Forge.new()
- var steel="2b3031"
- var dark="191c1c"
- var olive="474d3b"
- # Receiver, rail and ejection port.
- f.tint(steel).box(Vector3(0.,-.004,.010),Vector3(.040,.052,.21),Vector3.ZERO,Vector2(.72,1.))
- f.box(Vector3(0.,-.030,-.030),Vector3(.032,.030,.13))
- f.tint(dark).box(Vector3(0.,.026,-.085),Vector3(.018,.010,.40))
- for k in 13: f.box(Vector3(0.,.033,.095-k*.030),Vector3(.020,.006,.014))
- f.tint("6d6a5c").box(Vector3(.0165,.004,.005),Vector3(.003,.016,.050))
- f.tint(dark).tube(Vector3(-.018,.012,.095),.006,.006,.022,Vector3(0.,0.,PI*.5),6)
- # Ribbed handguard.
- f.tint(olive).tube(Vector3(0.,-.002,-.190),.024,.021,.190,Vector3(-PI*.5,0.,0.),8)
- for k in 5: f.tint("383d30").tube(Vector3(0.,-.002,-.120-k*.034),.0262,.0262,.010,Vector3(-PI*.5,0.,0.),8)
- # Barrel, gas block, front post and flash hider.
- f.tint(dark)
- rod(f,Vector3(0.,0.,-.28),Vector3(0.,0.,-.44),.0085,.0080)
- f.box(Vector3(0.,.008,-.305),Vector3(.018,.030,.026))
- f.box(Vector3(0.,.036,-.305),Vector3(.0045,.030,.008))
- rod(f,Vector3(0.,0.,-.425),Vector3(0.,0.,-.475),.0125,.0110)
- # Red dot sight.
- f.tint(dark).box(Vector3(0.,.040,.010),Vector3(.026,.012,.058))
- for side in [-1.,1.]: f.box(Vector3(side*.0175,.064,.002),Vector3(.0035,.038,.022))
- f.box(Vector3(0.,.084,.002),Vector3(.0385,.0035,.022))
- f.tint("ff4a22",true).box(Vector3(0.,.064,0.),Vector3(.0016,.0016,.0016))
- # Magazine, guard and grip.
- f.tint("32362f").box(Vector3(0.,-.083,-.052),Vector3(.021,.075,.050),Vector3(.10,0.,0.))
- f.box(Vector3(0.,-.143,-.066),Vector3(.021,.062,.048),Vector3(.28,0.,0.))
- f.tint(dark).box(Vector3(0.,-.060,.030),Vector3(.007,.005,.060))
- f.box(Vector3(0.,-.074,.080),Vector3(.026,.085,.034),Vector3(-.34,0.,0.))
- # Stock tube and pad, mostly behind the eye.
- rod(f,Vector3(0.,-.004,.11),Vector3(0.,-.004,.20),.013,.013)
- f.tint(olive).box(Vector3(0.,-.018,.235),Vector3(.030,.072,.10),Vector3.ZERO,Vector2(.8,1.))
- # Right hand: palm, fingers round the grip, trigger finger, cuff and sleeve.
- f.tint("3d382d").box(Vector3(.010,-.066,.094),Vector3(.046,.066,.046),Vector3(-.34,0.,.08),Vector2(.86,.9))
- for k in 3: f.box(Vector3(-.004,-.060-k*.017,.056+k*.006),Vector3(.040,.014,.022))
- f.box(Vector3(.014,-.034,.030),Vector3(.011,.013,.060),Vector3(.10,.10,0.))
- f.tint("2b271f")
- rod(f,Vector3(.020,-.092,.120),Vector3(.030,-.112,.152),.028,.031,10)
- f.tint("5a6249")
- rod(f,Vector3(.028,-.108,.145),Vector3(.120,-.290,.420),.034,.062,10)
- # Left hand under the handguard: palm, thumb, fingers, cuff and sleeve.
- f.tint("3d382d").box(Vector3(-.006,-.035,-.185),Vector3(.054,.030,.078),Vector3(0.,.10,0.),Vector2(.9,.9))
- for k in 4: f.box(Vector3(.027,-.014,-.157-k*.019),Vector3(.013,.040,.015),Vector3(0.,0.,.28))
- f.box(Vector3(-.029,-.008,-.170),Vector3(.013,.036,.022),Vector3(.5,0.,-.30))
- f.tint("2b271f")
- rod(f,Vector3(-.022,-.052,-.165),Vector3(-.048,-.080,-.130),.027,.031,10)
- f.tint("5a6249")
- rod(f,Vector3(-.044,-.076,-.136),Vector3(-.235,-.300,.170),.034,.064,10)
- return f.commit()
+func spec() -> Dictionary: return Firearms.ALL[gun]
+
+func full() -> int: return spec().rounds
 
 func say(g,key:String,volume:float,pitch_to=1.):
  sounds[key].volume_db=volume+g.weapons.effects_db
@@ -221,7 +172,7 @@ func overboard(g):
 
 func drive_off(g):
  active=false
- rifle.hide()
+ hands.hide()
  g.rover.enter(g)
 
 # Thrown clear of a burning vehicle.
@@ -260,8 +211,14 @@ func begin(g,heading:float):
  swimming=false
  health=100.
  calm=0.
- loaded=MAGAZINE
+ for name in Firearms.ORDER: stowed[name]=Firearms.ALL[name].rounds
+ loaded=full()
+ swap=0.
  reload=0.
+ work=0.
+ dry=false
+ racking=0.
+ hands.low=1.              # Raise the gun on getting out.
  aiming=false
  aim=0.
  dip=.35
@@ -276,7 +233,7 @@ func begin(g,heading:float):
  release(g)
  if not taught:
   taught=true
-  g.hostiles.say("WALK WITH THE LEFT STICK   /   LOOK WITH THE RIGHT" if g.pad>=0 else ("LEFT STICK WALKS   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD WALKS   /   MOUSE LOOKS AND FIRES   /   E GETS IN"),5.)
+  g.hostiles.say("LEFT STICK WALKS   /   RIGHT STICK LOOKS   /   LB CHANGES GUNS" if g.pad>=0 else ("DRAG THE RIGHT SIDE TO LOOK   /   TAP THE GUN TO CHANGE IT" if OS.has_feature("mobile") else "WASD WALKS   /   MOUSE LOOKS AND FIRES   /   1 TO 4 CHANGE GUNS"),5.)
 
 func release(g):
  g.fingers.clear()
@@ -296,7 +253,7 @@ func board(g):
  g.speed=Vector3.ZERO
  g.camera_heading=g.craft.rotation.y
  g.altitude_trim=0.
- rifle.hide()
+ hands.hide()
  release(g)
  capture(false)
 
@@ -365,7 +322,7 @@ func eye(middle:Vector3) -> Vector3:
 
 func look(by:Vector2,g):
  # Slow down over a target, so fingers and sticks can settle on it.
- var drag:float=g.preferences.share("look")*(.55 if on_target and g.pad>=0 and g.preferences.on("aim") else 1.)*lerpf(1.,.6,aim)
+ var drag:float=g.preferences.share("look")*(.55 if on_target and g.pad>=0 and g.preferences.on("aim") else 1.)*lerpf(1.,.6*minf(1.,spec().zoom/44.),aim)
  yaw=wrapf(yaw-by.x*drag,-PI,PI)
  pitch=clampf(pitch-by.y*drag*(-1. if g.preferences.on("look_vertical") else 1.),-1.35,1.35)
 
@@ -401,10 +358,11 @@ func advance(g,dt:float):
  cooldown-=dt
  mark=maxf(0.,mark-dt)
  pain_time=maxf(0.,pain_time-dt)
- spread=move_toward(spread,0.,dt*2.6)
+ spread=move_toward(spread,0.,dt*spec().settle)
  kick=lerpf(kick,0.,1.-exp(-dt*11.))
  dip=lerpf(dip,0.,1.-exp(-dt*9.))
- aim=move_toward(aim,1. if aiming and not running and reload<=0. and not swimming else 0.,dt*6.)
+ aim=move_toward(aim,1. if aiming and not running and reload<=0. and swap<=0. and not swimming else 0.,dt*(6. if spec().zoom>30. else 4.))
+ handling(g,dt)
  calm+=dt
  if calm>HEAL_AFTER: health=minf(100.,health+HEAL*dt)
  trunk_time-=dt
@@ -547,43 +505,120 @@ func covered(g,from:Vector3,to:Vector3) -> bool:
   if Geometry2D.get_closest_point_to_segment(p,a,b).distance_to(p)<t[1].x*.62: return true
  return false
 
+# Changing guns, and everything the hands do between shots.
+func handling(g,dt:float):
+ racking=maxf(0.,racking-dt)
+ sway(dt)
+ var tipped:bool=reload>(0. if gun=="shotgun" else spec().reload*.14)
+ work=move_toward(work,1. if tipped else 0.,dt*(4.6 if tipped else 5.5))
+ if swap<=0.: return
+ var before=swap
+ swap=maxf(0.,swap-dt)
+ if before>Hands.SWAP*.5 and swap<=Hands.SWAP*.5:
+  stowed[gun]=loaded
+  gun=coming
+  loaded=stowed[gun]
+  spread=0.
+  cooldown=0.
+  work=0.
+  hands.since=9.
+  hands.thrown=true
+  hands.push_speed=Vector3.ZERO
+  say(g,"draw",-17.)
+
+func switch_to(g,name:String):
+ if name==gun or swimming or swap>0.: return
+ coming=name
+ reload=0.
+ racking=0.
+ aim=minf(aim,.5)
+ swap=Hands.SWAP
+ g.sights=false
+
+func next_gun(g,by=1):
+ var i:int=Firearms.ORDER.find(gun)
+ switch_to(g,Firearms.ORDER[posmod(i+by,Firearms.ORDER.size())])
+
+# A telescope shows every breath.
+func sway(dt:float):
+ if not scoped() or still: return
+ var t=hands.breath
+ yaw+=cos(t*.83)*.00085*.83*dt
+ pitch+=(cos(t*1.31)*.0011*1.31+cos(t*3.1)*.00018*3.1)*dt
+
+func scoped() -> bool: return gun=="longshot" and aim>.86 and active
+
+# The camera's field of view on foot.
+func zoom() -> float: return lerpf(66.,spec().zoom,smoothstep(0.,1.,aim))
+
+# Sounds of a reload, each at its own moment.
+func beat(g,t:float,was:float):
+ for cue in {"rifle":[[.17,"mag_out"],[.71,"mag_in"],[.84,"action"]],"pistol":[[.17,"mag_out"],[.71,"mag_in"],[.84,"action"]],
+   "shotgun":[[.50,"shell"]],"longshot":[[.12 if dry else .17,"mag_out"],[.50 if dry else .71,"mag_in"],[.73 if dry else 2.,"bolt_open"],[.84 if dry else 2.,"bolt_close"]]}[gun]:
+  if was<cue[0] and t>=cue[0] and not (cue[1]=="action" and not dry): say(g,cue[1],-15.)
+
 func shoot(g,dt:float):
- if reload>0.:
-  reload-=dt
-  if reload<=0.: loaded=MAGAZINE
+ if swap>0.:
   on_target=false
+  return
+ var s:Dictionary=spec()
+ if reload>0.:
+  var was:float=1.-reload/s.reload
+  reload-=dt
+  beat(g,1.-maxf(0.,reload)/s.reload,was)
+  on_target=false
+  if gun=="shotgun" and firing and loaded>0: reload=0.       # Stop loading and shoot.
+  elif reload<=0.:
+   if gun!="shotgun": loaded=s.rounds
+   else:
+    loaded+=1
+    if loaded<s.rounds: reload=s.reload
+  if reload<=0.:
+   reload=0.
+   if gun=="shotgun" and dry:
+    racking=.42
+    cooldown=.42
+    say(g,"pump",-15.)
+   dry=false
   return
  var target=pick(g)
  on_target=target!=null
  if on_target and g.preferences.on("autofire"): firing=true
+ # Work the action after a shot.
+ if cooldown>0. and gun in ["shotgun","longshot"]:
+  var c:float=s.pace-cooldown
+  for cue in ([[.20,"pump"]] if gun=="shotgun" else [[.24,"bolt_open"],[.66,"bolt_close"]]): if c>=cue[0] and c-dt<cue[0] and racking<=0.: say(g,cue[1],-15.)
  if loaded<=0:
-  start_reload(g)
+  if cooldown<=0.: start_reload(g)
   return
  if not firing or cooldown>0. or swimming or running: return
- cooldown=PACE
+ cooldown=s.pace
  loaded-=1
  var way=gaze()
- var loose:float=(.010+spread*.030+Vector2(velocity.x,velocity.z).length()*.0022)*lerpf(1.,.25,aim)
+ var loose:float=(s.loose+spread*.030+Vector2(velocity.x,velocity.z).length()*.0022)*lerpf(1.,s.steady,aim)
  if target: way=eye(position).direction_to(target.point)
  way=(way+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*loose*(.35 if target else 1.)).normalized()
- spread=minf(1.,spread+.16)
- kick=minf(1.4,kick+.42)
- pitch=clampf(pitch+.0045*lerpf(1.,.6,aim),-1.35,1.35)
- yaw+=random.randf_range(-.004,.004)
+ spread=minf(1.,spread+s.bloom)
+ kick=minf(1.4,kick+s.kick)
+ pitch=clampf(pitch+s.climb*lerpf(1.,.6 if gun!="longshot" else .28,aim),-1.35,1.35)
+ yaw+=random.randf_range(-.004,.004)*s.kick*1.6*lerpf(1.,.4,aim)
  fire(g,way,target)
+ hands.shot(self)
 
 # The closest foe to the sight line. Hands and sticks get a little help.
 func pick(g):
+ var RANGE:float=spec().range
+ var sharp:float=tan(deg_to_rad(zoom())*.5)/tan(deg_to_rad(33.))     # Less help through a telescope.
  var from=eye(position)
  var way=gaze()
  var best=null
  var least=INF
- for u in foes(g,position):
+ for u in foes(g,position,RANGE):
   var spot=body(u)
   var nearest=Geometry3D.get_closest_points_between_segments(from,from+way*RANGE,spot[0],spot[1])
   var gap=nearest[0].distance_to(nearest[1])
   var far=from.distance_to(nearest[0])
-  var slack=spot[2]+far*(.016 if g.preferences.on("aim") and (g.pad>=0 or OS.has_feature("mobile")) else .004)
+  var slack=spot[2]+far*(.016 if g.preferences.on("aim") and (g.pad>=0 or OS.has_feature("mobile")) else .004)*sharp
   if gap>slack or gap/far>=least: continue
   if covered_shot(g,from,nearest[1]): continue
   least=gap/maxf(far,.1)
@@ -594,7 +629,7 @@ func covered_shot(g,from:Vector3,to:Vector3) -> bool:
  return g.impacts.solids.cast(from,to)<.985 or reach_ground(g,from,to)<.97
 
 # Anything that can take a round: garrison troops, machines and the starter guns.
-func foes(g,at:Vector3=position,reach=RANGE) -> Array:
+func foes(g,at:Vector3=position,reach=70.) -> Array:
  var found=[]
  for site in g.hostiles.sites.values():
   for u in site.units:
@@ -618,31 +653,67 @@ func reach_ground(g,from:Vector3,to:Vector3) -> float:
  return 1.
 
 func fire(g,way:Vector3,target):
+ var s:Dictionary=spec()
  var from=eye(position)
- var right=way.cross(Vector3.UP).normalized()
- var tip=from+way*.62+right*lerpf(.13,0.,aim)-Vector3.UP*lerpf(.12,.05,aim)
- var end=from+way*RANGE
- var met={}
- if target: end=target.point
+ var tip:Vector3=hands.muzzle(gun)
+ say(g,s.sound,{"rifle":-11.,"pistol":-15.,"shotgun":-8.,"longshot":-7.}[gun])
+ g.missions.hear(g,position,s.hear[0],s.hear[1])
+ g.haptics.pulse(g,s.buzz[0],s.buzz[1])
+ if s.glow>.5: g.weapons.flash(tip+way*.7+Vector3.UP*.25,1.5*s.glow,5.5*s.glow,.05,Color("ffb457"),~Hands.GEAR)
+ g.weapons.puff(tip+way*.12,way*1.6+velocity+Vector3.UP*.3,Color(.62,.61,.58,.10+.10*minf(1.,s.glow)),.6,.04,.40,-.2)
+ if s.pellets>1: scatter(g,from,way,tip)
  else:
-  end=from+way*RANGE*reach_ground(g,from,end)
-  met=g.demolition.stop(g,from,end,false)
-  end=met.p
- say(g,"shot",-13.)
- g.missions.hear(g,position,34.,.55)
- g.haptics.pulse(g,.22,.05)
- g.weapons.flash(tip,2.2,5.,.05)
- g.weapons.puff(tip+way*.1,way*2.+velocity,Color(6.,3.4,1.1,.85),.05,.07,.10)
- var far=from.distance_to(end)
- # A short streak leaves the barrel, so most of its path is already behind it.
- g.weapons.tracer(tip,end,.024,.65)
- if target:
-  strike(g,target.foe,target.point)
-  return
- g.demolition.nick(g,met,way,.5)
- if far<RANGE*.99:
-  if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.12)
-  else: for i in 3: g.weapons.puff(end-way*.1,Vector3(random.randf_range(-1.,1.),random.randf_range(.5,2.),random.randf_range(-1.,1.)),Color(.55,.5,.42,.5),.4,.06,.5,3.)
+  var end=from+way*s.range
+  var met={}
+  if target: end=target.point
+  else:
+   end=from+way*s.range*reach_ground(g,from,end)
+   met=g.demolition.stop(g,from,end,false)
+   end=met.p
+  # A short streak leaves the barrel, so most of its path is already behind it.
+  if s.glow>.5: g.weapons.tracer(tip,end,.024,.65)
+  if target: strike(g,target.foe,target.point,s.power if soft(target.foe) else s.steel)
+  else:
+   g.demolition.nick(g,met,way,.5*maxf(1.,s.steel*.6))
+   land(g,from,end,way,s.range,3)
+
+func soft(foe) -> bool: return not foe is Dictionary and foe.spec.has("foot")
+
+# Dust or a splash where a round comes down.
+func land(g,from:Vector3,end:Vector3,way:Vector3,reach:float,dust:int):
+ if from.distance_to(end)>reach*.99: return
+ if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.12)
+ else: for i in dust: g.weapons.puff(end-way*.1,Vector3(random.randf_range(-1.,1.),random.randf_range(.5,2.),random.randf_range(-1.,1.)),Color(.55,.5,.42,.5),.4,.06,.5,3.)
+
+# A cone of pellets. Everyone in it takes those that reach them.
+func scatter(g,from:Vector3,way:Vector3,tip:Vector3):
+ var s:Dictionary=spec()
+ var near=[]
+ for u in foes(g,position,s.range):
+  var spot=body(u)
+  var mid:Vector3=(spot[0]+spot[1])*.5
+  if from.direction_to(mid).dot(way)>.93 and not covered_shot(g,from,mid): near.append([u,spot,0,mid])
+ var right=way.cross(Vector3.UP).normalized()
+ var up=right.cross(way)
+ for i in s.pellets:
+  var turn=TAU*(i+random.randf())/s.pellets
+  var out=(.008+.038*sqrt(random.randf()))*lerpf(1.,.8,aim)
+  var d=(way+(right*cos(turn)+up*sin(turn))*out).normalized()
+  var hit=null
+  for n in near:
+   var pair=Geometry3D.get_closest_points_between_segments(from,from+d*s.range,n[1][0],n[1][1])
+   if pair[0].distance_to(pair[1])<n[1][2]+.05: hit=n
+  if hit!=null:
+   hit[2]+=1
+   continue
+  var end=from+d*s.range*reach_ground(g,from,from+d*s.range)
+  var met:Dictionary=g.demolition.stop(g,from,end,false)
+  if i%2==0: g.weapons.tracer(tip,met.p,.014,.40)
+  if i<3: g.demolition.nick(g,met,d,.6)
+  land(g,from,met.p,d,s.range,1)
+ for n in near: if n[2]>0:
+  var far:float=from.distance_to(n[3])
+  strike(g,n[0],n[3],n[2]*(s.power if soft(n[0]) else s.steel)*clampf(1.25-far/s.range,.25,1.))
 
 # scale is the strength of one round. A vehicle's gun bites far deeper into machines.
 func strike(g,foe,point:Vector3,scale=1.,mounted=false):
@@ -669,9 +740,10 @@ func strike(g,foe,point:Vector3,scale=1.,mounted=false):
  if felled: bites.erase(foe)
 
 func start_reload(g):
- if reload>0. or loaded==MAGAZINE: return
- reload=RELOAD
- say(g,"click",-15.)
+ if reload>0. or swap>0. or loaded==full() or cooldown>.2: return
+ reload=spec().reload
+ dry=loaded<=0
+ say(g,"click",-24.)
 
 # ---- Input ----
 
@@ -679,6 +751,9 @@ func capture(on:bool):
  if OS.has_feature("mobile") or DisplayServer.get_name()=="headless": return
  var mode=Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
  if Input.mouse_mode!=mode: Input.mouse_mode=mode
+
+# The button that changes guns.
+func rack(g) -> Vector2: return Vector2(g.hud.size.x-340.,g.hud.size.y-341.)
 
 func button(g) -> Rect2: return Rect2(g.hud.size.x-274.,318.,168.,62.)
 
@@ -697,11 +772,17 @@ func handle(g,e,tap:bool) -> bool:
  if e is InputEventKey and e.pressed and not e.echo:
   if e.keycode==KEY_SPACE: leap=true
   elif e.keycode==KEY_R: start_reload(g)
-  return e.keycode in [KEY_SPACE,KEY_R,KEY_V,KEY_F]
+  elif e.keycode==KEY_Q: next_gun(g)
+  elif e.keycode>=KEY_1 and e.keycode<=KEY_4: switch_to(g,Firearms.ORDER[e.keycode-KEY_1])
+  return e.keycode in [KEY_SPACE,KEY_R,KEY_V,KEY_F,KEY_Q,KEY_1,KEY_2,KEY_3,KEY_4]
+ if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+  next_gun(g,1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+  return true
  if e is InputEventJoypadButton and e.pressed:
   if e.button_index==JOY_BUTTON_A: leap=true
   elif e.button_index==JOY_BUTTON_X: start_reload(g)
-  return e.button_index in [JOY_BUTTON_A,JOY_BUTTON_X,JOY_BUTTON_RIGHT_STICK]
+  elif e.button_index==JOY_BUTTON_LEFT_SHOULDER: next_gun(g)
+  return e.button_index in [JOY_BUTTON_A,JOY_BUTTON_X,JOY_BUTTON_RIGHT_STICK,JOY_BUTTON_LEFT_SHOULDER]
  if not (e is InputEventScreenTouch or e is InputEventScreenDrag): return false
  if g.pad>=0 or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: return true
  if e is InputEventScreenDrag:
@@ -715,6 +796,9 @@ func handle(g,e,tap:bool) -> bool:
   g.fingers.erase(e.index)
   return true
  if (e.position.y<90. and e.position.x>g.hud.size.x-98.) or e.position.distance_to(Vector2(g.hud.size.x-190.,105.))<78.: return false
+ if e.position.distance_to(rack(g))<50.:
+  next_gun(g)
+  return true
  var role=-1
  if e.position.distance_to(g.weapon_center(g.TouchRole.GUN))<66.: role=g.TouchRole.GUN
  elif e.position.distance_to(g.weapon_center(g.TouchRole.ROCKET))<60.: role=g.TouchRole.ROCKET
@@ -732,20 +816,12 @@ func handle(g,e,tap:bool) -> bool:
 
 func view(g,dt:float):
  var shown:bool=active and not g.hangar.opened and g.state!="TIDEHAWK"
- rifle.visible=shown and g.state!="PILOT DOWN"
+ hands.visible=shown and g.state!="PILOT DOWN" and not scoped()
  if not g.rover.active: capture(active and g.state=="" and g.pad<0)
+ hands.fall(dt)
  if not shown: return
- var moving=clampf(Vector2(velocity.x,velocity.z).length()/WALK,0.,1.8) if grounded else 0.
  still=g.preferences.calm()
- var sway=Vector3(sin(stride*PI)*.009,-absf(cos(stride*PI))*.010,0.)*(0. if still else moving*lerpf(1.,.2,aim))
- var away=clampf(sin(PI*clampf(1.-reload/RELOAD,0.,1.))*1.5,0.,1.) if reload>0. else 0.
- if swimming: away=1.
- var low:float=maxf(away,.42 if running else 0.)
- var hip=Vector3(.135,-.125,-.290)
- var sight=Vector3(0.,-.064,-.235)
- var pose=hip.lerp(sight,smoothstep(0.,1.,aim))+sway+Vector3(0.,-.16*away,.030*kick)
- rifle.position=rifle.position.lerp(pose,1.-exp(-dt*22.))
- rifle.rotation=rifle.rotation.lerp(Vector3(kick*.055-.55*away-(.18 if running else 0.),.5*low*(1. if running else .4),.35*away),1.-exp(-dt*16.))
+ hands.view(self,g,dt)
 
 # ---- HUD ----
 
@@ -777,7 +853,7 @@ func draw(g):
  var h:float=g.hud.size.y
  var middle=Vector2(w,h)*.5
  var ink=Color(0.,.045,.055,.72)
- if reload<=0. and not running and not swimming and aim<.8:
+ if reload<=0. and swap<=0. and not running and not swimming and aim<.8:
   var open=7.+spread*13.+Vector2(velocity.x,velocity.z).length()*1.3
   var tint:Color=g.RED if on_target else Color(1.,1.,1.,.85)
   for i in 4:
@@ -788,21 +864,62 @@ func draw(g):
   for i in 4:
    var way=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
    g.hud.draw_line(middle+way*9.,middle+way*18.,g.RED if felled else Color.WHITE,3.,true)
- if reload>0.: g.label(middle+Vector2(0.,46.),"RELOADING",15,g.GOLD,true)
+ if reload>0.: g.label(middle+Vector2(0.,46.),"LOADING" if gun=="shotgun" else "RELOADING",15,g.GOLD,true)
+ if not g.touch.visible: gun_plate(g,Vector2(w-150.,h-62.))
  g.rides.draw(g)
  # The way back to the vehicle and the helicopter.
  if g.rover.placed and not g.rover.wrecked and flat(feet,g.rover.base)>5. and flat(feet,g.rover.base)<400.:
   var q:Vector2=g.guide_position(g.rover.base+Vector3.UP*2.4,Rect2(55.,154.,w-110.,h-224.))
+  q=beside(g,q)
   wheels_mark(g,q,1.)
   g.label(q+Vector2(0.,31.),g.distance_text(flat(feet,g.rover.base)),14,g.GOLD,true)
  var gap=flat(feet,g.craft.position)
  if gap>5.:
   var p:Vector2=g.guide_position(g.craft.position+Vector3.UP*2.2,Rect2(55.,154.,w-110.,h-224.))
+  p=beside(g,p)
   emblem(g,p,1.)
   g.label(p+Vector2(0.,31.),g.distance_text(gap),14,g.BLUE,true)
  var go=action(g)
  if g.pad>=0:
   if go!="" or g.garage.pad_id(g)>=0: g.label(Vector2(middle.x,h-46.),("Y   "+go if go!="" else "")+("      D-PAD UP   VEHICLES" if g.garage.pad_id(g)>=0 else ""),19,g.BLUE,true)
+
+# The four guns from the side, and the rounds in the one that is up.
+# A marker that would cover the gun and its rounds moves up above them.
+func beside(g,p:Vector2) -> Vector2:
+ if not g.touch.visible and p.x>g.hud.size.x-292. and p.y>g.hud.size.y-166.: p.y=g.hud.size.y-166.
+ return p
+
+func gun_plate(g,at:Vector2):
+ var i:int=Firearms.ORDER.find(coming if swap>0. else gun)
+ g.hud.draw_rect(Rect2(at-Vector2(118.,44.),Vector2(236.,88.)),Color(.018,.055,.074,.62))
+ g.hud.draw_texture_rect_region(RACK,Rect2(at+Vector2(-108.,-38.),Vector2(138.,51.75)),Rect2(0.,i*96.,256.,96.),Color(1.,1.,1.,.92))
+ g.label(at+Vector2(70.,2.),str(loaded),30,g.RED if loaded*4<full() else Color.WHITE,true)
+ g.label(at+Vector2(70.,24.),"OF %d"%full(),13,Color(1.,1.,1.,.7),true)
+ g.label(at+Vector2(-39.,33.),spec().title if swap<=0. else Firearms.ALL[coming].title,14,g.BLUE,true)
+
+# Through the telescope, under everything else on screen: black around a round picture, fine hairs and marks for the drop of a shot.
+func scope(g):
+ var size:Vector2=g.hud.size
+ var mid=size*.5
+ var r=size.y*.455
+ var ring=PackedVector2Array()
+ var far=size.length()
+ for i in 65:
+  var d=Vector2.RIGHT.rotated(TAU*i/64.)
+  ring.append(d)
+ for i in 64:
+  g.hud.draw_colored_polygon(PackedVector2Array([mid+ring[i]*(r+2.),mid+ring[i+1]*(r+2.),mid+ring[i+1]*far,mid+ring[i]*far]),Color(0.,0.,0.,1.))
+ for spec in [[r*.80,0.,r*.93,.30],[r*.93,.30,r+2.5,1.]]:
+  var a=Color(0.,0.,0.,spec[1])
+  var b=Color(0.,0.,0.,spec[3])
+  for i in 64: g.hud.draw_polygon(PackedVector2Array([mid+ring[i]*spec[0],mid+ring[i+1]*spec[0],mid+ring[i+1]*spec[2],mid+ring[i]*spec[2]]),PackedColorArray([a,a,b,b]))
+ var hair=Color(0.,0.,0.,.88)
+ for i in 4:
+  var d=Vector2.RIGHT.rotated(i*PI*.5)
+  g.hud.draw_line(mid+d*7.,mid+d*r,hair,1.3,true)
+  g.hud.draw_line(mid+d*r*.52,mid+d*r,hair,5.,true)
+  for k in range(1,5): if i!=3: g.hud.draw_circle(mid+d*r*.10*k,2.4,hair)
+ g.hud.draw_circle(mid,2.1,g.RED if on_target else Color(.85,.06,.03,1.))
 
 func draw_touch(g):
  var go=action(g)
@@ -815,9 +932,19 @@ func draw_touch(g):
  g.label(base+Vector2(0.,g.THROW+27.),"WALK  /  RUN",17,Color.WHITE,true)
  for spec in [[g.TouchRole.GUN,"FIRE",g.BLUE,54.],[g.TouchRole.ROCKET,"JUMP",g.GOLD,48.],[g.TouchRole.DEFENSE,"AIM",Color("5fe0bd"),44.]]:
   var p:Vector2=g.weapon_center(spec[0])
-  g.hud.draw_circle(p,spec[3],Color(.018,.055,.074,.77) if not (spec[1]=="AIM" and g.sights) else Color(.08,.34,.30,.85))
+  g.hud.draw_circle(p,spec[3],Color(.018,.055,.074,.46) if not (spec[1]=="AIM" and g.sights) else Color(.08,.34,.30,.85))
   g.ring(p,spec[3],spec[2])
   g.label(p+Vector2(0.,7.),spec[1],19 if spec[3]>50. else 17,Color.WHITE,true)
+ draw_rack(g)
+
+# The gun button shows the gun in the pilot's hands.
+func draw_rack(g):
+ var p=rack(g)
+ var i:int=Firearms.ORDER.find(coming if swap>0. else gun)
+ g.hud.draw_circle(p,44.,Color(.018,.055,.074,.46))
+ g.ring(p,44.,Color("c9d6d8"))
+ g.hud.draw_texture_rect_region(RACK,Rect2(p+Vector2(-37.,-24.),Vector2(74.,27.75)),Rect2(0.,i*96.,256.,96.))
+ g.label(p+Vector2(0.,25.),str(loaded),16,g.RED if loaded*4<full() else Color.WHITE,true)
 
 func tag(g,area:Rect2,key:String,words:String):
  g.hud.draw_rect(area,Color(.06,.28,.27,.88))
