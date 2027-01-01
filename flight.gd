@@ -169,7 +169,7 @@ var sun:DirectionalLight3D
 var environment:Environment
 var right_stick=Vector2.ZERO
 var altitude_trim=0.
-enum TouchRole {MOVE,LOOK,GUN,ROCKET,DEFENSE}
+enum TouchRole {MOVE,LOOK,GUN,ROCKET,DEFENSE,LEFT,RIGHT,GAS,BRAKE}
 const THROW=112.          # Thumb travel of a touch stick, from the centre to full.
 
 func material(code,light=false):
@@ -1632,6 +1632,8 @@ func controls(dt):
    met=demolition.stop(self,weapons.barrel(craft,heavy),aim_point,heavy)
    aim_point=met.p
   weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0,met)
+  gunshot(craft.position,70.)
+  gunshot(aim_point,22.)
  trigger_buffer-=dt
  rocket_buffer-=dt
  if impacts.landed:
@@ -1641,6 +1643,11 @@ func controls(dt):
  var lean=motion.push.rotated(Vector3.UP,-craft.rotation.y)
  craft.rotation.x=lerpf(clampf(local.z*.0055+lean.z*.007,-.27,.27),craft.rotation.x,impacts.ease)
  craft.rotation.z=lerpf(clampf(-local.x*.007-lean.x*.010,-.36,.36),craft.rotation.z,impacts.ease)
+
+# Anybody peaceful within reach of a gun or of where its round lands gets away from it.
+func gunshot(point:Vector3,reach:float):
+ townsfolk.gunfire(point,reach)
+ wildlife.startle(point,reach)
 
 # Damage of the next cannon round, from the fitted ammo and High Ground.
 func cannon_power(target) -> float:
@@ -2161,7 +2168,8 @@ func guide_position(point:Vector3,limits:Rect2) -> Vector2:
   var relative=cam.to_local(point)
   var horizontal=clampf(relative.x/maxf(8.,relative.z),-1.,1.)
   projected=Vector2(limits.get_center().x+horizontal*limits.size.x*.5,limits.end.y)
- return projected.clamp(limits.position,limits.end)
+ projected=projected.clamp(limits.position,limits.end)
+ return rover.pedals.aside(self,projected) if rover.active and pad<0 else projected
 
 func label(p,t,size=20,color=Color.WHITE,center=false):
  var font=ThemeDB.fallback_font

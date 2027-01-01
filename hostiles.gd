@@ -1162,6 +1162,7 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  for i in arm.get("pellets",1):
   direction=(straight+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*wobble).normalized()
   launch(g,site,u,arm,from,direction)
+ g.gunshot(from,55.)
  if u.arm() in HEAVY: g.weapons.muzzle(from,direction,false,true)
  else:
   g.weapons.puff(from,direction*4.,Color(6.,1.5,.3,.8),.07,.24,.2)

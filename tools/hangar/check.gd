@@ -123,8 +123,10 @@ func run():
  print("PASS HQ lock, two-step confirmation, cancel, write failure rollback, purchase and persistence")
  g.state=""
  g.trigger_buffer=.4
+ g.townsfolk.heard.clear()
  g.controls(.016)
  assert(is_equal_approx(g.cooldown,.09))
+ assert(g.townsfolk.heard.size()==2)   # The villagers hear the gun and where the round lands.
  var shell=Node3D.new()
  g.add_child(shell)
  shell.position=g.craft.position

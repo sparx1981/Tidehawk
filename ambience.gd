@@ -113,14 +113,14 @@ func roar(g,eye:Vector3) -> float:
   if gap<420.: loud=maxf(loud,fall[2]*lerpf(.7,1.,clampf(fall[1]/5.,0.,1.))*exp(-maxf(0.,gap-9.)/78.))
  return clampf(loud,0.,1.)
 
-func play(g,kind:String,p:Vector3):
+func play(g,kind:String,p:Vector3,tone:float=1.):
  if not CRIES.has(kind): return
  var cry:Array=CRIES[kind]
  var player=voices[next]
  next=(next+1)%VOICES
  player.stream=cry[0][random.randi()%cry[0].size()]
  player.unit_size=cry[2]
- player.pitch_scale=random.randf_range(.92,1.09)
+ player.pitch_scale=random.randf_range(.92,1.09)*tone
  player.volume_db=cry[1]+g.nature_db+linear_to_db(heard(g))
  player.position=p
  player.play()

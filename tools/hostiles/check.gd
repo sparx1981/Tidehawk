@@ -192,8 +192,9 @@ func weapons_fire():
   var from:Vector3=soldier.node.position+Vector3.UP
   g.craft.position=from+Vector3(0.,7.,-13.)
   g.speed=Vector3.ZERO
+  g.townsfolk.heard.clear()
   h.shoot(g,site,soldier,arm,from,0.)
-  assert(h.incoming()==1)
+  assert(h.incoming()==1 and g.townsfolk.heard.size()==1)
   for i in 170:
    if fast:
     g.speed=Vector3(30.,0.,0.)

@@ -431,14 +431,20 @@ func touching():
  tap(g.stick_center(1),1)
  assert(g.fingers[1].role==g.TouchRole.LOOK)
  tap(g.stick_center(1),1,false)
- for afoot in [true,false]:
-  g.walker.active=afoot
-  g.rover.active=not afoot
-  if not afoot: g.rover.station(g,"badger",g.world_zones.pad_point(4)+Vector3(12.,0.,0.),0.)
-  tap(spot,1)
-  assert(g.fingers.size()==1 and g.fingers[1].role==g.TouchRole.MOVE and g.stick_center(0)==spot,str(afoot))
-  tap(spot,1,false)
+ g.walker.active=true
+ tap(spot,1)
+ assert(g.fingers.size()==1 and g.fingers[1].role==g.TouchRole.MOVE and g.stick_center(0)==spot)
+ tap(spot,1,false)
  g.walker.active=false
+ # A vehicle has arrows in place of the stick, wherever that setting stands.
+ g.rover.active=true
+ g.rover.station(g,"badger",g.world_zones.pad_point(4)+Vector3(12.,0.,0.),0.)
+ tap(spot,1)
+ assert(g.fingers[1].role==g.TouchRole.LOOK)
+ tap(spot,1,false)
+ tap(Vector2(60.,650.),1)
+ assert(g.fingers[1].role==g.TouchRole.LEFT)
+ tap(Vector2(60.,650.),1,false)
  g.rover.active=false
  g.rover.remove(g)
  g.player=g.craft

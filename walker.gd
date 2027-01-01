@@ -658,6 +658,7 @@ func fire(g,way:Vector3,target):
  var tip:Vector3=hands.muzzle(gun)
  say(g,s.sound,{"rifle":-11.,"pistol":-15.,"shotgun":-8.,"longshot":-7.}[gun])
  g.missions.hear(g,position,s.hear[0],s.hear[1])
+ g.gunshot(position,s.hear[0]*1.25)
  g.haptics.pulse(g,s.buzz[0],s.buzz[1])
  if s.glow>.5: g.weapons.flash(tip+way*.7+Vector3.UP*.25,1.5*s.glow,5.5*s.glow,.05,Color("ffb457"),~Hands.GEAR)
  g.weapons.puff(tip+way*.12,way*1.6+velocity+Vector3.UP*.3,Color(.62,.61,.58,.10+.10*minf(1.,s.glow)),.6,.04,.40,-.2)
@@ -682,6 +683,7 @@ func soft(foe) -> bool: return not foe is Dictionary and foe.spec.has("foot")
 # Dust or a splash where a round comes down.
 func land(g,from:Vector3,end:Vector3,way:Vector3,reach:float,dust:int):
  if from.distance_to(end)>reach*.99: return
+ g.gunshot(end,13.)
  if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.12)
  else: for i in dust: g.weapons.puff(end-way*.1,Vector3(random.randf_range(-1.,1.),random.randf_range(.5,2.),random.randf_range(-1.,1.)),Color(.55,.5,.42,.5),.4,.06,.5,3.)
 

@@ -8,6 +8,7 @@ const RoverKit=preload("res://rover_kit.gd")
 const Boat=preload("res://boat.gd")
 const SaddleKit=preload("res://saddle_kit.gd")
 const Mines=preload("res://mines.gd")
+const Pedals=preload("res://pedals.gd")
 const Rides=preload("res://rides.gd")
 const MIDDLE=.85
 const STEP_UP=.5
@@ -22,6 +23,7 @@ var kit=RoverKit.new()
 var sea=Boat.new()
 var saddle=SaddleKit.new()
 var mines=Mines.new()
+var pedals=Pedals.new()    # The touch buttons.
 var engines={}           # The two loops a motor can play.
 var active=false         # The player is driving.
 var placed=false         # It stands somewhere in the world.
@@ -345,7 +347,7 @@ func enter(g):
  if not taught.has(spec.name):
   taught[spec.name]=true
   var trigger="MOUSE AIMS AND FIRES" if armed() else ("MOUSE DROPS A MINE" if spec.has("mines") else "MOUSE LOOKS")
-  g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("LEFT STICK DRIVES   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD %s   /   SPACE BRAKES   /   %s"%["STEERS" if water() else "DRIVES",trigger]),5.)
+  g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("HOLD GAS AND STEER WITH THE ARROWS   /   DRAG ANYWHERE ELSE TO LOOK" if OS.has_feature("mobile") else "WASD %s   /   SPACE BRAKES   /   %s"%["STEERS" if water() else "DRIVES",trigger]),5.)
 
 func leave():
  active=false
@@ -417,16 +419,12 @@ func read(g,dt:float) -> Vector2:
   var aim:Vector2=g.filtered_axis(Vector2(Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_X),Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_Y)))
   if aim!=Vector2.ZERO: look(aim*aim.length()*Vector2(2.9,1.7)*dt,g)
  g.stick=Vector2(clampf(turn,-1.,1.),clampf(-push_on,-1.,1.))
- for finger in g.fingers.values():
-  match finger.role:
-   g.TouchRole.MOVE:
-    var v:Vector2=g.filtered_axis((finger.point-g.stick_center(g.TouchRole.MOVE))/g.THROW)
-    g.stick=v
-    turn=signf(v.x)*pow(absf(v.x),1.3)
-    # Pushing mostly sideways still keeps the power on.
-    push_on=clampf(-v.y*1.6,-1.,1.)
-   g.TouchRole.GUN: firing=true
-   g.TouchRole.ROCKET: braking=true
+ if g.fingers.values().any(func(finger): return finger.role==g.TouchRole.GUN): firing=true
+ var pressed=pedals.read(g,self,dt)
+ if pressed!=null:
+  turn=pressed.x
+  push_on=pressed.y
+  g.stick=Vector2(turn,-push_on)
  return Vector2(clampf(turn,-1.,1.),clampf(push_on,-1.,1.))
 
 func look(by:Vector2,g):
@@ -812,8 +810,9 @@ func muzzle() -> Vector3:
 var twin=1.              # Which of two barrels fires next.
 
 func horn(g):
- if firing and not honked and spec.get("hp",0.)>5.: g.ambience.play(g,"horn",position)
- if firing and not honked and spec.has("mines"): mines.drop(g,self)
+ if firing and not honked:
+  if spec.has("mines"): mines.drop(g,self)
+  else: g.ambience.play(g,"horn",position,.62 if water() and not ridden() else (1.42 if ridden() else 1.))
  honked=firing
 
 func gunnery(g,dt:float):
@@ -862,6 +861,7 @@ func gunnery(g,dt:float):
  var way=tip.direction_to(goal)
  if not target: way=(way+Vector3(randf_range(-1.,1.),randf_range(-1.,1.),randf_range(-1.,1.))*.010).normalized()
  g.walker.say(g,"shot",-10.,spec.tone)
+ g.gunshot(tip,60.)
  g.haptics.pulse(g,.16,.04)
  g.weapons.flash(tip,2.6,6.,.05)
  g.weapons.puff(tip+way*.15,way*2.+velocity,Color(6.,3.4,1.1,.85),.06,.11,.16)
@@ -871,6 +871,7 @@ func gunnery(g,dt:float):
   met=g.demolition.stop(g,tip,tip+way*spec.reach*g.walker.reach_ground(g,tip,tip+way*spec.reach),false)
   end=met.p
  g.weapons.tracer(tip,end,.034,.7)
+ g.gunshot(end,16.)
  if target:
   mark=.16
   g.walker.strike(g,target.foe,target.point,spec.gun,true)
@@ -894,6 +895,7 @@ func shell(g,goal:Vector3):
  g.weapons.muzzle(tip,way,true,false)
  g.weapons.sound("cannon",-5.)
  g.walker.say(g,"shot",-3.,.34)
+ g.gunshot(tip,85.)
  g.haptics.pulse(g,.8,.16)
  for i in 6: g.weapons.puff(tip.lerp(end,.06+.13*i),way*120.,Color(6.,3.6,1.5,.7),.07,.05,0.,0.,2.4,i*.010)
  for i in 6: g.weapons.puff(base+Vector3.UP*.2+g.weapons.scatter(.3,1.6),g.weapons.scatter(.8,2.2),Color(.62,.55,.44,.34),1.,.4,1.4)
@@ -1047,20 +1049,17 @@ func handle(g,e,tap:bool) -> bool:
   if not g.fingers.has(e.index): return true
   var finger=g.fingers[e.index]
   finger.point=e.position
+  pedals.slide(g,finger)
   if finger.role in [g.TouchRole.LOOK,g.TouchRole.GUN]: look(e.relative*FINGER_LOOK,g)
   return true
  if not tap:
   g.fingers.erase(e.index)
   return true
  if (e.position.y<90. and e.position.x>g.hud.size.x-98.) or e.position.distance_to(Vector2(g.hud.size.x-190.,105.))<78. or g.camera_button_rect().has_point(e.position): return false
- var role=-1
- if e.position.distance_to(g.weapon_center(g.TouchRole.GUN))<66.: role=g.TouchRole.GUN
- elif e.position.distance_to(g.weapon_center(g.TouchRole.ROCKET))<60.: role=g.TouchRole.ROCKET
- elif g.floats(e.position) or (not g.preferences.on("stick") and e.position.distance_to(g.stick_center(g.TouchRole.MOVE))<125.): role=g.TouchRole.MOVE
- elif e.position.x>g.hud.size.x*.42: role=g.TouchRole.LOOK
- if role<0: return true
- for finger in g.fingers.values(): if finger.role==role: return true
- g.fingers[e.index]=g.grip(role,e.position)
+ var role=pedals.under(g,e.position)
+ if role<0: role=g.TouchRole.LOOK
+ if pedals.down(g,role): return true
+ g.fingers[e.index]={"role":role,"point":e.position}
  return true
 
 # ---- Display ----
@@ -1103,17 +1102,7 @@ func draw_touch(g):
  var swap:bool=g.garage.pad_id(g)>=0
  if go!="": g.walker.tag(g,g.walker.button(g),"E",go)
  if swap: g.walker.tag(g,g.garage.button(g),"G","VEHICLES")
- var base_at:Vector2=g.stick_center(0)
- g.hud.draw_circle(base_at,g.THROW+3.,Color(.02,.07,.08,.40))
- g.ring(base_at,g.THROW+3.,Color(g.BLUE,.72))
- g.hud.draw_circle(base_at+g.stick*(g.THROW-34.),34.,Color(g.BLUE,.72))
- g.label(base_at+Vector2(0.,g.THROW+27.),"DRIVE  /  STEER",17,Color.WHITE,true)
- for item in [[g.TouchRole.GUN,"FIRE" if armed() else ("MINE  %d"%mines.stock if spec.has("mines") else "HORN"),g.BLUE,54.],[g.TouchRole.ROCKET,"BRAKE",g.GOLD,48.]]:
-  if not armed() and item[0]==g.TouchRole.GUN and (water() or ridden()) and not spec.has("mines"): continue
-  var p:Vector2=g.weapon_center(item[0])
-  g.hud.draw_circle(p,item[3],dark)
-  g.ring(p,item[3],item[2])
-  g.label(p+Vector2(0.,7.),item[1],19 if item[3]>50. else 17,Color.WHITE,true)
+ pedals.draw(g,self)
  var view_button:Rect2=g.camera_button_rect()
  g.hud.draw_rect(view_button,dark)
  g.hud.draw_rect(view_button,Color(.46,.98,.93,.6),false,1.5)

@@ -423,13 +423,14 @@ func fighting():
  # The gun overheats, cools and fires again. It never fires behind a hill or wall.
  put("badger",spot,0.)
  v.firing=true
+ g.townsfolk.heard.clear()
  var held=0.
  while not v.jammed and held<20.:
   v.cooldown-=STEP
   g.update_camera(STEP)
   v.gunnery(g,STEP)
   held+=STEP
- assert(held>2.5 and held<12.,str(held))
+ assert(held>2.5 and held<12. and not g.townsfolk.heard.is_empty(),str(held))
  var cool=0.
  while v.jammed and cool<20.:
   v.gunnery(g,STEP)
@@ -564,31 +565,67 @@ func controls():
  for i in 90: g._physics_process(STEP)
  key(KEY_SPACE,false)
  assert(v.velocity.length()<1.5,str(v.velocity))
- # Touch: the stick drives and steers, a drag looks, and the buttons fire and brake.
- var stick:Vector2=g.stick_center(g.TouchRole.MOVE)
- tap(stick,1)
- drag(stick+Vector2(0.,-80.),Vector2(0.,-80.),1)
+ # Touch: GAS drives, the two arrows steer, and a drag anywhere else looks.
+ var b=v.pedals
+ var at=func(role): return b.center(g,role)
+ tap(at.call(g.TouchRole.GAS),1)
  for i in 60: g._physics_process(STEP)
- assert(v.velocity.dot(v.facing())>6.)
- drag(stick+Vector2(70.,-45.),Vector2(70.,35.),1)
+ assert(v.velocity.dot(v.facing())>6. and absf(v.wheel_turn)<.01)
  var yaw:float=v.yaw
+ tap(at.call(g.TouchRole.RIGHT),2)
  for i in 30: g._physics_process(STEP)
  assert(angle_difference(yaw,v.yaw)<-.1 and v.velocity.dot(v.facing())>5.)
- tap(stick,1,false)
+ # The thumb slides across to the other arrow without letting go.
+ drag(at.call(g.TouchRole.LEFT),Vector2(-170.,0.),2)
+ assert(g.fingers[2].role==g.TouchRole.LEFT)
+ yaw=v.yaw
+ for i in 85: g._physics_process(STEP)
+ assert(angle_difference(yaw,v.yaw)>.1,"%s %s %s"%[yaw,v.yaw,v.velocity])
+ tap(at.call(g.TouchRole.LEFT),2,false)
+ for i in 40: g._physics_process(STEP)
+ assert(absf(v.wheel_turn)<.01)
  var seen:float=v.look_yaw
  var open=Vector2(g.hud.size.x*.62,300.)
  tap(open,2)
  drag(open+Vector2(60.,0.),Vector2(60.,0.),2)
  assert(angle_difference(seen,v.look_yaw)<-.1)
  tap(open,2,false)
- tap(g.weapon_center(g.TouchRole.GUN),3)
+ # This truck has a gun, so the third button fires it.
+ assert(b.extra(v)=="FIRE")
+ tap(at.call(g.TouchRole.GUN),3)
  g._physics_process(STEP)
  assert(v.firing)
- tap(g.weapon_center(g.TouchRole.GUN),3,false)
- tap(g.weapon_center(g.TouchRole.ROCKET),3)
+ tap(at.call(g.TouchRole.GUN),3,false)
+ # BRAKE stops it, waits a moment and then backs up.
+ drag(at.call(g.TouchRole.BRAKE),Vector2(-150.,0.),1)
+ assert(g.fingers[1].role==g.TouchRole.BRAKE)
+ var stood=0
+ var still=0
+ for i in 170:
+  g._physics_process(STEP)
+  if absf(v.velocity.dot(v.facing()))<.3:
+   stood=maxi(stood,i)
+   still+=1
+ assert(stood>10 and still>=10 and v.velocity.dot(v.facing())<-1.5 and b.reversing(g),"%d %d %s"%[stood,still,v.velocity])
+ tap(at.call(g.TouchRole.BRAKE),1,false)
  for i in 90: g._physics_process(STEP)
- assert(v.braking and v.velocity.length()<1.5)
- tap(g.weapon_center(g.TouchRole.ROCKET),3,false)
+ # GAS and BRAKE together are the handbrake.
+ tap(at.call(g.TouchRole.GAS),1)
+ for i in 60: g._physics_process(STEP)
+ tap(at.call(g.TouchRole.BRAKE),2)
+ g._physics_process(STEP)
+ assert(v.braking and v.gas>.9)
+ tap(at.call(g.TouchRole.GAS),1,false)
+ for i in 40: g._physics_process(STEP)
+ tap(at.call(g.TouchRole.BRAKE),2,false)
+ # Nothing overlaps: the buttons, the tags above them and the view button.
+ for role in b.roles(g):
+  var p:Vector2=at.call(role)
+  var r:float=b.radius(g,role)
+  assert(Rect2(Vector2.ZERO,g.hud.size).encloses(Rect2(p-Vector2.ONE*r,Vector2.ONE*r*2.)),str(role))
+  for other in b.roles(g): if other!=role: assert(p.distance_to(at.call(other))>r+b.radius(g,other)+4.,"%d %d"%[role,other])
+  assert(b.aside(g,p+Vector2(5.,9.)).distance_to(p)>r+30. and b.aside(g,Vector2(640.,300.))==Vector2(640.,300.))
+  for area in [w.button(g),m.button(g),g.camera_button_rect()]: assert(p.distance_to(p.clamp(area.position,area.end))>r,"%d %s"%[role,area])
  # The view button cycles three cameras. Each stays above ground and out of walls.
  for i in 3:
   for k in 30: g.update_camera(.05)

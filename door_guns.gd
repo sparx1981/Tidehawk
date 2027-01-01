@@ -92,4 +92,6 @@ func fire(g,gun:Node3D,foe):
  if g.hostiles.clock>heard:
   heard=g.hostiles.clock+.09
   g.walker.say(g,"shot",-17.,1.55)
+  g.gunshot(tip,55.)
+  g.gunshot(end,16.)
  if randf()<lerpf(SURE.x,SURE.y,clampf(tip.distance_to(end)/REACH,0.,1.)): g.walker.strike(g,foe,end,FORCE,true)

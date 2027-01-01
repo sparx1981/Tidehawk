@@ -1,6 +1,6 @@
 extends Node3D
 # The people of the island: villagers, farm hands, fishers, and the traffic on the roads.
-# Nobody here can be hurt. They wave at a calm pilot, run indoors from a fight and stop for you.
+# Nobody here can be hurt. They wave at a calm pilot, run from gunfire and stop for you.
 const Villagers=preload("res://villagers.gd")
 const Foundry=preload("res://foundry.gd")
 const Motors=preload("res://motor_pool.gd")
@@ -11,7 +11,8 @@ const TRAFFIC=5
 const SEE=165.
 const LOSE=215.
 const SPEED=1.15
-const DASH=4.6
+const DASH=4.9
+const MOTOR=6.5           # A frightened fisher's boat, metres a second.
 const BIN=64.
 const COATS=["pickup","bluetruck","farmtruck","freight"]
 const FARMHAND=4
@@ -61,6 +62,8 @@ class Car:
  var yields=false
  var check=0.
  var bold=0.              # Seconds to edge past a car that blocks the way.
+ var threat:Vector3       # Where the last shot or blast was.
+ var turned=0.            # Seconds until it may turn round again.
 
 # Cars take turns where roads meet.
 class Cross:
@@ -72,6 +75,9 @@ class Boat:
  var p:Vector3
  var yaw=0.
  var turn=0.
+ var speed=0.
+ var scared=0.
+ var threat:Vector3
  var fisher:Person
 
 var people:Array[Person]=[]
@@ -86,6 +92,7 @@ var focus=Vector3.ZERO
 var sweep=0.
 var spawn=0.
 var upset=0.              # Seconds until the town dares to come out again.
+var heard=[]              # The latest gunshots: where, how far they carried and seconds left.
 var share=1.
 var calls=[]              # Sounds for ambience.gd: kind and point.
 var crossings:Array[Cross]=[]
@@ -273,14 +280,31 @@ func startle(point:Vector3,reach:float):
  if flat(point,focus)>LOSE+60.: return
  for person in people:
   if person.doing!="inside" and person.aboard==null and flat(person.p,point)<reach*1.15: flee(person,point)
- for c in cars: if flat(c.p,point)<reach: c.scared=5.
+ for c in cars:
+  if flat(c.p,point)<reach:
+   c.scared=5.
+   c.threat=point
+ for b in boats:
+  if flat(b.p,point)<reach:
+   b.scared=7.
+   b.threat=point
  upset=maxf(upset,16.)
+
+# A gun goes off, or a round lands. The same gun is not heard again for a moment.
+func gunfire(point:Vector3,reach:float):
+ for shot in heard:
+  if point.distance_squared_to(shot[0])<36. and reach<=shot[1]: return
+ if heard.size()>7: heard.pop_front()
+ heard.append([point,reach,.3])
+ startle(point,reach)
 
 func advance(g,dt:float):
  var eye:Vector3=g.player.position
  if flat(eye,focus)>500.: clear()
  focus=eye
  upset=maxf(0.,upset-dt)
+ for shot in heard: shot[2]-=dt
+ while not heard.is_empty() and heard[0][2]<=0.: heard.pop_front()
  sweep-=dt
  if sweep<=0.:
   sweep=.5
@@ -300,9 +324,11 @@ func verge(g,person:Person,i:int) -> Vector3:
  return Vector3(q.x,maxf(g.height(q.x,q.y),g.roads.deck(q)),q.y)
 
 func flee(person:Person,from:Vector3):
- if person.doing=="run": return
+ # Anybody still on the way keeps going. In the open they run on if it follows them.
+ var again=person.doing=="run"
+ if again and (person.shelter!=null or flat(person.p,person.goal)>1.): return
  person.doing="run"
- person.left=random.randf_range(0.,.3)
+ person.left=0. if again else random.randf_range(0.,.3)
  greet(person,false)
  # The closest wall with a door, or simply away.
  person.shelter=null
@@ -453,7 +479,9 @@ func stand(g,person:Person,pace=0.,dt=0.):
 # ---- Fishing boats ----
 
 func drift(g,b:Boat,dt:float):
- b.yaw+=b.turn*dt
+ b.scared=maxf(0.,b.scared-dt)
+ if b.scared>0. or b.speed>.05: escape(g,b,dt)
+ else: b.yaw+=b.turn*dt
  var f=forward(b.yaw)
  var pose:Array=Swell.ride(g,b.p,f,2.,.7)
  b.node.transform=pose_of(b.p,f,pose)
@@ -469,6 +497,31 @@ func drift(g,b:Boat,dt:float):
   person.greeted=25.
  var t:float=g.atmosphere.elapsed+b.p.x
  person.node.set_instance_shader_parameter("gait",Vector4(0.,0.,.05*sin(t*2.),.84+.16*sin(t*6.5)) if person.waving else Vector4(0.,0.,.06*sin(t*.8),1.))
+
+# Away from the shooting under power, along the coast when land is in the way.
+func escape(g,b:Boat,dt:float):
+ var away=(b.p-b.threat).slide(Vector3.UP).normalized()
+ if away==Vector3.ZERO: away=forward(b.yaw)
+ var way=Vector3.ZERO
+ for turn in [0.,.5,-.5,1.,-1.,1.6,-1.6]:
+  var q=away.rotated(Vector3.UP,turn)
+  if clear_water(g,b.p,q):
+   way=q
+   break
+ var want=MOTOR if b.scared>0. and way!=Vector3.ZERO else 0.
+ if way!=Vector3.ZERO: b.yaw=rotate_toward(b.yaw,heading(way),dt*1.5*clampf(b.speed/3.,.35,1.))
+ var f=forward(b.yaw)
+ if not clear_water(g,b.p,f,9.): want=minf(want,.8)
+ b.speed=move_toward(b.speed,want,dt*(2.6 if want>b.speed else 1.6))
+ if g.height(b.p.x+f.x*3.,b.p.z+f.z*3.)>-.9: b.speed=0.
+ b.p+=f*b.speed*dt
+ if b.speed>2. and random.randf()<dt*9.: g.atmosphere.waves.splash(Vector3(b.p.x,0.,b.p.z)-f*2.2,.10+.02*b.speed)
+
+func clear_water(g,p:Vector3,way:Vector3,far=24.) -> bool:
+ for reach in [far*.33,far*.66,far]:
+  var q=p+way*reach
+  if g.height(q.x,q.z)>-1.3 or g.roads.deck(Vector2(q.x,q.z))>.05: return false
+ return true
 
 # ---- Lending a vehicle ----
 
@@ -600,6 +653,7 @@ func drive_all(g,dt:float):
 func roll(g,c:Car,dt:float,risks=[]):
  var course:Array=g.roads.courses[c.course]
  var line:PackedVector2Array=course[0]
+ if c.turned>8.: c.at=beside(line,c)
  var i=clampi(floori(c.at),0,line.size()-2)
  var step=maxf(.2,line[i].distance_to(line[i+1]))
  var ahead=road_point(g,c,c.at+c.way*(3.5+c.speed*.44)/step)
@@ -610,6 +664,13 @@ func roll(g,c:Car,dt:float,risks=[]):
  var bend=wrapf(heading(ahead-c.p)-c.yaw,-PI,PI)
  var want:float=(8.5 if c.kind=="freight" else 11.5)*(.8 if course[2]<2.8 else 1.)*(1.-.62*clampf(absf(bend)*1.7,0.,1.))
  c.scared=maxf(0.,c.scared-dt)
+ c.turned=maxf(0.,c.turned-dt)
+ if c.scared>0.:
+  # Shooting behind them: foot down. Ahead: turn round where there is room, or stop short.
+  var at=c.threat-c.p
+  if at.dot(f)<4.: want*=1.45
+  elif c.turned<=0. and at.length()<55. and room(g,c): about(c)
+  elif c.turned<=0. and at.length()<26. and absf(at.dot(f.cross(Vector3.UP)))<12.: want=0.
  if c.done: want=0.
  # Brake for whatever is in the lane ahead.
  var side=f.cross(Vector3.UP)
@@ -724,6 +785,38 @@ func exits(g,course:int,way:int) -> Array:
  return options
 
 # At the end of a road, turn into another one. Streets that lead nowhere are left alone.
+# Is the verge on the left open and level enough to swing round on?
+func room(g,c:Car) -> bool:
+ if c.cross!=null or c.done: return false
+ var f=forward(c.yaw)
+ var side=f.cross(Vector3.UP)
+ var r:float=(c.size.axles[-1]-c.size.axles[0])/tan(.60)
+ for turn in [.6,1.2,1.8,2.4,3.]:
+  var q:Vector3=c.p+f*r*sin(turn)-side*r*(1.-cos(turn))
+  if g.height(q.x,q.z)<.25 or absf(surface(g,q)-c.p.y)>1.3: return false
+  if g.impacts.solids.push(q+Vector3.UP*.6,c.size.wide*.6,0.,.9)!=Vector3.ZERO: return false
+  if not g.forest.trees_near(Vector2(q.x,q.z),c.size.wide*.7).is_empty(): return false
+  for o in cars: if o!=c and flat(o.p,q)<5.: return false
+ return true
+
+# Where along the road a turning car is now.
+func beside(line:PackedVector2Array,c:Car) -> float:
+ var p=Vector2(c.p.x,c.p.z)
+ var best=c.at
+ var least=INF
+ for i in range(maxi(0,floori(c.at)-7),mini(line.size()-1,floori(c.at)+8)):
+  var d=line[i+1]-line[i]
+  var t=clampf((p-line[i]).dot(d)/maxf(d.length_squared(),.01),0.,1.)
+  var gap=p.distance_squared_to(line[i]+d*t)
+  if gap<least:
+   least=gap
+   best=i+t
+ return best
+
+func about(c:Car):
+ c.way=-c.way
+ c.turned=14.
+
 func onward(c:Car):
  var options=leads.get(Vector2i(c.course,c.way),[])
  if options.is_empty():

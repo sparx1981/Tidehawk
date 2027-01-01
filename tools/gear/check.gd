@@ -316,7 +316,9 @@ func power():
     g.rotation=Vector3.ZERO
     var found=w.pick(g)
     assert(found!=null and found.foe==u,name+" "+kind)
+    g.townsfolk.heard.clear()
     w.fire(g,w.gaze(),found)
+    assert(not g.townsfolk.heard.is_empty())
     n+=1
    table[name].append(n)
    clear(u)

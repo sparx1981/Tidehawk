@@ -44,6 +44,7 @@ func run():
  crocodiles()
  night()
  people()
+ gunfire()
  traffic()
  stopping()
  fishing()
@@ -239,6 +240,74 @@ func people():
  pass_time(3.)
  assert(town.people.filter(func(x): return x.look==town.FARMHAND).size()>=1)
  print("PASS villagers stroll by the road, wave, run indoors from a rocket (%d of %d) and come back"%[hidden,total])
+
+# People, a fisher's boat and cars get away from gunfire, whoever fires it.
+func gunfire():
+ var spot=town.places.filter(func(x): return x.kind=="town")[0]
+ town.clear()
+ visit(spot.at,70.)
+ pass_time(6.)
+ var near=town.people.filter(func(x): return x.aboard==null)[0]
+ var was=[]
+ for x in town.people: was.append(x.doing)
+ # The quiet pistol 30 metres off disturbs nobody. A rifle at the same spot does.
+ var at:Vector3=near.p+Vector3(30,0,0)
+ g.gunshot(at,g.walker.Firearms.ALL.pistol.hear[0]*1.25)
+ for i in was.size(): assert(town.people[i].doing==was[i])
+ g.gunshot(at,g.walker.Firearms.ALL.rifle.hear[0]*1.25)
+ assert(near.doing=="run")
+ var start:Vector3=near.p
+ pass_time(3.)
+ assert(flat(near.p,start)>8. or near.doing=="inside")
+ # Somebody in the open runs on when the shooting follows.
+ var loner=town.newcomer(0)
+ loner.p=near.p
+ loner.home=near.p
+ town.flee(loner,loner.p+Vector3(4,0,0))
+ loner.shelter=null
+ loner.p=loner.goal
+ var first:Vector3=loner.goal
+ g.gunshot(loner.p+Vector3(9,0,0),40.)
+ assert(loner.doing=="run" and (loner.shelter!=null or flat(loner.goal,first)>20.))
+ # The same gun does not set everyone off again with each round, but it may from elsewhere.
+ town.heard.clear()
+ for i in 40: g.gunshot(at,40.)
+ assert(town.heard.size()==1)
+ # Cars: the ones that drive towards it turn round where there is room.
+ var turned=0
+ var tried=0
+ for n in 5:
+  town.clear()
+  visit(town.places[n].at)
+  pass_time(12.)
+  for c in town.cars.duplicate():
+   if c.speed<5. or c.done or c.cross!=null: continue
+   tried+=1
+   var way:int=c.way
+   var bang:Vector3=c.p+town.forward(c.yaw)*32.
+   town.heard.clear()
+   g.gunshot(bang,60.)
+   pass_time(7.)
+   if c.way!=way and flat(c.p,bang)>36.: turned+=1
+ assert(tried>=4 and turned*2>tried,"%d of %d"%[turned,tried])
+ # Fishers start the motor and stay in the water.
+ var shore=town.places.filter(func(x): return x.kind=="shore")
+ var sailed=0.
+ for place in shore.slice(0,3):
+  town.clear()
+  visit(place.at)
+  pass_time(3.)
+  for b in town.boats:
+   var from:Vector3=b.p
+   town.heard.clear()
+   g.gunshot(b.p+Vector3(9,0,0),60.)
+   pass_time(7.)
+   sailed=maxf(sailed,flat(b.p,from))
+   assert(g.height(b.p.x,b.p.z)<-.6)
+ assert(sailed>20.,str(sailed))
+ town.clear()
+ g.gunshot(Vector3.ZERO,1.)
+ print("PASS gunfire: villagers run, %d of %d cars turn round and a fishing boat gets %d m away"%[turned,tried,roundi(sailed)])
 
 func traffic():
  var metres=0.

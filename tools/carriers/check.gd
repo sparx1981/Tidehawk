@@ -133,10 +133,14 @@ func bike():
  assert(w.active and not v.active and absf(v.chassis.basis.y.x)+absf(v.chassis.basis.y.z)>.1 and not v.sea.crew.visible,"%s %s %s %s"%[w.active,v.active,v.chassis.basis.y,v.sea.crew.visible])
  w.act(g)
  assert(v.active and v.kind=="moth")
- # No horn and no gun, so no button for either.
+ # No gun, so its third button is a horn.
+ g.ambience.played.clear()
  v.firing=true
  v.gunnery(g,STEP)
+ v.gunnery(g,STEP)
  v.firing=false
+ v.gunnery(g,STEP)
+ assert(v.pedals.extra(v)=="HORN" and g.ambience.played.count("horn")==1)
  # The sound is its own loop, and a car gets the old one back.
  var hum=v.motor.stream
  put("badger",FIELD,0.)
@@ -428,6 +432,7 @@ func gunners():
  found[0].alert=true
  guns.look=0.
  var t=0.
+ g.townsfolk.heard.clear()
  while found[1].hp>0 and t<8.:
   guns.advance(g,STEP)
   t+=STEP

@@ -498,11 +498,14 @@ func display():
  g.world_zones.liberated[6]=true
  g.state=""
  g.fingers.clear()
- var stick:Vector2=g.stick_center(g.TouchRole.MOVE)
- tap(stick+Vector2(0.,-85.),1)
+ tap(v.pedals.center(g,g.TouchRole.GAS),1)
  for i in 90: g._physics_process(STEP)
  assert(speed()>6.,str(speed()))
- tap(stick,1,false)
+ var course:float=v.yaw
+ tap(v.pedals.center(g,g.TouchRole.LEFT),2)
+ for i in 50: g._physics_process(STEP)
+ assert(angle_difference(course,v.yaw)>.1)
+ assert(v.pedals.extra(v)=="FIRE")
  g.fingers.clear()
  print("PASS cameras, wake, ripples, buoys, map and touch")
 
