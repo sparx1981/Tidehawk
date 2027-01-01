@@ -16,7 +16,8 @@ const PARTS=["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","
  "technical","technical_gun","truck","tanker","flak","flak_gun","checkpoint","tower","mast","depot",
  "boat","boat_gun","scout","seaplane","hangar","elite","berserker","spotter","tank","tank_gun","sam","sam_gun",
  "bunker","radar","radar_gun","gunship","juggernaut","juggernaut_gun",
- "frigate","deckgun","deckgun_gun","ciws","ciws_gun","jet","warden","camp","missile","crate","pad"]
+ "frigate","deckgun","deckgun_gun","ciws","ciws_gun","jet","warden","camp","missile","crate","pad",
+ "wreck_scout","wreck_plane","wreck_cargo","recorder","stash","raft"]
 var meshes={}
 var paint:ShaderMaterial
 var charred:StandardMaterial3D
@@ -581,3 +582,62 @@ func make_warden(f:Forge):
   f.tint("efe6d3").tube(Vector3(side*1.66,.22,-.94),.17,.02,.34,Vector3(-PI*.5,0.,0.),8)
   f.tint(LAMP,true).box(Vector3(side*.40,.30,-2.30),Vector3(.18,.08,.16))
  f.tint("d8cfba").box(Vector3(0.,.885,.52),Vector3(.24,.03,1.1))
+
+# Crash sites. Each wreck lies nose toward -z, broken where it struck.
+func make_wreck_scout(f:Forge):
+ f.tint("58685c").box(Vector3(0.,.44,-.55),Vector3(1.16,.92,1.75),Vector3(.10,0.,.20),Vector2(.72,.80))
+ f.tint(GLASS).box(Vector3(.06,.56,-1.36),Vector3(.86,.58,.44),Vector3(.42,0.,.20),Vector2(.7,.7))
+ f.tint(DARK).box(Vector3(.20,.96,-.32),Vector3(.52,.34,.92),Vector3(0.,0.,.20))
+ f.tint("4c5a50").box(Vector3(.16,.34,1.34),Vector3(.30,.34,1.55),Vector3(.10,-.16,.2),Vector2(.8,1.))
+ f.box(Vector3(.78,.16,2.74),Vector3(.22,.24,1.30),Vector3(0.,-.62,.5),Vector2(.8,1.))
+ f.tint("c9563a").box(Vector3(1.10,.40,3.22),Vector3(.07,.72,.42),Vector3(.3,-.62,.7))
+ f.tint("3a3f3c").box(Vector3(-1.30,.12,-.30),Vector3(2.60,.05,.24),Vector3(0.,.36,.06)).box(Vector3(1.24,.66,-.72),Vector3(1.60,.05,.24),Vector3(0.,-.5,-.55))
+ f.box(Vector3(.50,.10,-2.5),Vector3(1.5,.05,.22),Vector3(0.,.9,0.))
+ f.tint(STEEL).tube(Vector3(-.66,.12,.1),.045,.045,1.9,Vector3(PI*.5,0.,0.),6).box(Vector3(-1.1,.10,1.5),Vector3(.60,.05,.44),Vector3(0.,.4,.1))
+
+func make_wreck_plane(f:Forge):
+ f.tint("b9b09a").box(Vector3(0.,.46,-.35),Vector3(.94,.84,2.60),Vector3(.10,0.,-.12),Vector2(.74,.94))
+ f.tint(GLASS).box(Vector3(-.04,.94,-.62),Vector3(.70,.34,.92),Vector3(.10,0.,-.12),Vector2(.7,.6))
+ f.tint("a8452e").box(Vector3(-.04,.40,-1.86),Vector3(.74,.66,.56),Vector3(.16,0.,-.12),Vector2(.8,.8))
+ f.tint(DARK).tube(Vector3(-.06,.34,-2.24),.13,.02,.34,Vector3(-PI*.5,0.,0.),8).box(Vector3(.16,.50,-2.22),Vector3(.13,.92,.05),Vector3(0.,0.,.6))
+ f.tint("b9b09a").box(Vector3(-2.1,.28,-.42),Vector3(3.10,.10,.96),Vector3(0.,.06,.05),Vector2(1.,.9))
+ f.box(Vector3(2.42,.10,.62),Vector3(2.50,.10,.94),Vector3(.05,-.42,0.),Vector2(1.,.9))
+ f.tint("a8452e").box(Vector3(-3.42,.35,-.47),Vector3(.44,.11,.98),Vector3(0.,.06,.05)).box(Vector3(3.36,.12,1.04),Vector3(.44,.11,.96),Vector3(.05,-.42,0.))
+ f.tint("a59c86").box(Vector3(.22,.34,1.72),Vector3(.52,.50,1.46),Vector3(.14,-.22,-.12),Vector2(.7,1.))
+ f.tint("a8452e").box(Vector3(.46,.74,2.52),Vector3(.08,.92,.56),Vector3(-.3,-.22,-.16),Vector2(1.,.62))
+ f.tint("b9b09a").box(Vector3(.44,.36,2.46),Vector3(1.70,.07,.46),Vector3(0.,-.22,-.10))
+ f.tint(DARK).tube(Vector3(-.52,.20,-.9),.20,.20,.13,Vector3(0.,.3,PI*.5),10)
+
+func make_wreck_cargo(f:Forge):
+ f.tint("6f7a78").tube(Vector3(0.,.82,-1.30),1.10,1.04,3.20,Vector3(PI*.5+.06,0.,0.),12)
+ f.tint(DARK).tube(Vector3(0.,.84,.34),.96,.96,.10,Vector3(PI*.5+.06,0.,0.),12)
+ f.tint("6f7a78").tube(Vector3(0.,.70,-3.20),.40,1.06,.94,Vector3(PI*.5,0.,0.),12)
+ f.tint(GLASS).box(Vector3(0.,1.28,-3.02),Vector3(1.10,.34,.34),Vector3(.6,0.,0.))
+ f.tint("6f7a78").tube(Vector3(1.05,.62,3.10),1.0,.46,2.70,Vector3(PI*.5,-.36,0.),12)
+ f.tint("d08a35").box(Vector3(.52,1.72,4.10),Vector3(.12,1.90,.96),Vector3(-.28,-.36,.10),Vector2(1.,.6))
+ f.tint("65706e").box(Vector3(.52,.92,4.20),Vector3(2.90,.10,.74),Vector3(0.,-.36,.10))
+ f.box(Vector3(-2.80,.34,-1.00),Vector3(3.90,.16,1.30),Vector3(0.,.10,.09),Vector2(1.,.88))
+ f.box(Vector3(2.75,.16,-.10),Vector3(3.30,.16,1.24),Vector3(.06,-.5,0.),Vector2(1.,.88))
+ f.tint(DARK).tube(Vector3(-2.50,.40,-1.86),.34,.30,1.00,Vector3(PI*.5,.10,0.),10)
+ f.tint("8a6a3c").box(Vector3(-.70,.30,1.34),Vector3(.72,.60,.72),Vector3(0.,.5,0.)).box(Vector3(.34,.26,1.70),Vector3(.60,.52,.60),Vector3(.2,.2,.3))
+
+func make_recorder(f:Forge):
+ f.tint("e0601f").box(Vector3(0.,.17,0.),Vector3(.52,.34,.34))
+ f.tube(Vector3(.33,.17,0.),.15,.15,.20,Vector3(0.,0.,PI*.5),8)
+ f.tint("efe8d2").box(Vector3(0.,.17,0.),Vector3(.54,.09,.36))
+ f.tint("ffd35c",true).box(Vector3(-.10,.42,0.),Vector3(.13,.16,.13))
+
+# A smuggler's load: crates under a net, with a marker lamp on a pole.
+func make_stash(f:Forge):
+ f.tint(TIMBER).box(Vector3(0.,.08,0.),Vector3(2.40,.14,1.90))
+ f.tint("8a5a2b").box(Vector3(-.58,.58,-.24),Vector3(.98,.86,.98),Vector3(0.,.12,0.)).box(Vector3(.52,.50,.24),Vector3(.90,.70,.90),Vector3(0.,-.2,0.))
+ f.tint("b98043").box(Vector3(-.58,.58,-.24),Vector3(1.01,.12,1.01),Vector3(0.,.12,0.)).box(Vector3(.52,.50,.24),Vector3(.93,.10,.93),Vector3(0.,-.2,0.))
+ f.tint("a07a3a").box(Vector3(-.10,1.20,-.10),Vector3(.70,.44,.56),Vector3(0.,.5,0.))
+ f.tint("3d4a3f").tube(Vector3(.86,.44,-.62),.24,.24,.62,Vector3.ZERO,10)
+ f.tint(STEEL).tube(Vector3(-1.05,1.20,.78),.03,.03,2.20,Vector3.ZERO,6)
+ f.tint("ffb02e",true).box(Vector3(-1.05,2.36,.78),Vector3(.17,.20,.17))
+
+func make_raft(f:Forge):
+ f.tint("3b4a4f")
+ for x in [-1.15,1.15]: f.tube(Vector3(x,.10,0.),.34,.34,3.0,Vector3(PI*.5,0.,0.),10)
+ f.tint(TIMBER).box(Vector3(0.,.42,0.),Vector3(2.90,.12,2.60))

@@ -2,6 +2,7 @@ extends RefCounted
 
 const Strongholds=preload("res://strongholds.gd")
 const Armory=preload("res://armory.gd")
+const Sidework=preload("res://sidework.gd")
 
 const TERRITORIES = ["HQ Island", "Starter Island", "Western Agricultural",
  "Central Wetlands", "Eastern Highlands", "Urban Stronghold"]
@@ -60,6 +61,10 @@ var citadel_stops := 0
 var survey_delivered := false
 var waypoint:Variant=null
 var collected_black_boxes := {}
+# Convoys stopped and smuggler crates taken, by ID. Each pays once.
+var jobs := {}
+# Recorders and smuggler crates marked on the map but not collected yet.
+var spotted := {}
 
 func _init():
  discovered.resize(POSITIONS.size())
@@ -74,7 +79,7 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 10
+const SAVE_VERSION = 11
 const CACHE_IDS = ["cane-store","barn-yard","marsh-depot"]
 const CACHE_NAMES = ["Cane Valley", "Red Barn Flats", "Marsh depot"]
 const CACHE_POINTS = [Vector2(-69,-39),Vector2(-114.6,5.4),Vector2(-198.8,-84)]
@@ -85,21 +90,31 @@ var modules := {}
 var loadout := Armory.empty()
 var run_best_ms := 0
 
+# The flight recorder in each zone, from rank 1.
+static func recorders() -> Array:
+ var list=[]
+ for rank in range(1,NAMES.size()): list.append(Sidework.recorder(NAMES[rank]))
+ return list
+
+func logs() -> int:
+ return recorders().filter(func(id): return collected_black_boxes.has(id)).size()
+
 # Permanent achievements are the ledger. Reloading, repeat visits and retries
 # therefore never award a second payout, including on a legacy checkpoint.
-static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionary,contracts:Array,freed:Dictionary={}) -> int:
+static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionary,contracts:Array,freed:Dictionary={},side:Dictionary={}) -> int:
  var total=1500*rescued+350*caches.size()
  for pair in EMPLACEMENTS:
   for id in pair:
    if guns.has(id): total+=250
  for id in guns: total+=Strongholds.price(id)
  for rank in freed: total+=Strongholds.ZONES[rank].reward
- if boxes.has(DUSTBOWL_RECORDER): total+=400
+ for id in recorders(): if boxes.has(id): total+=Sidework.RECORDER_PAY
+ for id in side: total+=Sidework.pay(id)
  return total+600*contracts.count(true)
 
 # The level owned. Feats give the first level of High Ground and some paint.
 func grade(id:String) -> int:
- return maxi(modules.get(id,0),int(id in Armory.gifts(run_best_ms,liberated)))
+ return maxi(modules.get(id,0),int(id in Armory.gifts(run_best_ms,liberated,logs())))
 
 func fitted(id:String) -> bool: return id in loadout[Armory.ITEMS[id].slot] or id==Armory.flying(self)
 
@@ -117,7 +132,7 @@ func unfit(id:String): loadout[Armory.ITEMS[id].slot].erase(id)
 func credits(rescued:int) -> int:
  var contracts=[mistfall_rescued,ironclad_supplied,cloudspire_links==CLOUDSPIRE_ONLINE,
   port_legs==PORT_LEG_COUNT,citadel_stops==CITADEL_COMPLETE,survey_delivered]
- return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts,liberated)-Armory.spent(modules)
+ return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts,liberated,jobs)-Armory.spent(modules)
 
 func blueprints() -> int:
  return collected_caches.size()+trophies(liberated)-Armory.blueprints(modules)
@@ -174,7 +189,7 @@ func read_checkpoint(path:String) -> Dictionary:
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=8 and version!=9 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=8 and version!=9 and version!=10 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
@@ -214,7 +229,15 @@ func read_checkpoint(path:String) -> Dictionary:
  for id in saved_boxes:
   if not id is String: return {}
   restored_boxes[id]=true
- if restored_boxes.has(DUSTBOWL_RECORDER) and not completed: return {}
+ var heard=0
+ for id in recorders(): heard+=int(restored_boxes.has(id))
+ if heard>0 and not completed: return {}
+ var done={}
+ var marked={}
+ if version>=11:
+  done=read_ids(data.get("jobs"),Sidework.jobs())
+  marked=read_ids(data.get("spotted"),recorders()+Sidework.jobs())
+  if done==null or marked==null or (not done.is_empty() and not completed): return {}
  var restored_destroyed={}
  for id in saved_destroyed:
   if not id is String: return {}
@@ -243,8 +266,8 @@ func read_checkpoint(path:String) -> Dictionary:
   found=read_ids(data.get("found_caches"),CACHE_IDS)
   collected=read_ids(data.get("collected_caches"),CACHE_IDS)
   if version>=10:
-   mods=Armory.read_modules(data.get("modules"),Armory.gifts(best,freed))
-   gear=Armory.read_loadout(data.get("loadout"),mods,Armory.gifts(best,freed)) if mods!=null else null
+   mods=Armory.read_modules(data.get("modules"),Armory.gifts(best,freed,heard))
+   gear=Armory.read_loadout(data.get("loadout"),mods,Armory.gifts(best,freed,heard)) if mods!=null else null
   else:
    mods=read_ids(data.get("installed"),["cooling","composite"])
    if mods!=null:
@@ -254,13 +277,15 @@ func read_checkpoint(path:String) -> Dictionary:
   if not found.has_all(collected.keys()) or Armory.blueprints(mods)>collected.size()+trophies(freed): return {}
   var contracts=[gorge_complete,cargo_complete,network==CLOUDSPIRE_ONLINE,
    harbor==PORT_LEG_COUNT,district==CITADEL_COMPLETE,delivery]
-  if Armory.spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts,freed): return {}
+  if Armory.spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts,freed,done): return {}
  run_best_ms=int(best)
  found_caches=found
  collected_caches=collected
  modules=mods
  loadout=gear
  collected_black_boxes=restored_boxes
+ jobs=done
+ spotted=marked
  destroyed=restored_destroyed
  liberated=freed
  surveyed=int(logged)
@@ -290,7 +315,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
   "found_caches":found_caches.keys(),"collected_caches":collected_caches.keys(),
   "run_best_ms":run_best_ms,"modules":modules,"loadout":loadout,"credits":credits(rescued),"blueprints":blueprints(),
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
-  "liberated":liberated.keys(),
+  "liberated":liberated.keys(),"jobs":jobs.keys(),"spotted":spotted.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
   "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,"port_legs":port_legs,
   "citadel_stops":citadel_stops,"survey_delivered":survey_delivered,

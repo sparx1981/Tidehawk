@@ -53,6 +53,21 @@ Hostile forces hold Cane Valley, Red Barn Flats, Limestone Bluff, Dustbowl Strip
 
 Destroyed targets stay destroyed after a loss or a restart. The world map colours held zones red and rings the airspace each garrison can reach.
 
+### Side jobs
+
+Side jobs open once the first rescue sortie is complete.
+
+| Side job | Count | Pay | How |
+| --- | --- | --- | --- |
+| Supply convoys | 6 | 300 CR each | Destroy every supply truck and tanker. Gun trucks, and later a tank or a scout helicopter, guard them |
+| Boat patrols | 4 | 300 CR each | Sink every boat |
+| Smuggler crates | 5 | 350 CR each, full fuel and full rockets | Hover below 9 m over the crate. You do not have to destroy the guards |
+| Flight recorders | 15, one per site | 400 CR each | Hover below 9 m over the orange box beside the wreck |
+
+Convoys travel the real roads and patrols circle on the water all the time. Red arrows mark them on the map and on the rim of the radar. Each stopped convoy or patrol leaves supplies and marks the closest undiscovered crate or recorder on your map. A replacement sets out after five minutes until you free the site that sends it. Replacements still carry fuel and rockets but pay no more credits.
+
+An orange arrow on the radar points to a nearby recorder. Recover one to read the crew's last log, which stays on the site's map card once the site is free. All 15 earn the Rescue orange paint.
+
 ### World map
 
 One map covers the whole 88 km² island. Zoom in for the southern sites, camps, supply caches, city streets and scan roofs. Zoomed out, the ten southern sites share one **Kestrel Sound** symbol. Tap it to fly in.
@@ -74,7 +89,8 @@ Tap a site or any spot on the map, then tap **Set waypoint** to mark it. A purpl
 | Pan | Drag | Move the cursor to the edge | |
 | Zoom | Pinch, or + / − | RB / LB | + / − |
 | Center on the helicopter | Arrow button | Right stick click | Home |
-| Next supply cache | Places | Left stick click | L |
+| Next marked cache, crate or recorder | Places | Left stick click | L |
+| Filter the symbols | The row under the top bar | LT / RT | F |
 | Heron Run | Places, or its symbol | Left stick | T |
 | Symbol key | Symbols | Start | K |
 
@@ -115,6 +131,7 @@ Paint shows on the aircraft as soon as you select it, and stays once you fit it.
 | Jungle digital | Free all three Central Wetlands sites | The same in the wetlands and highlands |
 | City gray | Free Port Sovereign and Citadel Core | The same at both |
 | Shark mouth | Finish Heron Run in under 12 seconds | Looks only |
+| Rescue orange | Recover all 15 flight recorders | Looks only |
 
 The first level of any armor or defense also needs a blueprint. A fitted defense adds a third button beside **GUN** and **RKT**. Its ring fills as it gets ready again, and a pad or camp reloads it at once.
 

@@ -56,6 +56,9 @@ const ITEMS={
  "shark":{"slot":"paint","name":"Shark mouth","cost":[600],"value":[4],
   "about":"Finish Heron Run in under 12 seconds to earn it, or buy it now.",
   "levels":["Looks fierce. Hides nothing."]},
+ "rescue":{"slot":"paint","name":"Rescue orange","cost":[600],"value":[6],"logs":15,
+  "about":"Recover all 15 flight recorders to earn it, or buy it now.",
+  "levels":["Easy to find. Hides nothing."]},
  "scout":{"slot":"craft","name":"Light scout","cost":[0],"value":[0],
   "about":"Your first helicopter. It is quick, turns fast and is the hardest to hit.",
   "levels":["Small, quick and simple"]},
@@ -131,12 +134,13 @@ static func paint(z) -> String: return z.loadout.paint[0] if not z.loadout.paint
 static func stealth(z,rank:int) -> float: return frame(z).seen*(SPOTTED if rank in HIDES.get(paint(z),[]) else 1.)
 
 # Everything given for a feat, without payment. The scout is always yours.
-static func gifts(best_ms:int,freed:Dictionary) -> Array:
+static func gifts(best_ms:int,freed:Dictionary,logs=0) -> Array:
  var list=["scout"]
  if best_ms>0: list.append("high_ground")
  if best_ms>0 and best_ms<SHARK_MS: list.append("shark")
  for id in ITEMS:
   if ITEMS[id].has("feat") and freed.has_all(ITEMS[id].feat): list.append(id)
+  if ITEMS[id].has("logs") and logs>=ITEMS[id].logs: list.append(id)
  return list
 
 static func plates(z) -> int: return value(z,"reactive",0)

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.59",
+      "build": 60,
+      "changes": [
+        "Six enemy supply convoys now travel the roads and four boat patrols guard the coast. Stop one for 300 CR, fuel and rockets.",
+        "Every site has a crashed aircraft with a flight recorder. Follow the orange arrow on the radar. Find all 15 to earn a new orange paint job.",
+        "Five smuggler crates wait at guarded roadblocks and coves. Hover low to take one for 350 CR, full fuel and full rockets.",
+        "The world map shows convoys on the move and has a row of filters for missions, threats, safe zones and collectibles."
+      ]
+    },
+    {
       "version": "0.58",
       "build": 59,
       "changes": [

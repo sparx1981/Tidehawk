@@ -2,15 +2,22 @@
 
 ## Current milestone
 
+- Version 0.59 (60) adds side jobs across the island: six supply convoys on the roads, four boat patrols, five guarded smuggler crates, and a flight recorder at every site. They pay 10,750 credits in all. Each pays once.
+- `sidework.gd` lists every job, route and last log. `raids.gd` moves each convoy as a single point while it is far away and turns it into a small garrison within 170 m, so `hostiles.gd` drives, aims and damages it like any other. `salvage.gd` places the wrecks and crates and runs the pickups.
+- A stopped convoy marks the closest undiscovered find on the map. Replacements leave after five minutes, without pay, until the site that sends them is free.
+- The world map shows convoys as red arrows that point the way they travel. A waypoint set on one follows it. A new row of filters keeps missions, threats, safe zones or collectibles.
+- Recovering all 15 recorders earns the Rescue orange paint. Every hangar item now costs 75,000 credits, against 75,250 from the main campaign without side jobs. Saves move to version 11, and older saves load with no side jobs done.
+- All eleven test suites pass on desktop. `tools/raids/check.gd` is new and covers routes, combat, pay, pickups, the map and saves. Android timing and touch play are unmeasured.
+- Next: add settings for difficulty, auto-fire, vibration, color-blind colors, less motion and graphics presets, with three save slots and an autosave. Boats, bikes and buggies follow. Radio voices wait until those are done.
+
+## Previous milestones
+
 - Version 0.58 (59) adds two helicopters to fly: a heavy gunship for 4,000 credits, and a stealth helicopter for 5,000 credits and a blueprint. The hangar opens on a new Aircraft page with a live preview and bars that compare each one with the aircraft in use.
 - `armory.gd` holds how each one flies in `FRAMES`: top speed, thrust, turn rate, damage taken, gun and rocket strength, rocket load, size, and how far guards and radar weapons reach it. The scout keeps its old numbers. `airframe.gd` holds the models, paint, weapon mounts and moving parts.
 - The heavy gunship has tandem cockpits, a radar dome over the rotor, rocket pods and missile racks. The stealth helicopter has flat facets, a shrouded tail fan, five blades and bay doors that swing out to fire. Each is built from code when first shown. In the hangar the scene took 389 draws with the scout, 263 with the gunship and 265 with the stealth helicopter.
 - `tools/hostiles/pilot.gd` flew nine clears at Silt Basin, Ironclad Pass and Port Sovereign with each. The scout took 708 seconds and 825 hull damage, the gunship 491 and 550, and the stealth helicopter 735 and 603. The pilot always flies straight in, so it does not show the value of a quiet approach.
 - Every item now costs 74,400 credits and six blueprints, against 75,250 and six from a full campaign. Saves from earlier builds start in the scout.
 - All ten test suites pass on desktop, with new checks for handling, previews, sight range, missile tracking, size and saves. Android timing and touch play are unmeasured.
-- Next: add supply convoys, patrol boats, smuggler drops and more flight recorders. Settings with save slots, then boats, bikes and buggies, follow. Radio voices wait until those are done.
-
-## Previous milestones
 
 - Version 0.57 (58) adds four paint jobs: desert tan, jungle digital, city gray and a shark mouth. The hangar shows each one on the live aircraft as soon as it is selected, and the aircraft returns to its fitted color when the page closes.
 - `livery.gdshaderinc` holds the patterns. `hull.gdshader` uses them on the fuselage and the new `panel.gdshader` on wings, fins and cowlings. Factory green keeps its scanned metal and its old shader path, so its look is unchanged. `airframe.gd` swaps the materials.

@@ -37,7 +37,11 @@ const COMPASS=["north","north-east","east","south-east","south","south-west","we
 const SYMBOLS=[["held","Held by enemies. The number is its danger rank"],["boss","Has a boss"],
  ["freed","Freed. Repair, refuel and fast travel"],["unseen","Not found yet"],["home","Tidehawk Atoll, your base"],
  ["goal","Your next goal"],["camp","Field camp. Repair and refuel"],["cache","Supply cache"],["run","Heron Run time trial"],
- ["pin","Your waypoint"],["craft","You"],["storm","Coastal squall. Poor visibility"]]
+ ["pin","Your waypoint"],["craft","You"],["storm","Coastal squall. Poor visibility"],
+ ["convoy","Enemy convoy. Points the way it travels"],["patrol","Enemy boat patrol"],
+ ["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"]]
+# Each filter keeps one kind of symbol. You, your waypoint and your next goal stay.
+const LAYERS=["ALL","MISSIONS","THREATS","SAFE ZONES","COLLECT"]
 
 var selection=0            # Chosen site rank, or -1 for any other spot.
 var cursor:=Vector2.ZERO   # Chosen world point. The waypoint button uses it.
@@ -47,6 +51,9 @@ var glide_focus:=Vector2.ZERO
 var glide_zoom=.1
 var gliding=false
 var panel=""               # "", "places" or "symbols".
+var layer=0               # Chosen filter.
+var chase=-1              # The convoy the cursor follows, or -1.
+var squeezed=false        # A trigger counts once per pull.
 var touches={}
 var press:=Vector2.ZERO
 var dragged=false
@@ -167,6 +174,10 @@ func refresh(g,dt:float):
  if not up: return
  clock+=dt
  rise=minf(1.,rise+dt*6.)
+ if chase>=0:
+  var raid=g.hostiles.raids.raids[chase]
+  if g.hostiles.raids.on_map(g,raid): cursor=flat(raid.point)
+  else: chase=-1
  if gliding:
   # Ease the target toward the middle in pixels, so zoom and pan land together.
   var t=1.-exp(-dt*7.5)
@@ -190,7 +201,7 @@ func refresh(g,dt:float):
 # Symbols redraw at once when anything moves, and 20 times a second otherwise.
 func due(g,dt:float) -> bool:
  idle+=dt
- var now=[focus,zoom,selection,cursor,panel,g.pad,g.world_zones.waypoint,g.hud.size]
+ var now=[focus,zoom,selection,cursor,panel,layer,g.pad,g.world_zones.waypoint,g.hud.size]
  if now==drawn and rise>=1. and idle<.05: return false
  drawn=now
  idle=0.
@@ -271,6 +282,7 @@ func reveal(g,p:Vector2):
 
 func select(g,rank:int):
  selection=rank
+ chase=-1
  cursor=site_point(rank)
  if rank==Zones.CITADEL and g.citadel_available(): cursor=flat(g.citadel_target())
 
@@ -283,13 +295,26 @@ func visit(g,rank:int):
 
 func visit_spot(g,p:Vector2,scale:float):
  selection=-1
+ chase=-1
  cursor=p
  glide(g,p,maxf(zoom,scale))
 
 func step(g,delta:int): visit(g,posmod(maxi(selection,0)+delta,Zones.POSITIONS.size()))
 
 # Everything with its own symbol at the current zoom, for touch and the stick.
-func symbols(g) -> Array:
+func symbols(g) -> Array: return every_symbol(g).filter(func(item): return kept(g,item))
+
+func kept(g,item:Dictionary) -> bool:
+ if layer==0 or item.kind in ["pin","south"]: return true
+ var state=status(g,item.rank) if item.kind=="site" else ""
+ if item.kind=="site" and item.rank==next_goal(g) and has_goal(g): return true
+ match layer:
+  1: return item.kind in ["run","roof"] or state in ["held","unseen"]
+  2: return state=="held" or item.kind in ["convoy","drop"]
+  3: return state in ["home","freed"] or item.kind=="camp"
+ return item.kind in ["cache","recorder","drop"]
+
+func every_symbol(g) -> Array:
  var found=[]
  if zoom<NEAR: found.append({"kind":"south","p":SOUTH})
  for rank in Zones.POSITIONS.size():
@@ -303,8 +328,19 @@ func symbols(g) -> Array:
  if zoom>=NEAR: found.append({"kind":"run","p":g.trial.start()})
  if zoom>=1.4 and (status(g,Zones.CITADEL)!="unseen" or g.citadel_available()):
   for i in g.citadel.rooftops.size(): found.append({"kind":"roof","rank":i,"p":flat(g.citadel.rooftops[i])})
+ for f in g.salvage.open(g):
+  var p=flat(f.point)
+  if zoom>=(1.1 if near_south(p) else .0 if layer>0 else .13): found.append({"kind":"drop" if f.drop>=0 else "recorder","find":f,"p":p})
+ var raids=g.hostiles.raids
+ for i in raids.raids.size():
+  if not raids.on_map(g,raids.raids[i]): continue
+  var p=flat(raids.raids[i].point)
+  if zoom>=NEAR or not near_south(p): found.append({"kind":"convoy","rank":i,"p":p})
  if g.world_zones.waypoint!=null: found.append({"kind":"pin","p":g.world_zones.waypoint})
  return found
+
+# Inside the corner that one symbol stands for when zoomed out.
+func near_south(p:Vector2) -> bool: return p.distance_to(SOUTH)<330.
 
 func nearest(g,at:Vector2) -> Dictionary:
  var best={}
@@ -326,6 +362,7 @@ func choose(g,item:Dictionary):
   _:
    selection=-1
    cursor=item.p
+   chase=item.rank if item.kind=="convoy" else -1
  reveal(g,cursor)
 
 func tap(g,at:Vector2):
@@ -334,6 +371,7 @@ func tap(g,at:Vector2):
   choose(g,item)
   return
  selection=-1
+ chase=-1
  var area=Zones.FOOTPRINT
  cursor=world(g,at).clamp(area.position,area.end)
 
@@ -350,6 +388,7 @@ func steer(g,dt:float):
  settle()
  steering=true
  selection=-1
+ chase=-1
  cursor=(cursor+axis.limit_length()*dt*430./zoom).clamp(Zones.FOOTPRINT.position,Zones.FOOTPRINT.end)
  var at=screen(g,cursor)
  focus+=(at-at.clamp(Vector2(70.,BAR+44.),g.hud.size-Vector2(110.,card_space()+34.)))/zoom
@@ -443,6 +482,9 @@ func facts(g) -> Dictionary:
  var z=g.world_zones
  var rows=[route(g,cursor)]
  if selection>=0: return site_facts(g,selection,rows)
+ if chase>=0: return raid_facts(g,chase,rows)
+ var find=g.salvage.chosen(g)
+ if find!=null: return find_facts(g,find,rows)
  var cache:int=g.hangar.selected_cache(g)
  if cache>=0:
   var got=z.collected_caches.has(Zones.CACHE_IDS[cache])
@@ -467,6 +509,31 @@ func facts(g) -> Dictionary:
  rows.append([Zones.NAMES[rank]+" zone" if dry else "Open water",SOFT])
  return {"title":"Your waypoint" if pinned else "Open spot","chip":"WAYPOINT" if pinned else "","tone":g.PIN,"rows":rows}
 
+func raid_facts(g,index:int,rows:Array) -> Dictionary:
+ var raid=g.hostiles.raids.raids[index]
+ var job=raid.job
+ var boats:bool=raid.loop
+ var paid:bool=g.world_zones.jobs.has(job.id)
+ var counts={}
+ for kind in job.units: counts[kind]=counts.get(kind,0)+1
+ var parts=PackedStringArray()
+ for pair in [["truck","supply truck"],["tanker","fuel tanker"],["boat","patrol boat"],["technical","gun truck"],["tank","tank"],["scout","scout helicopter"]]:
+  if counts.has(pair[0]): parts.append("%d %s%s"%[counts[pair[0]],pair[1],"" if counts[pair[0]]==1 else "s"])
+ var work="Sink every boat" if boats else "Destroy every supply truck and tanker"
+ rows.append([work+(" for %d CR."%Zones.Sidework.CONVOY_PAY if not paid else ". Already paid. Free %s to stop it for good."%Zones.NAMES[job.home]),g.GOLD])
+ rows.append([", ".join(parts)+(". Circles "+job.ends if boats else "")+".",Color.WHITE])
+ rows.append([("" if boats else "Travels between %s. "%job.ends)+"Carries fuel, rockets and a clue to a find.",SOFT])
+ return {"title":job.name,"chip":"BOAT PATROL" if boats else "ENEMY CONVOY","tone":HELD,"rows":rows}
+
+func find_facts(g,find,rows:Array) -> Dictionary:
+ if find.drop>=0:
+  rows.append(["Hover below 9 m over the crate for %d CR, full fuel and full rockets."%Zones.Sidework.DROP_PAY,g.GOLD])
+  rows.append(["Armed boats circle it." if g.hostiles.raids.drops[find.drop].job.has("sea") else "A roadblock guards it. You do not have to destroy the guards.",Color.WHITE])
+  return {"title":find.name,"chip":"SMUGGLER CRATE","tone":g.salvage.ORANGE,"rows":rows}
+ rows.append(["Hover below 9 m over the orange box for %d CR."%Zones.Sidework.RECORDER_PAY,g.GOLD])
+ rows.append(["%d of %d flight recorders found."%[g.world_zones.logs(),Zones.Sidework.RECORDERS.size()],SOFT])
+ return {"title":find.name,"chip":"FLIGHT RECORDER","tone":g.salvage.ORANGE,"rows":rows}
+
 func site_facts(g,rank:int,rows:Array) -> Dictionary:
  var z=g.world_zones
  var state=status(g,rank)
@@ -488,6 +555,7 @@ func site_facts(g,rank:int,rows:Array) -> Dictionary:
    rows.append(["Rescue the crew for 1,500 CR",g.GOLD])
    rows.append(["Guarded by %d anti-air gun%s."%[guns,"" if guns==1 else "s"] if guns>0 else "The guns are down. Winch the crew aboard.",Color.WHITE])
  rows.append([task(g,rank),SOFT])
+ if state=="freed" and z.collected_black_boxes.has(Zones.Sidework.recorder(Zones.NAMES[rank])): rows.append(["Last log:  "+Zones.Sidework.RECORDERS[rank].log,Color("ffd2a6")])
  return {"title":Zones.NAMES[rank],"chip":chip,"tone":tone,"rows":rows}
 
 # The next step at a site: its contract first, then why travel is closed.
@@ -535,11 +603,18 @@ func symbols_button(g) -> Rect2: return Rect2(g.hud.size.x-326.,12.,162.,52.)
 
 func goal_button(g) -> Rect2: return Rect2(g.hud.size.x-522.,12.,186.,52.)
 
+func layer_rect(i:int) -> Rect2:
+ var x=24.
+ for n in i: x+=width(LAYERS[n],15,bold)+38.
+ return Rect2(x,BAR+10.,width(LAYERS[i],15,bold)+30.,44.)
+
+func turn_layer(way:int): layer=posmod(layer+way,LAYERS.size())
+
 func side_button(g,index:int) -> Rect2: return Rect2(g.hud.size.x-84.,BAR+18.+index*70.,60.,60.)
 
 func drawer() -> Rect2: return Rect2(24.,BAR+8.,692.,604.)
 
-func symbols_panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-520.,BAR+8.,520.,30.+SYMBOLS.size()*42.)
+func symbols_panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-520.,BAR+8.,520.,24.+SYMBOLS.size()*36.)
 
 # Two columns of eight sites, then two activities.
 func places() -> Array:
@@ -554,7 +629,7 @@ func places() -> Array:
     if Zones.TERRITORY_BY_RANK[rank]!=territory: continue
     rows.append({"rank":rank,"rect":Rect2(x,y,322.,48.)})
     y+=52.
-  rows.append({"head":["TIME TRIAL","SUPPLIES"][column],"at":Vector2(x,y+20.)})
+  rows.append({"head":["TIME TRIAL","SUPPLIES AND FINDS"][column],"at":Vector2(x,y+20.)})
   rows.append({"extra":["run","cache"][column],"rect":Rect2(x,y+28.,322.,48.)})
  return rows
 
@@ -583,6 +658,18 @@ func handle(g,event:InputEvent,down:bool,shut:bool):
  if panel!="":
   if down: tap_panel(g,at)
   if event is InputEventScreenTouch or event is InputEventScreenDrag: return
+ if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
+  if event.axis_value>.6 and not squeezed: turn_layer(1 if event.axis==JOY_AXIS_TRIGGER_RIGHT else -1)
+  squeezed=event.axis_value>.35
+  return
+ if key==KEY_F:
+  turn_layer(-1 if event.shift_pressed else 1)
+  return
+ if down:
+  for i in LAYERS.size():
+   if layer_rect(i).grow(3.).has_point(at):
+    layer=i
+    return
  if key==KEY_T:
   g.trial.focus(g)
   return
@@ -648,7 +735,7 @@ func tap_panel(g,at:Vector2):
    if not row.has("rect") or not row.rect.has_point(at): continue
    if row.has("rank"): visit(g,row.rank)
    elif row.extra=="run": g.trial.focus(g)
-   elif g.world_zones.found_caches.is_empty(): return
+   elif g.hangar.marked(g).is_empty(): return
    else: g.hangar.cycle(g)
    panel=""
    return
@@ -657,14 +744,18 @@ func tap_panel(g,at:Vector2):
 
 func pin(g):
  var z=g.world_zones
+ var raids=g.hostiles.raids
+ raids.followed=-1
  if z.waypoint!=null and cursor.is_equal_approx(z.waypoint):
   unpin(g)
   return
  if not Zones.waypoint_in_world(cursor): return
  z.waypoint=cursor
+ raids.followed=chase
  g.save_checkpoint()
 
 func unpin(g):
+ g.hostiles.raids.followed=-1
  if g.world_zones.waypoint==null: return
  g.world_zones.waypoint=null
  g.save_checkpoint()
@@ -750,6 +841,11 @@ func symbol(g,kind:String,p:Vector2,text="",r=17.):
    g.hud.draw_circle(p,r*.72,dark)
    g.hud.draw_arc(p,r*.66,0.,TAU,32,g.GOLD,2.,true)
    write(g,p+Vector2(0.,5.),text,14,g.GOLD,true,bold)
+  "convoy": g.hostiles.raids.chevron(g,p,Vector3.RIGHT,r*.78,HELD)
+  "patrol":
+   g.hostiles.raids.chevron(g,p,Vector3.RIGHT,r*.78,HELD)
+   ripple(g,p,r)
+  "recorder","drop": g.salvage.symbol(g,p,kind=="drop",r/13.)
   "craft": arrow(g,p,0.)
   "storm": g.hud.draw_rect(Rect2(p-Vector2.ONE*r*.7,Vector2.ONE*r*1.4),Color(.48,.73,.92,.55))
 
@@ -778,6 +874,10 @@ func draw(g):
   "places": draw_places(g)
   "symbols": draw_symbols(g)
   _:
+   for i in LAYERS.size():
+    var box=layer_rect(i)
+    plate(g,box,Color("1d5564") if i==layer else INK,g.GOLD if i==layer else EDGE)
+    write(g,box.get_center()+Vector2(0.,5.5),LAYERS[i],15,Color.WHITE if i==layer else SOFT,true,bold)
    for i in 3:
     var box=side_button(g,i)
     plate(g,box,INK,EDGE)
@@ -837,6 +937,14 @@ func name_tag(g,at:Vector2,text:String,size:int,color:Color,gap:float):
   write(g,at+place,text,size,color,false,bold,6)
   return
 
+# Two short waves under a boat patrol tell it from a road convoy.
+func ripple(g,p:Vector2,r:float):
+ for i in 2:
+  var wave=PackedVector2Array()
+  for k in 9: wave.append(p+Vector2((k-4)*r*.20,r*(.95+i*.28)+sin(k*PI*.5)*r*.10))
+  g.hud.draw_polyline(wave,Color(.02,.045,.06),5.,true)
+  g.hud.draw_polyline(wave,Color("9fdcff"),2.2,true)
+
 func draw_markers(g,view:Rect2):
  var room=view.grow(60.)
  var goal=next_goal(g)
@@ -866,8 +974,17 @@ func draw_markers(g,view:Rect2):
     else: symbol(g,"cache",at)
    "run": symbol(g,"run",at)
    "roof": symbol(g,"roof",at,str(item.rank+1))
+   "recorder","drop":
+    symbol(g,item.kind,at,"",15.)
+    if zoom>=.30: name_tag(g,at,item.find.name if item.kind=="drop" else "Recorder",15,Color("ffd2a6"),15.)
+   "convoy":
+    var raid=g.hostiles.raids.raids[item.rank]
+    if item.rank==chase: g.ring(at,24.+sin(clock*3.2)*1.5,g.GOLD)
+    g.hostiles.raids.chevron(g,at,raid.ahead,13.,HELD)
+    if raid.loop: ripple(g,at,17.)
+    if zoom>=.30 or item.rank==chase: name_tag(g,at,raid.job.name,15,Color("ffc4ba"),17.)
    "pin": symbol(g,"pin",at)
- if selection<0:
+ if selection<0 and chase<0:
   var at=screen(g,cursor)
   for way in 4:
    var axis=Vector2.from_angle(way*PI*.5)
@@ -968,12 +1085,12 @@ func draw_places(g):
   var box:Rect2=row.rect
   var middle=box.position.y+box.size.y*.5
   if row.has("extra"):
-   var found:int=g.world_zones.found_caches.size()
+   var found:int=g.hangar.marked(g).size()
    var run:bool=row.extra=="run"
    plate(g,box,Color(1.,1.,1.,.05),Color(1.,1.,1.,.10))
    symbol(g,row.extra,Vector2(box.position.x+28.,middle),"",15.)
-   write(g,Vector2(box.position.x+58.,middle+6.),"Heron Run" if run else ("Next supply cache" if found>0 else "Supply caches"),17,Color.WHITE if run or found>0 else UNSEEN)
-   var side="%.2f s"%(g.world_zones.run_best_ms*.001) if run and g.world_zones.run_best_ms>0 else ("" if run else "%d / 3 found"%found)
+   write(g,Vector2(box.position.x+58.,middle+6.),"Heron Run" if run else ("Next marked item" if found>0 else "Nothing marked yet"),17,Color.WHITE if run or found>0 else UNSEEN)
+   var side="%.2f s"%(g.world_zones.run_best_ms*.001) if run and g.world_zones.run_best_ms>0 else ("" if run else "%d marked"%found)
    write(g,Vector2(box.end.x-12.-width(side,14),middle+5.),side,14,SOFT)
    continue
   var rank:int=row.rank
@@ -992,6 +1109,6 @@ func draw_symbols(g):
  var box=symbols_panel(g)
  plate(g,box,Color(INK,.98),EDGE)
  for i in SYMBOLS.size():
-  var at=box.position+Vector2(38.,36.+i*42.)
+  var at=box.position+Vector2(38.,30.+i*36.)
   symbol(g,SYMBOLS[i][0],at+(Vector2(0.,5.) if SYMBOLS[i][0]=="boss" else Vector2.ZERO),{"held":"9","boss":"12"}.get(SYMBOLS[i][0],""),13.)
   write(g,at+Vector2(36.,6.),SYMBOLS[i][1],17)

@@ -188,7 +188,10 @@ func tab_rect(i:int) -> Rect2:
  var wide=680./Armory.TABS.size()
  return Rect2(24.+i*wide,88.,wide-6.,50.)
 
-func row(_g,i:int) -> Rect2: return Rect2(24.,150.+i*98.,674.,90.)
+# Up to five rows share the space above the fitted strip.
+func row(_g,i:int) -> Rect2:
+ var pitch=minf(98.,440./items().size())
+ return Rect2(24.,150.+i*pitch,674.,pitch-8.)
 
 func slot_rect(i:int) -> Rect2:
  var count=sockets().size()
@@ -320,7 +323,7 @@ func draw_row(g,id:String,box:Rect2,active:bool):
  var fitted:bool=z.fitted(id)
  a.plate(g,box,Color(1.,.74,.35,.13) if active else Color(1.,1.,1.,.05),g.GOLD if active else Color(1.,1.,1.,.12))
  if fitted: g.hud.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),TEAL)
- glyph(g,id,box.position+Vector2(52.,45.),1.,g.GOLD if active else (TEAL if fitted else Color("8fc3cc")))
+ glyph(g,id,box.position+Vector2(52.,box.size.y*.5),1.,g.GOLD if active else (TEAL if fitted else Color("8fc3cc")))
  a.write(g,box.position+Vector2(98.,38.),name_of(id),22,Color.WHITE if level>0 else Color("d3dee2"),false,a.bold)
  a.write(g,box.position+Vector2(98.,66.),Armory.ITEMS[id].levels[maxi(0,level-1)],16,SOFT)
  var side=box.end.x-196.
@@ -400,7 +403,7 @@ func fold(a,text:String,size:int,room:float) -> PackedStringArray:
   else: lines[-1]=longer
  return lines
 
-const SWATCH={"desert":["8f6a3c","c9a266","5f3f22"],"jungle":["2f4a22","5c7a34","1a2414"],"city":["4a4f57","8b9198","23272d"],"shark":["31465a","b9c0c2","9c1410"]}
+const SWATCH={"desert":["8f6a3c","c9a266","5f3f22"],"jungle":["2f4a22","5c7a34","1a2414"],"city":["4a4f57","8b9198","23272d"],"shark":["31465a","b9c0c2","9c1410"],"rescue":["e0661f","dcdccf","1b2c44"]}
 
 # A small line drawing for each part, or a swatch for paint.
 func glyph(g,id:String,c:Vector2,s:float,hue:Color):
@@ -526,10 +529,18 @@ func selected_cache(g) -> int:
   if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]) and g.atlas.cursor.is_equal_approx(Zones.CACHE_POINTS[i]): return i
  return -1
 
+# Step through every cache, recorder and smuggler crate marked on the map.
+func marked(g) -> Array:
+ var spots=[]
+ for i in crates.size():
+  if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]): spots.append(Zones.CACHE_POINTS[i])
+ for f in g.salvage.open(g): spots.append(Vector2(f.point.x,f.point.z))
+ return spots
+
 func cycle(g):
- var current=selected_cache(g)
- for n in crates.size():
-  var i=(current+n+1)%crates.size()
-  if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]):
-   g.atlas.visit_spot(g,Zones.CACHE_POINTS[i],2.6)
-   return
+ var spots=marked(g)
+ if spots.is_empty(): return
+ var next=0
+ for i in spots.size():
+  if g.atlas.selection<0 and g.atlas.cursor.is_equal_approx(spots[i]): next=(i+1)%spots.size()
+ g.atlas.visit_spot(g,spots[next],2.6 if g.full_world.contains_detail(spots[next]) else .9)

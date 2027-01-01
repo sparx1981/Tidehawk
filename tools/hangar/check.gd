@@ -456,5 +456,5 @@ func catalogue(g):
   for id in A.WEAK: count+=int(kind in A.WEAK[id])
   assert(count==1,kind)
  for tab in A.TABS:
-  assert(A.in_slot(tab[0]).size()<=4) # Rows that fit above the fitted strip.
+  assert(A.in_slot(tab[0]).size()<=5) # Rows that fit above the fitted strip.
  print("PASS prices, blueprints and one weakness for every enemy")

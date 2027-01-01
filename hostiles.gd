@@ -3,6 +3,7 @@ extends Node3D
 const Strongholds=preload("res://strongholds.gd")
 const Kit=preload("res://hostile_kit.gd")
 const Armory=preload("res://armory.gd")
+const Raids=preload("res://raids.gd")
 const WAKE=125.          # Build a garrison this far beyond its perimeter.
 const SLEEP=185.
 const IDLE=50.          # Beyond this a calm garrison updates ten times a second.
@@ -120,11 +121,14 @@ class Unit:
  var stall=0.         # Seconds left stalled, from EMP rounds.
  var charge=0.
  var ready=0.         # When EMP rounds may charge it again.
+ var pace=0.          # Convoys keep one speed. Others use their own.
 
  func arm() -> String: return spec.arms[pick%spec.arms.size()] if spec.has("arms") else spec.arm
 
 class Site:
- var rank:int
+ var rank:int          # Keys from Raids.KEY up are convoys and smuggler drops.
+ var level:int         # How tough the crew is, on the scale of ranks.
+ var title:String
  var center:Vector3
  var pad:Vector3
  var radius:float
@@ -151,6 +155,7 @@ class Round:
  var lure=null        # A flare this missile follows instead.
 
 var kit=Kit.new()
+var raids=Raids.new()
 var layouts={}           # rank -> settled posts, fixed for the session
 var sites={}             # rank -> Site while the player is near
 var pads={}              # rank -> forward pad model
@@ -192,6 +197,7 @@ func build(g):
  for rank in Strongholds.ZONES: settle(g,rank)
  for rank in Strongholds.ZONES:
   if Strongholds.ZONES[rank].has("camp"): pitch(g,rank)
+ raids.build(g)
 
 # Two short rising tones for an incoming missile.
 func warble() -> AudioStreamWAV:
@@ -414,7 +420,7 @@ func boat_track(g,middle:Vector2,options:Dictionary) -> Dictionary:
   track.append(Vector3(p.x,0.,p.y))
  return {"track":track,"lane":1.1,"course":100+int(absf(route[0].x*7.+route[0].y))}
 
-func contested(rank:int,g) -> bool: return g.sortie_complete and g.world_zones.contested(rank)
+func contested(rank:int,g) -> bool: return g.sortie_complete and (rank>=Raids.KEY or g.world_zones.contested(rank))
 
 func remaining(rank:int,g) -> int:
  var count=0
@@ -488,6 +494,8 @@ func raise(g,rank:int):
  var layout=layouts[rank]
  var site=Site.new()
  site.rank=rank
+ site.level=rank
+ site.title=g.WorldZones.NAMES[rank]
  site.center=layout.center
  site.radius=layout.radius
  site.pad=layout.pad
@@ -540,7 +548,7 @@ func recruit(g,site:Site,kind:String,id:String,point:Vector3) -> Unit:
  u.kind=kind
  u.spec=KINDS[kind]
  # Later garrisons field heavier armour. Troops stay soft at every rank.
- u.hp=u.spec.hp if u.spec.has("foot") else ceili(u.spec.hp*(1.+.06*(site.rank-4)))
+ u.hp=u.spec.hp if u.spec.has("foot") else ceili(u.spec.hp*(1.+.06*(site.level-4)))
  u.full=u.hp
  u.aim=u.spec.get("top",.8)
  u.home=point
@@ -624,7 +632,7 @@ func command(g,site:Site,dt:float):
  # Garrisons hold fire while a timed Blueprint Run is under way.
  var quiet=not held or g.trial.index>0 or g.hp<=0.
  var radio=false
- var cover:float=Armory.stealth(g.world_zones,site.rank)
+ var cover:float=Armory.stealth(g.world_zones,site.level)
  var medic:Unit=null
  for u in site.units:
   if u.hp<=0: continue
@@ -929,7 +937,7 @@ func sound_alarm(g,site:Site):
  site.alert=true
  site.calm=0.
  site.pulse=.8
- if clock>=notice_until: say("%s   /   HOSTILES ALERTED"%g.WorldZones.NAMES[site.rank].to_upper(),2.6)
+ if clock>=notice_until: say("%s   /   HOSTILES ALERTED"%site.title.to_upper(),2.6)
 
 # Terrain and rooftops hide the aircraft. Sample the sightline between them.
 func in_view(g,u:Unit) -> bool:
@@ -950,7 +958,7 @@ func drive(site:Site,u:Unit,dt:float):
   var gap=(other.along-u.along)*u.way
   if gap>0. and gap<4.4: return
  var heading=-u.node.basis.z
- u.along+=u.way*u.spec.move*dt*clampf(heading.dot(u.ahead),.10,1.)
+ u.along+=u.way*(u.pace if u.pace>0. else u.spec.move)*dt*clampf(heading.dot(u.ahead),.10,1.)
  if u.loop: u.along=fposmod(u.along,u.length)
  elif u.along>u.length or u.along<0.:
   u.way=-u.way
@@ -1021,7 +1029,7 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
   u.clock=maxf(u.clock,.4)
   return
  var arm=ARMS[u.arm()]
- var sharp=(site.rank-4)/11.
+ var sharp=(site.level-4)/11.
  # Radar-aimed weapons pick up the stealth helicopter late.
  var reach:float=arm.reach*(Armory.frame(g.world_zones).lock if u.arm() in ["flak","sam"] else 1.)
  var target:Vector3=g.craft.position
@@ -1041,7 +1049,7 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
  if u.spec.has("arc") and (-u.node.basis.z).dot(u.node.position.direction_to(target).slide(Vector3.UP).normalized())<u.spec.arc: return
  # One trigger at a time keeps a crowded site readable and survivable.
  # Frontier weapons hit harder, so they take longer turns.
- site.pulse=.95 if site.rank>=11 else lerpf(.64,.44,sharp)
+ site.pulse=.95 if site.level>=11 else lerpf(.64,.44,sharp)
  u.burst=arm.burst
  u.clock=0.
 
@@ -1210,6 +1218,9 @@ func fell(g,site:Site,u:Unit):
  if u.spec.has("boss"): say("%s DESTROYED"%u.spec.boss)
  if u.kind=="mast": say("RADIO MAST DOWN   /   NO MORE REINFORCEMENTS" if not has_radio(site) else "RADIO MAST DOWN   /   A FIELD RADIO IS STILL LIVE")
  if not u.core: return
+ if site.rank>=Raids.KEY:
+  raids.lost(g,site,u)
+  return
  g.world_zones.destroyed[u.id]=true
  if remaining(site.rank,g)==0: liberate(g,site)
  g.save_checkpoint()
@@ -1305,6 +1316,7 @@ func advance(g,dt:float):
    if sites.has(rank):
     if distance>SLEEP: retire(rank)
    elif distance<WAKE: raise(g,rank)
+  raids.advance(g,dt)
   for site in sites.values(): command(g,site,dt)
  fly(g,dt)
  shell(g,dt)
@@ -1350,6 +1362,7 @@ func draw_hud(g,radar:Vector2):
   if g.cam.is_position_behind(above) or crate.node.position.distance_to(g.craft.position)>30.: continue
   var p=g.cam.unproject_position(above)
   g.ring(p,9.,Color("7df0a0"))
+ raids.draw_radar(g,radar)
  draw_threat(g)
  draw_refuge(g,radar)
  var middle=hud.size.x*.5
@@ -1485,8 +1498,9 @@ func draw_threat(g):
  var box=Rect2(32.,228. if g.pad>=0 else 197.,286.,66.)
  g.hud.draw_rect(box,Color(.018,.055,.074,.77))
  g.hud.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),g.RED if site.alert else AMBER)
- g.label(box.position+Vector2(17,25),"RANK %d   %s"%[rank,g.WorldZones.NAMES[rank].to_upper()],16)
- var line="TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
+ var raid:bool=rank>=Raids.KEY
+ g.label(box.position+Vector2(17,25),site.title.to_upper() if raid else "RANK %d   %s"%[rank,site.title.to_upper()],16)
+ var line=raids.orders(g,rank) if raid else "TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
  g.label(box.position+Vector2(17,50),line,16,g.GOLD)
  if site.alert and site.call>0.:
   g.label(box.position+Vector2(202,50),"RADIO %d s"%ceili(CALL_TIME-site.call),14,g.RED)

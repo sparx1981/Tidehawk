@@ -26,6 +26,7 @@ var defenses=preload("res://defenses.gd").new()
 const Airframe=preload("res://airframe.gd")
 var airframe=Airframe.new()
 var hostiles=preload("res://hostiles.gd").new()
+var salvage=preload("res://salvage.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var survey_hold=0.
@@ -363,6 +364,7 @@ func terrain():
  trial.build(self)
  add_child(hostiles)
  hostiles.build(self)
+ salvage.build(self)
  Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)
@@ -1626,6 +1628,7 @@ func restore_checkpoint():
   if world_zones.destroyed.has(gun.id): show_emplacement_wreck(gun)
  recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
  hangar.restore(self)
+ salvage.restore(self)
  defenses.reset(self)
  trial.reset()
  hostiles.reset()
@@ -1665,6 +1668,7 @@ func mission(dt):
   trial.reset()
   return
  hangar.advance(self,dt)
+ salvage.advance(self,dt)
  if sortie_complete:
   if tracking_supply():
    survey_hold=0.
@@ -1745,6 +1749,7 @@ func update_recovery(dt:float):
  world_zones.discovered[WorldZones.DUSTBOWL]=true
  world_zones.collected_black_boxes[WorldZones.DUSTBOWL_RECORDER]=true
  save_checkpoint()
+ salvage.play(self,WorldZones.DUSTBOWL)
 
 func update_mistfall_rescue(dt:float):
  var delta:Vector3=craft.position-mistfall_target()
@@ -2126,7 +2131,9 @@ func display():
   var loc=radar+blip.limit_length(65.)
   hud.draw_circle(loc,5,GOLD if rank==goal_rank() else Color.GRAY)
   if rank==goal_rank(): ring(loc,10,GOLD)
- if trial.index==0 and timer>=trial.until: hangar.flight_hud(self,radar)
+ if trial.index==0 and timer>=trial.until:
+  hangar.flight_hud(self,radar)
+  salvage.flight_hud(self,radar)
  trial.draw_hud(self,radar)
  hostiles.draw_hud(self,radar)
  if world_zones.waypoint!=null:
