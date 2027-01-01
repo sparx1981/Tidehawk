@@ -58,6 +58,7 @@ func reset():
 func detonate(g,point:Vector3,radius:float,damage:int,spare=null,by="blast"):
  g.hostiles.blast(g,point,radius,damage,spare)
  g.demolition.blast(g,point,radius,damage)
+ g.rides.blast(g,point,radius,damage)
  shove(g,point,radius,damage,by)
  var here=Vector2(point.x,point.z)
  var floor:float=g.atmosphere.ground_at(here)

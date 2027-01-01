@@ -15,6 +15,8 @@ var status=""
 var pad=-1
 var sway=0.
 var before={}            # What stood where when the menu opened.
+var stowed=null          # A vehicle from out in the world, parked while the menu is open.
+var seated=false         # The player drove it here.
 var shown=""
 var spot=[]              # Where the previewed vehicle stands: [point, heading].
 var berth=[]             # The same for the boat. Empty when the pad has no water near.
@@ -50,6 +52,9 @@ func open(g):
   return
  pad=pad_id(g)
  var v=g.rover
+ stowed=null
+ seated=v.active
+ if v.placed and v.found(): stowed=g.rides.leave(g)
  before={"placed":v.placed,"kind":v.kind,"base":v.base,"yaw":v.yaw,"hull":v.hull,"wrecked":v.wrecked,"seat":v.active,"foot":g.walker.active}
  v.velocity=Vector3.ZERO
  opened=true
@@ -157,6 +162,9 @@ func recall(g):
 
 func close(g):
  recall(g)
+ if stowed and seated:
+  g.rides.take(g,{"what":"ride","thing":stowed,"kind":stowed.kind})
+  stowed=null
  if before.seat: g.rover.active=true
  opened=false
  confirming=false
@@ -201,6 +209,7 @@ func take(g,id:String):
   return
  g.walker.active=false
  g.walker.rifle.hide()
+ g.rides.recall(g,id)
  g.rover.enter(g)
 
 # Fly the helicopter in to this pad when it stands somewhere else.

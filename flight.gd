@@ -40,6 +40,7 @@ var impacts=preload("res://impacts.gd").new()
 var mayday=preload("res://mayday.gd").new()
 var walker=preload("res://walker.gd").new()
 var rover=preload("res://rover.gd").new()
+var rides=preload("res://rides.gd").new()
 var garage=preload("res://garage.gd").new()
 var player:Node3D               # The helicopter, or the pilot on foot.
 var sights=false                # AIM is switched on by touch.
@@ -925,6 +926,8 @@ func _ready():
  add_child(townsfolk)
  townsfolk.build(self)
  weapons.bang.connect(townsfolk.startle)
+ add_child(rides)
+ rides.build(self)
  add_child(ambience)
  ambience.build(self)
  weapons.bang.connect(ambience.startle)
@@ -1888,6 +1891,7 @@ func _physics_process(dt):
   if rover.placed and not rover.active and rover.water(): rover.sea.idle(rover,self,dt)
   combat(dt)
   hostiles.advance(self,dt)
+  rides.advance(self,dt)
   arrivals.advance(self,dt)
   defenses.advance(self,dt)
   blaze.advance(self,dt)
@@ -2219,11 +2223,11 @@ func display():
  if not flying(): walker.draw_pain(self)
  elif hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit*preferences.share("flash")))
  hud.draw_rect(Rect2(32,24,314,86),dark)
- var names=["HEALTH","AMMO"] if walker.active else (["HULL","GUN"] if rover.active else ["HULL","FUEL"])
- var levels=[walker.health,100.*walker.loaded/walker.MAGAZINE] if walker.active else ([rover.hull,100.*(1.-rover.heat)] if rover.active else [hp,fuel])
+ var names=["HEALTH","AMMO"] if walker.active else (["HULL","GUN" if rover.armed() else "SPEED"] if rover.active else ["HULL","FUEL"])
+ var levels=[walker.health,100.*walker.loaded/walker.MAGAZINE] if walker.active else ([rover.hull,100.*(1.-rover.heat) if rover.armed() else minf(100.,100.*rover.velocity.length()/rover.spec.top)] if rover.active else [hp,fuel])
  for i in 2:
   var amount=clampf(levels[i],0.,100.)
-  var c=RED if amount<25 else [BLUE,GOLD][i]
+  var c=RED if amount<25 and names[i]!="SPEED" else [BLUE,GOLD][i]
   label(Vector2(49,58+i*34),names[i],17 if not walker.active else 15,c)
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
@@ -2325,6 +2329,7 @@ func display():
   label(radar+Vector2(0,124),"WAYPOINT  "+distance_text(relative.length()),15,PIN,true)
  hud.draw_circle(radar,4,BLUE)
  if not flying():
+  if walker.active: rides.radar(self,radar)
   if walker.active and rover.placed and not rover.wrecked: walker.wheels_mark(self,radar+(Vector2(rover.base.x-player.position.x,rover.base.z-player.position.z)*1.65).limit_length(65.),.7)
   var parked=(Vector2(craft.position.x-player.position.x,craft.position.z-player.position.z)*1.65).limit_length(65.)
   walker.emblem(self,radar+parked,.7)
@@ -2487,6 +2492,7 @@ func travel_to(rank:int) -> bool:
 func respawn():
  var rank=world_zones.nearest_pad(player.position,stage)
  if rover.wrecked: rover.remove(self)
+ rides.reset()
  restore_checkpoint()
  hostiles.reset()
  blaze.reset()

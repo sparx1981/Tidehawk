@@ -145,7 +145,7 @@ func action(g) -> String:
  if g.state!="": return ""
  if g.rover.active: return "GET OUT" if g.rover.can_leave() else ""
  if not active: return "GET OUT" if g.impacts.landed else ""
- if craft_gap(g,feet)<USE or near_rover(g): return "GET IN"
+ if craft_gap(g,feet)<USE or near_rover(g) or not g.rides.offer(g,USE).is_empty(): return "GET IN"
  if flat(feet,g.craft.position)>CALL_FROM and not g.hostiles.engaged(): return "CALL HELICOPTER"
  return ""
 
@@ -161,9 +161,16 @@ func act(g):
    if g.rover.active: step_out(g)
    else: leave(g)
   "GET IN":
-   if near_rover(g): drive_off(g)
-   else: board(g)
+   climb_in(g)
   "CALL HELICOPTER": summon(g)
+
+# Into whatever is closest: the helicopter, the vehicle left here, or one that belongs to somebody else.
+func climb_in(g):
+ var pick:Dictionary=g.rides.offer(g,USE)
+ var near:float=INF if pick.is_empty() else pick.gap
+ if near_rover(g) and g.rover.gap(feet)-(2.2 if g.rover.water() else 0.)<=near: drive_off(g)
+ elif craft_gap(g,feet)<=minf(near,USE) or pick.is_empty(): board(g)
+ else: g.rides.take(g,pick)
 
 # How far off troops can pick the pilot out, against a helicopter.
 func noticed() -> float:
@@ -776,6 +783,7 @@ func draw(g):
    var way=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
    g.hud.draw_line(middle+way*9.,middle+way*18.,g.RED if felled else Color.WHITE,3.,true)
  if reload>0.: g.label(middle+Vector2(0.,46.),"RELOADING",15,g.GOLD,true)
+ g.rides.draw(g)
  # The way back to the vehicle and the helicopter.
  if g.rover.placed and not g.rover.wrecked and flat(feet,g.rover.base)>5. and flat(feet,g.rover.base)<400.:
   var q:Vector2=g.guide_position(g.rover.base+Vector3.UP*2.4,Rect2(55.,154.,w-110.,h-224.))

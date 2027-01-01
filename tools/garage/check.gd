@@ -276,8 +276,8 @@ func bumps():
  var s=g.impacts.solids
  for id in ["badger","drover"]:
   var found=false
-  for k in 900:
-   var i=(k*37)%s.into.size()
+  for k in s.into.size():
+   var i=(k*101)%s.into.size()
    if s.rise[i]-s.base[i]<2.5 or s.half[i].x<2.5 or s.round_shape[i]==1: continue
    var c:Vector3=s.middle[i]
    for turn in 8:
@@ -550,6 +550,7 @@ func errands():
  print("PASS getting out and in, repairs, supply caches and survey beacons")
 
 func controls():
+ for ride in g.rides.rides.filter(func(x): return x.loose): g.rides.scrap(g,ride)   # Left over from the ramming above.
  var spot=Vector3(234.,0.,-3147.)
  put("mule",spot,0.)
  g.camera_mode=1

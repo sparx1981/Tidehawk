@@ -252,7 +252,8 @@ func pose(v,f:Vector3):
  v.chassis.position=Vector3.DOWN*v.MIDDLE
  v.chassis.rotation=Vector3(v.lean.x,0.,v.lean.y)
  v.bodywork.position=Vector3.ZERO
- v.mount.position=v.shape.mount
+ v.mount.position=v.shape.get("mount",Vector3.ZERO)
+ if not v.shape.has("motors"): return
  for i in 2:
   # The motors hang on the hull, so they follow its trim.
   var hold:Transform3D=v.chassis.transform*Transform3D(Basis.IDENTITY,v.shape.motors[i])
@@ -305,7 +306,7 @@ func wake(v,g,along:float,dt:float):
 # Runs every drawn frame, for the foam trail, the buoys and the sound.
 func view(v,g,dt:float):
  var here:bool=v.placed and v.water()
- crew.visible=here and v.active and not (g.camera_mode==g.CameraMode.NOSE and not g.garage.opened)
+ crew.visible=here and v.active and v.shape.has("helm") and not (g.camera_mode==g.CameraMode.NOSE and not g.garage.opened)
  for id in buoys:
   var buoy:MeshInstance3D=buoys[id]
   buoy.visible=g.sortie_complete and g.world_zones.pad_unlocked(id,g.stage)

@@ -1,6 +1,6 @@
 extends Node3D
 # Farm pickups and freight trucks left beside roads, in streets and on farms.
-# The same models drive, so a parked one is simply a vehicle with no one in it.
+# The same models drive, so a parked one is simply a vehicle with no one in it. rides.gd takes them over.
 const Motors=preload("res://motor_pool.gd")
 const REST=520          # Road samples between lay-bys, about one kilometre.
 const SEEK=44           # Samples to look along for level ground.
@@ -86,9 +86,7 @@ func leave(g,r,kind:String,q:Vector2,dir:Vector2) -> Parked:
  p.node.transform=pose
  p.node.set_instance_shader_parameter("motion",Vector4(random.randf()*2.,random.randf_range(-.28,.28),size.get("front",size.track),0.))
  kit.settle(p.node,fleet.size()*5+3,.1,1.)
- var box=AABB(Vector3(-size.wide*.5,0.,-size.long*.5),Vector3(size.wide,size.tall,size.long))
- r.standing.append([box,pose])
- g.contact.stamp(pose.origin,Vector2(size.long,size.wide)*.47,.61,.77,false)
+ # rides.gd makes them solid, and lets the player drive them away.
  g.meadow.reserve([q-dir*1.5,q,q+dir*1.5],1.6)
  fleet.append(p)
  return p

@@ -1,10 +1,12 @@
 extends Node3D
 # The player's vehicle: driving, its gun, bumps, the camera and the display.
+# It comes from a service pad, or it is one of the vehicles that rides.gd keeps in the world.
 # boat.gd takes over the handling when the vehicle is the patrol boat.
 # This node sits at the middle of the body, above the ground between the wheels.
 const Armory=preload("res://armory.gd")
 const RoverKit=preload("res://rover_kit.gd")
 const Boat=preload("res://boat.gd")
+const Rides=preload("res://rides.gd")
 const MIDDLE=.85
 const STEP_UP=.5
 const GRAVITY=15.
@@ -56,6 +58,10 @@ var dust=0.
 var tread=0.
 var trunk_time=0.
 var track=0.
+var lift=0.              # How high a turret's barrel points.
+var steps=0.             # Metres driven, for wheels and tracks that the shader turns.
+var honked=false
+var taught={}
 var chassis:=Node3D.new()
 var bodywork:=MeshInstance3D.new()
 var mount:=Node3D.new()
@@ -148,9 +154,19 @@ func engine_loop() -> AudioStreamWAV:
 
 func water() -> bool: return spec.has("water")
 
+# One of the vehicles found in the world, not from a pad.
+func found() -> bool: return Rides.found(kind)
+
+func armed() -> bool: return spec.has("gun")
+
 func dress(id:String):
  if kind==id: return
  kind=id
+ bodywork.scale=Vector3.ONE
+ barrel.scale=Vector3.ONE
+ if found():
+  dress_found()
+  return
  spec=Armory.VEHICLES[id]
  if water():
   shape=Boat.BoatKit.SHAPE
@@ -179,15 +195,68 @@ func dress(id:String):
  lamp.position=Vector3(0.,shape.belt+1.1,-shape.long*.5-.25) # High, so that it does not skim the road.
  lamp.rotation.x=-.24
 
+# A found vehicle is one mesh, wheels and all. Some carry a gun or a turret on top.
+func dress_found():
+ spec=Rides.spec_of(kind)
+ shape=Rides.shape_of(kind)
+ var made:Array=Rides.parts(get_parent(),kind)
+ bodywork.mesh=made[0]
+ bodywork.scale=Vector3.ONE*shape.scale
+ cradle.mesh=null
+ barrel.mesh=made[2]
+ barrel.scale=Vector3.ONE*shape.scale
+ barrel.position=Vector3.ZERO
+ mount.position=shape.get("mount",Vector3.ZERO)
+ for hub in wheels: hub.hide()
+ lamp.position=Vector3(0.,shape.belt+1.1,-shape.long*.5-.25)
+ lamp.rotation.x=-.24
+ if water() and shape.has("helm"): sea.crew.position=shape.helm
+
+# Paint and wear for every part.
+func coat(g):
+ var made:Array=Rides.parts(g,kind) if found() else []
+ for node in [bodywork,cradle,barrel]+rolls:
+  node.material_override=g.hostiles.kit.paint
+  g.hostiles.kit.settle(node,6,.22,.3)
+ if made.is_empty(): return
+ bodywork.material_override=made[1]
+ barrel.material_override=made[3]
+
+# The same rust and scratches as before someone got in.
+func wear_as(worn:Array):
+ if not found(): return
+ for i in mini(worn.size(),2): [bodywork,barrel][i].set_instance_shader_parameter("history",worn[i])
+
+# A copy of the vehicle as it stands now, to leave behind.
+func statue() -> Node3D:
+ var root=MeshInstance3D.new()
+ root.transform=Transform3D(global_basis.orthonormalized(),base)
+ var into=root.transform.affine_inverse()
+ var first=true
+ for node in [bodywork,cradle,barrel]+rolls:
+  if node.mesh==null or not node.is_visible_in_tree(): continue
+  var copy=root if first and found() else MeshInstance3D.new()
+  copy.mesh=node.mesh
+  copy.material_override=node.material_override
+  copy.visibility_range_end=430.
+  if copy==root: root.transform=root.transform*Transform3D(Basis.from_scale(bodywork.scale),Vector3.ZERO)
+  else:
+   root.add_child(copy)
+   copy.transform=root.transform.affine_inverse()*node.global_transform if found() else into*node.global_transform
+  for key in ["history","motion"]:
+   var value=node.get_instance_shader_parameter(key)
+   if value!=null: copy.set_instance_shader_parameter(key,value)
+  first=false
+ return root
+
 # Put the chosen vehicle down, whole and empty.
 func station(g,id:String,at:Vector3,heading:float):
  dress(id)
  placed=true
  wrecked=false
- for node in [bodywork,cradle,barrel]+rolls:
-  node.material_override=g.hostiles.kit.paint
-  g.hostiles.kit.settle(node,6,.22,.3)
+ coat(g)
  mount.show()
+ lift=0.
  hull=100.
  heat=0.
  jammed=false
@@ -236,9 +305,8 @@ func enter(g):
  target=null
  g.walker.release(g)
  motor.play()
- if not spec.get("taught",false):
-  spec=spec.duplicate()
-  spec.taught=true
+ if not taught.has(spec.name):
+  taught[spec.name]=true
   g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("LEFT STICK DRIVES   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD %s   /   SPACE BRAKES   /   MOUSE AIMS AND FIRES"%("STEERS" if water() else "DRIVES")),5.)
 
 func leave():
@@ -361,7 +429,7 @@ func drive(g,push_on:float,turn:float,hand:bool,dt:float):
  var deck:float=g.roads.deck(Vector2(base.x,base.z))
  paved=deck>.05 and absf(base.y-deck)<.3
  var wet=clampf(-ground/spec.wade,0.,1.) if not paved else 0.
- var loose:float=(1. if paved else .80)*lerpf(1.,.82,g.weather.intensity)
+ var loose:float=(1. if paved or spec.has("pivot") else .80)*lerpf(1.,.82,g.weather.intensity)
  var top:float=(spec.top if paved else spec.rough)*lerpf(1.,.34,wet)
  if grounded:
   var old=along
@@ -385,6 +453,10 @@ func drive(g,push_on:float,turn:float,hand:bool,dt:float):
   var lock=lerpf(spec.turn,spec.turn*.20,pow(fast,.55))
   var want_spin=along/(shape.axle*2.)*tan(lock*wheel_turn)
   var limit=(spec.grip*loose*1.06)/maxf(absf(along),2.)*(1.7 if hand else 1.)
+  if spec.has("pivot"):
+   # Tracks run against each other, so it turns while standing still.
+   want_spin=wheel_turn*spec.pivot*lerpf(1.,.62,fast)*(1. if along>-.6 else -1.)
+   limit=spec.pivot
   spin=lerpf(spin,clampf(want_spin,-limit,limit),1.-exp(-dt*9.))
   lean=lean.lerp(Vector2(clampf((old-along)/dt*-.0042,-.075,.075),clampf(spin*along*.0060,-.12,.12)*spec.sway),1.-exp(-dt*7.))
   if absf(slide)>4. and not skid.playing and paved: say(g,skid,-24.,.8)
@@ -484,10 +556,16 @@ func rest(g,dt:float):
  position=base+Vector3.UP*MIDDLE
  basis=Basis(f.cross(up).normalized(),up,-f.slide(up).normalized()) if f.cross(up).length()>.1 else Basis(Vector3.UP,yaw)
  basis=basis.orthonormalized()
- chassis.position=Vector3.DOWN*(MIDDLE+sprung*.8)
- chassis.rotation=Vector3(lean.x,0.,lean.y)
+ # The wheels of a found vehicle are part of its body, so that may not dip far.
+ var soft=1. if not found() else .35
+ chassis.position=Vector3.DOWN*(MIDDLE+sprung*.8*soft*soft)
+ chassis.rotation=Vector3(lean.x,0.,lean.y)*soft
  bodywork.position=Vector3.ZERO
- mount.position=shape.mount
+ mount.position=shape.get("mount",Vector3.ZERO)
+ if found():
+  steps=fposmod(steps+(velocity.dot(f)*dt*(0. if braking and grounded and not spec.has("pivot") else 1.)+(absf(spin)*.5*dt if spec.has("pivot") else 0.))/shape.scale,900.)
+  bodywork.set_instance_shader_parameter("motion",Vector4(steps,-wheel_turn*spec.turn*.9,shape.track,0.))
+  return
  for i in 4:
   var x:float=(shape.wide*.5-shape.tyre*.5)*(-1. if i%2==0 else 1.)
   var z:float=-shape.axle if i<2 else shape.axle
@@ -504,6 +582,7 @@ func rest(g,dt:float):
 func contact(g,dt:float):
  var r:float=shape.wide*.5
  var f=facing()
+ g.rides.barge(g,self)
  for rib in ribs():
   var p:Vector3=rib
   var out:Vector3=g.impacts.solids.push(Vector3(p.x,base.y-(up.x*(p.x-base.x)+up.z*(p.z-base.z))/up.y+STEP_UP+.06,p.z),r,0.,.9)
@@ -554,6 +633,11 @@ func meet(g,r:float,f:Vector3):
    var d:Vector3=u.node.position-base
    # Ships are long, so they are met along their whole middle line.
    var half:float=u.spec.get("stern",2.7)-u.spec.r*.66 if u.spec.has("sea") else 0.
+   var wide:float=u.spec.r*(.8 if half==0. else .66)
+   if Rides.SPECS.has(u.kind):   # Trucks and tanks by their true outline.
+    var s=Rides.shape_of(u.kind)
+    wide=s.wide*.5
+    half=(s.long-s.wide)*.5
    if absf(d.y)>2.4 or d.length_squared()>(80. if half==0. else (half+7.)*(half+7.)): continue
    if u.spec.has("foot"):
     if u.hp<=0 or fast<3.: continue
@@ -570,7 +654,7 @@ func meet(g,r:float,f:Vector3):
      var line:Vector3=-u.node.basis.z.slide(Vector3.UP).normalized()
      away-=line*clampf(away.dot(line),-half,half)
     var near=away.length()
-    var reach:float=u.spec.r*(.8 if half==0. else .66)+r
+    var reach:float=wide+r
     if near>=reach: continue
     var way=away/near if near>.01 else -f
     var into=-velocity.dot(way)
@@ -633,6 +717,7 @@ func blow_up(g):
  hull=0.
  wrecked=true
  var at=position
+ if spec.has("blast"): g.blaze.detonate(g,at,spec.blast,7,null,"blast")
  leave()
  for node in [bodywork,cradle,barrel]+rolls: node.material_override=g.hostiles.kit.charred
  mount.hide()
@@ -656,9 +741,21 @@ func sink(g):
 
 func sight(g) -> Vector3: return -g.cam.global_basis.z
 
-func muzzle() -> Vector3: return barrel.global_transform*Vector3(0.,.02,shape.tip.z+.10)
+func muzzle() -> Vector3:
+ if shape.has("pins"): return barrel.global_transform*(shape.pins+(shape.bore-shape.pins).rotated(Vector3.RIGHT,lift)+Vector3(twin*.24 if kind!="tank" else 0.,0.,0.))
+ return barrel.global_transform*shape.get("bore",Vector3(0.,.02,shape.tip.z+.10))
+
+var twin=1.              # Which of two barrels fires next.
+
+func horn(g):
+ if firing and not honked and spec.hp>5.: g.ambience.play(g,"horn",position)
+ honked=firing
 
 func gunnery(g,dt:float):
+ if not armed():
+  target=null
+  horn(g)
+  return
  heat=maxf(0.,heat-dt*.15)
  if jammed and heat<.45: jammed=false
  var pin:Vector3=mount.global_position+mount.global_basis.y*shape.tip.y
@@ -679,8 +776,16 @@ func gunnery(g,dt:float):
  var want_yaw=atan2(-local.x,-local.z)
  var want_rise=clampf(atan2(local.y,Vector2(local.x,local.z).length()),-.30,1.10)
  mount.rotation.y=rotate_toward(mount.rotation.y,want_yaw,dt*spec.swing)
- barrel.rotation.x=lerp_angle(barrel.rotation.x,want_rise,1.-exp(-dt*14.))
+ if shape.has("pins"):
+  # Only the barrel of a turret lifts.
+  lift=lerpf(lift,clampf(want_rise,-.12,.50),1.-exp(-dt*6.))
+  barrel.set_instance_shader_parameter("motion",Vector4(0.,0.,.7,lift))
+ else: barrel.rotation.x=lerp_angle(barrel.rotation.x,want_rise,1.-exp(-dt*14.))
  var ready=absf(angle_difference(mount.rotation.y,want_yaw))<.12
+ if spec.has("shell"):
+  heat=clampf(cooldown/spec.pace,0.,1.)
+  if firing and cooldown<=0. and ready: shell(g,goal)
+  return
  if not firing or jammed or cooldown>0. or not ready: return
  cooldown=spec.pace
  heat+=spec.warm
@@ -709,6 +814,46 @@ func gunnery(g,dt:float):
   g.demolition.nick(g,met,way,1.5)
   if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.15)
   else: for i in 3: g.weapons.puff(end-way*.1,Vector3(randf_range(-1.,1.),randf_range(.5,2.),randf_range(-1.,1.)),Color(.55,.5,.42,.5),.45,.08,.6,3.)
+
+# One round from a tank. It bursts where it lands.
+func shell(g,goal:Vector3):
+ cooldown=spec.pace
+ twin=-twin
+ var tip=muzzle()
+ var way=tip.direction_to(goal)
+ var end=goal
+ var met={"tree":null}
+ if target==null:
+  met=g.demolition.stop(g,tip,tip+way*spec.reach*g.walker.reach_ground(g,tip,tip+way*spec.reach),true)
+  end=met.p
+ g.weapons.muzzle(tip,way,true,false)
+ g.weapons.sound("cannon",-5.)
+ g.walker.say(g,"shot",-3.,.34)
+ g.haptics.pulse(g,.8,.16)
+ for i in 6: g.weapons.puff(tip.lerp(end,.06+.13*i),way*120.,Color(6.,3.6,1.5,.7),.07,.05,0.,0.,2.4,i*.010)
+ for i in 6: g.weapons.puff(base+Vector3.UP*.2+g.weapons.scatter(.3,1.6),g.weapons.scatter(.8,2.2),Color(.62,.55,.44,.34),1.,.4,1.4)
+ velocity-=way.slide(Vector3.UP)*1.1
+ lean.x+=.05
+ if target:
+  mark=.25
+  var foe=target.foe
+  if foe is Dictionary:
+   foe.hp=maxi(0,foe.hp-int(spec.gun*.7))
+   g.weapons.burst(end,true,false,true)
+   if foe.hp==0: g.emplacement_down(foe)
+   felled=foe.hp<=0
+   g.blaze.detonate(g,end,spec.shell,int(spec.gun*.5),null,"blast")
+  else:
+   g.hostiles.struck(g,foe,int(spec.gun),end,true)
+   felled=foe.hp<=0
+  return
+ if tip.distance_to(end)>spec.reach*.98: return
+ var wet=end.y<=.06 and g.height(end.x,end.z)<.02
+ if wet: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.84)
+ g.weapons.burst(end-way*.2,true,wet,false)
+ if met.tree!=null and not g.forest.downed.has(g.forest.tag(met.tree)): g.blaze.fell(g,met.tree,way.slide(Vector3.UP),true)
+ g.blaze.detonate(g,end-way*.2,spec.shell,int(spec.gun),null,"blast")
+ if not wet: g.roads.history.scorch(end)
 
 # The foe nearest the middle of the view that the gun can really reach.
 func pick(g,pin:Vector3):
@@ -794,7 +939,7 @@ func lens(g,pose:Transform3D,dt:float) -> Array:
  var high:bool=g.camera_mode==g.CameraMode.TACTICAL
  if high: way=Vector3.FORWARD.rotated(Vector3.RIGHT,clampf(look_pitch-.78,-1.35,-.2)).rotated(Vector3.UP,look_yaw)
  var fast=clampf(velocity.length()/34.,0.,1.) if not g.preferences.calm() else .4
- var pivot=pose.origin+Vector3.UP*(1.55 if not high else .6)
+ var pivot=pose.origin+Vector3.UP*((1.55 if not high else .6)+maxf(0.,shape.get("tall",1.6)-1.7)*.8)
  if water():
   # Waves rock the boat, not the camera.
   sea.smooth=pose.origin.y if absf(sea.smooth-pose.origin.y)>1.5 else lerpf(sea.smooth,pose.origin.y,1.-exp(-dt*2.2))
@@ -812,7 +957,8 @@ func zoom(g) -> float:
  return lerpf(48.,54.,fast) if g.camera_mode==g.CameraMode.TACTICAL else lerpf(58.,68.,fast)
 
 # How far off troops can pick the vehicle out, against a helicopter.
-func noticed() -> float: return 1. if firing else lerpf(.55,.95,clampf(velocity.length()/20.,0.,1.))
+# One of their own machines passes for one of theirs, until it fires.
+func noticed() -> float: return 1. if firing and armed() else lerpf(.55,.95,clampf(velocity.length()/20.,0.,1.))*spec.get("cover",1.)
 
 # ---- Input ----
 
@@ -856,7 +1002,7 @@ func draw(g):
  var spot=middle
  if target and not g.cam.is_position_behind(target.point): spot=g.cam.unproject_position(target.point)
  var tint:Color=g.RED if target else Color(1.,1.,1.,.85)
- for i in 4:
+ for i in 4 if armed() else 0:
   var way=Vector2.RIGHT.rotated(i*PI*.5)
   g.hud.draw_line(spot+way*9.,spot+way*19.,ink,4.,true)
   g.hud.draw_line(spot+way*9.,spot+way*19.,tint,2.,true)
@@ -864,6 +1010,7 @@ func draw(g):
   for i in 4:
    var way=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
    g.hud.draw_line(spot+way*9.,spot+way*18.,g.RED if felled else Color.WHITE,3.,true)
+ if spec.has("shell") and cooldown>0.: g.hud.draw_arc(spot,27.,-PI*.5,-PI*.5+TAU*(1.-clampf(cooldown/spec.pace,0.,1.)),36,Color(g.GOLD,.8),3.,true)
  if jammed: g.label(middle+Vector2(0.,58.),"GUN COOLING",15,g.GOLD,true)
  g.hud.draw_rect(Rect2(32.,153.,211.,36.),dark)
  g.label(Vector2(47.,178.),"%d km/h    %s"%[roundi(velocity.slide(Vector3.UP).length()*3.6),"AFLOAT" if water() else ("ROAD" if paved else "OFF-ROAD")],17,g.BLUE)
@@ -889,7 +1036,8 @@ func draw_touch(g):
  g.ring(base_at,g.THROW+3.,Color(g.BLUE,.72))
  g.hud.draw_circle(base_at+g.stick*(g.THROW-34.),34.,Color(g.BLUE,.72))
  g.label(base_at+Vector2(0.,g.THROW+27.),"DRIVE  /  STEER",17,Color.WHITE,true)
- for item in [[g.TouchRole.GUN,"FIRE",g.BLUE,54.],[g.TouchRole.ROCKET,"BRAKE",g.GOLD,48.]]:
+ for item in [[g.TouchRole.GUN,"FIRE" if armed() else "HORN",g.BLUE,54.],[g.TouchRole.ROCKET,"BRAKE",g.GOLD,48.]]:
+  if not armed() and item[0]==g.TouchRole.GUN and water(): continue
   var p:Vector2=g.weapon_center(item[0])
   g.hud.draw_circle(p,item[3],dark)
   g.ring(p,item[3],item[2])

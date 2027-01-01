@@ -1263,7 +1263,7 @@ func struck(g,u:Unit,damage:int,point:Vector3,heavy:bool,ammo="",grade=0):
  if u.hp>0:
   u.hp=maxi(0,u.hp-damage)
   g.weapons.burst(point,u.hp==0 and not u.spec.has("foot"),false,not u.spec.has("foot"))
-  if u.hp==0: fell(g,site,u)
+  if u.hp==0: fell(g,site,u,not heavy)
   else: coat(u,ammo,grade)
  if heavy: g.blaze.detonate(g,point,Armory.blast(g.world_zones),Armory.blast_damage(g.world_zones),u)
 
@@ -1297,9 +1297,15 @@ func owner_of(u:Unit) -> Site:
   if u in site.units: return site
  return null
 
-func fell(g,site:Site,u:Unit):
+# Gunfire makes the crew of a vehicle run for it. Rockets, blasts and fire wreck the vehicle as well.
+func fell(g,site:Site,u:Unit,guns=false):
  var point=u.node.position+Vector3.UP*.5
- if u.spec.has("foot"):
+ var left:bool=guns and u.host==null and g.rides.SPECS.has(u.kind)
+ if left:
+  u.down=0.
+  site.units.erase(u)
+  g.rides.abandon(g,u)
+ elif u.spec.has("foot"):
   u.down=DOWN_TIME
   u.drop=0.
  else:
@@ -1309,15 +1315,16 @@ func fell(g,site:Site,u:Unit):
    if g.atmosphere.plumes.size()<3: g.atmosphere.ignite(u.node.position)
    g.roads.history.scorch(u.node.position)
   ruin(u)
- if u.spec.has("crate"): drop_crate(g,u.node.position)
- if u.spec.has("blast"):
+ if u.spec.has("crate"): drop_crate(g,u.node.position+(u.node.basis.z.slide(Vector3.UP).normalized()*3.6 if left else Vector3.ZERO))
+ if left: pass
+ elif u.spec.has("blast"):
   g.weapons.burst(point+Vector3.UP,true,false,false)
   g.blaze.detonate(g,point,u.spec.blast,8,u,u.kind)
  elif u.kind in g.blaze.COOKS and u.host==null and random.randf()<.6: g.blaze.cook(u.node.position)
  if u.kind=="hangar": say("HANGAR DESTROYED   /   NO MORE AIR ATTACKS")
  if u.host and not guarded(site,u.host): say("DECK GUNS DOWN   /   SINK THE FRIGATE")
  if u.kind=="radar": say("RADAR DOWN   /   MISSILES TRACK POORLY" if not living(site,"radar") else "RADAR DOWN   /   ANOTHER STILL GUIDES MISSILES")
- if u.spec.has("boss"): say("%s DESTROYED"%u.spec.boss)
+ if u.spec.has("boss"): say("%s DESTROYED"%u.spec.boss if not left else "%s BEATEN   /   IT IS YOURS TO TAKE"%u.spec.boss)
  if u.kind=="mast": say("RADIO MAST DOWN   /   NO MORE REINFORCEMENTS" if not has_radio(site) else "RADIO MAST DOWN   /   A FIELD RADIO IS STILL LIVE")
  if not u.core: return
  if site.rank>=Raids.KEY:

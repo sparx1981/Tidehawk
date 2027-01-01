@@ -220,6 +220,7 @@ func shooting():
    rounds+=1
   results.append(rounds)
   assert(absi(rounds-need)<=3,"%s took %d rounds"%[spec[0],rounds])
+  for ride in g.rides.rides.filter(func(x): return x.loose): g.rides.scrap(g,ride)   # What the crew left.
   u.node.queue_free()
   g.hostiles.sites[5].units.erase(u)
  # Nothing is hit through a wall or with the sights elsewhere.

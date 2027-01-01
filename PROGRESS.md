@@ -2,6 +2,20 @@
 
 ## Current milestone
 
+- Version 0.78 (79) makes every land and sea vehicle in the world drivable. Walk up to one and press GET IN.
+- 67 parked pickups, farm trucks and freight trucks and 25 moored fishing boats are there to take. Stopped drivers and fishers lend theirs too. Parked ones return home after you leave the area.
+- Gunfire makes enemy crews run. Their gun trucks, army trucks, fuel tankers, tanks and boats stay behind, damaged but usable. Rockets still wreck them.
+- Each kind drives differently. Tanks turn on the spot, fire a cannon that reloads slowly and flatten cars. Heavy trucks push lighter ones aside. Unarmed vehicles have a horn in place of a gun.
+- Vehicles you leave stay where they are. They block the way, take damage, burn out and can be used again. The twelve nearest are kept.
+- The pad menu parks a found vehicle beside the pad while you choose, and gives it back if you cancel.
+- Bumpers now stop at the true ends of enemy trucks and tanks. Long ones could be driven into before.
+- The frigate, a boss ship, is the one vessel you cannot take. Aircraft are not included.
+- `tools/rides/check.gd` is new and covers all of this.
+- All twenty-eight test suites pass on desktop. Nobody has tried this on a phone yet.
+- Next: feedback from the phone, then radio voices and music.
+
+## Previous milestones
+
 - Version 0.77 (78) lets buildings and trees take damage. Rockets blow holes you can see the room through, break windows, leave soot and start fires. Bullets leave pits.
 - Sheds, barns, silos, huts and small houses come down after enough hits and leave a heap of rubble. Large blocks are gutted but stay up. People run out before a house falls.
 - Rockets knock trees over and can set them alight. A burning tree loses its leaves, blackens, falls and can light the grass. Long gunfire cuts a trunk through.
@@ -10,9 +24,6 @@
 - Damage lasts until the game is closed. It is not written to the save.
 - `tools/demolition/check.gd` is new and covers all of this.
 - All twenty-seven test suites pass on desktop. Nobody has tried this on a phone yet.
-- Next: every land and sea vehicle to drive.
-
-## Previous milestones
 
 - Version 0.76 (77) rebuilds every building, landmark and enemy base in detail. Houses, shops, flats, offices and halls have balconies, shutters, awnings, stairs, tanks and coolers.
 - Enemy gun pits, launchers, bunkers, towers, masts, depots, hangars, helicopters, planes, patrol boats and the frigate are new, and so are the three kinds of wreck. Guns fire from the same places as before.

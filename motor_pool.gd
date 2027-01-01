@@ -227,8 +227,10 @@ static func heavy_gun(f):
  f.tint("c69a3d")
  for k in 6: f.tube(Vector3(-.085-k*.008,.150-k*.004,-.02),.011,.007,.10,Vector3(PI*.5,0.,0.),5)
  # Shield in two leaves with a slot between them.
- f.tint(RUST)
- for side in [-1.,1.]: f.box(Vector3(side*.23,.06,-.24),Vector3(.30,.44,.028),Vector3(.10,-side*.34,0.),Vector2(.78,1.),.010)
+ for side in [-1.,1.]:
+  f.tint("575a48").box(Vector3(side*.215,.05,-.24),Vector3(.27,.38,.028),Vector3(.10,-side*.34,0.),Vector2(.80,1.),.010)
+  f.tint(RUST).box(Vector3(side*.222,.19,-.262),Vector3(.20,.045,.010),Vector3(.10,-side*.34,0.),Vector2.ONE,.003)
+  for y in [-.07,.10]: f.tint(BLACK).ball(Vector3(side*.13,y,-.272),Vector3.ONE*.013,Vector3.ZERO,6)
  f.tint(STEEL).box(Vector3(0.,.25,.10),Vector3(.020,.10,.020)).box(Vector3(0.,.20,-.20),Vector3(.050,.030,.10))
 
 # ---- Six-wheeled trucks ----

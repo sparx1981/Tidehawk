@@ -470,6 +470,49 @@ func drift(g,b:Boat,dt:float):
  var t:float=g.atmosphere.elapsed+b.p.x
  person.node.set_instance_shader_parameter("gait",Vector4(0.,0.,.05*sin(t*2.),.84+.16*sin(t*6.5)) if person.waving else Vector4(0.,0.,.06*sin(t*.8),1.))
 
+# ---- Lending a vehicle ----
+
+func hull_of(b:Boat) -> int:
+ for i in Villagers.HULLS.size(): if b.node.mesh==meshes[["boat",Villagers.HULLS[i]]]: return i
+ return 0
+
+# The fisher goes over the side and swims home. They turn up on the beach again in a while.
+func ashore(g,b:Boat):
+ var person:Person=b.fisher
+ var best=LOSE*9.
+ for place in places:
+  if place.kind=="shore" and flat(place.at,b.p)<best:
+   best=flat(place.at,b.p)
+   person.home=place.at
+ person.p=person.home
+ person.goal=person.home
+ person.aboard=null
+ person.doing="inside"
+ person.left=18.
+ person.greeted=30.
+ greet(person,false)
+ person.node.hide()
+ g.atmosphere.waves.splash(b.p+forward(b.yaw).cross(Vector3.UP)*1.4,.3)
+ cry("hello",b.p)
+ b.node.queue_free()
+ boats.erase(b)
+
+# A driver gets out, waves and walks off the road.
+func step_down(g,c:Car):
+ var side=-forward(c.yaw).cross(Vector3.UP)
+ var person=newcomer([0,2,4][random.randi()%3])
+ person.p=c.p+side*(c.size.wide*.5+.5)
+ person.home=c.p+side*(c.size.wide*.5+4.5)
+ person.goal=person.home
+ person.doing="run"
+ person.left=.2
+ person.yaw=heading(side)
+ stand(g,person)
+ cry("hello",person.p)
+ if c.cross and c.cross.owner==c: c.cross.owner=null
+ c.node.queue_free()
+ cars.erase(c)
+
 static func pose_of(p:Vector3,f:Vector3,pose:Array) -> Transform3D:
  var at=Transform3D(Basis.looking_at(f),Vector3(p.x,pose[0],p.z))
  at.basis=at.basis*Basis.from_euler(Vector3(pose[1],0.,pose[2]))
@@ -530,6 +573,7 @@ func road_point(g,c:Car,at:float) -> Vector3:
 # Everything on the road that a driver has to mind: point and radius.
 func hazards(g) -> Array:
  var found=[]
+ for ride in g.rides.rides: if ride.loose and flat(ride.node.position,focus)<LOSE: found.append([ride.node.position,1.5,false])
  if g.walker.active: found.append([g.walker.feet,.5,true])
  if g.rover.placed: found.append([g.rover.base,1.5,g.rover.active])
  if g.craft.position.y-maxf(0.,g.height(g.craft.position.x,g.craft.position.z))<2.8: found.append([g.craft.position,2.6,g.flying()])

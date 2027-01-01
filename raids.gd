@@ -268,7 +268,7 @@ func lost(g,site,u):
  raid.wait=REPLACE
  if u.spec.has("sea"): g.hostiles.drop_crate(g,u.node.position)
  var z=g.world_zones
- var text="PATROL SUNK" if raid.loop else "CONVOY DESTROYED"
+ var text="PATROL BEATEN" if raid.loop else "CONVOY BEATEN"
  if not z.jobs.has(raid.job.id):
   z.jobs[raid.job.id]=true
   text+="   /   +%d CR"%Sidework.CONVOY_PAY

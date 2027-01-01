@@ -67,6 +67,25 @@ The patrol boat is moored beside an orange buoy with a teal light, up to 110 m f
 
 The gun turns by itself toward the target nearest the middle of the screen. It has no ammunition limit, but it stops to cool when the GUN bar runs out. Driving into troops knocks them down. Small trees break, while walls, thick trunks and hard landings cost hull. Vehicles wade through shallow water and stop at the edge of deep water, but one that leaps in sinks. Missile launchers cannot track a vehicle, and troops notice it later when it moves slowly and holds fire. Walls and hills hide it. Pads repair it. Supply caches, flight recorders, smuggler crates and ordinary survey beacons can be reached by road. Lifts, rescues and relay flights still need the helicopter. When a vehicle is destroyed you are thrown clear with 60 health.
 
+#### Vehicles you find
+
+Every land and sea vehicle in the world can be taken, except the frigate. On foot, walk up to one and press the teal **GET IN** button. Its name shows above it, and gold marks on the radar show others nearby. Found vehicles are free and are not saved.
+
+| Vehicle | Where | Road / off-road | Handling |
+| --- | --- | --- | --- |
+| Pickup | Parked by roads and houses, or stopped in traffic | 108 / 68 km/h | Quick, but soft |
+| Farm truck | Farms | 90 / 65 km/h | Loaded with hay, so it leans in bends |
+| Freight truck | Yards, harbors and roads | 90 / 49 km/h | Slow to start and hard to stop |
+| Gun truck | Enemy patrols and bases | 104 / 76 km/h | A machine gun in the bed |
+| Army truck | Enemy convoys and bases | 86 / 58 km/h | Heavy enough to push through barricades |
+| Fuel tanker | Enemy convoys and bases | 83 / 47 km/h | Explodes when it is destroyed |
+| Tank | Enemy bases | 47 / 43 km/h | Turns on the spot, with a cannon and thick armor |
+| Heavy tank, Juggernaut | Late bases | 38 / 34 and 31 / 29 km/h | More armor and firepower, less speed |
+| Fishing boat | Moored off beaches, or with a fisher aboard | 41 km/h on water | Small and light |
+| Raider boat | Enemy rivers and coasts | 70 km/h on water | One gun at the bow |
+
+To get an enemy vehicle, beat it with gunfire. The crew runs and leaves it damaged but usable. Rockets wreck it. Drivers and fishers lend theirs when they have stopped. Unarmed vehicles have a **HORN** button in place of FIRE. Tanks flatten cars, and heavy trucks push lighter ones aside. A vehicle you leave stays there until you are far away.
+
 A connected gamepad hides the flight touch overlay. Disconnect the last controller to restore it. The Android back button closes the open screen or pauses the game. It only quits from the title.
 
 ### Settings
@@ -300,6 +319,7 @@ The game targets Godot's Mobile Vulkan renderer.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Beaches.** `beaches.gd` holds a list of sandy bays: the middle of the waterline, the way out to sea, half the length and a scale. On the mainland a 5 m patch of ground replaces the 20 m squares under a bay. Green below red in the vertex color marks sand for `land.gdshader`, and `tide.gdshader` rolls surf over any shallow shelf.
 - **Models.** `forge.gd` shapes people, vehicles and small items in code: soft-edged boxes, tubes, and skins stretched over curved sections. `people.gd`, `motor_pool.gd` and `stores.gd` describe them, `hostile_kit.gd` names them. `tools/models/bake.gd` shapes every model, with lighter versions for distance, and writes them to `models/`. `foundry.gd` loads them from there. One mesh holds the whole person or vehicle. A second texture coordinate marks the legs, arms, wheels, tracks and tank barrels, so `people.gdshader` and `machine.gdshader` can move them without a skeleton. `parking.gd` chooses the level places where vehicles stand.
+- **Found vehicles.** `rides.gd` keeps every vehicle that stands in the world: parked cars, moored boats, whatever the player leaves and whatever an enemy crew abandons. Its table holds the handling of each kind. `rover.gd` drives them with the same code as the bought ones, using the models that were already there.
 - **Roads.** `tools/roads/plan.py` turns the baked paths into `network.json`. `road_junctions.gd` finds where roads meet, stops each road short and fills the middle with one level piece with rounded corners. Each vertex holds its place across the lane, the distance to the next mouth and how that mouth is painted, so `road.gdshader` draws edge lines, stop lines and zebra crossings without decals.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Rounds without a target stop at the first wall, trunk, crown or rock in their way.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. Five directional swells and two layers of wind ripples add motion offshore. Their height, the surf and the white caps follow the weather, and two long rollers build up in strong wind. `swell.gd` holds the same waves for everything that floats: your boat, the harbor launch, enemy boats and ships, buoys and swimmers. Waves too short for the distant mesh fade out. Two incoming swell trains reach the shallows from different directions and at different intervals. Their height varies by wave group and by the orientation of the shore. Foam follows the stronger crests, while sheltered shores get lighter swash. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction samples opaque surfaces in the current frame.
@@ -329,6 +349,7 @@ godot --headless -s tools/walls/check.gd
 godot --headless -s tools/flora/check.gd
 godot --headless --fixed-fps 60 -s tools/mayday/check.gd
 godot --headless --fixed-fps 60 -s tools/demolition/check.gd
+godot --headless --fixed-fps 60 -s tools/rides/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk

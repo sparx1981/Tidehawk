@@ -71,6 +71,7 @@ func stop(g,from:Vector3,to:Vector3,heavy:bool) -> Dictionary:
   met.p=p
   met.out=out
   met.site=site
+  met.thing=node
   met.hard=true
   break
  var tree=g.forest.along(g,from,met.p,heavy)
@@ -91,6 +92,12 @@ func nick(g,met:Dictionary,way:Vector3,power=1.):
  if met.tree!=null:
   g.forest.chip(g,met.tree,power,way)
   for i in 4: g.weapons.puff(met.p-way*.1,-way*random.randf_range(.5,2.)+g.weapons.scatter(1.2,1.4),Color(.36,.27,.17,.8),.5,.05,.12,6.)
+  return
+ if met.site==null and met.get("thing")!=null:
+  var ride=g.rides.of_node(met.thing)
+  if ride!=null:
+   g.rides.harm(g,ride,power*.55)
+   for i in 2: g.weapons.puff(met.p-way*.05,-way*random.randf_range(1.,3.)+g.weapons.scatter(1.5,1.5),Color(6.,3.4,1.,.9),.14,.045,0.,7.)
   return
  if met.site==null or met.site.down or met.site.clock>=0.: return
  var site:Site=met.site

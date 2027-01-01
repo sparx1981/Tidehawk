@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.78",
+      "build": 79,
+      "changes": [
+        "Get into any parked pickup, truck or fishing boat. Stopped drivers lend theirs too.",
+        "Beat enemy trucks, tanks and boats with gunfire and the crew runs. The vehicle is yours.",
+        "Tanks turn on the spot, fire a cannon and flatten cars. Every kind drives differently.",
+        "Long enemy trucks no longer let you drive into their ends."
+      ]
+    },
+    {
       "version": "0.77",
       "build": 78,
       "changes": [
