@@ -13,7 +13,7 @@ const IDLE=50.          # Beyond this a calm garrison updates ten times a second
 const CALM_AFTER=11.     # Seconds outside the perimeter before an alarm ends.
 const CALL_TIME=16.      # A live radio brings help after this long.
 const MAX_WAVES=2
-const SHOULDER=1.19      # Height a person's arms turn about.
+const Cast=preload("res://cast.gd")
 const DOWN_TIME=6.
 const PAD_CLEAR=4.6
 const HIGH_PAD_CLEAR=9.4  # Frontier sites have a 12 m deck.
@@ -23,10 +23,10 @@ const AMBER=Color("ffcf5e")
 # reach: firing range. sight: detection range. move: metres per second.
 const KINDS={
  "rifleman":{"hp":2,"arm":"rifle","sight":21.,"move":1.5,"foot":true,"r":.4},
- "skirmisher":{"hp":1,"tip":Vector3(.09,1.01,-.70),"arm":"rifle","sight":23.,"move":3.6,"foot":true,"r":.4},
- "rocketeer":{"hp":3,"tip":Vector3(.13,1.29,-.90),"arm":"rpg","sight":23.,"move":1.2,"foot":true,"r":.4,"mark":"rocket"},
- "gunner":{"hp":7,"tip":Vector3(.13,.93,-.95),"arm":"mg","sight":21.,"move":.8,"foot":true,"r":.5},
- "incendiary":{"hp":2,"tip":Vector3(.12,.94,-.68),"arm":"firebomb","sight":18.,"move":2.1,"foot":true,"r":.5,"blast":3.6},
+ "skirmisher":{"hp":1,"arm":"rifle","sight":23.,"move":3.6,"foot":true,"r":.4},
+ "rocketeer":{"hp":3,"arm":"rpg","sight":23.,"move":1.2,"foot":true,"r":.4,"mark":"rocket"},
+ "gunner":{"hp":7,"arm":"mg","sight":21.,"move":.8,"foot":true,"r":.5},
+ "incendiary":{"hp":2,"arm":"firebomb","sight":18.,"move":2.1,"foot":true,"r":.5,"blast":3.6},
  "comms":{"hp":2,"arm":"","sight":26.,"move":1.4,"foot":true,"r":.5,"mark":"radio"},
  "medic":{"hp":3,"arm":"","sight":18.,"move":2.2,"foot":true,"r":.5,"mark":"medic"},
  "checkpoint":{"hp":14,"arm":"rifle","sight":22.,"r":1.9,"top":1.9,"muzzle":Vector3(.4,1.1,.2)},
@@ -43,7 +43,7 @@ const KINDS={
  "scout":{"hp":9,"arm":"mg","sight":32.,"r":1.4,"top":.1,"air":true,"muzzle":Vector3(.48,-.44,-1.7)},
  "seaplane":{"hp":8,"arm":"","sight":0.,"r":1.8,"top":.1,"air":true},
  "elite":{"hp":5,"arm":"carbine","sight":26.,"move":2.8,"foot":true,"r":.4},
- "berserker":{"hp":4,"tip":Vector3(.10,.99,-.66),"arm":"scatter","sight":20.,"move":4.2,"foot":true,"r":.4,"rush":true},
+ "berserker":{"hp":4,"arm":"scatter","sight":20.,"move":4.2,"foot":true,"r":.4,"rush":true},
  "spotter":{"hp":3,"arm":"","sight":36.,"move":.6,"foot":true,"r":.5,"mark":"eye"},
  "bunker":{"hp":24,"arm":"autocannon","sight":25.,"r":1.9,"top":1.,"muzzle":Vector3(0.,.88,-2.3),"arc":-.17},
  "radar":{"hp":15,"arm":"","sight":0.,"r":1.6,"top":1.2,"gun":Vector3(0.,1.25,.34)},
@@ -127,7 +127,8 @@ class Unit:
  var charge=0.
  var ready=0.         # When EMP rounds may charge it again.
  var pace=0.          # Convoys keep one speed. Others use their own.
- var figure:MeshInstance3D # A person, bent by people.gdshader.
+ var figure:MeshInstance3D # A person. See cast.gd.
+ var guard:MeshInstance3D # Who stands in a tower or behind a mounted gun.
  var was:Vector3      # Where they stood a moment ago, for their steps.
  var steps=0.
  var stride=0.
@@ -595,6 +596,10 @@ func recruit(g,site:Site,kind:String,id:String,point:Vector3) -> Unit:
   u.wide=size.get("front",size.track)
  if u.spec.has("gun"): u.gun=kit.piece(u.node,model+"_gun",u.spec.gun)
  match kind:
+  "tower": u.guard=kit.piece(u.node,"warder",Vector3(0.,3.81,.16))
+  "technical","boat":
+   u.guard=kit.piece(u.node,"crewman")
+   watch(g,site,u,0.,false)
   "scout":
    spin(g,u,Vector3(0.,.80,0.),4.8,false)
    spin(g,u,Vector3(.10,.46,2.96),.95,true)
@@ -631,7 +636,8 @@ func follow(site:Site,u:Unit,post:Dictionary,at:float):
 func ruin(u:Unit):
  u.hp=0
  for part in u.node.get_children():
-  if part is MeshInstance3D: part.material_override=kit.charred
+  if part.has_meta("card"): part.hide()
+  elif part is MeshInstance3D: part.material_override=kit.charred
  if u.spec.has("sea") or u.spec.has("air"): return
  if u.kind in ["mast","tower"]:
   # A felled mast lies along the ground from its footing.
@@ -724,6 +730,7 @@ func command(g,site:Site,dt:float):
   if held: fight(g,site,u,dt,quiet)
   if u.figure: pose(g,site,u,dt,held)
   elif u.body: roll(u,dt)
+  if u.guard: watch(g,site,u,dt,held)
  if medic: tend(site,medic,dt)
 
 func living(site:Site,kind:String) -> bool:
@@ -1077,24 +1084,39 @@ func pose(g,site:Site,u:Unit,dt:float,held:bool):
  var moved=flat(u.node.position,u.was)
  u.was=u.node.position
  var pace=minf(moved/dt,7.)
- u.stride=move_toward(u.stride,clampf(pace/2.2,0.,1.),dt*5.)
- u.steps=fposmod(u.steps+moved*TAU/lerpf(.95,1.75,clampf(pace/4.5,0.,1.)),TAU)
+ var who=Cast.card(u.figure)
+ u.stride=move_toward(u.stride,Cast.stride_at(pace),dt*5.)
+ u.steps=fposmod(u.steps+moved*TAU/Cast.carry(who,u.stride,pace),TAU)
  var busy=held and site.alert
  var rise=0.
  if busy and u.kind!="medic":
   var d:Vector3=g.player.position-u.node.position
-  rise=clampf(atan2(d.y-1.,maxf(1.,Vector2(d.x,d.z).length())),-.5,1.2)*(1. if u.spec.arm!="" else .45)
+  rise=clampf(atan2(d.y-1.,maxf(1.,Vector2(d.x,d.z).length())),-.5,1.2)*(1. if u.spec.arm!="" else .45 if u.kind=="spotter" else 0.)
  u.lift=lerpf(u.lift,rise+.02*sin(clock*1.7+u.phase),minf(1.,dt*6.))
- u.raised=move_toward(u.raised,1. if busy or u.spec.arm=="" else .12,dt*3.5)
- u.figure.set_instance_shader_parameter("gait",Vector4(u.steps,u.stride,u.lift,u.raised))
+ u.raised=move_toward(u.raised,1. if busy or u.kind=="spotter" else 0.,dt*3.5)
+ Cast.step(u.figure,u.steps,u.stride,u.lift*u.raised,u.raised)
+
+# A sniper in a tower turns to the helicopter. A gunner keeps both hands on the mounted gun.
+func watch(g,site:Site,u:Unit,dt:float,held:bool):
+ if u.gun:
+  u.guard.rotation.y=u.gun.rotation.y
+  Cast.post(u.guard,"gunner",u.spec.gun+u.guard.basis*Vector3(0.,.13,.46))
+  return
+ var busy=held and site.alert
+ var d:Vector3=g.player.position-u.guard.global_position
+ if busy: u.guard.rotation.y=rotate_toward(u.guard.rotation.y,atan2(-d.x,-d.z)-u.node.rotation.y,dt*3.)
+ u.lift=lerpf(u.lift,clampf(atan2(d.y-1.,maxf(1.,Vector2(d.x,d.z).length())),-.6,1.2) if busy else 0.,minf(1.,dt*6.))
+ u.raised=move_toward(u.raised,1. if busy else 0.,dt*3.)
+ Cast.step(u.guard,0.,0.,u.lift,u.raised)
 
 # Where a person's weapon ends, raised with their aim.
 static func muzzle_of(u:Unit) -> Vector3:
  if u.spec.has("turret"):
   var pins=Vector3(0.,.28,-.90)
   return pins+(u.spec.muzzle-pins).rotated(Vector3.RIGHT,u.lift)
- var tip:Vector3=u.spec.get("tip",Vector3(.075,1.21,-.72))
- return Vector3(0.,SHOULDER,0.)+(tip-Vector3(0.,SHOULDER,0.)).rotated(Vector3.RIGHT,u.lift)
+ if u.figure: return Cast.tip(Cast.card(u.figure),u.lift)
+ if u.guard and not u.gun: return u.guard.transform*Cast.tip(Cast.card(u.guard),u.lift)
+ return u.spec.get("muzzle",Vector3.UP)
 
 func standable(g,site:Site,q:Vector3,from:Vector3) -> bool:
  if flat(q,site.pad)<pad_clear(site.rank): return false
@@ -1120,7 +1142,7 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
  var reach:float=arm.reach*(Armory.frame(g.world_zones).lock if u.arm() in ["flak","sam"] else 1.)
  var target:Vector3=g.player.position
  var mount:Node3D=u.gun if u.gun else u.node
- var from:Vector3=mount.global_transform*(muzzle_of(u) if u.figure or u.spec.has("turret") else u.spec.get("muzzle",Vector3.UP))
+ var from:Vector3=mount.global_transform*muzzle_of(u)
  var distance=from.distance_to(target)
  if distance<arm.reach*1.4: aim_at(u,mount,target,dt)
  if u.burst>0:
@@ -1376,16 +1398,15 @@ func fade(site:Site,u:Unit,medic:Unit,dt:float):
  if u.down<=0.: return
  u.down-=dt
  if u.figure and u.drop<1.:
-  # They go over backwards and the weapon falls with them.
-  u.drop=minf(1.,u.drop+dt*2.2)
-  u.node.rotation.x=PI*.5*u.drop*u.drop
-  u.node.position.y+=.13*dt*2.2
-  u.figure.set_instance_shader_parameter("gait",Vector4(u.steps,u.stride*(1.-u.drop),u.lift*(1.-u.drop),lerpf(u.raised,-1.,u.drop)))
+  # They go down and let go of the weapon, every other one forward.
+  u.drop=minf(1.,u.drop+dt*1.25)
+  Cast.step(u.figure,u.steps,u.stride*(1.-u.drop),0.,0.)
+  Cast.collapse(u.figure,u.drop,u.phase>PI or u.stride>1.)
  if medic and u.down<DOWN_TIME-3.5 and flat(medic.node.position,u.node.position)<1.6:
   u.hp=1
   u.burn=0.
   u.down=0.
-  u.node.rotation.x=0.
+  Cast.perform(u.figure,"")
   u.drop=0.
   u.was=u.node.position
   u.goal=u.node.position

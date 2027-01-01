@@ -17,6 +17,8 @@ const BIN=64.
 const COATS=["pickup","bluetruck","farmtruck","freight"]
 const FARMHAND=4
 const FISHER=5
+const Cast=preload("res://cast.gd")
+const KINDS=["walker","market","man","woman","farmhand","fisher"]
 
 class Person:
  var node:MeshInstance3D
@@ -38,6 +40,7 @@ class Person:
  var shelter=null
  var aboard=null          # The boat they stand in.
  var steady=0.
+ var busy=0.              # How far into a wave or a stroke of the hoe.
 
 class Car:
  var node:MeshInstance3D
@@ -246,13 +249,8 @@ func launch(g,place:Dictionary):
 func newcomer(look:int) -> Person:
  var person=Person.new()
  person.look=look
- person.node=MeshInstance3D.new()
- person.node.mesh=meshes[[look,false]]
- person.node.material_override=get_parent().hostiles.kit.flesh
- person.node.visibility_range_end=LOSE
- person.node.lod_bias=.35
- person.node.scale=Vector3.ONE*random.randf_range(.93,1.04)
- add_child(person.node)
+ person.node=Cast.person(self,KINDS[look],-1,LOSE)
+ person.node.scale=Vector3.ONE*random.randf_range(.95,1.04)
  people.append(person)
  return person
 
@@ -366,7 +364,7 @@ func evacuate(g,middle:Vector2,reach:float):
 func greet(person:Person,on:bool):
  if person.waving==on: return
  person.waving=on
- person.node.mesh=meshes[[person.look,on]]
+ if not on: Cast.perform(person.node,"")
 
 # Something friendly close by that is worth a wave.
 func guest(g,person:Person) -> bool:
@@ -458,23 +456,20 @@ func face(person:Person,at:Vector3,dt:float):
  if d.length_squared()>.01: person.yaw=rotate_toward(person.yaw,heading(d),dt*5.)
 
 func stand(g,person:Person,pace=0.,dt=0.):
- person.stride=move_toward(person.stride,clampf(pace/2.2,0.,1.),dt*4.)
- person.steps=fposmod(person.steps+pace*dt*TAU/lerpf(.95,1.75,clampf(pace/4.5,0.,1.)),TAU)
+ person.stride=move_toward(person.stride,Cast.stride_at(pace),dt*4.)
+ person.steps=fposmod(person.steps+pace*dt*TAU/Cast.carry(Cast.card(person.node),person.stride,pace),TAU)
  if pace>0. or dt==0. or person.stride>0.:
   var y=floor_at(g,person.p)
   person.p.y=y if dt==0. else lerpf(person.p.y,y,1.-exp(-dt*12.))
  person.node.position=person.p
  person.node.rotation.y=person.yaw
  var t:float=g.atmosphere.elapsed+person.home.x
- var gait=Vector4(person.steps,person.stride,.02*sin(t*1.1),1.)
- if person.waving: gait=Vector4(0.,0.,.05*sin(t*2.),.84+.16*sin(t*6.5))
- elif person.look==FARMHAND and person.doing=="work" and pace<=0.:
-  # Hoeing: lift, strike, and a pause now and then.
-  var beat=fposmod(t*.62,1.)
-  var rest=smoothstep(.55,.8,sin(t*.21))
-  gait=Vector4(0.,0.,lerpf(.55*(1.-beat*beat)-.30,-.1,rest),1.)
- elif person.look==FISHER: gait.z=.06*sin(t*.8)+.25*maxf(0.,sin(t*.37)-.93)*10.
- person.node.set_instance_shader_parameter("gait",gait)
+ # Standing, they shift their weight from one leg to the other.
+ var cast_up=.06*sin(t*.8)+.25*maxf(0.,sin(t*.37)-.93)*10. if person.look==FISHER and pace<=0. else 0.
+ Cast.step(person.node,person.steps,person.stride,cast_up,.5+.5*sin(t*.45) if pace<=0. else 0.)
+ person.busy=move_toward(person.busy,1. if person.waving or person.look==FARMHAND and person.doing=="work" and pace<=0. and sin(t*.21)<.7 else 0.,dt*3.)
+ if person.waving: Cast.perform(person.node,"wave",t*.62,person.busy)
+ elif person.look==FARMHAND: Cast.perform(person.node,"dig",t*.42,person.busy)
 
 # ---- Fishing boats ----
 
@@ -496,7 +491,9 @@ func drift(g,b:Boat,dt:float):
   greet(person,false)
   person.greeted=25.
  var t:float=g.atmosphere.elapsed+b.p.x
- person.node.set_instance_shader_parameter("gait",Vector4(0.,0.,.05*sin(t*2.),.84+.16*sin(t*6.5)) if person.waving else Vector4(0.,0.,.06*sin(t*.8),1.))
+ person.busy=move_toward(person.busy,1. if person.waving else 0.,dt*3.)
+ Cast.step(person.node,0.,0.,.06*sin(t*.8),.5+.5*sin(t*.45))
+ Cast.perform(person.node,"wave",t*.62,person.busy)
 
 # Away from the shooting under power, along the coast when land is in the way.
 func escape(g,b:Boat,dt:float):

@@ -2,6 +2,7 @@ extends Node3D
 
 const WorldZones = preload("res://world_zones.gd")
 const Landmarks=preload("res://landmarks.gd")
+const Cast=preload("res://cast.gd")
 const Mason=preload("res://walls/mason.gd")
 const Terrain=preload("res://mainland.gd")
 const FullWorld=preload("res://world_scale.gd")
@@ -1991,7 +1992,9 @@ func update_view(dt):
  for group in survivors+[mistfall_crew]:
   if not group.visible or group.position.distance_squared_to(craft.position)>160.*160.: continue
   var wave=atmosphere.elapsed*5.5+group.position.x
-  for k in group.get_child_count(): group.get_child(k).set_instance_shader_parameter("gait",Vector4(0.,0.,.05*sin(wave*.3+k),.84+.16*sin(wave) if k==0 else 1.))
+  for k in group.get_child_count():
+   Cast.step(group.get_child(k),0.,0.,0.,.5+.5*sin(wave*.1+k))
+   if k==0: Cast.perform(group.get_child(k),"wave",wave*.11)
  recovery_cable.visible=(recovery_hold>0. or gorge_winch) and state!="AIRCRAFT LOST"
  if recovery_cable.visible:
   var hook=craft.to_global(Vector3(0,-.72,.18))

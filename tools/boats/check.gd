@@ -70,8 +70,8 @@ func model():
  var A=g.world_zones.Armory
  var spec=A.VEHICLES[ID]
  var total=0
- for part in ["body","cradle","barrel","motor","motor","driver"]: total+=s.kit.mesh(part).surface_get_array_index_len(0)/3
- assert(total>6000 and total<24000,str(total))   # Full detail. Level of detail trims it with distance.
+ for part in ["body","cradle","barrel","motor","motor"]: total+=s.kit.mesh(part).surface_get_array_index_len(0)/3
+ assert(total>3000 and total<24000,str(total))   # Full detail. Level of detail trims it with distance.
  var box:AABB=s.kit.mesh("body").get_aabb()
  # The keel is under water, and the deck above it.
  assert(box.position.y<-.3 and box.position.y>-.6 and box.size.x<2.7 and box.size.z<6.,str(box))

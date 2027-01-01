@@ -4,6 +4,7 @@ extends RefCounted
 # hostiles.gd aims, shoots and hurts them. Here they get feet, eyes and ears.
 const Sidework=preload("res://sidework.gd")
 const Outposts=preload("res://outposts.gd")
+const Cast=preload("res://cast.gd")
 const KEY=300              # Site keys from here up are these bases.
 const WAKE=150.
 const SLEEP=215.
@@ -298,7 +299,7 @@ func dress(g,y:Yard):
   c.node.position=y.cage*c.stall
   c.node.rotation.y=y.cage.basis.get_euler().y+PI+c.slot*.5-.2
   c.was=c.node.position
-  c.node.set_instance_shader_parameter("gait",Vector4(0.,0.,0.,0.))
+  Cast.step(c.node,0.,0.,0.,c.slot)
  if y.siren: y.siren.stop()
 
 func power(y:Yard,on:bool):
@@ -633,9 +634,9 @@ func follow(g,y:Yard,c:Captive,dt:float):
  pose(c,apart(p,q)/maxf(dt,.0001),dt)
 
 func pose(c:Captive,pace:float,dt:float):
- c.stride=move_toward(c.stride,clampf(pace/2.2,0.,1.),dt*5.)
- c.steps=fposmod(c.steps+pace*dt*TAU/lerpf(.95,1.75,clampf(pace/4.5,0.,1.)),TAU)
- c.node.set_instance_shader_parameter("gait",Vector4(c.steps,c.stride,0.,0.))
+ c.stride=move_toward(c.stride,Cast.stride_at(pace),dt*5.)
+ c.steps=fposmod(c.steps+pace*dt*TAU/Cast.carry(Cast.card(c.node),c.stride,pace),TAU)
+ Cast.step(c.node,c.steps,c.stride,0.,.5+.5*sin(c.look*3.))
 
 func board(g,y:Yard,c:Captive):
  c.aboard=true

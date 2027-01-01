@@ -15,7 +15,7 @@ var uvs=PackedVector2Array()
 var joints=PackedVector2Array()
 var indices=PackedInt32Array()
 var ink=Color.WHITE
-var joint=Vector2.ZERO   # Which moving part of a figure this belongs to. See people.gdshader.
+var joint=Vector2.ZERO   # Which moving part of a vehicle this belongs to. See machine.gdshader.
 var rigged=false
 # Places everything added next.
 var frame=Transform3D.IDENTITY

@@ -2,7 +2,6 @@ extends RefCounted
 # Meshes for the two things the pilot rides astride: the quiet dirt bike and the jet ski.
 # Front is -Z. The bike's tyres rest on y=0, and the jet ski's waterline is y=0.
 const Kit=preload("res://hostile_kit.gd")
-const Figures=preload("res://people.gd")
 const BLACK="171918"
 const STEEL="2f3433"
 const PALE="8f9690"
@@ -29,7 +28,7 @@ func mesh(id:String,part:String) -> ArrayMesh:
  var key=id+part
  if not meshes.has(key):
   var f=Kit.Forge.new()
-  call(part if part in ["rider","mine"] else id+"_"+part,f,SHAPES[id])
+  call(part if part in ["mine"] else id+"_"+part,f,SHAPES[id])
   meshes[key]=f.commit()
  return meshes[key]
 
@@ -252,39 +251,3 @@ func mine(f,_s:Dictionary):
  f.tint("ff3a20",true).ball(Vector3(0.,.104,0.),Vector3(.020,.014,.020),Vector3.ZERO,8)
  f.tint(STEEL)
  for k in 6: f.tube(Vector3(cos(TAU*k/6.)*.122,.030,sin(TAU*k/6.)*.122),.013,.008,.040,Vector3(0.,-TAU*k/6.,-PI*.5),6)
-
-# ---- The rider ----
-
-# Sits astride, knees bent, leaning to the bars.
-func rider(f,s:Dictionary):
- var look:Dictionary=Kit.FRIENDS.driver.duplicate()
- look.vest="454f31"
- look.gear="39422a"
- var k:float=Figures.SIZE
- var hip=.93
- var base=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*k),s.seat)
- var trunk=base*Transform3D(Basis(Vector3.RIGHT,-s.lean),Vector3.ZERO)*Transform3D(Basis.IDENTITY,Vector3(0.,-hip,0.))
- f.frame=trunk
- Figures.torso(f,look.merged({"bust":true}),1.)
- # Hips, and the head held up level.
- f.cloth(look.legs).limb([Vector3(0.,.865,.030),Vector3(0.,.93,.014),Vector3(0.,1.00,.004),Vector3(0.,1.06,0.)],[Vector2(.150,.110),Vector2(.176,.130),Vector2(.170,.116),Vector2(.160,.108)],12)
- f.cloth(Figures.DARK).limb([Vector3(0.,1.00,.004),Vector3(0.,1.035,.002)],[Vector2(.180,.126),Vector2(.178,.124)],12)
- for side in [-1.,1.]:
-  var grip:Vector3=s.grips*Vector3(side,1.,1.)
-  var hand=trunk.affine_inverse()*grip
-  var shoulder=Vector3(side*.188,1.425,0.)
-  # The fist closes around the grip, so the wrist stops short of it.
-  Figures.arm(f,look,1.,side,[hand-shoulder.direction_to(hand)*.045,Vector3(side*.9,-.9,.3),Vector3.UP])
- f.frame=trunk*Transform3D(Basis(Vector3.RIGHT,s.lean*.85),Vector3(0.,1.50,.01))*Transform3D(Basis.IDENTITY,Vector3(0.,-1.50,-.01))
- Figures.head(f,look)
- f.frame=base
- for side in [-1.,1.]:
-  var foot:Vector3=(s.pegs*Vector3(side,1.,1.)-s.seat)/k+Vector3(0.,.085,.02)
-  var top=Vector3(side*.10,-.02,-.01)
-  var knee=Figures.elbow(top,foot,Vector3(side*.35,.5,-1.),.46,.45)
-  f.cloth(look.legs).limb([top,top.lerp(knee,.35),top.lerp(knee,.8),knee,knee.lerp(foot,.25),knee.lerp(foot,.6),knee.lerp(foot,.9)],[.108,.100,.080,.076,.074,.066,.056],10)
-  f.cloth(Figures.DARK).ball(knee+Vector3(side*.01,.030,-.048),Vector3(.058,.062,.042),Vector3.ZERO,8)
-  f.cloth(look.get("boots","2f2921")).limb([knee.lerp(foot,.62),knee.lerp(foot,.85),foot+Vector3(0.,.01,0.)],[.068,.060,.056],10)
-  f.limb([foot+Vector3(0.,-.030,.080),foot+Vector3(0.,-.026,.030),foot+Vector3(side*.004,-.034,-.060),foot+Vector3(side*.010,-.048,-.150)],[Vector2(.040,.034),Vector2(.048,.048),Vector2(.050,.042),Vector2(.044,.028)],10)
-  f.cloth("171614").box(foot+Vector3(side*.004,-.080,-.035),Vector3(.096,.022,.27),Vector3(0.,-side*.05,0.),Vector2.ONE,.010)
- f.frame=Transform3D.IDENTITY

@@ -84,10 +84,15 @@ func models():
   var spec=z.Armory.VEHICLES[id]
   var total=0
   var parts=["body","bars","wheel","wheel"] if id=="moth" else ["body","bars","mine","mine","mine"]
-  for part in parts+["rider"]: total+=v.saddle.mesh(id,part).surface_get_array_index_len(0)/3
+  for part in parts: total+=v.saddle.mesh(id,part).surface_get_array_index_len(0)/3
   assert(total<26000,"%s %d"%[id,total])
   for name in ["top","rough","power","grip","turn","land","hull","ram","travel"]: assert(spec[name]>0.,name)
   assert(spec.rating.size()==spec.bars.size() and not spec.has("gun"))
+ # Somebody rides both, with their own seat and grips.
+ for id in ["moth","tern"]:
+  v.sea.crewed(id,v.SaddleKit.SHAPES[id])
+  var act:Vector4=v.sea.crew.get_instance_shader_parameter("act")
+  assert(act.x==v.Cast.card(v.sea.crew).acts["ride:trail" if id=="moth" else "ride:ski"][0] and act.z==1. and v.sea.crew.position==v.SaddleKit.SHAPES[id].seat)
  var bike=v.SaddleKit.SHAPES.moth
  assert(close(v.saddle.mesh("moth","wheel").get_aabb().size.y,bike.r*2.,.06))
  assert(close(bike.fore.y,bike.r,.03) and close(bike.aft.y,bike.r,.03))

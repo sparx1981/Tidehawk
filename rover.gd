@@ -3,6 +3,7 @@ extends Node3D
 # It comes from a service pad, or it is one of the vehicles that rides.gd keeps in the world.
 # boat.gd takes over the handling when the vehicle is the patrol boat.
 # This node sits at the middle of the body, above the ground between the wheels.
+const Cast=preload("res://cast.gd")
 const Armory=preload("res://armory.gd")
 const RoverKit=preload("res://rover_kit.gd")
 const Boat=preload("res://boat.gd")
@@ -72,6 +73,7 @@ var bodywork:=MeshInstance3D.new()
 var mount:=Node3D.new()
 var cradle:=MeshInstance3D.new()
 var barrel:=MeshInstance3D.new()
+var mate:=MeshInstance3D.new()    # Who stands at the mounted gun.
 var wheels:Array[Node3D]=[]
 var rolls:Array[MeshInstance3D]=[]
 var lamp:=SpotLight3D.new()
@@ -86,6 +88,7 @@ func build(g):
  chassis.add_child(mount)
  mount.add_child(cradle)
  mount.add_child(barrel)
+ mount.add_child(mate)
  for i in 4:
   var hub=Node3D.new()
   var roll=MeshInstance3D.new()
@@ -188,8 +191,8 @@ func dress(id:String):
   cradle.mesh=sea.kit.mesh("cradle")
   barrel.mesh=sea.kit.mesh("barrel")
   barrel.position=Vector3(0.,shape.tip.y,-.16)
-  sea.crew.mesh=sea.kit.mesh("driver")
-  sea.crew.position=shape.helm
+  sea.crewed(id,shape)
+  man(Vector3(0.,-.96,.34))
   for i in 4:
    wheels[i].visible=i<2
    rolls[i].transform=Transform3D.IDENTITY
@@ -204,11 +207,21 @@ func dress(id:String):
  bodywork.mesh=kit.mesh(id,"body")
  cradle.mesh=kit.mesh(id,"cradle")
  barrel.mesh=kit.mesh(id,"barrel")
+ if id in CREWED: man(Vector3(0.,CREWED[id]-.86,.34))
+ else: mate.hide()
  mount.position=shape.mount-Vector3.UP*MIDDLE
  barrel.position=Vector3(0.,shape.tip.y,-.16)
  for roll in rolls: roll.mesh=kit.mesh(id,"wheel")
  lamp.position=Vector3(0.,shape.belt+1.1,-shape.long*.5-.25) # High, so that it does not skim the road.
  lamp.rotation.x=-.24
+
+# One of the crew behind the mounted gun.
+const CREWED={"badger":0.,"mule":.50}
+func man(feet:Vector3):
+ Cast.dress(mate,"mate")
+ Cast.perform(mate,"gunner")
+ mate.position=feet
+ mate.show()
 
 # The bike and the jet ski. Their bars turn, and the wheels or the mines hang on the body.
 func dress_ridden(id:String):
@@ -217,8 +230,8 @@ func dress_ridden(id:String):
  cradle.mesh=saddle.mesh(id,"bars")
  barrel.mesh=null
  mount.position=shape.mount
- sea.crew.mesh=saddle.mesh(id,"rider")
- sea.crew.position=shape.helm
+ sea.crewed(id,shape)
+ mate.hide()
  for i in 4:
   wheels[i].visible=i<(2 if not water() else shape.racks.size())
   rolls[i].transform=Transform3D.IDENTITY
@@ -232,6 +245,7 @@ func dress_found():
  spec=Rides.spec_of(kind)
  shape=Rides.shape_of(kind)
  motor.stream=engines[false]
+ mate.hide()
  mount.basis=Basis.IDENTITY
  var made:Array=Rides.parts(get_parent(),kind)
  bodywork.mesh=made[0]
@@ -245,8 +259,7 @@ func dress_found():
  lamp.position=Vector3(0.,shape.belt+1.1,-shape.long*.5-.25)
  lamp.rotation.x=-.24
  if water() and shape.has("helm"):
-  sea.crew.mesh=sea.kit.mesh("driver")
-  sea.crew.position=shape.helm
+  sea.crewed(kind,shape)
 
 # Paint and wear for every part.
 func coat(g):
@@ -782,6 +795,7 @@ func blow_up(g):
  if spec.has("blast"): g.blaze.detonate(g,at,spec.blast,7,null,"blast")
  leave()
  for node in [bodywork,cradle,barrel]+rolls: node.material_override=g.hostiles.kit.charred
+ mate.hide()
  mount.hide()
  lamp.visible=false
  g.weapons.burst(at,true,false,true)

@@ -27,7 +27,7 @@ func inside_out(mesh:ArrayMesh) -> int:
 
 func shells():
  var count=0
- for key in kit.PARTS+kit.ROLLING+kit.FRIENDS.keys()+["cache","bale"]:
+ for key in kit.PARTS+kit.ROLLING+["cache","bale"]:
   assert(inside_out(kit.mesh(key))==0,"%s %d"%[key,inside_out(kit.mesh(key))])
   count+=1
  print("PASS %d models with every face pointing outward"%count)
@@ -47,27 +47,6 @@ func baked():
   count+=meshes.size()
  for file in DirAccess.get_files_at("res://"): if file.ends_with(".gd"): assert(not "Worker"+"ThreadPool" in FileAccess.get_file_as_string("res://"+file),file)
  print("PASS %d models ready in models/, no threads"%count)
-
-func people():
- var total=0
- var all={}
- for key in kit.PEOPLE: all[key]=kit.PEOPLE[key]
- for key in kit.FRIENDS: all[key]=kit.FRIENDS[key]
- for key in all:
-  var mesh:ArrayMesh=kit.mesh(key)
-  var box=mesh.get_aabb()
-  var count=tris(mesh)
-  total+=count
-  assert(mesh.get_surface_count()==1 and count>1500 and count<7000,"%s %d"%[key,count])
-  if key=="mate": continue
-  # As tall as the player, standing on the ground.
-  assert(absf(box.position.y)<.06 and box.end.y>1.45 and box.end.y<2.3,"%s %s"%[key,box])
-  var joints:PackedVector2Array=mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
-  if kit.coat(key)==kit.flesh:
-   var seen={}
-   for v in joints: seen[roundi(v.x)]=true
-   for part in [1,2,3,4]: assert(seen.has(part),"%s lacks part %d"%[key,part])
- print("PASS %d people with legs, chest and arms that move, %d triangles on average up close"%[all.size(),total/all.size()])
 
 func vehicles():
  for key in kit.ROLLING:
@@ -124,14 +103,17 @@ func motion():
  var found=garrison("rifleman")
  var site=found[0]
  var u=found[1]
- assert(u.figure!=null and u.figure.material_override==kit.flesh)
- # Two metres on foot is a little over one pair of steps.
+ assert(u.figure!=null and kit.Cast.card(u.figure).name.begins_with("rifleman"))
+ # At a brisk walk two steps cover about a metre.
  u.was=u.node.position
- u.steps=0.
  for i in 60:
-  u.node.position.x+=2.*STEP
+  u.node.position.x+=1.4*STEP
   h.pose(g,site,u,STEP,false)
- assert(u.stride>.8 and u.steps>3.,str(u.stride," ",u.steps))
+ u.steps=0.
+ for i in 30:
+  u.node.position.x+=1.4*STEP
+  h.pose(g,site,u,STEP,false)
+ assert(u.stride==1. and absf(u.steps-TAU*.7/kit.Cast.card(u.figure).stride)<.01,str(u.stride," ",u.steps))
  for i in 60: h.pose(g,site,u,STEP,false)
  assert(u.stride<.01)
  # With the helicopter overhead the rifle comes up, and its muzzle with it.
@@ -141,13 +123,15 @@ func motion():
  for i in 90: h.pose(g,site,u,STEP,true)
  var high:Vector3=h.muzzle_of(u)
  assert(u.raised==1. and u.lift>.75 and high.y>low.y+.35 and high.z>low.z,str(u.lift,low,high))
- # Hit: over backwards within half a second, flat on the ground.
+ # Hit: on the ground within a second. See tools/cast/check.gd for how they lie.
  var ground:float=u.node.position.y
  u.hp=0
  h.fell(g,site,u)
  assert(u.hp==0 and u.down>0.)
- for i in 40: h.fade(site,u,null,STEP)
- assert(is_equal_approx(u.drop,1.) and absf(u.node.rotation.x-PI*.5)<.01 and u.node.position.y-ground<.2)
+ for i in 52: h.fade(site,u,null,STEP)
+ var act:Vector4=u.figure.get_instance_shader_parameter("act")
+ assert(is_equal_approx(u.drop,1.) and act.x in [float(kit.Cast.rows.back),float(kit.Cast.rows.front)] and act.y==kit.Cast.rows.fall-1. and act.z==1.,str(u.drop,act))
+ assert(absf(u.node.position.y-ground)<.2)
  h.retire(site.rank)
  found=garrison("truck")
  if found.is_empty(): found=garrison("technical")
@@ -170,7 +154,7 @@ func items():
   assert(tris(mesh)>500 and tris(mesh)<7000,"%s %d"%[key,tris(mesh)])
  assert(g.hangar.crates.size()==g.WorldZones.CACHE_POINTS.size())
  for crate in g.hangar.crates: assert(crate.get_child_count()==1)
- for group in g.survivors: assert(group.get_child_count()==2 and group.get_child(0).material_override==kit.flesh)
+ for group in g.survivors: assert(group.get_child_count()==2 and group.get_child(0).has_meta("card"))
  assert(g.mistfall_crew.get_child_count()==2)
  print("PASS crates, caches, bales, finds and the people waiting for rescue")
 
@@ -187,7 +171,6 @@ func run():
  kit=h.kit
  baked()
  shells()
- people()
  vehicles()
  lots()
  items()

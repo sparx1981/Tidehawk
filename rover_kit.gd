@@ -370,18 +370,10 @@ func mule(f,s:Dictionary):
 
 # ---- Guns ----
 
-# The crew member behind a mounted gun, from the waist up.
-func gunner(f,y:float):
- var before:Transform3D=f.frame
- f.frame=before*Transform3D(Basis.IDENTITY,Vector3(0.,y-.86,.34))
- Kit.Figures.build(f,Kit.FRIENDS.mate)
- f.frame=before
-
-# The part that turns: cradle, shield and the crew member at the gun.
+# The part that turns: cradle and shield.
 func cradle(f,id:String,_s:Dictionary):
  match id:
   "badger":
-   gunner(f,0.)
    f.tint(STEEL).tube(Vector3(0.,.14,-.20),.05,.04,.28,Vector3.ZERO,8)
    f.tint("3b452d")
    for side in [-1.,1.]: f.box(Vector3(side*.25,.33,-.30),Vector3(.30,.40,.035),Vector3(.08,-side*.30,0.),Vector2(.80,1.))
@@ -394,7 +386,6 @@ func cradle(f,id:String,_s:Dictionary):
    f.tint("ff4a22",true).box(Vector3(.27,.31,-.315),Vector3(.05,.05,.01))
    f.tint("5d5135").box(Vector3(0.,.16,.66),Vector3(.66,.20,.20))
   "mule":
-   gunner(f,.50)
    f.tint(BLACK).tube(Vector3(0.,.60,-.06),.07,.055,.34,Vector3.ZERO,8)
    f.tint("57492f")
    for side in [-1.,1.]:

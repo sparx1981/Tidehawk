@@ -4,6 +4,7 @@ extends Node3D
 # This file keeps them while they stand. rover.gd drives them.
 const Motors=preload("res://motor_pool.gd")
 const Swell=preload("res://swell.gd")
+const Cast=preload("res://cast.gd")
 const MOST=12            # Left and abandoned vehicles kept at once.
 const AWAY=90.           # Only those farther off than this are cleared away.
 const SEE=14.            # The name of a vehicle shows from here.
@@ -350,6 +351,7 @@ func abandon(g,u):
  ride.kind=u.kind
  ride.hull=random.randf_range(42.,62.)
  ride.node=u.node
+ if u.guard: u.guard.hide()
  u.node.reparent(self)
  var f=-u.node.global_basis.z.slide(Vector3.UP).normalized()
  if u.track.size()>1: ride.glide=f*minf(5.,u.pace if u.pace>0. else u.spec.move)*.8
@@ -533,10 +535,10 @@ func flee(g,man:Runner,dt:float):
  var y:float=g.walker.floor_at(g,q.x,q.z,man.p.y+.2)
  if y<-.2 or absf(y-man.p.y)>1.: man.way=man.way.rotated(Vector3.UP,dt*5.)
  else: man.p=Vector3(q.x,y,q.z)
- man.steps=fposmod(man.steps+4.8*dt*TAU/1.75,TAU)
+ man.steps=fposmod(man.steps+4.8*dt*TAU/Cast.carry(Cast.card(man.node),2.,4.8),TAU)
  man.node.position=man.p
  man.node.rotation.y=atan2(-man.way.x,-man.way.z)
- man.node.set_instance_shader_parameter("gait",Vector4(man.steps,1.,0.,.1))
+ Cast.step(man.node,man.steps,2.,0.,0.)
 
 # After the player has started over.
 func reset():

@@ -5,6 +5,7 @@ extends RefCounted
 # others are welded into a few meshes, built when first shown.
 const Armory=preload("res://armory.gd")
 const Kit=preload("res://hostile_kit.gd")
+const Cast=preload("res://cast.gd")
 const Scenery=preload("res://scenery.gd")
 const STEEL="222728"
 const BLACK="101413"
@@ -285,12 +286,10 @@ func transport(g,b:Body,skin,gear):
  gear.tint(STEEL).tube(Vector3(0.,1.24,0.),.15,.12,.44,Vector3.ZERO,12)
  for side in [-1.,1.]: doorway(g,b,side)
  for i in 3:
-  var who=MeshInstance3D.new()
-  who.mesh=seated(["castaway","stray","ranger"][i])
-  who.material_override=g.hostiles.kit.paint
-  who.position=Vector3([-.58,.58,0.][i],-.205,.96)
+  var who=Cast.person(b.root,"stray",i)
+  Cast.perform(who,"bench")
+  who.position=Vector3([-.58,.58,0.][i],-.60,.96)
   who.hide()
-  b.root.add_child(who)
   b.riders.append(who)
  g.add_rotor_disk(b.rotor,10.6,MAIN,.100)
  hub(b,4,1.50,.70,g.hostiles.kit.paint)
@@ -321,35 +320,10 @@ func doorway(g,b:Body,side:float):
  gun.tint("49543a").box(Vector3(.15,-.05,.02),Vector3(.14,.20,.22))
  gun.tint(WORN).limb([Vector3(.15,.05,.02),Vector3(.10,.12,-.02),Vector3(.02,.05,-.06)],[Vector2(.040,.014),Vector2(.040,.014),Vector2(.040,.014)],6)
  gun.tint(STEEL).limb([Vector3(-.10,.02,.16),Vector3(-.10,.03,.25)],[.014,.014],6).limb([Vector3(.10,.02,.16),Vector3(.10,.03,.25)],[.014,.014],6).box(Vector3(0.,.01,.14),Vector3(.24,.035,.035))
+ gun.tint(STEEL).tube(Vector3(0.,-.28,-.04),.030,.038,.52,Vector3.ZERO,10)
  add(node,gun,g.hostiles.kit.paint)
- var man=Kit.Forge.new()
- man.tint(STEEL).tube(Vector3(0.,-.28,-.04),.030,.038,.52,Vector3.ZERO,10)
  # The gunner kneels behind it.
- var before:Transform3D=man.frame
- man.frame=Transform3D(Basis.IDENTITY,Vector3(0.,-1.015,.54))
- Kit.Figures.build(man,Kit.FRIENDS.mate)
- man.frame=before
- man.cloth("4a5538").ball(Vector3(0.,-.30,.56),Vector3(.17,.16,.20),Vector3.ZERO,10)
- for x in [-.10,.10]: man.limb([Vector3(x,-.26,.52),Vector3(x*1.2,-.30,.28),Vector3(x*1.2,-.45,.32)],[.082,.068,.052],8)
- add(node,man,g.hostiles.kit.paint)
-
-# A passenger on the bench. The knees are at the front and the feet on the floor.
-func seated(key:String) -> ArrayMesh:
- var f=Kit.Forge.new()
- var look:Dictionary=Kit.FRIENDS[key].duplicate()
- look.bust=true
- look.hold="none"
- var k:float=Kit.Figures.SIZE
- f.frame=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*k),Vector3(0.,-.93*k+.09,0.))
- Kit.Figures.torso(f,look,1.)
- Kit.Figures.head(f,look)
- for side in [-1.,1.]: Kit.Figures.arm(f,look,1.,side,[Vector3(side*.13,1.04,-.27),Vector3(side,-.4,.5)])
- f.cloth(look.legs).ball(Vector3(0.,.93,0.),Vector3(.19,.13,.16),Vector3.ZERO,10)
- for side in [-1.,1.]:
-  var x=side*.11
-  f.cloth(look.legs).limb([Vector3(x,.93,-.04),Vector3(x*1.1,.94,-.26),Vector3(x*1.2,.93,-.43),Vector3(x*1.2,.80,-.47),Vector3(x*1.2,.56,-.45)],[.100,.092,.078,.070,.056],9)
-  f.cloth("2f2921").limb([Vector3(x*1.2,.60,-.45),Vector3(x*1.2,.49,-.45)],[.064,.056],8).limb([Vector3(x*1.2,.475,-.42),Vector3(x*1.25,.47,-.60)],[Vector2(.048,.036),Vector2(.046,.028)],8)
- return f.commit()
+ Cast.post(Cast.person(node,"mate"),"kneel",Vector3(0.,.03,.25))
 
 # Flat facets that send radar away. Each row is z, half width, top, edge,
 # bottom, and the half widths of the top and bottom faces.

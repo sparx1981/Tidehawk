@@ -271,7 +271,6 @@ static func ring(f,c:Vector3,r:float,thick:float):
 # ---- Gun ----
 
 func cradle(f):
- Land.new().gunner(f,-.10)
  f.tint(Land.BLACK).tube(Vector3(0.,-.22,-.08),.085,.055,.74,Vector3.ZERO,10)
  f.tint("4c5639")
  for side in [-1.,1.]: f.box(Vector3(side*.11,-.36,.42),Vector3(.15,.50,.20))
@@ -293,10 +292,7 @@ func barrel(f):
  f.tint(Land.GOLD)
  for x in [-.14,.14]: f.box(Vector3(x,.06,-.06),Vector3(.05,.03,.07))
 
-# ---- Crew and motors ----
-
-# The driver, standing at the wheel.
-func driver(f): Kit.Figures.build(f,Kit.FRIENDS.driver)
+# ---- Motors ----
 
 # One outboard. It turns about its own upright pin.
 func motor(f):

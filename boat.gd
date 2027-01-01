@@ -1,6 +1,7 @@
 extends RefCounted
 # How the patrol boat rides the sea: steering, waves, shores, its wake and the moorings.
 # rover.gd owns the boat's place, gun, camera and damage, and asks this file for the rest.
+const Cast=preload("res://cast.gd")
 const BoatKit=preload("res://boat_kit.gd")
 const Swell=preload("res://swell.gd")
 # Pads with open water close by: [x, z, heading]. Made by tools/boats/docks.gd.
@@ -40,9 +41,7 @@ var smooth=0.            # The camera's own height, steadier than the hull.
 var wash:=AudioStreamPlayer.new()
 
 func build(g,v):
- crew.mesh=kit.mesh("driver")
- crew.material_override=g.hostiles.kit.paint
- g.hostiles.kit.settle(crew,2,0.,.1)
+ Cast.dress(crew,"driver")
  crew.hide()
  v.chassis.add_child(crew)
  wash.stream=rush()
@@ -57,6 +56,18 @@ func build(g,v):
   buoy.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
   g.add_child(buoy)
   buoys[id]=buoy
+
+# Who drives: standing at the wheel of a boat, or astride a bike or a jet ski.
+func crewed(id:String,shape:Dictionary):
+ if shape.has("seat"):
+  Cast.dress(crew,"rider")
+  Cast.perform(crew,"ride:trail" if id=="moth" else "ride:ski")
+  crew.position=shape.seat
+  return
+ Cast.dress(crew,"driver")
+ if shape.has("helm"):
+  Cast.perform(crew,"steer")
+  crew.position=shape.helm
 
 func buoy_mesh() -> ArrayMesh:
  var f=BoatKit.Kit.Forge.new()
