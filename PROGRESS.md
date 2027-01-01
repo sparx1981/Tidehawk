@@ -2,6 +2,23 @@
 
 ## Current milestone
 
+- Version 0.82 (83) adds Mistfall Gorge with its waterfalls and dam, a cathedral in Citadel Core, enemy posters, crocodiles and jaguars.
+- The gorge in the western rainforest has cliffs 50 metres high, a lake with a fishing boat at each end, and streams that fall from both rims. You hear the falls from across the lake.
+- A dam closes the upper end, with a power house and a switchyard. You can land on its crest and walk on it. Destroy its three transformers for 500 CR, and Ironclad Pass gets no reinforcements and aims its missiles poorly.
+- The list of map symbols now has two columns, so that it fits the screen.
+- Twelve enemy posters stand beside the mainland's roads, three in each region. The last one is the banner on the cathedral. One rocket brings a poster down for 100 CR.
+- Each poster that falls makes the guards of its region see less far and aim worse. With all three down they see 20% less and spread their shots 60% wider.
+- The cathedral stands at the north end of Citadel Core's middle street, with two bell towers and a dome.
+- Crocodiles lie on the banks of the delta, slide into the water when you come near, and climb back out later. Jaguars watch you from afar and run when you come closer. Some are black. Like all animals here they always get away, and none of them attacks.
+- The dam is on the map from the start. Posters appear on it once you have been near them.
+- The low golden haze is a little paler, because it looked brown in front of dark cliffs.
+- All trees were planted again, so that none stands in the lake or in front of a poster.
+- `tools/sway/check.gd` is new and covers the gorge, the dam, the posters and the cathedral. `tools/life/check.gd` also covers the new animals.
+- All thirty-two test suites pass on desktop. Nobody has tried this on a phone yet.
+- Next: buttons you can move, a credits screen and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.81 (82) adds a quiet dirt bike, a jet ski and a transport helicopter.
 - Guards hear the electric bike from 7 metres instead of 24. It leans into bends, rests on its stand and has one seat, so freed prisoners wait for something bigger.
 - The jet ski is the fastest thing on the water and turns tightest. It carries three floating mines that arm after a second and sink a patrol boat each. A mooring loads new ones.
@@ -11,9 +28,6 @@
 - Tracers of the rifle, the vehicle guns and the door guns are short streaks. They used to be lines of 170 metres.
 - `tools/carriers/check.gd` is new and covers all three vehicles, the mines, the door gunners and the bay.
 - All thirty-one test suites pass on desktop. Nobody has tried this on a phone yet.
-- Next: new places and wild animals: waterfalls, a dam, a cathedral, billboards, crocodiles and big cats.
-
-## Previous milestones
 
 - Version 0.80 (81) gives the radio a voice. Headquarters, your co-pilot, the enemy and the host of Radio Pelican speak 156 lines, recorded with a free computer voice and a radio effect. The words appear on screen too.
 - Warnings cut in at once and the order they interrupted comes back. Remarks wait for silence and come once every quarter minute at most.

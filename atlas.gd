@@ -43,7 +43,7 @@ const SYMBOLS=[["held","Held by enemies. The number is its danger rank"],["boss"
  ["pin","Your waypoint"],["craft","You"],["storm","Coastal squall. Poor visibility"],
  ["convoy","Enemy convoy. Points the way it travels"],["patrol","Enemy boat patrol"],
  ["job","Small base with a job inside. Go in on foot"],["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"],
- ["dock","Mooring for the patrol boat"]]
+ ["dock","Mooring for the patrol boat"],["works","Power station. Destroy its transformers"],["board","Enemy poster. Shoot it down"]]
 # Each filter keeps one kind of symbol. You, your waypoint and your next goal stay.
 const LAYERS=["ALL","MISSIONS","THREATS","SAFE ZONES","COLLECT"]
 
@@ -327,8 +327,8 @@ func kept(g,item:Dictionary) -> bool:
  var state=status(g,item.rank) if item.kind=="site" else ""
  if item.kind=="site" and item.rank==next_goal(g) and has_goal(g): return true
  match layer:
-  1: return item.kind in ["run","roof","job"] or state in ["held","unseen"]
-  2: return state=="held" or item.kind in ["convoy","drop","job"]
+  1: return item.kind in ["run","roof","job","works","board"] or state in ["held","unseen"]
+  2: return state=="held" or item.kind in ["convoy","drop","job","works"]
   3: return state in ["home","freed"] or item.kind in ["camp","dock"]
  return item.kind in ["cache","recorder","drop"]
 
@@ -358,6 +358,8 @@ func every_symbol(g) -> Array:
  for y in g.missions.listed(g):
   var p=flat(y.center)
   if zoom>=(1.1 if near_south(p) else .0): found.append({"kind":"job","job":y,"p":p})
+ for item in g.sway.listed(g):
+  if zoom>=(1.1 if near_south(item.p) else .0 if item.job.has("feeds") or layer>0 else .13): found.append({"kind":"works" if item.job.has("feeds") else "board","item":item,"p":item.p})
  var raids=g.hostiles.raids
  for i in raids.raids.size():
   if not raids.on_map(g,raids.raids[i]): continue
@@ -507,6 +509,7 @@ func facts(g) -> Dictionary:
  if selection>=0: return site_facts(g,selection,rows)
  if chase>=0: return raid_facts(g,chase,rows)
  for y in g.missions.listed(g): if cursor.is_equal_approx(flat(y.center)): return job_facts(g,y,rows)
+ for item in g.sway.listed(g): if cursor.is_equal_approx(item.p): return g.sway.facts(g,item,rows)
  var find=g.salvage.chosen(g)
  if find!=null: return find_facts(g,find,rows)
  var cache:int=g.hangar.selected_cache(g)
@@ -651,7 +654,8 @@ func side_button(g,index:int) -> Rect2: return Rect2(g.hud.size.x-84.,BAR+18.+in
 
 func drawer() -> Rect2: return Rect2(24.,BAR+8.,692.,604.)
 
-func symbols_panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-520.,BAR+8.,520.,24.+SYMBOLS.size()*ROWS)
+# Two columns, read from top to bottom.
+func symbols_panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-980.,BAR+8.,980.,24.+ceilf(SYMBOLS.size()*.5)*ROWS)
 
 # Two columns of eight sites, then two activities.
 func places() -> Array:
@@ -883,6 +887,7 @@ func symbol(g,kind:String,p:Vector2,text="",r=17.):
    g.hostiles.raids.chevron(g,p,Vector3.RIGHT,r*.78,HELD)
    ripple(g,p,r)
   "recorder","drop": g.salvage.symbol(g,p,kind=="drop",r/13.)
+  "works","board": g.sway.symbol(g,p,{"feeds":0} if kind=="works" else {},r/15.)
   "job": g.missions.symbol(g,p,text if text!="" else "plans",r/15.)
   "craft": arrow(g,p,0.)
   "dock": g.rover.sea.mark(g,p,r/15.,FREED)
@@ -1029,6 +1034,10 @@ func draw_markers(g,view:Rect2):
     if selection<0 and cursor.is_equal_approx(item.p): g.ring(at,23.+sin(clock*3.2)*1.5,g.GOLD)
     symbol(g,"job",at,item.job.job.work,15.)
     if zoom>=.30: name_tag(g,at,item.job.job.name,15,Color("b9f5ec"),17.)
+   "works","board":
+    if selection<0 and cursor.is_equal_approx(item.p): g.ring(at,23.+sin(clock*3.2)*1.5,g.GOLD)
+    symbol(g,item.kind,at,"",15. if item.kind=="works" else 12.)
+    if zoom>=(.30 if item.kind=="works" else .60): name_tag(g,at,item.item.job.name,15,Color("ffe9a8"),17.)
    "convoy":
     var raid=g.hostiles.raids.raids[item.rank]
     if item.rank==chase: g.ring(at,24.+sin(clock*3.2)*1.5,g.GOLD)
@@ -1169,6 +1178,7 @@ func draw_symbols(g):
  var box=symbols_panel(g)
  plate(g,box,Color(INK,.98),EDGE)
  for i in SYMBOLS.size():
-  var at=box.position+Vector2(38.,28.+i*ROWS)
+  var rows=ceili(SYMBOLS.size()*.5)
+  var at=box.position+Vector2(38.+i/rows*490.,28.+i%rows*ROWS)
   symbol(g,SYMBOLS[i][0],at+(Vector2(0.,5.) if SYMBOLS[i][0]=="boss" else Vector2.ZERO),{"held":"9","boss":"12"}.get(SYMBOLS[i][0],""),13.)
   write(g,at+Vector2(36.,6.),SYMBOLS[i][1],17)

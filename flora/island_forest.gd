@@ -159,7 +159,7 @@ func biome(p:Vector2,y:float,moisture:float) -> int:
  var c=Vector2i(((p-region_at)/region_cell+Vector2(moisture,-moisture)*1.6).round())
  if not Rect2i(Vector2i.ZERO,region_size).has_point(c): return COAST
  var k=regions[c.y*region_size.x+c.x]
- return COAST if y<3. and k!=DELTA and k!=TOWN else k
+ return COAST if y<3. and not k in [DELTA,TOWN,RAINFOREST] else k
 
 # ---- Reading the trees ----
 
@@ -228,6 +228,9 @@ func marks_near(g,area:Rect2) -> PackedVector3Array:
   if area.grow(margin).has_point(Vector2(pad.x,pad.z)): marks.append(Vector3(pad.x,pad.z,margin*margin))
  for spot in [[g.MISTFALL_PICKUP,15.],[g.IRONCLAD_STAGING,13.],[g.citadel.center,170.],[g.FullWorld.PORT,120.]]:
   if area.grow(spot[1]).has_point(spot[0]): marks.append(Vector3(spot[0].x,spot[0].y,spot[1]*spot[1]))
+ # A poster is no use behind a tree.
+ for board in g.sway.boards:
+  for m in board.clearing: if area.grow(8.).has_point(Vector2(m.x,m.y)): marks.append(m)
  var from=Vector2i(((area.position-Vector2.ONE*8.)/4.).floor())
  var to=Vector2i(((area.end+Vector2.ONE*8.)/4.).floor())
  for z in range(from.y,to.y+1):
@@ -241,7 +244,7 @@ func clear_of(g,p:Vector2,marks:PackedVector3Array,spare_room=0.) -> bool:
   var dx=p.x-mark.x
   var dy=p.y-mark.y
   if dx*dx+dy*dy<mark.z-spare_room: return false
- return g.full_world.beaches.sand(p)<=.12
+ return g.full_world.beaches.sand(p)<=.12 and not g.full_world.gorge.wet(p)
 
 # Bushes and ferns (0) or tall grass (1) of one square. The same seed gives the same plants each time.
 func undergrowth(g,key:Vector2i,kind:int) -> Array:

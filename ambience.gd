@@ -7,7 +7,8 @@ const BEDS={
  "breeze":{"stream":preload("res://sounds/breeze.wav"),"gain":-17.},
  "chorus":{"stream":preload("res://sounds/chorus.wav"),"gain":-11.},
  "crickets":{"stream":preload("res://sounds/crickets.wav"),"gain":-17.},
- "frogs":{"stream":preload("res://sounds/frogs.wav"),"gain":-11.}}
+ "frogs":{"stream":preload("res://sounds/frogs.wav"),"gain":-11.},
+ "falls":{"stream":preload("res://sounds/falls.wav"),"gain":-7.}}
 # Cries: the recordings to pick from, loudness and the distance at which it starts to fade.
 const CRIES={
  "gull":[[preload("res://sounds/gull_a.wav"),preload("res://sounds/gull_b.wav")],-9.,11.],
@@ -18,9 +19,12 @@ const CRIES={
  "cow":[[preload("res://sounds/cow.wav")],-4.,11.],
  "deer":[[preload("res://sounds/deer.wav")],-7.,8.],
  "monkey":[[preload("res://sounds/monkey.wav")],-7.,10.],
+ "jaguar":[[preload("res://sounds/jaguar.wav")],-3.,14.],
+ "crocodile":[[preload("res://sounds/crocodile.wav")],-4.,11.],
  "dolphin":[[preload("res://sounds/dolphin.wav")],-5.,9.],
  "horn":[[preload("res://sounds/horn.wav")],-5.,11.],
  "hello":[[preload("res://sounds/hello.wav")],-9.,7.],
+ "bell":[[preload("res://sounds/bell.wav")],3.,26.],
  "song":[[preload("res://sounds/song_a.wav"),preload("res://sounds/song_b.wav"),preload("res://sounds/song_c.wav"),preload("res://sounds/song_d.wav")],-13.,8.]}
 const VOICES=8
 
@@ -94,10 +98,20 @@ func judge(g,eye:Vector3) -> Dictionary:
  var low=exp(-above/46.)
  return {
   "surf":shore*(.45+.55*clampf(g.sky.sea/1.6,0.,1.))*exp(-above/75.),
+  "falls":roar(g,eye),
   "breeze":clampf(.25+.5*(g.sky.wind-1.)+above*.006,.15,1.)*(.4+.6*leaves),
   "chorus":day*leaves*(.38+.62*maxf(dawn,dusk*.7))*dry*low,
   "crickets":night*(.35+.65*leaves)*(1.-wet*.7)*dry*low,
   "frogs":clampf(night+.35*smoothstep(.02,.3,g.sky.rain),0.,1.)*(1. if region==Forest.DELTA else .32 if region in [Forest.RAINFOREST,Forest.FARM] else 0.)*low}
+
+# Falling water is heard from across the lake. The nearest fall counts, from its foot to its edge.
+func roar(g,eye:Vector3) -> float:
+ var loud=0.
+ for fall in g.full_world.gorge.plunges:
+  var foot:Vector3=fall[0]
+  var gap=eye.distance_to(Vector3(foot.x,clampf(eye.y,0.,38.),foot.z))
+  if gap<420.: loud=maxf(loud,fall[2]*lerpf(.7,1.,clampf(fall[1]/5.,0.,1.))*exp(-maxf(0.,gap-9.)/78.))
+ return clampf(loud,0.,1.)
 
 func play(g,kind:String,p:Vector3):
  if not CRIES.has(kind): return

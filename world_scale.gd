@@ -18,6 +18,7 @@ const Pass=preload("res://pass_district.gd")
 var district=Pass.new()
 var network=preload("res://island_network.gd").new()
 var beaches=preload("res://beaches.gd").new()
+var gorge=preload("res://gorge.gd").new()
 var routes=[]
 var erosion:PackedFloat32Array
 const FRONTIER_ROADS=[
@@ -58,6 +59,8 @@ func prepare():
  add_child(beaches)
  beaches.setup()
  beaches.carve(self)
+ add_child(gorge)
+ gorge.carve(self)
  var water=PackedByteArray()
  water.resize(elevations.size())
  for row in SIZE.y:
@@ -120,6 +123,7 @@ func height_at(p:Vector2) -> float:
  var grid=(p-ORIGIN)/CELL
  var cell=Vector2i(grid.floor())
  if beaches.cells.has(cell): return beaches.height(self,p,cell)
+ if gorge.square.has_point(cell): return gorge.height(self,p)
  return sample_height(surface,grid)
 
 # Is there sea, a lake or a river this close? Looks at every third height.
@@ -187,7 +191,7 @@ func mark_standing():
 # Squares of a tile that finer ground replaces.
 func coverings(key:Vector2i) -> Array[Rect2i]:
  var list:Array[Rect2i]=[DETAIL_CELLS]
- for square in beaches.covers: if square.intersects(Rect2i(key*TILE,Vector2i.ONE*TILE)): list.append(square)
+ for square in beaches.covers+[gorge.square]: if square.intersects(Rect2i(key*TILE,Vector2i.ONE*TILE)): list.append(square)
  return list
 
 func refresh(point:Vector3,budget:int=2):

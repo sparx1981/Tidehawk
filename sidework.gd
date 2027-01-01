@@ -56,6 +56,27 @@ const BASES=[
  {"id":"job/dockside-yard","name":"Dockside yard","work":"prisoners","level":13,"at":[3973,-2588]},
  {"id":"job/signal-yard","name":"Signal yard","work":"plans","level":14,"at":[4185,-3070]}
 ]
+# Places to put out of work from the air, and the site that goes dark with each.
+const WORKS_PAY=500
+const WORKS=[{"id":"works/mistfall-dam","name":"Mistfall dam","level":10,"feeds":12}]
+
+# The enemy's posters. Every one that falls takes some of the nerve out of the garrisons of its region.
+# rank names the region. road is [road, share along it, side]. The last hangs on the cathedral.
+const BOARD_PAY=100
+const BOARDS=[
+ {"id":"board/cane-road","name":"Cane road","rank":4,"road":[60,.10,1],"poster":0},
+ {"id":"board/river-road","name":"River road","rank":6,"road":[60,.62,-1],"poster":3},
+ {"id":"board/strip-road","name":"Airstrip road","rank":7,"road":[60,.90,1],"poster":1},
+ {"id":"board/delta-road","name":"Delta road","rank":8,"road":[61,.60,1],"poster":2},
+ {"id":"board/lock-road","name":"Lock road","rank":10,"road":[62,.44,-1],"poster":0},
+ {"id":"board/basin-road","name":"Basin road","rank":9,"road":[0,.03,1],"poster":3},
+ {"id":"board/gorge-road","name":"Gorge road","rank":11,"road":[0,.34,1],"poster":2},
+ {"id":"board/pass-road","name":"Pass road","rank":12,"road":[0,.93,-1],"poster":0},
+ {"id":"board/summit-road","name":"Summit road","rank":13,"road":[1,.68,1],"poster":1},
+ {"id":"board/harbor-road","name":"Harbor road","rank":14,"road":[3,.80,1],"poster":3},
+ {"id":"board/capital-road","name":"Capital road","rank":15,"road":[3,.97,-1],"poster":2},
+ {"id":"board/cathedral","name":"Cathedral","rank":15,"poster":4}
+]
 const HIDDEN="/hidden"     # Added to a job's id when it was done unseen.
 
 # One wreck in every zone, by rank. Dustbowl's stands at the airstrip and
@@ -87,6 +108,9 @@ static func jobs() -> Array:
  for job in CONVOYS+DROPS: list.append(job.id)
  return list
 
+# Works and posters, in one list.
+static func targets() -> Array: return (WORKS+BOARDS).map(func(job): return job.id)
+
 static func bases() -> Array: return BASES.map(func(job): return job.id)
 
 # What the save may hold for the walled bases: each job, and whether it was done unseen.
@@ -97,4 +121,6 @@ static func base_marks() -> Array:
 
 static func pay(id:String) -> int:
  if id.begins_with("job/"): return HIDDEN_PAY if id.ends_with(HIDDEN) else BASE_PAY
+ if id.begins_with("works/"): return WORKS_PAY
+ if id.begins_with("board/"): return BOARD_PAY
  return DROP_PAY if id.begins_with("drop/") else CONVOY_PAY

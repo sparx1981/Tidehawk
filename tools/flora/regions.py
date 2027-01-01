@@ -7,7 +7,7 @@ Writes OUT/regions.u8 (one landscape per 20 m square) and OUT/regions_a.png and 
 import sys
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, distance_transform_edt, zoom
+from scipy.ndimage import gaussian_filter, distance_transform_edt, label
 
 COAST, DELTA, FARM, DRY, RAINFOREST, RIDGE, TOWN = range(7)
 W, H, CELL = 557, 404, 19.95
@@ -43,7 +43,9 @@ def main():
         best[near] = d[near]
         kind[near] = k
     land = h > .5
-    sea = distance_transform_edt(land) * CELL
+    # Lakes do not count: the jungle comes down to their banks.
+    waters, _ = label(~land)
+    sea = distance_transform_edt(waters != waters[0, 0]) * CELL
     # Palms grow on low ground near the sea. Mangroves keep the low ground of the deltas.
     low = (h < 20 + noise(rng, 300, 4)) & (sea < 250 + noise(rng, 400, 70))
     kind[low & (kind != DELTA) & (kind != TOWN)] = COAST

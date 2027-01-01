@@ -372,6 +372,39 @@ static func depot(t:Trim):
  Stores.at(t,Vector3(-1.70,.22,1.0),.5,func(): Stores.drum(t,"8a8f8a",.22,.60))
  t.solid_box(Vector3(-2.15,-1.,-1.5),Vector3(2.15,.45,1.5)).solid_box(Vector3(-1.9,.3,-1.1),Vector3(1.9,2.05,.55)).solid_box(Vector3(-.3,.2,.8),Vector3(.3,1.2,1.3))
 
+# A power transformer: a tank of oil between its cooling fins, with the lines coming in on top.
+static func transformer(t:Trim):
+ t.clad("56605c",Trim.IRON)
+ for s in [-1.,1.]: t.slab(Vector3(-1.9,0.,s*.75-.12),Vector3(1.9,.26,s*.75+.12),.02)
+ t.clad("7d8a85",Trim.SHUTTER).slab(Vector3(-1.55,.26,-.95),Vector3(1.55,2.5,.95),.04)
+ t.clad("8b9792",Trim.IRON).slab(Vector3(-1.68,2.5,-1.06),Vector3(1.68,2.66,1.06),.02)
+ t.tint("66716d")
+ for x in [-1.,0.,1.]: for s in [-1.,1.]: t.slab(Vector3(x-.05,.3,s*.95-.07),Vector3(x+.05,2.5,s*.95+.07))
+ for side in [-1.,1.]:
+  t.clad("707c78",Trim.IRON)
+  for i in 8: t.slab(Vector3(side*1.62,.55,-.86+i*.235),Vector3(side*2.20,2.25,-.82+i*.235))
+  t.tint("66716d").tube(Vector3(side*1.92,2.30,0.),.07,.07,1.8,Vector3(PI*.5,0.,0.),8).tube(Vector3(side*1.92,.50,0.),.07,.07,1.8,Vector3(PI*.5,0.,0.),8)
+  t.tint(DARK).tube(Vector3(side*1.9,.95,1.0),.34,.34,.10,Vector3(PI*.5,0.,0.),14)
+ # Three tall insulators and the tank that holds spare oil.
+ for x in [-1.05,0.,1.05]:
+  t.tint("6a3c2e")
+  t.rod([Vector3(x,2.6,-.42),Vector3(x*1.26,4.2,-.65)],.075,8)
+  for k in 7: t.tube(Vector3(x*(1.+k*.035),2.76+k*.20,-.42-k*.03),.20-.012*k,.12-.008*k,.13,Vector3(-.15,0.,-x*.13),12)
+  t.tint("b9a878").tube(Vector3(x*1.27,4.22,-.66),.05,.05,.28,Vector3(-.15,0.,-x*.13),8)
+  t.tint("6a3c2e")
+  t.rod([Vector3(x*.8,2.6,.55),Vector3(x*.8,3.22,.55)],.05,8)
+  for k in 4: t.tube(Vector3(x*.8,2.74+k*.13,.55),.11,.07,.09,Vector3.ZERO,10)
+ t.clad("8b9792",Trim.IRON).tube(Vector3(0.,3.46,.42),.32,.32,2.3,Vector3(0.,0.,PI*.5),18)
+ t.tint("66716d")
+ for x in [-.8,.8]: t.beam(Vector3(x,2.6,.42),Vector3(x,3.2,.42),.09)
+ t.rod([Vector3(.95,3.2,.42),Vector3(1.3,3.,.42),Vector3(1.3,2.6,.42)],.05,8)
+ # Its cabinet, a warning sign and a lamp.
+ t.clad("8a8f78",Trim.SHUTTER).slab(Vector3(-.5,.35,.95),Vector3(.3,1.75,1.28),.02)
+ t.tint("e6b244").box(Vector3(.85,1.5,.965),Vector3(.56,.56,.02),Vector3(0.,0.,PI*.25),Vector2.ONE,0.).tint(DARK)
+ t.box(Vector3(.90,1.58,.98),Vector3(.07,.24,.02),Vector3(0.,0.,-.5),Vector2.ONE,0.).box(Vector3(.80,1.42,.98),Vector3(.07,.24,.02),Vector3(0.,0.,-.5),Vector2.ONE,0.)
+ lamp(t,Vector3(-.1,1.86,1.1),.08)
+ t.solid_box(Vector3(-2.2,0.,-1.1),Vector3(2.2,2.7,1.3))
+
 # Forward pad for a liberated farm or marsh site. The survey beacon stays lit
 # in the middle as the approach light.
 static func pad(t:Trim):

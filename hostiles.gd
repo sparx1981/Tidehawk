@@ -33,6 +33,7 @@ const KINDS={
  "flak":{"hp":16,"arm":"flak","sight":24.,"r":1.5,"top":1.,"gun":Vector3(0.,.66,0.),"muzzle":Vector3(0.,.34,-1.95)},
  "mast":{"hp":20,"arm":"","sight":0.,"r":1.4,"top":3.2},
  "depot":{"hp":14,"arm":"","sight":0.,"r":2.3,"top":1.2,"blast":7.5,"crate":true},
+ "transformer":{"hp":5,"arm":"","sight":0.,"r":2.2,"top":1.3,"blast":6.},
  "technical":{"hp":11,"arm":"mg","sight":22.,"move":5.2,"r":1.3,"top":1.1,"gun":Vector3(0.,1.6,1.02),"muzzle":Vector3(0.,.06,-1.36)},
  "truck":{"hp":14,"arm":"","sight":0.,"move":3.8,"r":1.8,"top":1.3,"crate":true},
  "tanker":{"hp":12,"arm":"","sight":0.,"move":3.8,"r":1.8,"top":1.3,"crate":true,"blast":6.},
@@ -80,7 +81,7 @@ const HEAVY=["flak","rpg","sam","cannon","pod"]
 const RUNS={"seaplane":{"speed":33.,"warn":1.35,"damage":3.,"height":5.5,"rest":7.,"from":-64.,"gap":.075},
  "jet":{"speed":56.,"warn":1.35,"damage":3.5,"height":7.,"rest":8.,"from":-90.,"gap":.05}}
 const TITLES={"charge":"your own charges","rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a rocket soldier","gunner":"a heavy gunner",
- "incendiary":"a firebomb","checkpoint":"checkpoint guards","tower":"a tower sniper","flak":"anti-air fire","depot":"a fuel depot blast",
+ "incendiary":"a firebomb","checkpoint":"checkpoint guards","tower":"a tower sniper","flak":"anti-air fire","depot":"a fuel depot blast","transformer":"a burning transformer",
  "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
  "elite":"special forces","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
  "gunship":"an attack gunship","juggernaut":"the Juggernaut",
@@ -663,7 +664,7 @@ func command(g,site:Site,dt:float):
  # Garrisons hold fire while a timed Blueprint Run is under way.
  var quiet=not held or g.trial.index>0 or g.hp<=0.
  var radio=false
- var cover:float=Armory.stealth(g.world_zones,site.level)*g.sky.sight(g.weather.intensity)
+ var cover:float=Armory.stealth(g.world_zones,site.level)*g.sky.sight(g.weather.intensity)*g.sway.eyes(g,site)
  var medic:Unit=null
  for u in site.units:
   if u.hp<=0: continue
@@ -1153,7 +1154,7 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  var flight=minf(from.distance_to(target)/arm.speed,.9)
  target+=g.speed*flight*lerpf(.14,.56,sharp)
  var direction=from.direction_to(target)
- var wobble=arm.spread*lerpf(1.35,.8,sharp)*g.preferences.haze()+(.17 if g.defenses.dazzling() else 0.)+Armory.frame(g.world_zones).blur
+ var wobble=arm.spread*lerpf(1.35,.8,sharp)*g.preferences.haze()*g.sway.shaking(g,site)+(.17 if g.defenses.dazzling() else 0.)+Armory.frame(g.world_zones).blur
  var straight=direction
  for i in arm.get("pellets",1):
   direction=(straight+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*wobble).normalized()
@@ -1339,7 +1340,8 @@ func fell(g,site:Site,u:Unit,guns=false):
  if u.kind=="mast": say("RADIO MAST DOWN   /   NO MORE REINFORCEMENTS" if not has_radio(site) else "RADIO MAST DOWN   /   A FIELD RADIO IS STILL LIVE")
  if not u.core: return
  if site.rank>=Raids.KEY:
-  raids.lost(g,site,u)
+  if site.rank>=g.sway.KEY: g.sway.lost(g,site,u)
+  else: raids.lost(g,site,u)
   return
  g.world_zones.destroyed[u.id]=true
  if remaining(site.rank,g)==0: liberate(g,site)
@@ -1452,6 +1454,7 @@ func advance(g,dt:float):
   g.missions.advance(g,dt)
   for site in sites.values(): command(g,site,dt)
   skywatch.advance(g,self,dt)
+ g.sway.advance(g,dt)
  fly(g,dt)
  shell(g,dt)
  gather(g,dt)
@@ -1497,6 +1500,7 @@ func draw_hud(g,radar:Vector2):
   var p=g.cam.unproject_position(above)
   g.ring(p,9.,Color("7df0a0"))
  raids.draw_radar(g,radar)
+ g.sway.draw_radar(g,radar)
  skywatch.draw(g,self,radar)
  draw_threat(g)
  draw_refuge(g,radar)
@@ -1638,7 +1642,7 @@ func draw_threat(g):
  var raid:bool=rank>=Raids.KEY
  g.label(box.position+Vector2(17,25),site.title.to_upper() if raid else "RANK %d   %s"%[rank,site.title.to_upper()],16)
  var base:bool=g.missions.yard_of(rank)!=null
- var line=g.missions.orders(g,rank) if base else raids.orders(g,rank) if raid else "TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
+ var line=g.missions.orders(g,rank) if base else g.sway.orders(g,rank) if rank>=g.sway.KEY else raids.orders(g,rank) if raid else "TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
  g.label(box.position+Vector2(17,50),line,16,g.GOLD)
  if base and not (site.alert and site.call>0.):
   var unseen:bool=g.missions.hidden(rank)

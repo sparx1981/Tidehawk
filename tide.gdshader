@@ -37,6 +37,7 @@ uniform vec4 hull_wake[12];
 uniform float hull_wake_on=0.;
 uniform float wake_interval;
 uniform float phase;
+uniform vec4 plunge[6];       // Where falls strike the lake: place, reach and strength. See gorge.gd.
 uniform float since_sample;
 varying vec3 world;
 varying vec2 swell_slope;
@@ -314,6 +315,16 @@ void fragment(){
   // Long streaks of old foam lie along the wind.
   float streaks=texture(wear,vec2(dot(p,vec2(.82,.573))*.018,dot(p,vec2(-.573,.82))*.16)).a;
   foam+=caps*caps*smoothstep(.58,.84,streaks)*.20;
+ }
+ if(river>.001){
+  for(int i=0;i<6;i++){
+   vec2 off=p-plunge[i].xy;
+   float r=length(off)/max(plunge[i].z,.01);
+   if(r>2.6) continue;
+   vec2 flow=off*.115-normalize(off+vec2(.001))*t*.16;
+   float boil=texture(wear,flow).a*.6+texture(wear,off*.31+vec2(t*.09,-t*.13)).g*.5;
+   foam+=plunge[i].w*(1.-smoothstep(.5,2.6,r))*smoothstep(.30,.74,boil+(.85-r)*.42);
+  }
  }
  float edgelines=1.-smoothstep(2.,18.,coast.y);
  foam+=river*smoothstep(.53,.87,ribbons+.17*eddy)*edgelines*.27;

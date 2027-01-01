@@ -19,7 +19,7 @@ const PARTS=["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","
  "boat","boat_gun","scout","seaplane","hangar","elite","berserker","spotter","tank","tank_gun","sam","sam_gun",
  "bunker","radar","radar_gun","gunship","juggernaut","juggernaut_gun",
  "frigate","deckgun","deckgun_gun","ciws","ciws_gun","jet","warden","camp","missile","crate","pad",
- "wreck_scout","wreck_plane","wreck_cargo","recorder","stash","raft"]
+ "wreck_scout","wreck_plane","wreck_cargo","recorder","stash","raft","transformer"]
 const Mason=preload("res://walls/mason.gd")
 var meshes={}
 var paint:ShaderMaterial
@@ -162,6 +162,8 @@ func make_mast(f:Forge):
 
 func make_depot(f:Forge):
  Forts.depot(f)
+
+func make_transformer(f:Forge): Forts.transformer(f)
 
 func make_missile(f:Forge): Stores.missile(f)
 

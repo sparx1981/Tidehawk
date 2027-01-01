@@ -51,6 +51,12 @@ const LINES={
  "cage_open":["hq",3,["They will follow you. Get them to a seat."]],
  "done_hidden":["hq",3,["Nobody saw a thing. I am almost impressed."]],
  "done_seen":["hq",3,["Loud, but done. I will handle the paperwork."]],
+ # The dam and the posters.
+ "dam_near":["hq",2,["That dam lights Ironclad Pass. Break the three transformers.","Nice waterfall. Ignore it. The transformers are on the left."]],
+ "dam_done":["hq",3,["The pass is dark. I hope nobody was in the lift."]],
+ "board_near":["hq",2,["That poster is about us. It is not flattering. Remove it."]],
+ "board":["hq",2,["Poster down. It was bad art anyway.","One poster less. Somebody in there is losing faith.","Gone. I never liked that shade of red."]],
+ "boards_gone":["hq",3,["Every poster is gone. The island looks better already."]],
  # ---- The enemy ----
  "alarm":["enemy",1,["Helicopter! Why is it always my shift?","Contact! Somebody wake the commander. Not me.","Alarm! This is not a drill. Is it a drill?","He is here! Where is the manual?"]],
  "intruder":["enemy",1,["Intruder! Check the fence. No, you check the fence.","Somebody is in here! It is not Miguel!"]],
@@ -61,6 +67,7 @@ const LINES={
  "losing":["enemy",1,["I joined for the dental plan. Not for this.","Hold the line! Where did the line go?","Stop shooting the truck! I still owe money on it!"]],
  "site_lost":["enemy",1,["We lost the base. Who is telling the general?","Everybody out! Leave the coffee machine. No, take it!"]],
  "got_him":["enemy",1,["We got him! Somebody write down that it was me!"]],
+ "board_lost":["enemy",1,["They shot the poster! I was in that poster!","Order is no longer above all. Order is on the ground."]],
  "dark":["enemy",1,["Who turned off the lights? Miguel?"]],
  "cage_empty":["enemy",1,["The cage is empty. I only went for a snack."]],
  "plans_gone":["enemy",1,["Has anyone seen the plans? They were right here."]],

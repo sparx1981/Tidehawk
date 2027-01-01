@@ -50,7 +50,7 @@ void fragment(){
   light+=density*open_sky;
  }
  float scatter=.48+1.5*pow(max(dot(sky_sun.xyz,direction),0.),3.);
- vec3 mist_color=mix(vec3(.45,.59,.73),vec3(1.45,1.05,.63),light/max(.001,haze))*sky_light.rgb;
+ vec3 mist_color=mix(vec3(.45,.59,.73),vec3(1.36,1.11,.80),light/max(.001,haze))*sky_light.rgb;
  float mist_opacity=1.-exp(-span*(haze*.00029+light*.00092*scatter));
  float rain_opacity=0.;
  if(sky_mood.x>.01 || (squall_field.z>.01 && distance(CAMERA_POSITION_WORLD.xz,squall_field.xy)<940.)){

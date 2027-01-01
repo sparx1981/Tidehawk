@@ -253,7 +253,7 @@ func here(g,margin=12.) -> Yard:
 
 # A site whose generators are gone gets no help, and its missiles fly half blind.
 func dark(g,rank:int) -> bool:
- for job in Sidework.BASES: if job.get("feeds",-1)==rank and g.world_zones.jobs.has(job.id): return true
+ for job in Sidework.BASES+Sidework.WORKS: if job.get("feeds",-1)==rank and g.world_zones.jobs.has(job.id): return true
  return false
 
 # What the map shows: every open job that headquarters has talked about.

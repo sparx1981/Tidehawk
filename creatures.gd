@@ -18,6 +18,7 @@ const BEASTS={
  "cow":{"tall":1.16,"long":1.02,"girth":Vector2(.290,.345),"rump":Vector2(.285,.320),"leg":.066,"neck":Vector2(.17,.44),"head":.36,"coat":"e0d6c2","under":"efe8d8","sock":"cdbfa4","hoof":"2a241e","horn":"cow","tail":.62,"hump":.15,"patch":["7a4527",.52]},
  "deer":{"tall":.84,"long":.70,"girth":Vector2(.140,.190),"rump":Vector2(.145,.180),"leg":.030,"neck":Vector2(.42,.24),"head":.22,"coat":"a5713f","under":"e9d9bb","sock":"8d6238","hoof":"241d17","horn":"","tail":.13,"patch":["b98450",.62]},
  "buck":{"tall":.92,"long":.76,"girth":Vector2(.155,.205),"rump":Vector2(.150,.190),"leg":.032,"neck":Vector2(.46,.25),"head":.24,"coat":"94623a","under":"e0ceae","sock":"7d5632","hoof":"241d17","horn":"antlers","tail":.13,"patch":["a5713f",.60]},
+ "jaguar":{"tall":.68,"long":.80,"girth":Vector2(.168,.202),"rump":Vector2(.156,.184),"leg":.053,"neck":Vector2(.05,.22),"head":.265,"coat":"b4854a","under":"d3bd92","sock":"ae8049","hoof":"a67b47","horn":"cat","tail":.70,"patch":["19110c",2.]},
  "monkey":{"tall":.40,"long":.34,"girth":Vector2(.085,.100),"rump":Vector2(.080,.095),"leg":.026,"neck":Vector2(.10,.10),"head":.12,"coat":"6f5638","under":"b79a72","sock":"59442c","hoof":"3a2c20","horn":"face","tail":.62,"patch":["5c4730",.62]}
 }
 
@@ -142,12 +143,16 @@ static func beast(f,q:Dictionary):
   f.cloth(q.coat).limb([Vector3(x,top+t,z),Vector3(x,lerpf(top,0.,.28),z-(0. if front else t*.9)),Vector3(x*1.02,h*.34,z+(.0 if front else t*.7)),Vector3(x*1.02,h*.27,z+back*.8)],[Vector2(t*1.5,t*(2.0 if front else 2.9)),Vector2(t*1.35,t*(1.6 if front else 2.2)),Vector2(t*.92,t*1.1),Vector2(t*.80,t*.90)],7)
   f.cloth(q.sock).limb([Vector3(x*1.02,h*.29,z+back*.8),Vector3(x*1.02,h*.14,z+back*.35),Vector3(x*1.02,h*.055,z+back*.1)],[Vector2(t*.80,t*.90),Vector2(t*.62,t*.66),Vector2(t*.74,t*.78)],6)
   f.cloth(q.hoof).limb([Vector3(x*1.02,h*.062,z+back*.1),Vector3(x*1.02,0.,z+back*.1-t*.35)],[Vector2(t*.80,t*.86),Vector2(t*.98,t*1.15)],6)
+  if q.horn=="cat": f.cloth(q.hoof).ball(Vector3(x*1.02,t*.62,z+back*.1-t*.55),Vector3(t*1.05,t*.66,t*1.35),Vector3.ZERO,8)
   for k in range(start,f.points.size()): f.joints[k]=Vector2(i+1.,smoothstep(top+t*.5,lerpf(top,0.,.25),f.points[k].y))
  neck(f,q,mid,half)
  # Tail.
  f.joint=Vector2(6.,1.)
  var root=Vector3(0.,mid+w.y*.55,half*1.28)
- if q.horn=="face":
+ if q.horn=="cat":
+  # Long and heavy. It hangs down and turns up at the end.
+  f.cloth(q.coat).limb([root+Vector3(0.,-.02,-.05),root+Vector3(0.,-.06,.10),root+Vector3(0.,-.26,.22),root+Vector3(0.,-.40,.36),root+Vector3(0.,-.41,.52),root+Vector3(0.,-.34,.62)],[t*1.0,t*.86,t*.74,t*.68,t*.64,t*.40],8)
+ elif q.horn=="face":
   f.cloth(q.coat).limb([root,root+Vector3(0.,.06,.12),root+Vector3(0.,.22,.24),root+Vector3(0.,.42,.26),root+Vector3(0.,.52,.18),root+Vector3(0.,.50,.10)],[t*.8,t*.72,t*.62,t*.56,t*.5,t*.35],6)
  elif q.horn=="cow":
   f.cloth(q.coat).limb([root,root+Vector3(0.,-.10,.06),root+Vector3(0.,-q.tail*.75,.07)],[t*.42,t*.34,t*.26],5)
@@ -166,6 +171,9 @@ static func neck(f,q:Dictionary,mid:float,half:float):
  f.cloth(q.coat).limb([base+Vector3(0.,-g.y*.10,half*.30),base,base.lerp(poll,.5)+Vector3(0.,.01,0.),poll],[Vector2(g.x*.70,g.y*.80),Vector2(g.x*.60,g.y*.68),Vector2(size*.27,size*.40),Vector2(size*.25,size*.32)],9)
  for k in range(start,f.points.size()): f.joints[k]=Vector2(5.,clampf((base.z+half*.16-f.points[k].z)/(q.neck.y*.8+half*.16),0.,1.))
  f.joint=Vector2(5.,1.)
+ if q.horn=="cat":
+  feline(f,q,poll)
+  return
  if q.horn=="face":
   # A round head with a pale face, for a monkey.
   f.cloth(q.coat).ball(poll+Vector3(0.,size*.15,-size*.10),Vector3(size*.54,size*.55,size*.55),Vector3.ZERO,10)
@@ -189,6 +197,117 @@ static func neck(f,q:Dictionary,mid:float,half:float):
     f.limb([at+Vector3(side*size*.18,size*.28,size*.14),at+Vector3(side*size*.22,size*.62,-size*.28)],[size*.050,size*.012],5)
     f.limb([at+Vector3(side*size*.52,size*.86,size*.24),at+Vector3(side*size*.92,size*1.22,size*.52)],[size*.046,size*.012],5)
  if q.horn=="goat": f.cloth(q.sock).limb([muzzle+Vector3(0.,-size*.05,size*.14),muzzle+Vector3(0.,-size*.42,size*.16)],[size*.08,size*.015],5)
+
+# A broad head with a short muzzle and small round ears.
+static func feline(f,q:Dictionary,poll:Vector3):
+ var s:float=q.head
+ f.cloth(q.coat).ball(poll+Vector3(0.,s*.02,-s*.12),Vector3(s*.44,s*.42,s*.50),Vector3.ZERO,12)
+ f.limb([poll+Vector3(0.,s*.08,-s*.34),poll+Vector3(0.,-s*.01,-s*.56),poll+Vector3(0.,-s*.07,-s*.70)],[Vector2(s*.34,s*.32),Vector2(s*.27,s*.25),Vector2(s*.20,s*.16)],9)
+ for side in [-1.,1.]:
+  f.cloth(q.under).ball(poll+Vector3(side*s*.10,-s*.14,-s*.63),Vector3(s*.135,s*.10,s*.135),Vector3.ZERO,8)
+  f.cloth(q.coat).ball(poll+Vector3(side*s*.32,s*.38,-s*.06),Vector3(s*.13,s*.14,s*.06),Vector3.ZERO,8)
+  f.cloth("2a1c12").ball(poll+Vector3(side*s*.32,s*.37,-s*.105),Vector3(s*.075,s*.085,s*.03),Vector3.ZERO,6)
+  f.cloth("d9c75a").ball(poll+Vector3(side*s*.19,s*.15,-s*.53),Vector3(s*.065,s*.050,s*.05),Vector3.ZERO,7)
+  f.cloth(EYE).ball(poll+Vector3(side*s*.195,s*.15,-s*.565),Vector3(s*.030,s*.036,s*.03),Vector3.ZERO,5)
+ f.cloth(q.under).ball(poll+Vector3(0.,-s*.24,-s*.52),Vector3(s*.13,s*.08,s*.16),Vector3.ZERO,8)
+ f.cloth("5a2f2a").ball(poll+Vector3(0.,-s*.04,-s*.755),Vector3(s*.080,s*.055,s*.045),Vector3.ZERO,6)
+
+# A jaguar at rest: on its belly with the forelegs out, and the head up.
+static func lounging(f):
+ var q:Dictionary=BEASTS.jaguar
+ var t:float=q.leg
+ f.rigged=true
+ f.cloth(q.coat).limb([Vector3(0.,.30,-.52),Vector3(0.,.25,-.42),Vector3(0.,.21,-.18),Vector3(0.,.19,.10),Vector3(0.,.19,.36),Vector3(0.,.17,.52),Vector3(0.,.13,.58)],
+  [Vector2(.085,.09),Vector2(.135,.16),Vector2(.158,.185),Vector2(.152,.17),Vector2(.165,.172),Vector2(.12,.13),Vector2(.05,.06)],12)
+ f.cloth(q.under).ball(Vector3(0.,.13,-.10),Vector3(.13,.12,.34),Vector3.ZERO,9)
+ for side in [-1.,1.]:
+  f.cloth(q.coat).limb([Vector3(side*.11,.20,-.34),Vector3(side*.155,.07,-.28),Vector3(side*.125,.05,-.48),Vector3(side*.105,.045,-.70)],[Vector2(t*1.3,t*1.7),t*1.15,t*.92,t*.86],8)
+  f.cloth(q.hoof).ball(Vector3(side*.105,.038,-.76),Vector3(t*1.05,t*.72,t*1.5),Vector3.ZERO,8)
+  f.cloth(q.coat).ball(Vector3(side*.15,.15,.34),Vector3(.085,.15,.18),Vector3(.25,0.,0.),10)
+  f.limb([Vector3(side*.19,.07,.42),Vector3(side*.20,.05,.22),Vector3(side*.19,.04,.10)],[t*1.1,t*.9,t*.8],7)
+  f.cloth(q.hoof).ball(Vector3(side*.19,.036,.05),Vector3(t*1.0,t*.70,t*1.5),Vector3.ZERO,8)
+ f.cloth(q.coat).limb([Vector3(0.,.13,.54),Vector3(.05,.05,.70),Vector3(.20,.035,.84),Vector3(.42,.035,.82),Vector3(.56,.04,.68),Vector3(.60,.045,.54)],[t*1.0,t*.86,t*.76,t*.70,t*.62,t*.38],8)
+ var poll=Vector3(0.,.47,-.66)
+ var start:int=f.points.size()
+ f.cloth(q.coat).limb([Vector3(0.,.24,-.36),Vector3(0.,.33,-.50),Vector3(0.,.42,-.59),poll],[Vector2(.115,.14),Vector2(.095,.115),Vector2(.080,.095),Vector2(.075,.085)],9)
+ for k in range(start,f.points.size()): f.joints[k]=Vector2(5.,clampf((f.points[k].y-.28)/.16,0.,1.))
+ f.joint=Vector2(5.,1.)
+ feline(f,q,poll)
+ f.joint=Vector2.ZERO
+
+# ---- On the river bank: the belly on the ground ----
+
+static func crocodile(f):
+ f.rigged=true
+ const BACK="555a3e"
+ const PALE="b3a87c"
+ # Neck to the end of the tail.
+ var path=[]
+ var radii=[]
+ for s in [[-1.02,.185,.120,.100],[-.84,.200,.155,.128],[-.56,.225,.235,.165],[-.18,.225,.285,.185],[.16,.215,.262,.175],[.44,.200,.190,.150],[.74,.175,.132,.128],[1.10,.145,.086,.108],[1.50,.110,.046,.082],[1.86,.080,.020,.046],[2.02,.065,.005,.012]]:
+  path.append(Vector3(0.,s[1],s[0]))
+  radii.append(Vector2(s[2],s[3]))
+ f.cloth(BACK).limb(path,radii,12)
+ f.cloth(PALE).ball(Vector3(0.,.135,-.20),Vector3(.24,.118,.62),Vector3.ZERO,12)
+ # Rows of horn plates along the back, one keel on the tail.
+ f.cloth("434931")
+ for k in 13:
+  var z=-.80+k*.112
+  var wide=.050+.045*sin(clampf((z+.9)/1.5,0.,1.)*PI)
+  var high=.298+.110*sin(clampf((z+.95)/1.75,0.,1.)*PI)
+  for side in [-1.,1.]:
+   for lane in 2: plate(f,Vector3(side*wide*(1.+lane*1.5),high-.010-lane*.042*(1.+lane*.2),z),.024,.020,.050)
+ for k in 13:
+  var u=k/12.
+  plate(f,Vector3(0.,lerpf(.296,.112,u),.66+u*1.18),.016,.050-.022*u,.056)
+ # Lower jaw.
+ f.cloth(PALE).limb([Vector3(0.,.135,-1.00),Vector3(0.,.118,-1.16),Vector3(0.,.106,-1.38),Vector3(0.,.106,-1.58),Vector3(0.,.112,-1.66)],[Vector2(.135,.062),Vector2(.138,.042),Vector2(.104,.030),Vector2(.092,.026),Vector2(.045,.012)],10)
+ f.cloth("c98d78").limb([Vector3(0.,.150,-1.06),Vector3(0.,.134,-1.34),Vector3(0.,.128,-1.58)],[Vector2(.100,.016),Vector2(.078,.012),Vector2(.060,.008)],7)
+ teeth(f,.124,.036,1.)
+ # Upper jaw and the top of the head. They lift together.
+ f.joint=Vector2(5.,1.)
+ f.cloth(BACK).limb([Vector3(0.,.200,-.98),Vector3(0.,.214,-1.10),Vector3(0.,.198,-1.22),Vector3(0.,.172,-1.38),Vector3(0.,.168,-1.57),Vector3(0.,.160,-1.69)],[Vector2(.142,.072),Vector2(.146,.068),Vector2(.122,.056),Vector2(.096,.040),Vector2(.100,.040),Vector2(.045,.018)],12)
+ f.ball(Vector3(0.,.206,-1.615),Vector3(.050,.020,.036),Vector3.ZERO,8)
+ for side in [-1.,1.]:
+  f.cloth(BACK).ball(Vector3(side*.080,.270,-1.095),Vector3(.040,.036,.060),Vector3.ZERO,8)
+  f.cloth("b9973a").ball(Vector3(side*.104,.273,-1.108),Vector3(.017,.018,.024),Vector3.ZERO,6)
+  f.cloth(EYE).ball(Vector3(side*.116,.273,-1.110),Vector3(.006,.015,.007),Vector3.ZERO,5)
+  f.cloth(EYE).ball(Vector3(side*.022,.222,-1.625),Vector3(.009,.006,.012),Vector3.ZERO,5)
+ teeth(f,.146,-.036,-1.)
+ # Short legs out to the sides.
+ for i in 4:
+  var front=i<2
+  var side=-1. if i%2==0 else 1.
+  f.joint=Vector2(i+1.,1.)
+  var z=-.60 if front else .36
+  var thick=.050 if front else .066
+  var start:int=f.points.size()
+  f.cloth(BACK).limb([Vector3(side*.15,.190,z),Vector3(side*.33,.155,z+(.07 if front else -.09)),Vector3(side*.415,.085,z+.01),Vector3(side*.42,.030,z-(.05 if front else -.03))],[thick*1.6,thick*1.15,thick*.86,thick*.62],7)
+  f.ball(Vector3(side*.435,.020,z-(.10 if front else .03)),Vector3(.058,.020,.082 if front else .105),Vector3(0.,side*-.35,0.),7)
+  for k in range(start,f.points.size()): f.joints[k]=Vector2(i+1.,smoothstep(.16,.36,absf(f.points[k].x)))
+ f.joint=Vector2.ZERO
+
+# One horn plate: a ridge with its high end to the back.
+static func plate(f,p:Vector3,wide:float,high:float,long:float):
+ var a=p+Vector3(0.,-.004,-long)
+ var top=p+Vector3(0.,high,long*.55)
+ var l=p+Vector3(-wide,-.008,long*.3)
+ var r=p+Vector3(wide,-.008,long*.3)
+ var back=p+Vector3(0.,-.006,long)
+ f.face([a,top,l],Vector3(-1.,1.,0.))
+ f.face([a,r,top],Vector3(1.,1.,0.))
+ f.face([top,back,l],Vector3(-1.,.5,1.))
+ f.face([top,r,back],Vector3(1.,.5,1.))
+
+static func teeth(f,y:float,long:float,shift:float):
+ f.cloth("ddd3b4")
+ for side in [-1.,1.]:
+  for k in 6:
+   var z=-1.17-k*.076+shift*.019
+   var x=lerpf(.126,.094,smoothstep(-1.14,-1.36,z))
+   var tip=Vector3(side*x*1.02,y+long*(.7+.4*(k%3)*.5),z)
+   var base=[Vector3(side*x-.008,y,z-.008),Vector3(side*x+.008,y,z-.008),Vector3(side*x,y,z+.010)]
+   for i in 3: f.face([base[i],base[(i+1)%3],tip],(base[i]+base[(i+1)%3])*.5-Vector3(side*x,y,z))
 
 # A monkey at rest, sitting upright with its hands in its lap.
 static func sitting(f):
@@ -273,7 +392,7 @@ static func crab(f):
   f.cloth(EYE).ball(Vector3(side*.030,.130,-.055),Vector3.ONE*.011,Vector3.ZERO,5)
   f.cloth("8e3120")
 
-const KEYS=["gull","parrot","egret","kite","bat","goat","cow","deer","buck","monkey","sitting","dolphin","turtle","fish","crab"]
+const KEYS=["gull","parrot","egret","kite","bat","goat","cow","deer","buck","monkey","jaguar","crocodile","sitting","lounging","dolphin","turtle","fish","crab"]
 const MANY=["gull","parrot","egret","kite","bat","fish","crab"] # Drawn as one batch a kind.
 
 static func catalogue() -> Dictionary:
@@ -286,6 +405,8 @@ static func shape(key:String) -> RefCounted:
  else:
   match key:
    "sitting": sitting(f)
+   "lounging": lounging(f)
+   "crocodile": crocodile(f)
    "dolphin": dolphin(f)
    "turtle": turtle(f)
    "fish": fish(f)
@@ -312,13 +433,15 @@ static func dress(m:ShaderMaterial,key:String):
   m.set_shader_parameter("kind",1 if key=="fish" else 2)
   return
  m.set_shader_parameter("wear",preload("res://wear.png"))
- if key in ["dolphin","turtle"]:
-  m.set_shader_parameter("kind",1 if key=="dolphin" else 2)
+ if key in ["dolphin","turtle","crocodile"]:
+  m.set_shader_parameter("kind",{"dolphin":1,"turtle":2,"crocodile":3}[key])
+  m.set_shader_parameter("nape",Vector2(.150,-1.02))
   return
- var q:Dictionary=BEASTS["monkey" if key=="sitting" else key]
+ var q:Dictionary=BEASTS[{"sitting":"monkey","lounging":"jaguar"}.get(key,key)]
  var half:float=q.long*.5
  var mid:float=q.tall-q.girth.y*.86
  m.set_shader_parameter("joints",Vector4(-half*.80,half*.86,mid-q.girth.y*.10,q.tall*.32))
- m.set_shader_parameter("nape",Vector2(.40,-.03) if key=="sitting" else Vector2(mid+q.girth.y*.20,-half*.92))
+ if q.horn=="cat": m.set_shader_parameter("rosettes",Vector2(.20 if key=="lounging" else mid,1.))
+ m.set_shader_parameter("nape",Vector2(.40,-.03) if key=="sitting" else Vector2(.34,-.52) if key=="lounging" else Vector2(mid+q.girth.y*.20,-half*.92))
  m.set_shader_parameter("patches",Color(q.patch[0]))
  m.set_shader_parameter("spread",q.patch[1])

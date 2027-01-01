@@ -40,6 +40,8 @@ func run():
  models()
  animals()
  sea_life()
+ jaguars()
+ crocodiles()
  night()
  people()
  traffic()
@@ -121,6 +123,56 @@ func sea_life():
    deep=minf(deep,m.p.y)
    jumps+=1
  print("PASS %d dolphins and turtles and %d shoals, all in the water"%[jumps,wild.shoals.size()])
+
+# A jaguar watches first and runs when somebody comes close.
+func jaguars():
+ var seen=0
+ var herd=null
+ for at in [Vector2(-1580,-1450),Vector2(-1250,-1560),Vector2(-1820,-1300),Vector2(-1450,-1950),Vector2(-1750,-1750),Vector2(-1100,-1300)]:
+  visit(Vector3(at.x,maxf(0.,g.height(at.x,at.y)),at.y),150.)
+  g.impacts.spin=0.
+  pass_time(7.)
+  for h in wild.herds: if h.kind=="jaguar": herd=h; seen+=1
+  if herd and seen>=2: break
+ assert(herd!=null and seen<18)
+ var b=herd.beasts[0]
+ pass_time(3.)
+ g.impacts.spin=1.
+ g.craft.position=b.p+Vector3(50.,30.,0.)
+ var was:Vector3=b.p
+ pass_time(4.)
+ assert(flat(b.p,was)<1. and b.node.mesh==wild.meshes.jaguar)
+ assert(absf(wrapf(wild.heading(g.craft.position-b.p)-b.yaw,-PI,PI))<.2)
+ g.craft.position=b.p+Vector3(10.,12.,0.)
+ pass_time(3.5)
+ assert(flat(b.p,was)>12. and b.p.x<was.x+6.)
+ g.impacts.spin=0.
+ print("PASS a jaguar watches from afar and runs from close by")
+
+# Crocodiles lie on the bank, slide into the water from danger, and come back later.
+func crocodiles():
+ var found=[]
+ for at in [Vector2(-120,-130),Vector2(-180,-120),Vector2(-60,-130),Vector2(-100,-190)]:
+  visit(Vector3(at.x,0.,at.y),120.)
+  pass_time(6.)
+  if wild.crocs.size()>found.size(): found=wild.crocs.duplicate()
+  if wild.crocs.size()>=3: break
+ assert(wild.crocs.size()>=2 and wild.crocs.size()<=wild.limit("crocodile"))
+ for c in wild.crocs:
+  assert(g.height(c.bed.x,c.bed.z)>.2 and g.height(c.pool.x,c.pool.z)<-.7)
+  assert(c.p.y>g.height(c.p.x,c.p.z)-.4)
+ var was=wild.crocs.size()
+ for c in wild.crocs: wild.startle(c.p+Vector3(2,0,0),40.)
+ pass_time(11.)
+ for c in wild.crocs:
+  assert(c.doing in ["dive","float"] and g.height(c.p.x,c.p.z)<-.4 and c.p.y<-.1)
+ pass_time(16.)
+ var top=-9.
+ for c in wild.crocs: if c.doing=="float": top=maxf(top,c.p.y+.33*c.node.scale.x)
+ assert(top>0. and top<.25)
+ pass_time(95.)
+ assert(wild.crocs.size()==was and wild.crocs.any(func(c): return c.doing in ["bask","climb"]))
+ print("PASS %d crocodiles on the bank, all in the water after a shot, and back later"%was)
 
 func night():
  visit(Vector3(-120,0,-110))

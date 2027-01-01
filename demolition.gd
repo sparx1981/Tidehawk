@@ -11,7 +11,7 @@ const NICK=.12              # Harm of one cannon round. A rocket does about six 
 const FALL=1.5              # Seconds a building takes to come down.
 const SPILLS=14             # Heaps of broken wall lying under holes.
 # Landmarks that may come down. The others carry a mission or belong to the home base.
-const FALLS=["barn","silo","shed","fieldhut","stilthut","lockhouse","lookout","ranger","gatehouse","boathouse","fence","fence_b","fence_torn"]
+const FALLS=["barn","silo","shed","fieldhut","stilthut","lockhouse","lookout","ranger","gatehouse","boathouse","fence","fence_b","fence_torn","board","banner"]
 
 class Site:
  var node:MeshInstance3D
@@ -155,6 +155,9 @@ func site_of(g,node) -> Site:
   # Sheets on poles. One rocket opens a gap, and nothing rests on them.
   site.small=true
   site.tough=2.5
+ elif key in ["board","banner"]:
+  site.small=true
+  site.tough=3.
  sites[node]=site
  return site
 
@@ -202,6 +205,11 @@ func show_wounds(site:Site):
   if site.node.material_override:
    site.mats.append(site.node.material_override.duplicate())
    site.node.material_override=site.mats[0]
+   # The sheet pasted on a board is torn with it.
+   for part in site.node.get_children():
+    if not part.has_meta("sheet"): continue
+    part.material_override=part.material_override.duplicate()
+    site.mats.append(part.material_override)
   else:
    for i in site.node.mesh.get_surface_count():
     site.mats.append(site.node.get_surface_override_material(i).duplicate())
@@ -260,12 +268,15 @@ func collapse(g,site:Site):
  var reach=Vector2(site.box.size.x,site.box.size.z).length()*.5
  var floor:float=g.atmosphere.ground_at(flat)
  for id in site.ids: g.impacts.solids.remove(id)
- for town in [g.citadel,g.full_world.district]+g.full_world.network.towns: if town.center.distance_to(flat)<170.: town.clear(flat)
+ # A banner only hangs on its wall. The wall stays.
+ if node.get_meta("piece")!="banner": for town in [g.citadel,g.full_world.district]+g.full_world.network.towns: if town.center.distance_to(flat)<170.: town.clear(flat)
  # Tall things go over, the rest sinks into itself.
- var slender=site.box.size.y>1.5*maxf(site.box.size.x,site.box.size.z)
+ var key:String=node.get_meta("piece")
+ var slender=site.box.size.y>1.5*maxf(site.box.size.x,site.box.size.z) or key=="board"
  var way=Vector3.ZERO
  for w in site.wounds: if w.w>0.: way-=(node.global_basis*Vector3(w.x,0.,w.z)).normalized()
  if way.length()<.1: way=Vector3.RIGHT.rotated(Vector3.UP,random.randf()*TAU)
+ if key=="board": way=node.global_basis.z*(1. if way.dot(node.global_basis.z)>0. else -1.)
  site.axis=(node.get_parent().global_basis.inverse()*Vector3.UP.cross(way.normalized())).normalized()
  site.lean=1.35 if slender else random.randf_range(.08,.16)
  g.weapons.sound("blast",-7.)
@@ -278,7 +289,9 @@ func collapse(g,site:Site):
  if floor<.3:
   g.atmosphere.waves.splash(Vector3(middle.x,0.,middle.z),1.)
   return
- var key:String=node.get_meta("piece")
+ if key in ["board","banner"]:
+  g.sway.fallen(g,node)
+  return
  var light=key in FALLS and not key in ["lockhouse","ranger","gatehouse"] or key.begins_with("hall")
  site.heap=Landmarks.piece(self,"rubble_light" if light else ["rubble","rubble_b"][sites.size()%2],Vector3(middle.x,floor,middle.z),node.global_rotation.y)
  site.heap.set_instance_shader_parameter("cladding",tone(site))

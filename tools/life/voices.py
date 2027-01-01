@@ -268,11 +268,58 @@ def breeze(rng, span=10.):
     return (band(rng.standard_normal(n), 500, 3600) * .6 + band(rng.standard_normal(n), 1800, 6500) * .35 * gust + band(rng.standard_normal(n), 90, 400) * .5) * gust
 
 
+def jaguar(rng):
+    """A rasping cough of a call: four low sawing growls."""
+    out = np.zeros(int(2.6 * RATE))
+    at = .05
+    for k in range(4):
+        s = t(rng.uniform(.40, .48))
+        u = s / s[-1]
+        f = 74 + 26 * np.sin(np.pi * u) - 8 * k
+        x = voice(f, [1, .9, .9, .8, .75, .7, .6, .5, .45, .4, .35, .3, .25, .2, .18, .15], 2.2, rng) + .9 * rng.standard_normal(len(s))
+        x = formants(x, [(340, 160, 1.), (820, 240, .7), (1700, 500, .22)])
+        lay(out, x / np.abs(x).max() * env(len(s), .05, .20), at, [.8, 1., .85, .6][k])
+        at += len(s) / RATE + .13
+    return out
+
+
+def crocodile(rng):
+    """A low bellow that ends in a hiss."""
+    s = t(2.2)
+    u = s / s[-1]
+    f = 44 + 16 * np.sin(np.pi * np.clip(u * 1.4, 0, 1))
+    x = voice(f, [1, 1, .95, .9, .8, .7, .55, .45, .35, .3, .22, .16], 1.8, rng)
+    low = formants(x, [(150, 90, 1.), (360, 160, .6), (780, 260, .2)])
+    flutter = .7 + .3 * np.sin(2 * np.pi * 17 * s)
+    hiss = band(rng.standard_normal(len(s)), 1300, 5600)
+    return low / np.abs(low).max() * flutter * np.clip(1.5 - 1.9 * u, 0, 1) * np.clip(u * 9, 0, 1) + .11 * hiss / hiss.std() * np.sin(np.pi * np.clip((u - .35) / .65, 0, 1)) ** 1.5 * env(len(s), .01, .2)
+
+
+def falls(rng, span=9.):
+    """Water that drops a long way: a deep roar with a hiss over it, never quite even."""
+    n = int(span * RATE)
+    s = np.arange(n) / RATE
+    roll = 1 + .16 * np.sin(2 * np.pi * 2 * s / span) + .10 * np.sin(2 * np.pi * 5 * s / span + 2.) + .07 * np.sin(2 * np.pi * 11 * s / span + 1.)
+    deep, mid, high = (band(rng.standard_normal(n), a, b) for a, b in [(45, 260), (240, 1500), (1400, 7500)])
+    return deep / deep.std() * 1. * roll + mid / mid.std() * .62 + high / high.std() * .34 * (2 - roll)
+
+
+def bell(rng, span=6.5):
+    """A large church bell, struck once."""
+    s = t(span)
+    out = np.zeros(len(s))
+    for ratio, gain, fade in [(.5, .55, .42), (1., 1., .62), (1.19, .62, .95), (1.5, .34, 1.1), (2., .72, 1.2), (2.51, .30, 1.9), (2.67, .26, 2.1), (3.01, .24, 2.6), (4.02, .18, 3.6), (5.4, .10, 5.)]:
+        for off in (-.0011, .0013):
+            out += gain * .5 * np.sin(2 * np.pi * 196. * ratio * (1 + off) * s + rng.random() * 6.) * np.exp(-s * fade)
+    knock = band(rng.standard_normal(len(s)), 900, 5200) * np.exp(-s * 42.)
+    return (out + .6 * knock) * env(len(s), .002, 1.2)
+
+
 if __name__ == "__main__":
     for name, make, seed, peak in [
         ("gull_a", gull, 1, .8), ("gull_b", lambda r: gull(r, 2, 1.12), 2, .8), ("parrot_a", parrot, 3, .75), ("parrot_b", parrot, 8, .75),
         ("egret", croak, 5, .7), ("kite", kite, 6, .6), ("goat", goat, 7, .75), ("cow", cow, 9, .85),
         ("deer", deer, 10, .7), ("monkey", monkey, 11, .7), ("dolphin", dolphin, 12, .6), ("horn", horn, 13, .6), ("hello", hello, 14, .5),
         ("song_a", lambda r: songster(r, 0), 15, .6), ("song_b", lambda r: songster(r, 1), 16, .6), ("song_c", lambda r: songster(r, 2), 17, .6), ("song_d", lambda r: songster(r, 3), 18, .6),
-        ("surf", surf, 19, .7), ("crickets", crickets, 20, .5), ("frogs", frogs, 22, .6), ("chorus", chorus, 23, .6), ("breeze", breeze, 24, .5)]:
+        ("surf", surf, 19, .7), ("crickets", crickets, 20, .5), ("frogs", frogs, 22, .6), ("chorus", chorus, 23, .6), ("breeze", breeze, 24, .5), ("falls", falls, 25, .6), ("bell", bell, 26, .8), ("jaguar", jaguar, 27, .7), ("crocodile", crocodile, 28, .7)]:
         save(name, make(np.random.default_rng(seed)), peak)

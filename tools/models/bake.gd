@@ -4,7 +4,7 @@ extends SceneTree
 const Foundry=preload("res://foundry.gd")
 func _initialize():
  var total=Time.get_ticks_msec()
- for maker in [preload("res://hostile_kit.gd"),preload("res://creatures.gd"),preload("res://villagers.gd"),preload("res://walls/mason.gd"),preload("res://landmarks.gd"),preload("res://outposts.gd")]:
+ for maker in [preload("res://hostile_kit.gd"),preload("res://creatures.gd"),preload("res://villagers.gd"),preload("res://walls/mason.gd"),preload("res://landmarks.gd"),preload("res://monuments.gd"),preload("res://outposts.gd")]:
   var group:Dictionary=maker.catalogue()
   var start=Time.get_ticks_msec()
   assert(Foundry.bake(group.name,group.sources,group.keys,group.shape)==OK)

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.82",
+      "build": 83,
+      "changes": [
+        "Fly into Mistfall Gorge: waterfalls, a lake and a dam. Destroy its three transformers for 500 CR.",
+        "Shoot down 12 enemy posters for 100 CR each. Guards see less and aim worse once they are gone.",
+        "Crocodiles rest on the banks of the delta, and jaguars live in the rainforest. They always get away.",
+        "A cathedral stands in Citadel Core."
+      ]
+    },
+    {
       "version": "0.81",
       "build": 82,
       "changes": [

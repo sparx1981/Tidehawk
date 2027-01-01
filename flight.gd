@@ -32,6 +32,7 @@ var sky=preload("res://heavens.gd").new()
 var lamps=preload("res://lamps.gd").new()
 var blaze=preload("res://blaze.gd").new()
 var demolition=preload("res://demolition.gd").new()
+var sway=preload("res://sway.gd").new()
 var wildlife=preload("res://wildlife.gd").new()
 var townsfolk=preload("res://townsfolk.gd").new()
 var ambience=preload("res://ambience.gd").new()
@@ -290,6 +291,7 @@ func terrain():
  full_world.refresh(HOME,25)
  full_world.district.add_landscape(full_world.terrain_material)
  full_world.beaches.build(full_world,full_world.terrain_material)
+ full_world.gorge.build(self,full_world.terrain_material)
  var stone=Scenery.pbr("coast_land_rocks_01")
  stone.uv1_triplanar=true
  stone.uv1_world_triplanar=true
@@ -407,6 +409,8 @@ func terrain():
  add_child(hostiles)
  hostiles.build(self)
  missions.build(self)
+ add_child(sway)
+ sway.build(self)
  salvage.build(self)
  full_world.beaches.dress(self)
  full_world.beaches.litter(self,stone,shapes)
@@ -1438,6 +1442,8 @@ func roof_at(p:Vector2,margin:float=0.) -> AABB:
  if p.distance_squared_to(citadel.center)<170.*170.: return citadel.roof_at(p,margin)
  if p.distance_squared_to(full_world.district.center)<120.*120.:
   return full_world.district.roof_at(p,margin)
+ var built:float=full_world.gorge.top_at(p,margin)
+ if built>0.: return AABB(Vector3(p.x-1.,0.,p.y-1.),Vector3(2.,built,2.))
  return full_world.network.roof_at(p,margin)
 
 func flight_surface(p:Vector2) -> float:
@@ -1710,6 +1716,7 @@ func restore_checkpoint():
  hangar.restore(self)
  salvage.restore(self)
  missions.reset(self)
+ sway.reset()
  defenses.reset(self)
  trial.reset()
  hostiles.reset()
@@ -2518,6 +2525,7 @@ func respawn():
  restore_checkpoint()
  hostiles.reset()
  missions.reset(self)
+ sway.reset()
  blaze.reset()
  lamps.reset()
  for shot in shots: shot[0].queue_free()

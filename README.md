@@ -165,11 +165,16 @@ Each part of the island looks different from the ground and from the air. Its na
 | Pine highlands | The mountains of the north | Tall pines on brown needles, mossy grass and pale rock |
 | City gardens | The east, around Port Sovereign and Citadel Core | Purple jacarandas, royal palms and lawns |
 
+Two places are worth a detour:
+
+- **Mistfall Gorge** lies in the rainforest of the west. Streams drop from both rims into a lake between cliffs 50 m high, and a dam closes its upper end. You hear the falls before you see them. Fly below the rim, land on top of the dam, or take the fishing boat that waits at each end of the lake.
+- **The cathedral** of Citadel Core stands at the north end of the middle street, with two bell towers and a red dome. The garrison has hung its banner on one of them.
+
 ### Life on the islands
 
-Animals live where they belong: egrets and monkeys in the delta, cows on the farms, parrots and deer in the rainforest, goats and black kites on dry hills, gulls and crabs on the beaches, and dolphins, turtles and fish in the sea. Bats replace parrots and kites at night.
+Animals live where they belong: egrets and monkeys in the delta, cows on the farms, parrots and deer in the rainforest, goats and black kites on dry hills, gulls and crabs on the beaches, and dolphins, turtles and fish in the sea. Crocodiles lie on the banks of the delta, and jaguars live in the rainforest. About a quarter of them have a black coat. Bats replace parrots and kites at night.
 
-- **Animals always get away.** They flee from shots, blasts, the rotor, vehicles and running feet. Nothing you do can hurt them.
+- **Animals always get away.** They flee from shots, blasts, the rotor, vehicles and running feet. Nothing you do can hurt them, and none of them hurts you. A crocodile slides into the water and waits there with its eyes and back showing, until you have left. A jaguar stands still and watches you first. It runs when you come closer.
 - **Villagers** walk along the town roads and wave when you fly slowly nearby. They run indoors from a fight and come back later. Most stay in at night and in heavy rain. Farm hands return to their fields once you free the land.
 - **Fishers** stand on the beaches and work from small boats.
 - **Cars and trucks** use the paved roads. They take turns at crossroads and stop for you. They are solid, so you cannot walk or drive through them.
@@ -207,6 +212,12 @@ Side jobs open once the first rescue sortie is complete.
 | Boat patrols | 4 | 300 CR each | Sink every boat |
 | Smuggler crates | 5 | 350 CR each, full fuel and full rockets | Hover below 9 m over the crate. You do not have to destroy the guards |
 | Flight recorders | 15, one per site | 400 CR each | Hover below 9 m over the orange box beside the wreck |
+| Mistfall dam | 1 | 500 CR | Destroy the three transformers at its foot. Two rockets each are enough. Guards, a flak gun and a patrol boat are in the way |
+| Enemy posters | 12, three in each region of the mainland | 100 CR each | One rocket or about 25 cannon rounds bring one down. The last is the banner on the cathedral |
+
+The dam feeds Ironclad Pass. Without it that site gets no reinforcements and its missiles track poorly.
+
+Posters stand along the roads and go on your map once you have been near them. Each one that falls shakes the garrisons of its region: with all three gone, guards there see 20% less far and spread their shots 60% wider.
 
 Convoys travel the real roads and patrols circle on the water all the time. Red arrows mark them on the map and on the rim of the radar. Each stopped convoy or patrol leaves supplies and marks the closest undiscovered crate or recorder on your map. A replacement sets out after five minutes until you free the site that sends it. Replacements still carry fuel and rockets but pay no more credits.
 
@@ -347,10 +358,12 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Jobs inside bases.** `sidework.gd` lists the nine bases and `missions.gd` runs them: three layouts, guards with rounds, eyes and ears, a walking grid for each base that is measured while you approach, the jobs and the prisoners. `outposts.gd` models the fences, sheds and machines. `radio.gd` shows the messages. The ground shader wears the grass down around the two closest bases.
 - **Radio.** `chatter.gd` holds every line with its speaker and weight, and `radio.gd` decides who may speak. Most lines come from comparing the game with a moment ago, so other code rarely calls the radio. `tools/radio/speak.py` records the lines with a free voice model and adds the radio effect. Each file is named after its words, so the radio check fails until a changed line is recorded.
 - **Music.** `music.gd` plays four loops of equal length together and fades each one with the danger. `tools/music/band.py` makes the instruments out of plain arithmetic, such as plucked strings, drum skins and brass, and `tools/music/compose.py` writes the pieces.
+- **Mistfall Gorge.** `gorge.gd` cuts the canyon, the lake and the streams into the island on a finer grid, baked by `tools/land/gorge.gd`. Each fall is a set of strands that follow the stream bed and then drop at the speed of gravity. Foam spreads on the lake where they land, and nothing about the water is solid. `monuments.gd` builds the dam, the power house, the switchyard, the cathedral and the poster boards.
+- **Posters and the dam.** `sway.gd` puts each poster on the nearest clear ground beside its road and keeps trees out of its view. It also runs the job at the dam. `tools/models/posters.py` draws the sheets, and `poster.gdshader` tears and burns them.
 - **Damage.** `demolition.gd` finds what a round meets, keeps up to twelve wounds for each building and brings small ones down. `walls/wounds.gdshaderinc` draws the holes, soot, broken glass and bullet pits from those wounds, so only damaged buildings cost more to draw. `blaze.gd` runs the fires and `flora/island_forest.gd` the falling trees.
 - **Windows.** `walls/facade.gdshader` sets each window back into the wall and finds where your line of sight lands in a room behind the glass, so the room shifts as you move. This adds no geometry. The 16 rooms in `materials/rooms.png` are built from plain shapes by `tools/rooms/render.gd`; run it again after changing a room. Glass reflects the sky, and about half the rooms are lit at night.
 - **Sky.** `heavens.gd` holds the clock, the light for each hour and the weather, and writes them to the shared values in `sky.gdshaderinc`. One shadowed light serves as the sun and then the moon, and swaps while it is dark. `lamps.gd` moves five shared lamps and three searchlights to the closest posts.
-- **Trees and plants.** `tools/flora/plant.gd` plants 466,596 trees and boulders once and saves them in `flora/grove.dat`, ten bytes each. `flora/ecology.gd` says what grows in each landscape. `flora/island_forest.gd` loads them in 40 m squares, one small job per frame. Near trees are real models made from scans. Their leaf cards fold together one by one with distance while the others grow, so no model is ever swapped. Between 64 and 94 m the tree fades into a picture of itself, taken from 16 sides and 3 heights and lit by the same sun. Forests beyond the last tree are part of the ground. Water reflects the pictures only. See [how the plants are made](tools/flora/README.md).
+- **Trees and plants.** `tools/flora/plant.gd` plants 469,135 trees and boulders once and saves them in `flora/grove.dat`, ten bytes each. `flora/ecology.gd` says what grows in each landscape. `flora/island_forest.gd` loads them in 40 m squares, one small job per frame. Near trees are real models made from scans. Their leaf cards fold together one by one with distance while the others grow, so no model is ever swapped. Between 64 and 94 m the tree fades into a picture of itself, taken from 16 sides and 3 heights and lit by the same sun. Forests beyond the last tree are part of the ground. Water reflects the pictures only. See [how the plants are made](tools/flora/README.md).
 - **Ground.** `land/land.gdshader` blends the grass, soil and rock of each landscape from eleven scans in one texture array, set in `land/soil.gd` and laid out by the map in `regions.u8`. Fields, furrows and crops share their numbers with the grass that grows on them. `land/distant.scn` holds the whole island at low detail, so mountains stay in sight up to 5.8 km away, and each far tile folds away when the full ground loads over it.
 - **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
@@ -390,6 +403,7 @@ godot --headless --fixed-fps 60 -s tools/rides/check.gd
 godot --headless --fixed-fps 60 -s tools/missions/check.gd
 godot --headless --fixed-fps 60 -s tools/radio/check.gd
 godot --headless --fixed-fps 60 -s tools/carriers/check.gd
+godot --headless --fixed-fps 60 -s tools/sway/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk

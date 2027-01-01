@@ -150,8 +150,8 @@ func ambush():
  for u in load: if u.hp>0: h.struck(g,u,999,u.node.position,false)
  assert(z.jobs.has("convoy/farm-run") and z.credits(3)==credits+300)
  assert(h.crates.size()==3 and not r.on_map(g,raid))
- # The papers mark the closest find. Headquarters may have called about a base on the way.
- for id in z.Sidework.bases(): z.spotted.erase(id)
+ # The papers mark the closest find. Headquarters may have called about a base on the way, and posters stand there.
+ for id in z.Sidework.bases()+z.Sidework.targets(): z.spotted.erase(id)
  assert(z.spotted.size()==1)
  var tip=s.finds.filter(func(f): return z.spotted.has(f.id))[0]
  for f in s.finds: assert(h.flat(f.point,load[0].node.position)>=h.flat(tip.point,load[0].node.position)-40.)
@@ -176,7 +176,7 @@ func ambush():
  h.advance(g,STEP)
  credits=z.credits(3)
  for u in h.sites[raid.key].units.duplicate(): if u.core: h.struck(g,u,999,u.node.position,false)
- assert(z.credits(3)==credits and z.jobs.size()==1 and z.spotted.size()==2)
+ assert(z.credits(3)==credits and z.jobs.size()==1 and s.finds.filter(func(f): return z.spotted.has(f.id)).size()==2)
  raid.wait=0.
  h.reset()
  assert(r.on_map(g,raid))
@@ -354,7 +354,7 @@ func map():
   g._input(touch)
   assert(a.layer==i and a.touches.is_empty())
   for kind in kinds.call():
-   assert(i==0 or kind=="run" and i==1 or kind in [[],["held","unseen"],["held","convoy","drop"],["home","freed","camp","dock"],["cache","recorder","drop"]][i])
+   assert(i==0 or kind in [[],["held","unseen","run","works"],["held","convoy","drop","works"],["home","freed","camp","dock"],["cache","recorder","drop"]][i])
  var pull=InputEventJoypadMotion.new()
  pull.axis=JOY_AXIS_TRIGGER_RIGHT
  for value in [.3,.8,1.,.2,.9]:

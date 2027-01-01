@@ -7,6 +7,7 @@ const ROOF_SIZES=[Vector2(17.,16.),Vector2(19.,17.),Vector2(19.,18.)]
 const Mason=preload("res://walls/mason.gd")
 const Trim=preload("res://walls/trim.gd")
 const Landmarks=preload("res://landmarks.gd")
+const Monuments=preload("res://monuments.gd")
 const Strongholds=preload("res://strongholds.gd")
 # What stands on the roofs to be surveyed: storeys of a round height under a roof left open.
 const TOWERS=["office 17 16 4 3 1 a o","office 19 17 7 3 0 a o","office 19 18 10 3 2 a o"]
@@ -25,6 +26,7 @@ var heights:Array[float]=[]    # Highest part of each.
 var beacons:Array[MeshInstance3D]=[]
 var planting:Array[Vector3]=[] # Where shrubs go, for the forest.
 var streets=Streets.new()
+var cathedral:MeshInstance3D   # At the head of the middle street, facing the square.
 
 func build(pad:Vector3,height_at:Callable,part:Callable):
  center=Vector2(pad.x,pad.z)
@@ -61,6 +63,7 @@ func build(pad:Vector3,height_at:Callable,part:Callable):
    if tall<13: wall=Trim.PLASTER if (row+column)%3 else Trim.BRICK
    raise(key,offset,turn,COLORS[(row*5+column)%COLORS.size()],wall,height_at)
  build_plaza(height_at,part)
+ raise_cathedral(height_at)
 
 # Which way the nearest street lies: 0 is +Z, and each step turns a quarter to the left.
 func facing(offset:Vector2,size:Vector2) -> int:
@@ -96,6 +99,22 @@ func raise(key:String,offset:Vector2,turn:int,paint:Color,layer:int,height_at:Ca
  pieces.append(solid)
  heights.append(solid.reduce(func(high,box): return maxf(high,box.end.y),roof.y))
  return roof
+
+const CATHEDRAL=-117.
+func raise_cathedral(height_at:Callable):
+ var front:float=height_at.call(center.x,center.y+CATHEDRAL+28.)
+ cathedral=Monuments.piece(self,"cathedral",Vector3(center.x,front+.95,center.y+CATHEDRAL))
+ cathedral.set_instance_shader_parameter("history",Vector4(.12,.3,.6,0.))
+ # One building of many parts. Its height is what stands in the middle.
+ var parts=cathedral.mesh.get_meta("blocks").map(func(box): return cathedral.transform*box)
+ var volume:AABB=parts.reduce(func(sum,box): return sum.merge(box))
+ var middle=volume.get_center()
+ var high=-INF
+ for box:AABB in parts: if Rect2(box.position.x,box.position.z,box.size.x,box.size.z).has_point(Vector2(middle.x,middle.z)): high=maxf(high,box.end.y)
+ heights.append(volume.end.y)
+ volume.size.y=high-volume.position.y
+ buildings.append(volume)
+ pieces.append(parts)
 
 # Something that is no building but is in the way, such as a container.
 func add_solid(box:AABB):

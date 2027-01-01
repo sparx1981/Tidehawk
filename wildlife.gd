@@ -12,7 +12,7 @@ const REACH=190.          # Animals appear this far away, where they are a few p
 const DROP=250.
 const TRIES=7
 const AMOUNT=[.45,.7,1.,1.3,1.] # Share of the limits below for each quality level.
-const MOST={"bird":64,"beast":16,"fish":56,"crab":18,"dolphin":5,"turtle":3}
+const MOST={"bird":64,"beast":16,"fish":56,"crab":18,"dolphin":5,"turtle":3,"crocodile":6}
 # cruise and beat are speeds in flight. high is the height of a circle, and wide its radius.
 const WINGS={
  "gull":{"cruise":7.5,"beat":8.5,"force":.62,"glide":.55,"high":[9.,24.],"wide":[13.,30.],"count":[4,9]},
@@ -26,15 +26,20 @@ const LEGS={
  "goat":{"walk":.75,"run":6.6,"bold":.72,"count":[3,6]},
  "cow":{"walk":.60,"run":5.4,"bold":.55,"count":[3,5]},
  "deer":{"walk":.85,"run":10.5,"bold":1.1,"count":[2,4]},
- "monkey":{"walk":1.1,"run":6.,"bold":.9,"count":[3,5]}
+ "monkey":{"walk":1.1,"run":6.,"bold":.9,"count":[3,5]},
+ "jaguar":{"walk":.9,"run":12.,"bold":.85,"count":[1,2]}
 }
+# What an animal wears while it rests.
+const AT_REST={"monkey":"sitting","jaguar":"lounging"}
+const WATCH=2.3           # A jaguar sees you coming at this many times the distance where it runs.
+const BLACK=.28           # Share of jaguars with a dark coat.
 # Kinds and their odds in each region of island_forest.gd.
 const LIVES={
  Forest.COAST:{"gull":.34,"goat":.12,"kite":.08},
  Forest.DELTA:{"egret":.62,"monkey":.14,"parrot":.14,"bat":.20},
  Forest.FARM:{"cow":.34,"goat":.28,"egret":.22,"kite":.14,"bat":.18},
  Forest.DRY:{"goat":.34,"cow":.16,"deer":.18,"kite":.34},
- Forest.RAINFOREST:{"parrot":.52,"monkey":.32,"deer":.24,"bat":.25,"kite":.10},
+ Forest.RAINFOREST:{"jaguar":.055,"parrot":.52,"monkey":.32,"deer":.24,"bat":.25,"kite":.10},
  Forest.RIDGE:{"kite":.50,"goat":.34,"deer":.10},
  Forest.TOWN:{"gull":.20,"bat":.25,"goat":.10}
 }
@@ -90,7 +95,29 @@ class Beast:
  var gait:=Vector4.INF    # As last sent to the shader.
  var placed:=Vector3.INF
  var probe=0.             # Seconds until it looks where it is going.
+ var turning=0.           # Steps in place while it turns to look.
  var barred=false
+
+# A crocodile. It lies on the bank, slides into the water from danger and waits there with
+# only its eyes and back showing. It never goes for anybody.
+class Croc:
+ var node:MeshInstance3D
+ var bed:Vector3          # Its place on the bank.
+ var pool:Vector3         # The water in front of it.
+ var p:Vector3
+ var yaw=0.
+ var doing="bask"         # bask, slide, dive, float, climb
+ var left=0.
+ var speed=0.
+ var phase=0.
+ var jaws=0.
+ var gape=0.
+ var afloat=0.
+ var deep=0.
+ var want=0.
+ var think=0.
+ var tilt=0.
+ var fright=0.
 
 class Herd:
  var kind=""
@@ -147,6 +174,7 @@ var herds:Array[Herd]=[]
 var pods:Array[Pod]=[]
 var shoals:Array[Shoal]=[]
 var crabs:Array[Crab]=[]
+var crocs:Array[Croc]=[]
 var cells={}              # Patches whose animals are out, with what came from each.
 var sleepers={}           # Flocks of each patch that wait for the night or the day.
 var noises:Array[Din]=[]
@@ -192,11 +220,13 @@ func limit(key:String) -> int: return ceili(MOST[key]*visible_share)
 func clear():
  for herd in herds: for b in herd.beasts: b.node.queue_free()
  for pod in pods: for m in pod.members: m.node.queue_free()
+ for c in crocs: c.node.queue_free()
  flocks.clear()
  herds.clear()
  pods.clear()
  shoals.clear()
  crabs.clear()
+ crocs.clear()
  cells.clear()
  sleepers.clear()
  noises.clear()
@@ -232,7 +262,7 @@ func floor_at(g,x:float,z:float) -> float:
 func open(g,x:float,z:float,from:float,step:float) -> bool:
  var y=floor_at(g,x,z)
  if y<.75 or absf(y-from)>step*.95+.06: return false
- if g.roof_at(Vector2(x,z),.5).size.y>0.: return false
+ if g.roof_at(Vector2(x,z),.5).size.y>0. or g.full_world.gorge.wet(Vector2(x,z)): return false
  var p=Vector3(x,y+.8,z)
  if g.impacts.solids.push(p,.45,.1,.4)!=Vector3.ZERO: return false
  for item in g.forest.trees_near(Vector2(x,z),1.3):
@@ -281,6 +311,7 @@ func settle(g,key:Vector2i):
      elif not taken.has(kind):
       made.append(flock(g,p,kind,taken) if WINGS.has(kind) else herd(g,p,kind,taken))
      break
+ if Zones.FOOTPRINT.intersects(Rect2(corner,Vector2.ONE*CELL)): bank(g,corner)
  cells[key]=made.filter(func(x): return x!=null)
 
 func flock(g,p:Vector3,kind:String,taken:Dictionary):
@@ -363,8 +394,9 @@ func herd(g,p:Vector3,kind:String,taken:Dictionary,pen=null):
   b.graze=1. if b.grazing else 0.
   var tone=random.randf_range(.80,1.12)
   b.coat=Vector4(tone,tone*random.randf_range(.93,1.02),tone*random.randf_range(.86,1.),random.randf())
+  if kind=="jaguar" and random.randf()<BLACK: b.coat=Vector4(.075,.070,.078,b.coat.w)
   b.node=MeshInstance3D.new()
-  wear(b,"buck" if kind=="deer" and h.beasts.size()==0 else "sitting" if kind=="monkey" else kind)
+  wear(b,"buck" if kind=="deer" and h.beasts.size()==0 else AT_REST.get(kind,kind))
   b.node.scale=Vector3.ONE*random.randf_range(.86,1.08)*(.62 if h.beasts.size()==n-1 and n>2 else 1.)
   b.node.visibility_range_end=DROP
   add_child(b.node)
@@ -452,6 +484,10 @@ func stream(g):
    pods.erase(o)
  for s in shoals.duplicate(): if flat(s.p,focus)>120.: shoals.erase(s)
  for c in crabs.duplicate(): if far.call(c.p): crabs.erase(c)
+ for c in crocs.duplicate():
+  if far.call(c.p):
+   c.node.queue_free()
+   crocs.erase(c)
  for key in cells.keys():
   var middle=(Vector2(key)+Vector2.ONE*.5)*CELL
   if middle.distance_to(Vector2(focus.x,focus.z))>DROP+CELL:
@@ -508,6 +544,7 @@ func advance(g,dt:float,eye:Vector3):
  for o in pods: swim(g,o,dt)
  for s in shoals: school(g,s,dt)
  for c in crabs: scuttle(g,c,dt)
+ for c in crocs: lurk(g,c,dt)
  draw()
 
 static func asleep(kind:String,night:bool) -> bool: return kind in (["parrot","kite"] if night else ["bat"])
@@ -662,11 +699,13 @@ func roam(g,h:Herd,dt:float):
       b.think=0.
       b.tree=null
       if h.kind=="monkey": bolt(g,h,b)
+      elif h.kind=="jaguar": wear(b,"jaguar")
     elif h.fright<=0. and b.doing=="run":
      b.doing="stand"
      b.grazing=false
      b.left=random.randf_range(2.,5.)
      h.home=h.home.lerp(b.p,.5)
+    elif h.kind=="jaguar" and h.fright<=0. and stare(h,b,legs,dt): pass
     elif b.left<=0. and b.doing!="run": decide(g,h,b)
     move(g,h,b,legs,dt)
   place(g,b,dt)
@@ -678,15 +717,31 @@ func decide(g,h:Herd,b:Beast):
    b.goal=q
    b.doing="walk"
    b.left=14.
-   if h.kind=="monkey": wear(b,"monkey")
+   if AT_REST.has(h.kind): wear(b,h.kind)
    return
  stop(b)
 
 func stop(b:Beast):
- if b.kind=="monkey" and b.doing!="stand": wear(b,"sitting")
+ if b.kind=="monkey" and b.doing!="stand" or b.kind=="jaguar" and random.randf()<.6: wear(b,AT_REST[b.kind])
  b.doing="stand"
  b.grazing=random.randf()<.66
  b.left=random.randf_range(2.5,11.)
+
+# A jaguar gets up, turns to whoever comes and looks. It slips away when they come closer.
+func stare(_h:Herd,b:Beast,legs:Dictionary,dt:float) -> bool:
+ var seen=threat(b.p+Vector3.UP*.5,legs.bold*WATCH)
+ if seen==null: return false
+ if b.node.mesh!=meshes.jaguar: wear(b,"jaguar")
+ b.doing="stand"
+ b.grazing=false
+ b.left=random.randf_range(2.,5.)
+ var bend=wrapf(heading(seen-b.p)-b.yaw,-PI,PI)
+ if absf(bend)>.12:
+  b.yaw+=clampf(bend,-dt*1.3,dt*1.3)
+  b.phase+=dt*5.
+  b.turning=.45
+  b.placed=Vector3.INF
+ return true
 
 # A monkey heads for the closest tree that is not towards the danger.
 func bolt(g,h:Herd,b:Beast):
@@ -747,7 +802,7 @@ func move(g,h:Herd,b:Beast,legs:Dictionary,dt:float):
  var tall:float=Creatures.BEASTS[b.kind].tall
  var gallop=smoothstep(legs.walk*1.6,legs.run*.7,b.speed)
  b.phase+=b.speed*dt*TAU/(tall*lerpf(1.5,3.9,gallop))
- b.graze=move_toward(b.graze,1. if b.doing=="stand" and b.grazing and b.kind!="monkey" else 0.,dt*1.6)
+ b.graze=move_toward(b.graze,1. if b.doing=="stand" and b.grazing and not AT_REST.has(b.kind) else 0.,dt*1.6)
 
 static func heading(d:Vector3) -> float: return atan2(-d.x,-d.z)
 
@@ -823,10 +878,150 @@ func place(g,b:Beast,dt:float):
  b.node.position=b.p-position
  var legs:Dictionary=LEGS[b.kind]
  var gallop=0. if climbing else smoothstep(legs.walk*1.6,legs.run*.7,b.speed)
- var gait=Vector4(fmod(b.phase,TAU),clampf(b.speed/legs.walk,0.,1.),b.graze,gallop)
+ b.turning=maxf(0.,b.turning-dt*2.)
+ var gait=Vector4(fmod(b.phase,TAU),maxf(b.turning,clampf(b.speed/legs.walk,0.,1.)),b.graze if b.kind!="jaguar" or b.doing!="stand" else -.12,gallop)
  if gait!=b.gait:
   b.gait=gait
   b.node.set_instance_shader_parameter("gait",gait)
+
+# ---- On the river bank ----
+
+# Looks for a gentle bank in the wetlands with water right in front of it.
+func bank(g,corner:Vector2):
+ if crocs.size()>=limit("crocodile") or random.randf()>.75: return
+ var most=random.randi_range(1,3)
+ for i in 26:
+  var q=corner+Vector2(random.randf(),random.randf())*CELL
+  var y:float=g.height(q.x,q.y)
+  if y<.25 or y>1.15 or not Zones.FOOTPRINT.has_point(q) or g.forest.biome(q,y,0.)!=Forest.DELTA: continue
+  var p=Vector3(q.x,y,q.y)
+  if g.roof_at(q,3.).size.y>0. or g.roads.deck(q)>.0 or flat(p,Zones.POSITIONS[0])<30.: continue
+  if crocs.any(func(c): return flat(c.bed,p)<4.5): continue
+  var way=null
+  for k in 12:
+   var d=Vector2.from_angle(TAU*k/12.)
+   var clear=true
+   for reach in [2.,4.,6.]: if g.height(q.x+d.x*reach,q.y+d.y*reach)>y+.1: clear=false
+   if clear and g.height(q.x+d.x*9.,q.y+d.y*9.)<-.75 and g.height(q.x+d.x*13.,q.y+d.y*13.)<-.75:
+    way=d
+    break
+  if way==null or g.impacts.solids.push(p+Vector3.UP*.5,1.2,.1,.4)!=Vector3.ZERO: continue
+  if not g.forest.trees_near(q,2.2).is_empty(): continue
+  var c=Croc.new()
+  c.bed=p
+  c.pool=Vector3(q.x+way.x*13.,0.,q.y+way.y*13.)
+  c.p=p
+  c.yaw=heading(Vector3(way.x,0.,way.y))+random.randf_range(-.7,.7)
+  c.left=random.randf_range(4.,20.)
+  c.phase=random.randf()*TAU
+  c.node=MeshInstance3D.new()
+  c.node.mesh=meshes.crocodile
+  c.node.material_override=coats.crocodile
+  c.node.visibility_range_end=DROP
+  c.node.scale=Vector3.ONE*random.randf_range(.78,1.16)
+  var tone=random.randf_range(.72,1.08)
+  c.node.set_instance_shader_parameter("coat",Vector4(tone,tone*random.randf_range(.94,1.04),tone*random.randf_range(.82,1.),random.randf()))
+  if random.randf()<.35:
+   c.doing="float"
+   c.afloat=1.
+   c.p=c.pool
+  add_child(c.node)
+  crocs.append(c)
+  lurk(g,c,0.)
+  if crocs.size()>=limit("crocodile") or crocs.filter(func(o): return Rect2(corner,Vector2.ONE*CELL).has_point(Vector2(o.bed.x,o.bed.z))).size()>=most: return
+
+func lurk(g,c:Croc,dt:float):
+ c.left-=dt
+ c.fright=maxf(0.,c.fright-dt)
+ var scare=threat(c.p+Vector3.UP*.3,1.)
+ var ground:float=g.height(c.p.x,c.p.z)
+ var aim=c.yaw
+ var pace=0.
+ if scare!=null:
+  if c.doing in ["bask","climb"]:
+   if c.fright<=0. and random.randf()<.5: cry("crocodile",c.p)
+   c.doing="slide"
+  elif c.doing=="float": c.doing="dive"
+  c.fright=12.
+ match c.doing:
+  "bask":
+   if c.left<=0.:
+    # Now and then it opens its mouth to cool down, and some day it goes for a swim.
+    c.left=random.randf_range(7.,24.)
+    c.gape=random.randf_range(.5,1.) if c.gape==0. and random.randf()<.6 else 0.
+    if random.randf()<.10: c.doing="slide"
+  "slide":
+   aim=heading(c.pool-c.p)
+   pace=4.2 if c.fright>0. else .8
+   c.gape=0.
+   if ground<-.55:
+    spray(g,Vector3(c.p.x,Swell.height(g,c.p),c.p.z))
+    c.doing="dive" if c.fright>0. else "float"
+    c.left=random.randf_range(25.,60.)
+  "dive","float":
+   if c.doing=="dive":
+    pace=2.4
+    if c.fright<=0.:
+     c.doing="float"
+     c.left=random.randf_range(25.,60.)
+   else: pace=.28
+   c.think-=dt
+   if c.think<=0.:
+    c.think=random.randf_range(.5,1.4)
+    c.want=c.yaw+random.randf_range(-.5,.5)
+    if c.fright>0. and scare!=null: c.want=heading(c.p-scare)
+    elif flat(c.p,c.pool)>16.: c.want=heading(c.pool-c.p)
+    c.want+=steer(g,c)
+   aim=c.want
+   if c.doing=="float" and c.left<=0. and threat(c.bed,1.5)==null: c.doing="climb"
+  "climb":
+   aim=heading(c.bed-c.p)
+   pace=.75
+   if flat(c.bed,c.p)<.5:
+    c.doing="bask"
+    c.left=random.randf_range(20.,60.)
+ c.speed=move_toward(c.speed,pace,dt*(9. if c.doing=="slide" else 1.6))
+ var bend=wrapf(aim-c.yaw,-PI,PI)
+ var swing:float=(2.6 if c.fright>0. else .8)*(1. if c.speed>.02 else 0.)
+ c.yaw+=clampf(bend,-dt*swing,dt*swing)
+ var f=Vector3.FORWARD.rotated(Vector3.UP,c.yaw)
+ if c.speed>.01:
+  # It turns on the spot before it goes the wrong way.
+  var step=f*c.speed*dt*clampf(cos(bend)+.25,0.,1.)
+  var next:float=g.height(c.p.x+step.x,c.p.z+step.z)
+  if not (c.doing in ["dive","float"] and next>-.5): c.p+=step
+  elif c.doing=="float": c.think=0.
+ ground=g.height(c.p.x,c.p.z)
+ var top=Swell.height(g,c.p)
+ var wet=smoothstep(.05,-.45,ground-top*.5)
+ c.afloat=move_toward(c.afloat,wet,dt*1.6) if dt>0. else wet
+ c.deep=move_toward(c.deep,1. if c.doing=="dive" else 0.,dt*(.7 if c.doing=="dive" else .25))
+ # Afloat, the eyes and the plates along the back stay above the water.
+ var size:float=c.node.scale.x
+ var swim_y=maxf(ground+.05,top-.262*size-c.deep*.95)
+ var shore=(g.height(c.p.x+f.x,c.p.z+f.z)+g.height(c.p.x-f.x,c.p.z-f.z))*.5
+ c.p.y=lerpf(shore,swim_y,c.afloat)
+ var slope=atan2(g.height(c.p.x+f.x,c.p.z+f.z)-g.height(c.p.x-f.x,c.p.z-f.z),2.)*(1.-c.afloat)
+ c.tilt=slope if dt==0. else lerpf(c.tilt,slope,1.-exp(-dt*6.))
+ c.jaws=move_toward(c.jaws,c.gape if c.doing=="bask" else 0.,dt*.7)
+ var hard=clampf(c.speed/(1. if c.afloat<.5 else 1.6),.10 if c.afloat>.5 else 0.,1.)
+ c.phase+=dt*(2.2+c.speed*2.6)*(1. if hard>0. else 0.)
+ c.node.transform=Transform3D(Basis.from_euler(Vector3(c.tilt,c.yaw,0.)).scaled_local(Vector3.ONE*size),c.p-position)
+ c.node.set_instance_shader_parameter("gait",Vector4(fmod(c.phase,TAU),hard,c.jaws,c.afloat))
+
+# The smallest turn that keeps a crocodile in the water.
+func steer(g,c:Croc) -> float:
+ var best=-INF
+ var bend=0.
+ for turn in [0.,.6,-.6,1.3,-1.3,2.3,-2.3,PI]:
+  var score=cos(turn)
+  for reach in [3.,6.]:
+   var q=c.p+Vector3.FORWARD.rotated(Vector3.UP,c.want+turn)*reach
+   score-=maxf(0.,g.height(q.x,q.z)+.9)*4.
+  if score>best:
+   best=score
+   bend=turn
+ return bend
 
 # ---- Sea life ----
 

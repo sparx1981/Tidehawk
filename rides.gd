@@ -129,7 +129,7 @@ func build(g):
   hold(g,ride)
  moor(g)
 
-# A boat to borrow on every large beach and beside each mooring.
+# A boat to borrow on every large beach, beside each mooring, and at both ends of the gorge's lake.
 func moor(g):
  var spots=[]
  for site in g.full_world.beaches.SITES:
@@ -155,6 +155,10 @@ func moor(g):
      least=depth
      best=[q,Vector2.from_angle(TAU*i/24.)]
   if not best.is_empty(): spots.append(best)
+ var gorge=g.full_world.gorge
+ spots.append([gorge.world(gorge.LANDING),-gorge.ALONG])
+ var low=float_line(g,gorge.world(gorge.SHORE),gorge.ALONG)
+ if not low.is_empty(): spots.append(low)
  for spot in spots:
   var ride=Ride.new()
   ride.kind="skiff%d"%(rides.size()%3)

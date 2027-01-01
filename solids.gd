@@ -27,7 +27,12 @@ func build(g):
  for crate in g.hangar.crates: skip[crate]=true   # Gone once collected.
  for node in g.get_children():
   if node is MeshInstance3D and node.mesh is ArrayMesh: skip[node]=true   # Terrain tiles.
+ # Of the gorge, only what was built there. Falls and streams stop nothing.
+ skip[g.sway.stands]=true
+ for page in g.sway.sheets: skip[page]=true
+ skip[g.full_world.gorge]=true
  gather(g,skip)
+ gather(g.full_world.gorge.places,skip)
  for prop in g.roads.standing: add(prop[1],prop[0],false)
  g.roads.standing.clear()
 

@@ -120,7 +120,7 @@ const WEAK={
  "ap":["checkpoint","flak","technical","boat","bunker","tank","juggernaut","siege","frigate","deckgun","ciws"],
  "fire":["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","medic","elite","berserker","spotter",
   "tower","depot","truck","tanker","hangar"],
- "emp":["mast","radar","sam","scout","seaplane","gunship","jet","warden"]
+ "emp":["mast","radar","transformer","sam","scout","seaplane","gunship","jet","warden"]
 }
 const COMMANDERS=["juggernaut","frigate","warden"]
 const BURN=[2.,3.,4.]
