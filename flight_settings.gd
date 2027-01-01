@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Every option in one table. A row has either choices or a range. base is the default.
-const TABS=["GAMEPLAY","GRAPHICS","AUDIO","CONTROLS","DISPLAY"]
+const TABS=["GAMEPLAY","GRAPHICS","LIGHT","AUDIO","CONTROLS","DISPLAY"]
 const OPTIONS=[
  [
   {"id":"difficulty","name":"Difficulty","choices":["STORY","STANDARD","TACTICAL"],"base":1,"notes":[
@@ -35,16 +35,24 @@ const OPTIONS=[
    "A balance of looks and speed.",
    "The full look at 60 frames per second.",
    "For the newest phones. It uses the most battery.",
-   "Your own mix of the options below."],"tail":"Choosing one sets every option below."},
+   "Your own mix of the options below."],"tail":"Choosing one sets every option below, and those on the LIGHT tab."},
   {"id":"scale","name":"Render scale","low":60,"high":100,"step":5,"unit":"%","base":100,"help":"Sharpness of the 3D world. Lower is faster. The display and menus stay sharp."},
   {"id":"fps","name":"Frame rate limit","choices":["30","60","90","120"],"base":1,"help":"The most frames drawn per second. 90 and 120 need a screen that supports them. 30 saves the most battery."},
   {"id":"smooth","name":"Smooth edges","choices":["OFF","FXAA","MSAA 2X","MSAA 4X"],"base":1,"help":"Softens jagged edges. FXAA is quick. MSAA is cleaner but slower."},
-  {"id":"shadows","name":"Shadows","choices":["OFF","LOW","MEDIUM","HIGH","ULTRA"],"base":3,"help":"Shadows cast by the sun and the moon. Higher settings are sharper and reach further."},
   {"id":"water","name":"Water reflections","choices":["OFF","LOW","HIGH"],"base":2,"help":"Mirrors the coast and sky in the water. Turning this off helps a lot on slower phones."},
   {"id":"grass","name":"Grass","choices":["LOW","MEDIUM","HIGH","ULTRA"],"base":2,"help":"How thick the grass and flowers grow around you."},
   {"id":"plants","name":"Trees and plants","choices":["LOW","MEDIUM","HIGH","ULTRA"],"base":2,"help":"How much detail trees and bushes keep, and how far away you can see them."},
-  {"id":"effects","name":"Smoke and debris","choices":["LOW","MEDIUM","HIGH"],"base":2,"help":"How much smoke, fire, spray and flying debris is drawn at once."},
-  {"id":"bloom","name":"Bloom","choices":["OFF","ON"],"base":1,"help":"A soft glow around very bright lights and explosions."}],
+  {"id":"effects","name":"Smoke and debris","choices":["LOW","MEDIUM","HIGH"],"base":2,"help":"How much smoke, fire, spray and flying debris is drawn at once."}],
+ [
+  {"id":"shadows","name":"Shadows","choices":["OFF","LOW","MEDIUM","HIGH","ULTRA"],"base":3,"help":"Shadows cast by the sun and the moon. Higher settings are sharper and reach further."},
+  {"id":"corners","name":"Soft corner shade","choices":["OFF","LOW","HIGH"],"base":1,"help":"Darker corners, and soft shade where things touch the ground. Also called ambient occlusion."},
+  {"id":"beams","name":"Sunbeams","choices":["OFF","LOW","HIGH"],"base":2,"help":"Rays of sun between trees, buildings and clouds. They are strongest at sunrise and sunset."},
+  {"id":"haze","name":"Haze","choices":["OFF","ON"],"base":1,"help":"Mist that lies in the jungle and the marsh, and dust over dry land."},
+  {"id":"bloom","name":"Bloom","choices":["OFF","ON"],"base":1,"help":"A soft glow around very bright lights and explosions."},
+  {"id":"halos","name":"Lamp glow","choices":["OFF","ON"],"base":1,"help":"Light that hangs around lamps, headlights and fires, most of all at night."},
+  {"id":"flare","name":"Lens flare","choices":["OFF","ON"],"base":1,"help":"A star and faint rings when you look toward the sun."},
+  {"id":"blur","name":"Motion blur","choices":["OFF","LOW","ON"],"base":1,"help":"The edges of the picture streak at high speed. Reduced motion turns this off."},
+  {"id":"wide","name":"Wider view at speed","choices":["OFF","ON"],"base":1,"help":"The view opens up as you speed up. Reduced motion turns this off."}],
  [
   {"id":"master","name":"Master volume","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"All sound in the game."},
   {"id":"engines","name":"Engines","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The rotor, and the engines of the vehicles and the boat."},
@@ -85,16 +93,16 @@ const OPTIONS=[
    "Strong colors for bright sunlight or a dim screen."]},
   {"id":"flash","name":"Damage flash","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"How strongly the screen turns red when you are hit."},
   {"id":"calm","name":"Reduced motion","choices":["OFF","ON"],"base":0,"notes":[
-   "The camera sways, bobs and pulls back with speed.",
-   "No head bob, sway, speed zoom, heat shimmer or lightning flashes."]}]]
+   "The camera sways, bobs and pulls back, and the picture blurs with speed.",
+   "No head bob, sway, speed zoom, motion blur, heat shimmer or lightning flashes."]}]]
 # What each quality level sets.
 const PRESETS=[
- {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"effects":0,"bloom":0},
- {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"effects":1,"bloom":1},
- {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"effects":2,"bloom":1},
- {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"effects":2,"bloom":1}]
+ {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"effects":0,"bloom":0,"corners":0,"beams":0,"haze":0,"halos":0,"flare":0,"blur":0},
+ {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"effects":1,"bloom":1,"corners":0,"beams":1,"haze":1,"halos":1,"flare":1,"blur":0},
+ {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"effects":2,"bloom":1,"corners":1,"beams":2,"haze":1,"halos":1,"flare":1,"blur":1},
+ {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2}]
 # Shadow map size, reach in metres and filter.
-const SHADOWS=[[1024,40.,0],[1024,40.,0],[1024,52.,1],[2048,62.,2],[4096,80.,3]]
+const SHADOWS=[[1024,50.,0],[1024,50.,0],[2048,90.,1],[2048,150.,2],[4096,220.,3]]
 const PALETTES=[
  {"RED":"ff6549","BLUE":"75f9ed","GOLD":"ffbc59","PIN":"eba3fb","HELD":"ff5440","FREED":"5fe0bd","HOME":"7fd0ff"},
  {"RED":"ff4a3a","BLUE":"a6d4ff","GOLD":"f9ec8f","PIN":"bd8fd2","HELD":"e8200f","FREED":"3f7bff","HOME":"f5f9fc"},
@@ -171,9 +179,19 @@ func restore(g):
    if not cfg.has_section_key(from[0],from[1]): continue
    var value=cfg.get_value(from[0],from[1])
    if value is int: values[id]=fitting(id,value)
+  complete(cfg,older)
   # Shadows used to be on or off.
   if older and cfg.get_value("GRAPHICS","Sun shadows",1) is int and cfg.get_value("GRAPHICS","Sun shadows",1)==0: values.shadows=0
  apply(g)
+
+# Files from before version 0.83 have no light options. Keep the quality level they were set to.
+func complete(cfg:ConfigFile,older:bool):
+ if older or cfg.has_section_key("options","beams"): return
+ var known=PRESETS[0].keys().filter(func(id): return cfg.has_section_key("options",id))
+ if known.is_empty(): return
+ var level=values.plants
+ for i in PRESETS.size(): if known.all(func(id): return values[id]==PRESETS[i][id]): level=i
+ for id in PRESETS[level]: if not id in known: values[id]=PRESETS[level][id]
 
 # The closest value a row can show.
 static func fitting(id:String,value:int) -> int:
@@ -213,6 +231,8 @@ func adjust(g,direction:int,wrap=false):
  put(g,option.id,clampi(next,bounds.x,bounds.y))
 
 func reset_tab(g):
+ # The quality level also sets the rows of the LIGHT tab.
+ if OPTIONS[tab][0].id=="quality": values.merge(PRESETS[OPTIONS[tab][0].base],true)
  for option in OPTIONS[tab]: if values.has(option.id): values[option.id]=option.base
  if tab==0: g.set_camera(find("camera").base)
  apply(g)
@@ -232,8 +252,15 @@ func apply(g):
   var shade=SHADOWS[shaded]
   RenderingServer.directional_shadow_atlas_set_size(shade[0],true)
   RenderingServer.directional_soft_shadow_filter_set_quality(shade[2])
-  g.sun.directional_shadow_max_distance=shade[1]
+  g.radiance.reach=shade[1]
+ g.radiance.refit(g)
  g.environment.glow_enabled=on("bloom")
+ g.occlusion.visible=on("corners")
+ g.occlusion.material_override.set_shader_parameter("taps",[6,7,12][values.corners])
+ if g.radiance.beams!=values.beams: g.radiance.set_beams(values.beams)
+ g.radiance.hazy=on("haze")
+ g.radiance.glows=on("halos")
+ g.radiance.flares=on("flare")
  g.reflect()
  g.forest.set_level(values.plants)
  g.meadow.thin([.34,.68,1.,1.][values.grass],[0.,.30,.46,.86][values.grass])
@@ -330,7 +357,7 @@ func press_reset(g):
  if sure: reset_tab(g)
  sure=not sure
 
-func testable(g) -> bool: return tab==1 and g.state=="TIDEHAWK"
+func testable(g) -> bool: return tab in [1,2] and g.state=="TIDEHAWK"
 
 func handle(g,e,tap:bool):
  if e is InputEventScreenDrag:

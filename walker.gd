@@ -445,7 +445,7 @@ func stroll(g,move:Vector2,dt:float):
   feet.x=q.x
   feet.z=q.z
   break
- var bounds:Rect2=g.WorldZones.FOOTPRINT
+ var bounds:Rect2=g.hostiles.frontier.sea()
  feet.x=clampf(feet.x,bounds.position.x,bounds.end.x)
  feet.z=clampf(feet.z,bounds.position.y,bounds.end.y)
  clear(g)

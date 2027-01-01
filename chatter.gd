@@ -51,6 +51,10 @@ const LINES={
  "cage_open":["hq",3,["They will follow you. Get them to a seat."]],
  "done_hidden":["hq",3,["Nobody saw a thing. I am almost impressed."]],
  "done_seen":["hq",3,["Loud, but done. I will handle the paperwork."]],
+ # The edge of the map.
+ "edge":["hq",3,["You are leaving the islands. The blockade shoots at anything.","That way is only water and very angry ships. Turn back."]],
+ "edge_fire":["pilot",3,["They meant it. Turn us around, please.","Missile from the sea. I said left. Any left."]],
+ "edge_back":["pilot",1,["Back on the map. I have missed the palm trees."]],
  # The dam and the posters.
  "dam_near":["hq",2,["That dam lights Ironclad Pass. Break the three transformers.","Nice waterfall. Ignore it. The transformers are on the left."]],
  "dam_done":["hq",3,["The pass is dark. I hope nobody was in the lift."]],

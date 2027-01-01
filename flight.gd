@@ -79,6 +79,8 @@ var citadel_notice=0.
 var survey_handover_hold=0.
 var hq_operations_lamp:MeshInstance3D
 var mist_material:ShaderMaterial
+var occlusion:MeshInstance3D
+var radiance=preload("res://radiance.gd").new()
 var weather=CoastalWeather.new()
 var recorder:Node3D
 var recovery_cable:MeshInstance3D
@@ -120,6 +122,7 @@ var leaves
 var contact=preload("res://contact.gd").new()
 var atmosphere=preload("res://atmosphere.gd").new()
 var heat_haze=preload("res://heat_haze.gd").new()
+var rush=preload("res://rush.gd").new()
 var elevation=Image.create(WorldZones.GRID_SIZE.x,WorldZones.GRID_SIZE.y,false,Image.FORMAT_R8)
 var terrain_surface:Image
 var surfaces = {}
@@ -823,8 +826,8 @@ func lighting():
  add_child(world)
  sun=DirectionalLight3D.new()
  sun.shadow_enabled=true
- sun.shadow_blur=1.94
- sun.shadow_bias=.035
+ sun.shadow_blur=1.2
+ sun.shadow_bias=.06
  sun.shadow_normal_bias=.95
  sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
  sun.directional_shadow_blend_splits=true
@@ -880,6 +883,10 @@ func lighting():
  fog.material_override.render_priority=5
  cam.add_child(fog)
  fog.position.z=-1
+ occlusion=fog.duplicate()
+ occlusion.material_override=shader(preload("res://occlusion.gdshader"))
+ occlusion.material_override.render_priority=-100
+ cam.add_child(occlusion)
 
 # Stop drawing each object once it would cover only a few pixels.
 # The ground, the sea, the sky and the plants look after themselves.
@@ -941,7 +948,10 @@ func _ready():
  add_child(ambience)
  ambience.build(self)
  weapons.bang.connect(ambience.startle)
+ weapons.bang.connect(func(point,loud): if loud>60.: radiance.dazzle(self,point,.55))
  add_child(lamps)
+ radiance.build(self)
+ add_child(radiance)
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
  engine.volume_db=-17
@@ -952,6 +962,7 @@ func _ready():
  add_child(music)
  music.build()
  add_child(heat_haze)
+ add_child(rush)
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
@@ -1456,9 +1467,9 @@ func advance_flight(axis:Vector2,dt:float):
  var pace=preferences.share("pace")
  speed=motion.horizontal(speed,axis,dt,frame.speed*pace,frame.thrust*pace)
  craft.position+=(speed+sky.push(speed.length()))*dt
- var bounds=WorldZones.FOOTPRINT
+ # Past the edge of the map frontier.gd takes over. This is where the sea really ends.
+ var bounds=hostiles.frontier.sea()
  var here=Vector2(craft.position.x,craft.position.z)
- if not bounds.has_point(here): hostiles.say("EDGE OF THE MAP   /   TURN BACK",2.)
  here=here.clamp(bounds.position,bounds.end)
  craft.position.x=here.x
  craft.position.z=here.y
@@ -1722,6 +1733,7 @@ func restore_checkpoint():
  hostiles.reset()
  blaze.reset()
  lamps.reset()
+ radiance.reset()
  mistfall_crew.visible=not world_zones.mistfall_rescued
  mistfall_carrying=false
  mistfall_hold=0.
@@ -1987,11 +1999,15 @@ func update_view(dt):
  airframe.animate(self,dt)
  walker.view(self,dt)
  rover.view(self,dt)
+ rush.advance(self,dt)
+ rover.ruts.advance(self,dt)
  update_camera(dt)
+ rush.view(self)
  populate_forest()
  weather.steady=sky.rain if state!="TIDEHAWK" else 0.
  weather.advance(dt if state=="" else 0.,player.position,cam.position)
  sky.advance(self,dt if state=="" else 0.)
+ radiance.advance(self,dt)
  atmosphere.night=sky.lamps
  if state in ["","TIDEHAWK"]: wildlife.advance(self,dt,player.position if state=="" else cam.position)
  if state=="": townsfolk.advance(self,dt)
@@ -2047,6 +2063,7 @@ func update_camera(dt:float):
  mist_material.set_shader_parameter("forward_view",forward_view)
  cam.fov=[32.,52.,63.][mode] if not afoot else lerpf(66.,44.,smoothstep(0.,1.,walker.aim))
  if driven: cam.fov=42. if garage.opened else rover.zoom(self)
+ elif not afoot: cam.fov+=rush.kick(self,mode)
  var view_depth=5800. if outside or forward_view else 140.
  reflected.fov=cam.fov
  var mirror_depth=420. if outside or forward_view else 140.
@@ -2528,6 +2545,7 @@ func respawn():
  sway.reset()
  blaze.reset()
  lamps.reset()
+ radiance.reset()
  for shot in shots: shot[0].queue_free()
  shots.clear()
  for shot in weapons.missiles: shot.body.queue_free()

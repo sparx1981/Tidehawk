@@ -24,6 +24,7 @@ var buildings:Array[AABB]=[]   # Footprint and height of each, for the map and f
 var pieces:Array=[]            # The solid parts of each: walls, balconies, tanks.
 var heights:Array[float]=[]    # Highest part of each.
 var beacons:Array[MeshInstance3D]=[]
+var streetlights=[]         # Where the heads of the street lamps hang.
 var planting:Array[Vector3]=[] # Where shrubs go, for the forest.
 var streets=Streets.new()
 var cathedral:MeshInstance3D   # At the head of the middle street, facing the square.
@@ -145,6 +146,7 @@ func build_plaza(height_at:Callable,part:Callable):
    var point=center+Vector2(side*55.1,z)
    var foot=Vector3(point.x,height_at.call(point.x,point.y)+.14,point.y)
    Landmarks.piece(self,"streetlamp",foot-Vector3.UP*.14,0. if side>0. else PI)
+   streetlights.append(foot+Vector3(side*.92,3.5,0.))
  beacons.append(part.call(self,plaza+Vector3(4.6,.19,-3.2),Vector3(.47,.24,.47),"e0a955",1,true))
 
 # The building over this point has come down.

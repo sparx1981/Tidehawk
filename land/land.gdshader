@@ -22,6 +22,7 @@ uniform sampler2D contact : filter_linear,repeat_disable;
 uniform vec2 canopy_origin;
 uniform float canopy_span=256.;
 uniform sampler2D canopy_shade : filter_linear,repeat_disable;
+uniform float shadow_reach=0.;     // Real shadows end here. The painted shade is softer inside.
 uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 // Ground beyond the tiles around the player: a tile folds away once the fine one stands.
 uniform bool distant=false;
@@ -220,6 +221,7 @@ void fragment(){
  float stamped=1.-smoothstep(92.,122.,flat_gap);
  if(stamped>0.) shade=mix(1.,1.-textureLod(canopy_shade,(p-canopy_origin)/canopy_span,0.).a,stamped);
  shade*=1.-.42*cover*(1.-stamped);
+ shade=mix(shade,1.,.58*(1.-smoothstep(shadow_reach*.7,shadow_reach*.95+.01,gap)));
  // Past the last trees the ground takes the color and the lumps of the crowns.
  float crowned=cover*smoothstep(forest_limit.x,forest_limit.y,gap)*(1.-exposed*.6);
  if(crowned>.01){

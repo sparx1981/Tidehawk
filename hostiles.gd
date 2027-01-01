@@ -5,6 +5,7 @@ const Kit=preload("res://hostile_kit.gd")
 const Armory=preload("res://armory.gd")
 const Raids=preload("res://raids.gd")
 const Skywatch=preload("res://skywatch.gd")
+const Frontier=preload("res://frontier.gd")
 const Swell=preload("res://swell.gd")
 const WAKE=125.          # Build a garrison this far beyond its perimeter.
 const SLEEP=185.
@@ -85,7 +86,7 @@ const TITLES={"charge":"your own charges","rifleman":"rifle fire","skirmisher":"
  "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
  "elite":"special forces","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
  "gunship":"an attack gunship","juggernaut":"the Juggernaut",
- "siege":"a heavy tank","jet":"a strike jet","deckgun":"a deck gun","ciws":"the frigate's flak","warden":"the Warden","blast":"your own blast","skywatch":"a homing rocket"}
+ "siege":"a heavy tank","jet":"a strike jet","deckgun":"a deck gun","ciws":"the frigate's flak","warden":"the Warden","blast":"your own blast","skywatch":"a homing rocket","frontier":"a missile at the edge of the map"}
 const SORTIES=3          # Aircraft one hangar can launch per alarm.
 
 class Unit:
@@ -173,6 +174,7 @@ class Round:
 var kit=Kit.new()
 var raids=Raids.new()
 var skywatch=Skywatch.new()
+var frontier=Frontier.new()
 var layouts={}           # rank -> settled posts, fixed for the session
 var sites={}             # rank -> Site while the player is near
 var pads={}              # rank -> forward pad model
@@ -505,6 +507,7 @@ func reset():
  notice_until=0.
  last_by=""
  skywatch.reset()
+ frontier.reset()
 
 func retire(rank:int):
  for u in sites[rank].units: u.node.queue_free()
@@ -1455,6 +1458,7 @@ func advance(g,dt:float):
   for site in sites.values(): command(g,site,dt)
   skywatch.advance(g,self,dt)
  g.sway.advance(g,dt)
+ frontier.advance(g,self,dt)
  fly(g,dt)
  shell(g,dt)
  gather(g,dt)
@@ -1502,6 +1506,7 @@ func draw_hud(g,radar:Vector2):
  raids.draw_radar(g,radar)
  g.sway.draw_radar(g,radar)
  skywatch.draw(g,self,radar)
+ frontier.draw(g,self,radar)
  draw_threat(g)
  draw_refuge(g,radar)
  var middle=hud.size.x*.5

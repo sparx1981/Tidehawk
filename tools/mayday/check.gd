@@ -122,14 +122,73 @@ func reasons():
  assert(g.hostiles.cause()=="Shot down by anti-air fire.",g.hostiles.cause())
  print("PASS every loss says what caused it")
 
+# Ten seconds of warning past the edge, then missiles that flares, turns and the way back all beat.
 func edges():
- put(Vector2(2000.,2000.),15.)
+ var f=g.hostiles.frontier
+ var h=g.hostiles
  var bounds:Rect2=g.WorldZones.FOOTPRINT
- g.craft.position.x=bounds.end.x-.5
+ var mine=func(): return h.rounds.filter(func(shot): return shot.by=="frontier")
+ var spend=func(time:float):
+  for i in int(time/STEP): h.advance(g,STEP)
+ var edge=Vector2(bounds.end.x,-3000.)
+ # Inside nothing happens, however close.
+ put(edge-Vector2(4.,0.),15.)
+ g.speed=Vector3.ZERO
+ f.reset()
+ h.rounds.clear()
+ spend.call(1.)
+ assert(not f.out and f.left==f.GRACE)
+ # The sea goes on, and a countdown starts.
+ g.speed=Vector3.RIGHT*30.
+ for i in 30: g.advance_flight(Vector2.RIGHT,STEP)
+ assert(g.craft.position.x>bounds.end.x+5.)
+ spend.call(9.)
+ assert(f.out and f.left>.8 and f.left<1.2 and mine.call().is_empty() and g.hp==100.)
+ # Turning back in time costs nothing, and the time returns slowly.
+ g.craft.position.x=edge.x-4.
+ spend.call(1.)
+ assert(not f.out and f.left<4. and g.hp==100.)
+ spend.call(8.)
+ assert(f.left==f.GRACE)
+ # Staying out brings missiles until the aircraft is lost.
+ put(edge+Vector2(120.,0.),15.)
+ g.speed=Vector3.ZERO
+ spend.call(f.GRACE+f.FIRST+.1)
+ assert(mine.call().size()==1 and g.hp==100.)
+ var shot=mine.call()[0]
+ assert(shot.p.x>g.craft.position.x+50.) # From the open sea.
+ # A flare leads one away.
+ shot.lure={"p":g.craft.position+Vector3(0.,-9.,26.)}
+ spend.call(5.)
+ assert(g.hp==100.)
+ var most=0
+ var time=0.
+ while not m.falling and time<40.:
+  h.advance(g,STEP)
+  g.mission(STEP)
+  time+=STEP
+  most=maxi(most,mine.call().size())
+ assert(m.falling and time>6. and time<30. and most<=f.MOST,"%s %s"%[time,most])
+ assert(h.cause()=="Shot down by a missile at the edge of the map.",h.cause())
+ lost("edge")
+ g.respawn()
+ assert(mine.call().is_empty() and f.left==f.GRACE and not f.out)
+ # Whoever gets back inside is safe from those still in the air.
+ put(edge+Vector2(30.,0.),15.)
+ spend.call(f.GRACE+f.FIRST+.5)
+ assert(mine.call().size()==1)
+ g.craft.position+=Vector3(-70.,0.,30.)
+ spend.call(9.)
+ assert(mine.call().is_empty() and g.hp==100.,"%s %s %s"%[mine.call().size(),g.hp,f.out])
+ # The same for a boat, and the sea ends far out.
+ assert(f.past(Vector3(bounds.end.x+30.,0.,-3000.))==30. and f.inward(Vector3(bounds.end.x+30.,0.,-3000.))==Vector3.LEFT)
+ put(Vector2(f.sea().end.x-.5,-3000.),15.)
  g.speed=Vector3.RIGHT*30.
  g.advance_flight(Vector2.RIGHT,.1)
- assert(g.craft.position.x<=bounds.end.x and g.hostiles.notice.contains("EDGE OF THE MAP"))
- print("PASS the edge of the map tells the pilot to turn back")
+ assert(g.craft.position.x<=f.sea().end.x)
+ put(Vector2(0.,0.),15.)
+ f.reset()
+ print("PASS past the edge a countdown runs, then missiles come that flares and the way back beat")
 
 func run():
  g=load("res://main.tscn").instantiate()

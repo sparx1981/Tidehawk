@@ -119,7 +119,7 @@ func fall(g,dt:float):
  g.motion.turning=0.
  g.speed*=exp(-dt*.30)
  var at:Vector3=g.craft.position+g.speed*dt
- var bounds:Rect2=g.WorldZones.FOOTPRINT
+ var bounds:Rect2=g.hostiles.frontier.sea()
  at.x=clampf(at.x,bounds.position.x,bounds.end.x)
  at.z=clampf(at.z,bounds.position.y,bounds.end.y)
  sink=minf(SINK,sink+dt*lerpf(1.2,9.5,fade))

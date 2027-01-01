@@ -127,10 +127,10 @@ func menu():
  assert(p.quality()==2)
  press(JOY_BUTTON_LEFT_SHOULDER)
  press(JOY_BUTTON_LEFT_SHOULDER)
- assert(p.tab==4)
+ assert(p.tab==5)
  press(JOY_BUTTON_B)
  assert(not p.opened and g.state=="TIDEHAWK")
- print("PASS %d options in 5 tabs by touch, slider and controller at three screen shapes"%ids.size())
+ print("PASS %d options in 6 tabs by touch, slider and controller at three screen shapes"%ids.size())
 
 func files():
  var path=folder+"pilot.cfg"
@@ -191,7 +191,7 @@ func graphics():
   counts.append(turf.call())
   assert(Engine.max_fps==[30,60,60,120][i])
  assert(counts[0]<counts[1]*.6 and counts[1]<counts[2]*.8 and counts[2]==full and counts[3]>full,str(counts))
- assert(view.msaa_3d==Viewport.MSAA_4X and view.screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED and close(g.sun.directional_shadow_max_distance,80.))
+ assert(view.msaa_3d==Viewport.MSAA_4X and view.screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED and g.sun.directional_shadow_max_distance>219. and g.occlusion.visible)
  p.put(g,"quality",0)
  assert(view.msaa_3d==Viewport.MSAA_DISABLED and not g.environment.glow_enabled and g.sun.shadow_enabled)
  assert(g.mirror.render_target_update_mode==SubViewport.UPDATE_DISABLED and g.sea_material.get_shader_parameter("mirrored")==0.)

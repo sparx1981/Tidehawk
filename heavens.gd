@@ -20,15 +20,15 @@ const KEYS=[
  {"at":0.,"low":Vector3(.036,.062,.116),"high":Vector3(.008,.018,.052),"sun":Color("a9c4ff"),"power":.74,"air":Color("6f95e6"),"lift":.95,"tone":Vector3(.20,.29,.49),"lit":Vector3(.20,.27,.42),"glow":Vector3(.05,.075,.13),"stars":1.,"lamps":1.,"day":0.},
  {"at":3.6,"low":Vector3(.036,.062,.116),"high":Vector3(.008,.018,.052),"sun":Color("a9c4ff"),"power":.70,"air":Color("6f95e6"),"lift":.95,"tone":Vector3(.20,.29,.49),"lit":Vector3(.20,.27,.42),"glow":Vector3(.05,.075,.13),"stars":1.,"lamps":1.,"day":0.},
  {"at":4.6,"low":Vector3(.30,.27,.34),"high":Vector3(.035,.075,.20),"sun":Color("b6c8f4"),"power":.06,"air":Color("8aa2de"),"lift":.92,"tone":Vector3(.34,.39,.58),"lit":Vector3(.27,.31,.44),"glow":Vector3(.10,.07,.09),"stars":.45,"lamps":1.,"day":.1},
- {"at":5.0,"low":Vector3(.58,.41,.38),"high":Vector3(.06,.13,.32),"sun":Color("ff9a62"),"power":0.,"air":Color("a4b2de"),"lift":.86,"tone":Vector3(.52,.50,.64),"lit":Vector3(.38,.38,.47),"glow":Vector3(.30,.14,.08),"stars":.15,"lamps":.9,"day":.3},
- {"at":5.8,"low":Vector3(.93,.66,.50),"high":Vector3(.11,.25,.53),"sun":Color("ffa468"),"power":.92,"air":Color("bcc6e4"),"lift":.66,"tone":Vector3(.78,.71,.74),"lit":Vector3(.68,.61,.62),"glow":Vector3(.66,.32,.12),"stars":0.,"lamps":.4,"day":.75},
- {"at":7.2,"low":Vector3(.88,.86,.82),"high":Vector3(.12,.35,.69),"sun":Color("ffd0a0"),"power":1.58,"air":Color("cfe0f4"),"lift":.54,"tone":Vector3(.88,.86,.87),"lit":Vector3(.92,.89,.87),"glow":Vector3(.42,.27,.13),"stars":0.,"lamps":0.,"day":1.},
+ {"at":5.0,"low":Vector3(.42,.29,.31),"high":Vector3(.06,.13,.32),"sun":Color("ff9a62"),"power":0.,"air":Color("a4b2de"),"lift":.86,"tone":Vector3(.52,.50,.64),"lit":Vector3(.38,.38,.47),"glow":Vector3(.46,.18,.08),"stars":.15,"lamps":.9,"day":.3},
+ {"at":5.8,"low":Vector3(.56,.42,.38),"high":Vector3(.10,.22,.48),"sun":Color("ffa468"),"power":.92,"air":Color("bcc6e4"),"lift":.66,"tone":Vector3(.78,.71,.74),"lit":Vector3(.68,.61,.62),"glow":Vector3(.95,.42,.13),"stars":0.,"lamps":.4,"day":.75},
+ {"at":7.2,"low":Vector3(.70,.71,.72),"high":Vector3(.11,.33,.67),"sun":Color("ffd0a0"),"power":1.58,"air":Color("cfe0f4"),"lift":.54,"tone":Vector3(.88,.86,.87),"lit":Vector3(.92,.89,.87),"glow":Vector3(.55,.33,.14),"stars":0.,"lamps":0.,"day":1.},
  {"at":11.,"low":Vector3(.72,.89,.99),"high":Vector3(.095,.37,.79),"sun":Color("fff0dd"),"power":1.94,"air":Color("d5edff"),"lift":.56,"tone":Vector3(1.03,1.03,1.03),"lit":Vector3(1.02,1.02,1.02),"glow":Vector3(.22,.19,.13),"stars":0.,"lamps":0.,"day":1.},
  {"at":14.,"low":Vector3(.72,.89,.99),"high":Vector3(.097,.37,.79),"sun":Color("ffeed8"),"power":1.94,"air":Color("d5edff"),"lift":.56,"tone":Vector3(1.03,1.03,1.03),"lit":Vector3(1.02,1.02,1.02),"glow":Vector3(.22,.19,.13),"stars":0.,"lamps":0.,"day":1.},
  {"at":AFTERNOON,"low":Vector3(.73,.89,.98),"high":Vector3(.106,.38,.78),"sun":Color("ffe3c1"),"power":1.82,"air":Color("d5edff"),"lift":.54,"tone":Vector3(1.,1.,1.),"lit":Vector3(1.,1.,1.),"glow":Vector3(.30,.22,.12),"stars":0.,"lamps":0.,"day":1.},
- {"at":18.8,"low":Vector3(.92,.84,.74),"high":Vector3(.13,.34,.66),"sun":Color("ffc68c"),"power":1.58,"air":Color("d2dcf0"),"lift":.53,"tone":Vector3(.92,.85,.82),"lit":Vector3(.95,.87,.81),"glow":Vector3(.55,.32,.13),"stars":0.,"lamps":0.,"day":1.},
- {"at":20.1,"low":Vector3(1.04,.62,.38),"high":Vector3(.15,.22,.45),"sun":Color("ff9450"),"power":1.06,"air":Color("c8c0de"),"lift":.66,"tone":Vector3(.88,.72,.70),"lit":Vector3(.77,.60,.54),"glow":Vector3(.95,.38,.10),"stars":0.,"lamps":.35,"day":.8},
- {"at":21.,"low":Vector3(.68,.34,.31),"high":Vector3(.085,.12,.30),"sun":Color("ff7f48"),"power":0.,"air":Color("a6a8da"),"lift":.86,"tone":Vector3(.58,.49,.62),"lit":Vector3(.42,.37,.46),"glow":Vector3(.45,.15,.06),"stars":.12,"lamps":.9,"day":.3},
+ {"at":18.8,"low":Vector3(.72,.62,.53),"high":Vector3(.12,.31,.63),"sun":Color("ffc68c"),"power":1.58,"air":Color("d2dcf0"),"lift":.53,"tone":Vector3(.92,.85,.82),"lit":Vector3(.95,.87,.81),"glow":Vector3(.68,.36,.12),"stars":0.,"lamps":0.,"day":1.},
+ {"at":20.1,"low":Vector3(.50,.31,.30),"high":Vector3(.11,.17,.41),"sun":Color("ff9450"),"power":1.06,"air":Color("c8c0de"),"lift":.66,"tone":Vector3(.88,.72,.70),"lit":Vector3(.77,.60,.54),"glow":Vector3(1.12,.41,.09),"stars":0.,"lamps":.35,"day":.8},
+ {"at":21.,"low":Vector3(.40,.20,.24),"high":Vector3(.065,.095,.27),"sun":Color("ff7f48"),"power":0.,"air":Color("a6a8da"),"lift":.86,"tone":Vector3(.58,.49,.62),"lit":Vector3(.42,.37,.46),"glow":Vector3(.66,.19,.06),"stars":.12,"lamps":.9,"day":.3},
  {"at":21.5,"low":Vector3(.29,.21,.30),"high":Vector3(.038,.065,.18),"sun":Color("b6c8f4"),"power":.10,"air":Color("8aa0de"),"lift":.92,"tone":Vector3(.34,.37,.57),"lit":Vector3(.27,.30,.43),"glow":Vector3(.10,.08,.11),"stars":.5,"lamps":1.,"day":.1},
  {"at":22.6,"low":Vector3(.036,.062,.116),"high":Vector3(.008,.018,.052),"sun":Color("a9c4ff"),"power":.70,"air":Color("6f95e6"),"lift":.95,"tone":Vector3(.20,.29,.49),"lit":Vector3(.20,.27,.42),"glow":Vector3(.05,.075,.13),"stars":1.,"lamps":1.,"day":0.}
 ]
@@ -43,6 +43,7 @@ const KINDS={
 }
 const QUIET=300.            # A new game opens with this many seconds of fair weather.
 
+var relief=0.              # Shade is less deep under trees. Set by radiance.gd.
 var hour=START
 var kind="fair"
 var past="fair"
@@ -178,7 +179,7 @@ func apply(at:float,storm:float):
  var to:Vector3=heading(at)
  sun.light_energy=k.power*lerpf(1.,.401,t)
  sun.light_color=k.sun.lerp(STORM_LIGHT if k.day>.5 else k.sun,t)
- sun.shadow_opacity=lerpf(1.,.50,t)
+ sun.shadow_opacity=lerpf(1.,.50,t)*(1.-relief)
  sun.visible=sun.light_energy>.002
  if sun.basis.z.angle_to(to)>deg_to_rad(.25*TURN) or title:
   # Light travels along -Z. The fill comes from the far side of the sky.

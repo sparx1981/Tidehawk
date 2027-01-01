@@ -173,7 +173,7 @@ func drive(v,g,push_on:float,turn:float,hand:bool,dt:float):
  v.velocity=f*along+side*slide+Vector3.UP*v.velocity.y
  var step:Vector3=v.velocity.slide(Vector3.UP)*dt
  v.base+=step
- var bounds:Rect2=g.WorldZones.FOOTPRINT
+ var bounds:Rect2=g.hostiles.frontier.sea()
  v.base.x=clampf(v.base.x,bounds.position.x,bounds.end.x)
  v.base.z=clampf(v.base.z,bounds.position.y,bounds.end.y)
  shore(v,g)

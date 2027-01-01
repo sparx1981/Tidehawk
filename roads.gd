@@ -204,7 +204,6 @@ func build(g):
    var material={"Pier":concrete,"Rail":metal,"Bend":vehicles,"Bale":g.hostiles.kit.paint}.get(kind,paint)
    preload("res://scenery.gd").batch_instances(self,kit[kind],material,cluster[kind])
    get_child(-1).visibility_range_end=520. if kind!="Pier" else 810.
-   get_child(-1).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  groups.clear()
 
 # Raised stretches of road by 8 metre cell, for feet, wheels, boats and shots.

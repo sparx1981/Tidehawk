@@ -4,6 +4,8 @@ uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform sampler2D wear : repeat_enable;
 uniform vec3 highland_station;
 uniform bool forward_view=false;
+uniform vec3 veil=vec3(0.,10.,0.);      // Haze: density for each metre, and the height at which it thins out.
+uniform vec3 veil_tint=vec3(1.);
 #include "res://coast.gdshaderinc"
 
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
@@ -74,6 +76,18 @@ void fragment(){
  // Fog thins with height, so climbing gives a clearer view.
  float bank=fog*min(ray_length,240.)*exp(-max(0.,CAMERA_POSITION_WORLD.y+direction.y*min(ray_length,240.)*.5-14.)*.021);
  horizon=max(horizon,1.-exp(-bank*.0145));
+ // Haze that lies in the landscape. It glows toward a low sun.
+ if(veil.x>0. && (z>0. || direction.y<.12)){
+  float from=exp(-max(0.,CAMERA_POSITION_WORLD.y)/veil.y);
+  float span_y=direction.y*min(ray_length,1600.)/veil.y;
+  float mean=abs(span_y)<.01?from:from*(1.-exp(-clamp(span_y,-max(0.,CAMERA_POSITION_WORLD.y)/veil.y,30.)))/span_y;
+  float drift=.72+.56*textureLod(wear,(CAMERA_POSITION_WORLD+direction*min(ray_length,90.)).xz*.0061+vec2(TIME*.0016,0.),2.).a;
+  float thick=min(.86,1.-exp(-veil.x*min(ray_length,1600.)*mean*drift));
+  if(z<=0.) thick*=1.-smoothstep(.0,.12,direction.y);
+  float toward=pow(max(dot(sky_sun.xyz,direction),0.),6.);
+  air=mix(air,air*veil_tint,thick)+sky_glow.rgb*toward*.30*thick*(1.-.7*sky_low.w);
+  horizon=1.-(1.-horizon)*(1.-thick);
+ }
  float local=rain_opacity+mist_opacity*(1.-rain_opacity);
  ALPHA=local+(1.-local)*horizon;
  ALBEDO=(air*horizon*(1.-local)+vec3(.245,.317,.38)*(sky_light.rgb*(1.+sky_mood.y))*rain_opacity+mist_color*mist_opacity*(1.-rain_opacity))/max(ALPHA,.00001);

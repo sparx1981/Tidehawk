@@ -18,7 +18,6 @@ const IDLE_LOOK=1.5      # Seconds before the camera swings back behind.
 const REPAIR=22.
 const FINGER_LOOK=.0042
 const MOUSE_LOOK=.0026
-const TRACKS=220
 var kit=RoverKit.new()
 var sea=Boat.new()
 var saddle=SaddleKit.new()
@@ -60,7 +59,6 @@ var gas=0.
 var gear=0
 var revs=0.
 var dust=0.
-var tread=0.
 var trunk_time=0.
 var track=0.
 var lift=0.              # How high a turret's barrel points.
@@ -75,8 +73,7 @@ var barrel:=MeshInstance3D.new()
 var wheels:Array[Node3D]=[]
 var rolls:Array[MeshInstance3D]=[]
 var lamp:=SpotLight3D.new()
-var prints:=MultiMesh.new()
-var print_next=0
+var ruts=preload("res://ruts.gd").new()   # Wheel tracks.
 var motor:=AudioStreamPlayer.new()
 var skid:=AudioStreamPlayer.new()
 
@@ -103,26 +100,7 @@ func build(g):
  lamp.light_color=Color("ffe6b8")
  lamp.visible=false
  chassis.add_child(lamp)
- # Tyre marks: a ring of small dark strips that lie on the ground.
- var strip=PlaneMesh.new()
- strip.size=Vector2(.24,1.)
- prints.transform_format=MultiMesh.TRANSFORM_3D
- prints.mesh=strip
- prints.instance_count=TRACKS
- prints.visible_instance_count=0
- prints.custom_aabb=AABB(Vector3(-6000.,-50.,-8000.),Vector3(12000.,900.,10000.))
- var marks=MultiMeshInstance3D.new()
- marks.multimesh=prints
- var ink=StandardMaterial3D.new()
- ink.albedo_color=Color(.10,.075,.05,.42)
- ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
- ink.roughness=1.
- ink.render_priority=-1
- marks.material_override=ink
- marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- marks.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
- marks.top_level=true
- add_child(marks)
+ add_child(ruts)
  engines={false:engine_loop(),true:hum()}
  motor.stream=engines[false]
  motor.volume_db=-80.
@@ -495,6 +473,7 @@ func drive(g,push_on:float,turn:float,hand:bool,dt:float):
  var along=velocity.dot(f)
  var slide=velocity.dot(side)
  var ground:float=g.height(base.x,base.z)
+ ruts.feel(g,base)
  var deck:float=g.roads.deck(Vector2(base.x,base.z))
  paved=deck>.05 and absf(base.y-deck)<.3
  var wet=clampf(-ground/spec.wade,0.,1.) if not paved else 0.
@@ -567,7 +546,7 @@ func travel(g,dt:float):
   if halted: velocity=Vector3(way.x/dt,velocity.y,way.z/dt)*.96
   break
  if halted and base.distance_squared_to(base+step)>0. and run.length()>.5: velocity=velocity.lerp(Vector3(0.,velocity.y,0.),.25)
- var bounds:Rect2=g.WorldZones.FOOTPRINT
+ var bounds:Rect2=g.hostiles.frontier.sea()
  base.x=clampf(base.x,bounds.position.x,bounds.end.x)
  base.z=clampf(base.z,bounds.position.y,bounds.end.y)
 
@@ -967,6 +946,21 @@ func say(g,voice:AudioStreamPlayer,volume:float,tone=1.):
  voice.pitch_scale=tone*randf_range(.94,1.06)
  voice.play()
 
+# Every wheel leaves a track. On a road only a skid does.
+func trace(g,slide:float,wet:float):
+ if not grounded or wet>0. or (paved and absf(slide)<4.): return ruts.lift()
+ var f=facing()
+ var side=f.cross(Vector3.UP)
+ var ground:float=.12 if paved else ruts.soft
+ var heavy:bool=spec.has("pivot")
+ var i=0
+ for z in ([-1.] if heavy else [-1.,1.]):
+  for x in ([-1.,1.] if not ridden() else [0.]):
+   var p=base+f*shape.axle*z+side*x*(shape.wide*.5-shape.tyre*.5)
+   p.y=floor_at(g,p,base.y)+.03
+   ruts.lay(i,p,up,shape.tyre,ground)
+   i+=1
+
 func wear(g,along:float,slide:float,wet:float,dt:float):
  if not active: return
  var fast=Vector2(along,slide).length()
@@ -978,19 +972,10 @@ func wear(g,along:float,slide:float,wet:float,dt:float):
   for x in ([-1.,1.] if not ridden() else [0.]):
    var p=base-f*(shape.axle+.35)+side*x*shape.wide*.38
    if wet>.05: g.weapons.puff(Vector3(p.x,.1,p.z),-velocity*.12+side*x*1.6+Vector3.UP*randf_range(1.4,2.8),Color(.84,.92,.94,.45),.5,.12,.5,6.)
+   elif not paved and ruts.muddy(): g.weapons.puff(p+Vector3.UP*.16,velocity*.10+side*x*randf_range(.4,1.6)+Vector3.UP*randf_range(1.8,3.6),Color(.12,.085,.05,.62),.5,.10,.34,8.)
    elif not paved and g.weather.intensity<.35: g.weapons.puff(p+Vector3.UP*.18,velocity*.16+Vector3(randf_range(-.5,.5),randf_range(.5,1.2),randf_range(-.5,.5)),Color(.66,.57,.42,.26),1.1,.28,1.5,-.1)
    elif absf(slide)>4.: g.weapons.puff(p+Vector3.UP*.15,velocity*.1+Vector3.UP*.6,Color(.78,.78,.76,.22),.8,.24,1.1,-.1)
- tread+=fast*dt
- if tread>.9 and grounded and wet<=0. and (not paved or absf(slide)>4.):
-  tread=0.
-  var travelled=velocity.slide(Vector3.UP).normalized()
-  var lie=Basis(travelled.cross(up).normalized(),up,-travelled.slide(up).normalized())
-  for x in ([-1.,1.] if not ridden() else [0.]):
-   var p=base-f*shape.axle+side*x*(shape.wide*.5-shape.tyre*.5)
-   p.y=floor_at(g,p,base.y)+.025
-   prints.set_instance_transform(print_next,Transform3D(lie,p))
-   print_next=(print_next+1)%TRACKS
-  prints.visible_instance_count=mini(TRACKS,prints.visible_instance_count+2)
+ trace(g,slide,wet)
  # Four gears: the revs climb, drop and climb again.
  var share=clampf(absf(along)/spec.top,0.,1.1)
  var next=clampi(floori(share*4.3),0,3)
@@ -1040,7 +1025,7 @@ func lens(g,pose:Transform3D,dt:float) -> Array:
  return [eye+way*20.,-way*20.]
 
 func zoom(g) -> float:
- var fast=clampf(velocity.length()/34.,0.,1.) if not g.preferences.calm() else .4
+ var fast=clampf(velocity.length()/34.,0.,1.) if not g.preferences.calm() and g.preferences.on("wide") else .2
  return lerpf(48.,54.,fast) if g.camera_mode==g.CameraMode.TACTICAL else lerpf(58.,68.,fast)
 
 # How far off troops can pick the vehicle out, against a helicopter.

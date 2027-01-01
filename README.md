@@ -71,7 +71,7 @@ The patrol boat and the jet ski are moored beside an orange buoy with a teal lig
 | Camera: high, chase or driver | View | Right stick click | V |
 | Get out, get in | Teal button | Y | E |
 
-The gun turns by itself toward the target nearest the middle of the screen. It has no ammunition limit, but it stops to cool when the GUN bar runs out. Driving into troops knocks them down. Small trees break, while walls, thick trunks and hard landings cost hull. Vehicles wade through shallow water and stop at the edge of deep water, but one that leaps in sinks. Missile launchers cannot track a vehicle, and troops notice it later when it moves slowly and holds fire. Walls and hills hide it. Pads repair it. Supply caches, flight recorders, smuggler crates and ordinary survey beacons can be reached by road. Lifts, rescues and relay flights still need the helicopter. When a vehicle is destroyed you are thrown clear with 60 health.
+The gun turns by itself toward the target nearest the middle of the screen. It has no ammunition limit, but it stops to cool when the GUN bar runs out. Wheels and tank tracks leave ruts in mud, sand and fields. Ruts fill with water in the rain and fade after a few minutes. Driving into troops knocks them down. Small trees break, while walls, thick trunks and hard landings cost hull. Vehicles wade through shallow water and stop at the edge of deep water, but one that leaps in sinks. Missile launchers cannot track a vehicle, and troops notice it later when it moves slowly and holds fire. Walls and hills hide it. Pads repair it. Supply caches, flight recorders, smuggler crates and ordinary survey beacons can be reached by road. Lifts, rescues and relay flights still need the helicopter. When a vehicle is destroyed you are thrown clear with 60 health.
 
 #### Vehicles you find
 
@@ -101,13 +101,14 @@ Open **Settings** from the title or pause screen by touch, LB or F2. Tap a choic
 | Tab | What you can change |
 | --- | --- |
 | Gameplay | Difficulty, aim assist, auto-fire, camera view, camera follow, time of day, radio talk |
-| Graphics | Quality level, render scale, frame rate limit, smooth edges, shadows, water reflections, grass, trees and plants, smoke and debris, bloom |
+| Graphics | Quality level, render scale, frame rate limit, smooth edges, water reflections, grass, trees and plants, smoke and debris |
+| Light | Shadows, soft corner shade, sunbeams, haze, bloom, lamp glow, lens flare, motion blur, wider view at speed |
 | Audio | Master, engines, weapons and effects, music, Radio Pelican, radio voices, enemy radio, weather, nature and people, warnings |
 | Controls | Turn, climb and look speed, up and down for flight and for looking, stick dead zone, fixed or floating left stick, vibration |
 | Display | Display and touch button opacity, radar, radio text, marker colors, damage flash, reduced motion |
 
 - **Difficulty.** Story halves the damage from hits and fire, spreads enemy fire wider and uses 40% less fuel. Tactical adds half as much damage again and tightens enemy fire.
-- **Quality.** High is the full look. Low turns off reflections, draws a third of the grass and renders at 70%. Ultra keeps full trees much further away and is meant for strong phones. The performance test in the Graphics tab opens from the title. It flies the same loop at all four levels in under a minute, and one button then sets the best level for your phone.
+- **Quality.** High is the full look. Low turns off reflections and most light effects, draws a third of the grass and renders at 70%. Ultra keeps full trees much further away and is meant for strong phones. The performance test in the Graphics tab opens from the title. It flies the same loop at all four levels in under a minute, and one button then sets the best level for your phone.
 - **Marker colors.** Two sets are easier to tell apart with red-green or blue-yellow color blindness, and a third is brighter. They change the map, the radar and the display.
 
 ### Saved games
@@ -150,6 +151,8 @@ A full day lasts 24 minutes: about 16 minutes of daylight and 8 of dusk, night a
 - **Guards** see only 60% as far at night, and less in rain or fog. Stealth parts add to this.
 - **Searchlights** sweep the ground at enemy sites after dark. If one finds you, the alarm sounds. Fly above them, go around, or destroy the post that carries one.
 - **Storm wind** pushes the helicopter a little, mostly at speed. Lightning is a single soft pulse and never strobes.
+- **Light.** Sunbeams fan out behind trees and buildings, strongest at sunrise and sunset. Each landscape has its own haze: mist in the jungle and the marsh, dust over dry land. The picture brightens slowly under trees, and a blast close by dazzles for a moment. Lamps, headlights, pads and fires glow at night, and street lamps light the ground below them.
+- **Wet ground.** Rain soaks the earth in under a minute, and it takes over four minutes to dry. Wheels sink deeper while it is wet.
 
 ### Landscapes
 
@@ -257,6 +260,8 @@ One map covers the whole 88 km² island. Zoom in for the southern sites, camps, 
 Each site controls a zone. Red zones are held by enemies, green zones are freed and grey zones have not been found. Solid lines part territories and dashed lines part the sites inside them. The bar at the top counts the freed sites, and **Symbols** explains every mark.
 
 Tap a place to open its card. The card shows distance, direction and the fuel the flight should use, with a red warning when the tank is too low. Held sites also list the reward, the boss and the enemy types to expect. Fly near a grey site to learn who holds it.
+
+The island ends at a dashed line on the map. Past it the blockade gives you ten seconds to turn back, and then fires one homing missile after another. Flares and hard turns shake them off, and they give up once you are back inside.
 
 **Next goal** moves the map to the current mission target, or to the lowest-ranked site still held. **Places** lists every site with its status.
 
@@ -373,12 +378,17 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Roads.** `tools/roads/plan.py` turns the baked paths into `network.json`. `road_junctions.gd` finds where roads meet, stops each road short and fills the middle with one level piece with rounded corners. Each vertex holds its place across the lane, the distance to the next mouth and how that mouth is painted, so `road.gdshader` draws edge lines, stop lines and zebra crossings without decals.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Rounds without a target stop at the first wall, trunk, crown or rock in their way.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. Five directional swells and two layers of wind ripples add motion offshore. Their height, the surf and the white caps follow the weather, and two long rollers build up in strong wind. `swell.gd` holds the same waves for everything that floats: your boat, the harbor launch, enemy boats and ships, buoys and swimmers. Waves too short for the distant mesh fade out. Two incoming swell trains reach the shallows from different directions and at different intervals. Their height varies by wave group and by the orientation of the shore. Foam follows the stronger crests, while sheltered shores get lighter swash. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction samples opaque surfaces in the current frame.
-- **Lighting and shadows.** The Ivy Beach Afternoon HDR panorama lights shaded areas and provides reflections for the canopy and painted metal. Warm sunlight casts four blended shadow cascades. An overhead texture built from the bases of rocks, trees, helipads and structures adds contact shading on the ground. A cool fill, a shadowed aircraft searchlight and short-lived explosion lights illuminate the scene. Drifting cloud cover modulates light on the sea, terrain, foliage and fuselage. Eight samples along each camera ray estimate haze and sun shafts. Occlusion for the shafts uses screen depth, so offscreen objects cannot block them.
+- **Shadows.** One shadowed light, the sun or the moon, casts four blended shadow cascades with soft edges. `radiance.gd` fits them to the height of the camera, so they reach 150 m from the ground and further from the air. Trees cast their shadow from a card that always faces the sun, so a whole block costs one draw. Further out the painted shade under each tree takes over. An overhead texture built from the bases of rocks, helipads and structures adds contact shade on the ground.
+- **Soft corner shade.** The Mobile renderer has no ambient occlusion, so `occlusion.gdshader` adds it. It reads the depth around each pixel and darkens corners and the places where things meet the ground.
+- **Sunbeams and haze.** `shafts.gdshader` bends a flat sheet into a wheel around the sun. Each of its corners samples the depth on the way to the sun, which costs far less than sampling for every pixel. Things outside the picture cannot block the beams. `canopy.gdshader` stands rays between the trees of the jungle, always in the same gaps. `mist.gdshader` adds haze that thins out with height, set for each landscape in `radiance.gd`. It also takes eight samples along each camera ray for the drifting low mist.
+- **Lamps, flare and picture.** `radiance.gd` draws the glow of up to 64 lamps, headlights, fires and blasts in one batch, and light on the ground below street lamps and in front of cars. It also sets exposure, contrast, color and bloom by the hour, the weather and the shade you are in. The Ivy Beach Afternoon HDR panorama lights shaded areas and provides reflections. A cool fill, a shadowed aircraft searchlight and short-lived explosion lights illuminate the scene, and drifting clouds dim the light below them.
+- **Speed.** `rush.gd` opens the view by up to eight degrees near top speed. `rush.gdshader` streaks the rim of the picture away from the point you move toward. The middle stays sharp, and the display is drawn on top.
+- **Wheel tracks.** `ruts.gd` lays up to 720 short pieces in one batch. `ruts.gdshader` shapes the groove, the crumbled lips and the tread with light alone, and fills the groove with water as the ground gets wet. How deep a track goes depends on the landscape, the sand, the sea and the rain.
 - **Rotor wash.** A projected footprint drives water displacement, foam, spray, dust, and gusts in the palms. The main footprint follows the aircraft immediately with a bounded, smoothed airflow offset. Up to eight wake packets preserve their emitted position, radius, and strength, then spread and fade in world space as the aircraft brakes or climbs. Turbulence divides the foam and spray into clumps. The flow uses the aircraft transform independently of its visual mesh.
 - **Rotor blur.** The main and tail rotor shaders integrate blade coverage over a fixed simulated shutter. The blades and painted tips spread along the same angular sweep in the main camera and in water reflections. Each rotor uses a single transparent disk for the moving blades. The hub and blade roots remain opaque, and the fast-moving blade sections do not cast individual shadows.
 - **Dust, spray and smoke.** The renderer integrates density inside local boxes with up to fourteen samples per pixel. The terrain height map switches the downdraft from dust to spray along shorelines. Destroyed guns emit heated smoke that drifts, expands and fades over fourteen seconds. Nearby rotor outflow bends the plume and spreads it lower to the ground. It relaxes as the aircraft leaves. These are shader approximations of fluid motion.
 - **Heat haze.** Two exhaust streams and up to two nearby fires produce local screen-space shimmer. A bounded copy samples the composited scene before the HUD draws, including water and smoke. Screen-space haze approximates depth ordering near overlapping scene objects.
-- **Materials.** The fuselage material adds panel seams, worn rivets, paint bands and exhaust stains. Cargo containers show faded roof paint, drainage rust, salt deposits, and polished scuffs at handling height. The helipad has broken paint, dirt, and skid residue. Leaf transmission approximates subsurface scattering. The final image uses HDR environment lighting, glow, and ACES tone mapping. There is no custom color-grading LUT.
+- **Materials.** The fuselage material adds panel seams, worn rivets, paint bands and exhaust stains. Cargo containers show faded roof paint, drainage rust, salt deposits, and polished scuffs at handling height. The helipad has broken paint, dirt, and skid residue. Leaf transmission approximates subsurface scattering. The final image uses HDR environment lighting, glow, and ACES tone mapping. Color grading uses contrast and saturation only, without a lookup table.
 - **Exposed rock.** Steep island slopes blend into bedrock using terrain normals and coastal noise. The shader projects rock scans from the sides to keep the grain consistent, and layers of stone follow the height of the cliff.
 
 ## Build and test
@@ -404,6 +414,7 @@ godot --headless --fixed-fps 60 -s tools/missions/check.gd
 godot --headless --fixed-fps 60 -s tools/radio/check.gd
 godot --headless --fixed-fps 60 -s tools/carriers/check.gd
 godot --headless --fixed-fps 60 -s tools/sway/check.gd
+godot --headless --fixed-fps 60 -s tools/light/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk

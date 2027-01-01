@@ -46,6 +46,7 @@ var materials=[]
 var afar:ShaderMaterial
 var card:QuadMesh
 var mirrored:ShaderMaterial  # Far pictures at any distance, for reflections in the water.
+var shading:ShaderMaterial   # The same pictures held up to the sun, for shadows.
 var spare=[]
 var patches=FastNoiseLite.new()
 var ground_materials=[]
@@ -100,6 +101,10 @@ func prepare():
  mirrored=afar.duplicate()
  mirrored.set_shader_parameter("band",Vector2(-2.,-1.))
  mirrored.set_shader_parameter("limit",420.)
+ shading=ShaderMaterial.new()
+ shading.shader=preload("res://flora/cast.gdshader")
+ shading.set_shader_parameter("color_views",preload("res://flora/plants/far_color.webp"))
+ shading.set_shader_parameter("frames",PackedVector2Array(Garden.FRAMES))
  card=QuadMesh.new()
  card.size=Vector2.ONE*2.
  set_level(level)
@@ -353,6 +358,8 @@ func dress(key:Vector2i,items:Array):
  for s in groups:
   var node=node_for()
   node.material_override=materials[s]
+  # Trees cast the shadow of their picture instead. See load_block.
+  node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s>=Garden.ROCKS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   write(node,groups[s],Garden.mesh(s,0),SPANS[s]*1.9+1.)
   node.set_meta("tier",0)
   square.nodes[s]=node
@@ -456,6 +463,12 @@ func load_block(key:Vector2i):
   image.layers=4
   node.layers=2
   node.add_child(image)
+  var cast=MultiMeshInstance3D.new()
+  cast.multimesh=node.multimesh
+  cast.material_override=shading
+  cast.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+  cast.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+  node.add_child(cast)
   blocks[key]=node
  var buffer=PackedFloat32Array()
  buffer.resize(items.size()*20)
@@ -553,7 +566,7 @@ func update_shade(squares=10):
    if s>=TREE_COUNT: continue
    var t:Transform3D=item[0]
    var radius=clampi(roundi(Garden.CROWNS[s]*t.basis.x.length()),1,10)
-   stamp(Vector2(t.origin.x,t.origin.z)+Vector2(.32,-.24)*radius,radius)
+   stamp(Vector2(t.origin.x,t.origin.z),radius)
  if not shade_job.keys.is_empty(): return
  for scar in scars:
   for i in 3: stamp(Vector2(scar.x,scar.y),clampi(roundi(scar.z*1.25),1,10))
@@ -674,7 +687,6 @@ func drop(g,item,away:Vector3) -> Vector3:
  tint.a+=2.
  write(node,[[Transform3D(item[0].basis,Vector3.ZERO),tint]],Garden.mesh(item[2],0),span*2.)
  node.material_override=materials[item[2]]
- node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  node.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
  add_child(node)
  node.position=base

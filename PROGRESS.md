@@ -2,6 +2,22 @@
 
 ## Current milestone
 
+- Version 0.83 (84) adds sunbeams, haze, lamp glow, real tree shadows, speed effects, wheel tracks and an edge to the map.
+- Sunbeams fan out behind trees, buildings and clouds, and rays fall between the trees of the jungle. They are strongest at sunrise and sunset.
+- Every landscape has its own haze, and the sea no longer turns white under a low sun. The picture brightens slowly under trees, and a blast close by dazzles for a moment.
+- Street lamps, headlights, pads, guard posts and fires glow at night. Street lamps and headlights light the ground.
+- Trees and the things beside roads now cast real shadows with soft edges. Shadows reach 150 m instead of 62 m on High, and further when you fly higher.
+- Soft corner shade darkens corners and the places where things touch the ground.
+- The view opens up at high speed and the rim of the picture blurs. Reduced motion turns both off.
+- Wheels and tank tracks leave ruts in mud, sand and fields. They fill with water in the rain and fade after a few minutes.
+- Settings has a new Light tab with nine rows. The quality level sets most of them, and settings from older versions keep their level.
+- Past the edge of the map you get ten seconds to turn back. Then one homing missile comes after another until you are inside again. Flares work on them.
+- `tools/light/check.gd` is new and covers the light, the shadows, the speed effects and the ruts. `tools/mayday/check.gd` also covers the edge of the map.
+- All 33 test suites pass. Nobody has tried this version on a phone yet.
+- Next: buttons you can move, a credits screen and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.82 (83) adds Mistfall Gorge with its waterfalls and dam, a cathedral in Citadel Core, enemy posters, crocodiles and jaguars.
 - The gorge in the western rainforest has cliffs 50 metres high, a lake with a fishing boat at each end, and streams that fall from both rims. You hear the falls from across the lake.
 - A dam closes the upper end, with a power house and a switchyard. You can land on its crest and walk on it. Destroy its three transformers for 500 CR, and Ironclad Pass gets no reinforcements and aims its missiles poorly.
@@ -15,9 +31,6 @@
 - All trees were planted again, so that none stands in the lake or in front of a poster.
 - `tools/sway/check.gd` is new and covers the gorge, the dam, the posters and the cathedral. `tools/life/check.gd` also covers the new animals.
 - All thirty-two test suites pass on desktop. Nobody has tried this on a phone yet.
-- Next: buttons you can move, a credits screen and small things to hang in the cockpit.
-
-## Previous milestones
 
 - Version 0.81 (82) adds a quiet dirt bike, a jet ski and a transport helicopter.
 - Guards hear the electric bike from 7 metres instead of 24. It leans into bends, rests on its stand and has one seat, so freed prisoners wait for something bigger.

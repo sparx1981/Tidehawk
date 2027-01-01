@@ -251,7 +251,8 @@ func card_space() -> float: return 196.
 
 func limit(g,p:Vector2,scale:float) -> Vector2:
  if scale<=whole(g)*1.02: return framed(g,LAND,scale)
- var half=g.hud.size*.5/scale
+ # A strip of the forbidden sea stays in view at the edges.
+ var half=(g.hud.size*.5-Vector2.ONE*52.)/scale
  var low=Zones.FOOTPRINT.position+half-Vector2(0.,BAR/scale)
  var high=Zones.FOOTPRINT.end-half+Vector2(0.,card_space()/scale)
  for axis in 2: p[axis]=clampf(p[axis],low[axis],high[axis]) if low[axis]<high[axis] else (low[axis]+high[axis])*.5
@@ -910,6 +911,7 @@ func draw(g):
  labels.clear()
  var view=Rect2(Vector2.ZERO,g.hud.size)
  draw_ground(g,view)
+ draw_edge(g,view)
  draw_titles(g,view)
  draw_markers(g,view)
  if panel=="": draw_card(g)
@@ -935,6 +937,30 @@ func dashed_ring(g,p:Vector2,radius:float):
  RenderingServer.canvas_item_add_triangle_array(g.hud.get_canvas_item(),dash_index,points,dash_colors)
 
 func surface(g,area:Rect2,color:Color): g.hud.draw_rect(Rect2(screen(g,area.position),area.size*zoom),color)
+
+# Past this line the blockade fires. See frontier.gd.
+func draw_edge(g,view:Rect2):
+ var area=Rect2(screen(g,Zones.FOOTPRINT.position),Zones.FOOTPRINT.size*zoom)
+ if area.encloses(view): return
+ var tint=Color(HELD,.17)
+ var low=area.position.max(view.position)
+ var high=area.end.min(view.end)
+ for box in [Rect2(view.position,Vector2(view.size.x,low.y-view.position.y)),Rect2(Vector2(view.position.x,high.y),Vector2(view.size.x,view.end.y-high.y)),
+  Rect2(Vector2(view.position.x,low.y),Vector2(low.x-view.position.x,high.y-low.y)),Rect2(Vector2(high.x,low.y),Vector2(view.end.x-high.x,high.y-low.y))]:
+  if box.size.x>0. and box.size.y>0.: g.hud.draw_rect(box,tint)
+ g.hud.draw_rect(area,Color(0.,0.,0.,.5),false,6.)
+ g.hud.draw_rect(area,HELD,false,2.5)
+ if zoom<whole(g)*1.6: return
+ var middle=(low+high)*.5
+ if area.position.x>view.position.x+20.: edge_text(g,Vector2(area.position.x-15.,middle.y),-PI*.5)
+ if area.end.x<view.end.x-20.: edge_text(g,Vector2(area.end.x+15.,middle.y),PI*.5)
+ if area.end.y<view.end.y-20.: edge_text(g,Vector2(middle.x,area.end.y+24.),0.)
+
+func edge_text(g,p:Vector2,turn:float):
+ var text="THE BLOCKADE FIRES ON ANYTHING PAST THIS LINE"
+ g.hud.draw_set_transform(p,turn)
+ write(g,Vector2(0.,5.),text,14,Color("ffb3a8"),true,bold)
+ g.hud.draw_set_transform(Vector2.ZERO)
 
 func draw_ground(g,view:Rect2):
  if sands.is_empty(): for b in g.full_world.beaches.bays: sands.append([b.box,g.full_world.beaches.outline(b)])

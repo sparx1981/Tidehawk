@@ -334,7 +334,8 @@ void fragment(){
  float edge=pow(1.-clamp(dot(rippled,VIEW),0.,1.),5.);
  vec3 reflected=texture(mirror,vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+slope*.042).rgb;
  // The mirror holds display values. Bright skies read close to their radiance, dim ones do not.
- reflected=mix(pow(reflected,vec3(2.2)),reflected,smoothstep(.55,1.,sky_sun.w));
+ float noon=smoothstep(.10,.44,sky_sun.y);
+ reflected=mix(pow(reflected,vec3(2.2)),reflected,smoothstep(.55,1.,sky_sun.w)*mix(.15,1.,noon));
  // Without a mirror, the water takes the color of the sky above it.
  reflected=mix(mix(sky_low.rgb,sky_high.rgb,.34+.3*(1.-edge)),reflected,mirrored);
  reflected=mix(reflected,vec3(.23,.31,.37)*sky_light.rgb*(1.+sky_mood.y),storm*.72);
@@ -347,7 +348,8 @@ void fragment(){
  ALBEDO=sun*mix(water*fraction,vec3(.66,.78,.73),foam);
  NORMAL_MAP=vec3(.5+clamp(slope,vec2(-.45),vec2(.45)),.98);
  ROUGHNESS=.13+foam*.4+wash*.115+storm*.14;
- SPECULAR=mix(.12,.37,smoothstep(.2,1.,sky_sun.w));
+ // Under a low sun the mirror already holds the sky. Twice would be white.
+ SPECULAR=mix(.12,.37,smoothstep(.2,1.,sky_sun.w)*mix(.25,1.,noon));
  EMISSION=(reflected*reflection+seabed*through*(1.-reflection)+water*fraction*.23*sky_light.rgb)*(1.-foam);
  ALPHA=1.;
 }
