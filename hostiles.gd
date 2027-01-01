@@ -4,6 +4,7 @@ const Strongholds=preload("res://strongholds.gd")
 const Kit=preload("res://hostile_kit.gd")
 const Armory=preload("res://armory.gd")
 const Raids=preload("res://raids.gd")
+const Skywatch=preload("res://skywatch.gd")
 const WAKE=125.          # Build a garrison this far beyond its perimeter.
 const SLEEP=185.
 const IDLE=50.          # Beyond this a calm garrison updates ten times a second.
@@ -81,7 +82,7 @@ const TITLES={"rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a r
  "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
  "elite":"special forces","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
  "gunship":"an attack gunship","juggernaut":"the Juggernaut",
- "siege":"a heavy tank","jet":"a strike jet","deckgun":"a deck gun","ciws":"the frigate's flak","warden":"the Warden","blast":"your own blast"}
+ "siege":"a heavy tank","jet":"a strike jet","deckgun":"a deck gun","ciws":"the frigate's flak","warden":"the Warden","blast":"your own blast","skywatch":"a homing rocket"}
 const SORTIES=3          # Aircraft one hangar can launch per alarm.
 
 class Unit:
@@ -156,6 +157,7 @@ class Round:
 
 var kit=Kit.new()
 var raids=Raids.new()
+var skywatch=Skywatch.new()
 var layouts={}           # rank -> settled posts, fixed for the session
 var sites={}             # rank -> Site while the player is near
 var pads={}              # rank -> forward pad model
@@ -198,6 +200,7 @@ func build(g):
  for rank in Strongholds.ZONES:
   if Strongholds.ZONES[rank].has("camp"): pitch(g,rank)
  raids.build(g)
+ skywatch.build(self)
 
 # Two short rising tones for an incoming missile.
 func warble() -> AudioStreamWAV:
@@ -485,6 +488,7 @@ func reset():
  notice=""
  notice_until=0.
  last_by=""
+ skywatch.reset()
 
 func retire(rank:int):
  for u in sites[rank].units: u.node.queue_free()
@@ -1111,7 +1115,7 @@ func fly(g,dt:float):
    var now=shot.v.normalized()
    var angle=now.angle_to(want)
    # Heat from a flare pulls harder than radar or a wire ever could.
-   var turn:float=shot.turn if shot.lure==null else 4.
+   var turn:float=4. if shot.lure!=null else (skywatch.steer(g,shot) if shot.by=="skywatch" else shot.turn)
    if angle>.001: shot.v=now.slerp(want,minf(1.,turn*dt/angle)).normalized()*shot.v.length()
    if shot.lure!=null and shot.p.distance_to(shot.lure.p)<1.1: shot.life=0.
   shot.p+=shot.v*dt
@@ -1331,6 +1335,7 @@ func advance(g,dt:float):
    elif distance<WAKE: raise(g,rank)
   raids.advance(g,dt)
   for site in sites.values(): command(g,site,dt)
+  skywatch.advance(g,self,dt)
  fly(g,dt)
  shell(g,dt)
  gather(g,dt)
@@ -1376,6 +1381,7 @@ func draw_hud(g,radar:Vector2):
   var p=g.cam.unproject_position(above)
   g.ring(p,9.,Color("7df0a0"))
  raids.draw_radar(g,radar)
+ skywatch.draw(g,self,radar)
  draw_threat(g)
  draw_refuge(g,radar)
  var middle=hud.size.x*.5

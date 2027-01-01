@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.63",
+      "build": 64,
+      "changes": [
+        "Enemy rocket teams lock on when you fly above 18 m near their sites",
+        "Fly low, leave, or use flares, smoke or the jammer to break the lock",
+        "A closing ring, faster beeps and a radar arrow show each lock"
+      ]
+    },
+    {
       "version": "0.62",
       "build": 63,
       "changes": [

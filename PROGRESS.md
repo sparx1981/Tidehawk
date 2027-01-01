@@ -2,15 +2,21 @@
 
 ## Current milestone
 
+- Version 0.63 (64) adds rocket teams that lock on when you fly high near a held site, as in Far Cry.
+- `skywatch.gd` needs two things before a lock: at least 9 m of height added by the player, and 18 m above the ground or rooftops. Height added by the terrain follower never counts, so flying low over hills is always safe.
+- The warning lasts 3.4 seconds in clear daylight and longer at night, in bad weather or in the stealth helicopter. One rocket flies at a time. It turns well up high and poorly once you are low. An ignored rocket costs 22 hull.
+- The lock shows a closing ring, a progress bar, a red altitude reading and an arrow on the radar. The map card of a held site mentions the 18 m limit. The first lock explains the rule once per session.
+- All fifteen test suites pass on desktop. `tools/skywatch/check.gd` is new and covers the height rules, smoke, jamming, flares, leaving, timing and all 12 held sites. Android play is untested.
+- Next: collisions with trees, buildings and vehicles, and landing anywhere flat. After that come walking in first person, land vehicles, a patrol boat, and settings with save slots.
+
+## Previous milestones
+
 - Version 0.62 (63) puts rooms behind the windows of every town and city building.
 - The method follows PolyForm: the shader follows the eye through the glass to a wall, floor or ceiling of the room and looks up that point in a picture of the room. Two windows share each room. No geometry is added.
 - The 16 rooms are original. `tools/rooms/render.gd` builds and draws offices, a meeting room, an operations room, a radio room, servers, bunks, an armory, a store, a lounge, a bedroom, a kitchen, a canteen, a workshop, a clinic and a hallway. PolyForm's own pictures were not used because they contain furniture models that need a credit in the app.
 - Windows are set back into the wall, with frames, sills, blinds and some street doors. Buildings have single windows, wide bands or tall glass. Glass reflects the sky and ripples a little. Floors now count up from the street.
 - At night about half the rooms are lit. Dark rooms show only screens and lamps. Distant buildings keep a soft glow.
 - Drawing time matches the old flat windows on the desktop software renderer, in three city views. All fourteen test suites pass on desktop. Android speed is unmeasured.
-- Next: rockets that lock on when you fly high near enemy areas. After that come collisions and landing, walking in first person, land vehicles, a patrol boat, and settings with save slots.
-
-## Previous milestones
 
 - Version 0.61 (62) adds a 24-minute day and night, moving clouds and changing weather.
 - `heavens.gd` blends 14 sets of light across the day. The original fixed afternoon is one of them, at 16:47, so that view is unchanged. New games start at 09:00 in fair weather.

@@ -62,6 +62,14 @@ A full day lasts 24 minutes: about 16 minutes of daylight and 8 of dusk, night a
 - **Searchlights** sweep the ground at enemy sites after dark. If one finds you, the alarm sounds. Fly above them, go around, or destroy the post that carries one.
 - **Storm wind** pushes the helicopter a little, mostly at speed. Lightning is a single soft pulse and never strobes.
 
+### Flying high near enemy sites
+
+Rocket teams watch the sky up to 90 m beyond every held site. If you raise the helicopter more than 9 m with the altitude stick and are 18 m or more above the ground or rooftops, they start to lock on. A ring closes around you, the beeps speed up, and a red arrow on the radar points at the team. After about 3.4 seconds a homing rocket leaves, and it costs 22 hull.
+
+- Drop below 18 m, fly away, or put a hill between you and the team to lose the lock. Climbing that the helicopter does by itself over hills never counts.
+- Smoke and the jammer stop a lock. Flares lead a rocket away. Night, fog, rain and the stealth helicopter make locks slower.
+- Only one rocket flies at a time, with six seconds between them. Free the site to end the danger.
+
 ### Explosions and fire
 
 A rocket does full damage close to the blast and less toward the edge. It also hits whatever stands beside the target, throws nearby troops down, flattens and burns the grass, and knocks over trees. Trucks, tanks and gun posts may explode a second time. Stay back from your own rockets, because a close blast hurts and pushes the helicopter.

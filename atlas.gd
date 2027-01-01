@@ -548,7 +548,7 @@ func site_facts(g,rank:int,rows:Array) -> Dictionary:
    if chief!="": pay+=" and 1 blueprint"+("   /   Boss: "+chief if state=="held" else "")
    rows.append([pay,g.GOLD])
    rows.append(["Expect "+enemies(rank)+"." if state=="held" else "Enemy forces unknown. Fly there to scout them.",Color.WHITE])
-   if state=="held": rows.append(["Best rounds: "+Zones.Armory.ITEMS[Zones.Armory.best_rounds(Strongholds.ZONES[rank].posts,g.hostiles.KINDS)].name,g.BLUE])
+   if state=="held": rows.append(["Best rounds: "+Zones.Armory.ITEMS[Zones.Armory.best_rounds(Strongholds.ZONES[rank].posts,g.hostiles.KINDS)].name+".   Rockets lock on above %d m."%g.hostiles.Skywatch.HIGH,g.BLUE])
   else:
    var guns=0
    for id in Zones.EMPLACEMENTS[rank-1]: if not z.destroyed.has(id): guns+=1

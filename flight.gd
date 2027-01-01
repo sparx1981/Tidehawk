@@ -2188,7 +2188,7 @@ func display():
     hud.draw_line(sight+axis*8,sight+axis*15,c,2.,true)
  var agl=craft.position.y-atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))
  hud.draw_rect(Rect2(32,153,211,36),dark)
- label(Vector2(47,178),"AGL  %.1f m    %+.1f"%[agl,altitude_trim],17,BLUE)
+ label(Vector2(47,178),"AGL  %.1f m    %+.1f"%[agl,altitude_trim],17,RED if hostiles.skywatch.lock>0. else BLUE)
  if pad>=0:
   label(Vector2(47,214),"ROCKETS  %d"%rockets,17,GOLD)
   var id=defenses.fitted(self)
