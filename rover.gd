@@ -311,9 +311,9 @@ func read(g,dt:float) -> Vector2:
  return Vector2(clampf(turn,-1.,1.),clampf(push_on,-1.,1.))
 
 func look(by:Vector2,g):
- var tuning:Array=g.preferences.values[2]
- look_yaw=wrapf(look_yaw-by.x*tuning[0]*.01,-PI,PI)
- look_pitch=clampf(look_pitch-by.y*tuning[0]*.01*(-1. if tuning[2] else 1.),-.9,.55)
+ var drag:float=g.preferences.share("look")
+ look_yaw=wrapf(look_yaw-by.x*drag,-PI,PI)
+ look_pitch=clampf(look_pitch-by.y*drag*(-1. if g.preferences.on("look_vertical") else 1.),-.9,.55)
  idle=0.
 
 func advance(g,dt:float):
@@ -335,7 +335,7 @@ func advance(g,dt:float):
  if not active: return        # It sank.
  if idle>IDLE_LOOK and velocity.length()>2.5:
   var behind=yaw if velocity.dot(facing())>-1. else yaw+PI
-  look_yaw=lerp_angle(look_yaw,behind,1.-exp(-dt*3.2))
+  look_yaw=lerp_angle(look_yaw,behind,1.-exp(-dt*3.2*[.6,1.,1.8][g.preferences.of("follow")]))
   look_pitch=lerpf(look_pitch,-.10,1.-exp(-dt*2.))
  gunnery(g,dt)
  g.speed=velocity
@@ -605,6 +605,7 @@ func hurt(g,damage:float,what:String,into:float):
  g.hostiles.last_by="crash"
  g.hostiles.crashed=what
  wound(g,damage)
+ g.haptics.pulse(g,clampf(.3+into*.04,.3,1.),.2)
  say(g,g.impacts.thud,lerpf(-15.,-4.,clampf(into/24.,0.,1.)),1.)
  for i in 6: g.weapons.puff(base+facing()*shape.long*.5+Vector3.UP*.7,Vector3(randf_range(-3.,3.),randf_range(.5,3.),randf_range(-3.,3.)),Color(5.,2.6,.8,.9),.22,.06,0.,7.)
 
@@ -657,6 +658,7 @@ func gunnery(g,dt:float):
  if jammed and heat<.45: jammed=false
  var pin:Vector3=mount.global_position+mount.global_basis.y*shape.tip.y
  target=pick(g,pin)
+ if target and g.preferences.on("autofire"): firing=true
  var goal:Vector3
  if target: goal=target.point
  else:
@@ -685,6 +687,7 @@ func gunnery(g,dt:float):
  var way=tip.direction_to(goal)
  if not target: way=(way+Vector3(randf_range(-1.,1.),randf_range(-1.,1.),randf_range(-1.,1.))*.010).normalized()
  g.walker.say(g,"shot",-10.,spec.tone)
+ g.haptics.pulse(g,.16,.04)
  g.weapons.flash(tip,2.6,6.,.05)
  g.weapons.puff(tip+way*.15,way*2.+velocity,Color(6.,3.4,1.1,.85),.06,.11,.16)
  var end=goal if target else tip+way*spec.reach*minf(g.impacts.solids.cast(tip,tip+way*spec.reach),g.walker.reach_ground(g,tip,tip+way*spec.reach))
@@ -701,7 +704,7 @@ func gunnery(g,dt:float):
 func pick(g,pin:Vector3):
  var from:Vector3=g.cam.global_position
  var way=sight(g)
- var wide=.20 if g.pad>=0 or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED else .07
+ var wide=.20 if g.preferences.on("aim") and (g.pad>=0 or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED) else (.07 if g.preferences.on("aim") else .03)
  var best=null
  var least=INF
  for u in g.walker.foes(g,position,spec.reach):
@@ -780,7 +783,7 @@ func lens(g,pose:Transform3D,dt:float) -> Array:
   return [eye+way*20.,-way*20.]
  var high:bool=g.camera_mode==g.CameraMode.TACTICAL
  if high: way=Vector3.FORWARD.rotated(Vector3.RIGHT,clampf(look_pitch-.78,-1.35,-.2)).rotated(Vector3.UP,look_yaw)
- var fast=clampf(velocity.length()/34.,0.,1.)
+ var fast=clampf(velocity.length()/34.,0.,1.) if not g.preferences.calm() else .4
  var pivot=pose.origin+Vector3.UP*(1.55 if not high else .6)
  if water():
   # Waves rock the boat, not the camera.
@@ -795,7 +798,7 @@ func lens(g,pose:Transform3D,dt:float) -> Array:
  return [eye+way*20.,-way*20.]
 
 func zoom(g) -> float:
- var fast=clampf(velocity.length()/34.,0.,1.)
+ var fast=clampf(velocity.length()/34.,0.,1.) if not g.preferences.calm() else .4
  return lerpf(48.,54.,fast) if g.camera_mode==g.CameraMode.TACTICAL else lerpf(58.,68.,fast)
 
 # How far off troops can pick the vehicle out, against a helicopter.
@@ -825,11 +828,11 @@ func handle(g,e,tap:bool) -> bool:
  var role=-1
  if e.position.distance_to(g.weapon_center(g.TouchRole.GUN))<66.: role=g.TouchRole.GUN
  elif e.position.distance_to(g.weapon_center(g.TouchRole.ROCKET))<60.: role=g.TouchRole.ROCKET
- elif e.position.distance_to(g.stick_center(g.TouchRole.MOVE))<125.: role=g.TouchRole.MOVE
+ elif g.floats(e.position) or (not g.preferences.on("stick") and e.position.distance_to(g.stick_center(g.TouchRole.MOVE))<125.): role=g.TouchRole.MOVE
  elif e.position.x>g.hud.size.x*.42: role=g.TouchRole.LOOK
  if role<0: return true
  for finger in g.fingers.values(): if finger.role==role: return true
- g.fingers[e.index]={"role":role,"point":e.position}
+ g.fingers[e.index]=g.grip(role,e.position)
  return true
 
 # ---- Display ----
@@ -864,7 +867,11 @@ func draw(g):
  var swap:bool=g.garage.pad_id(g)>=0
  if g.pad>=0:
   if go!="": g.label(Vector2(middle.x,h-46.),"Y   "+go+("      D-PAD UP   VEHICLES" if swap else ""),19,g.BLUE,true)
-  return
+
+func draw_touch(g):
+ var dark=Color(.018,.055,.074,.77)
+ var go:String=g.walker.action(g)
+ var swap:bool=g.garage.pad_id(g)>=0
  if go!="": g.walker.tag(g,g.walker.button(g),"E",go)
  if swap: g.walker.tag(g,g.garage.button(g),"G","VEHICLES")
  var base_at:Vector2=g.stick_center(0)

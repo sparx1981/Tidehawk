@@ -11,9 +11,11 @@ const Citadel=preload("res://citadel_district.gd")
 const INK=Color(.024,.063,.086,.93)
 const EDGE=Color(.31,.45,.51,.55)
 const SOFT=Color("a9bdc4")
-const HELD=Color("ff5440")
-const FREED=Color("5fe0bd")
-const HOME=Color("7fd0ff")
+var HELD=Color("ff5440")
+var FREED=Color("5fe0bd")
+var HOME=Color("7fd0ff")
+var held_fill=Color("c92c1c")
+var freed_fill=Color("1c7f6c")
 const UNSEEN=Color("8b9aa2")
 const SAND=Color("e6d3a3")
 const BAR=76.              # Height of the top bar.
@@ -111,12 +113,20 @@ func setup(g):
  # Four copies of these points make a dash with a soft edge on both sides.
  var count=DASHES*DASH_STEPS
  for i in count: dash_shape.append(Vector2.from_angle(TAU*(i/DASH_STEPS+.58*(i%DASH_STEPS)/(DASH_STEPS-1.))/DASHES))
- for band in 4:
-  for i in count: dash_colors.append(Color(HELD,.95 if band in [1,2] else 0.))
-  if band==3: break
+ for band in 3:
   for i in count:
    var p=band*count+i
    if i%DASH_STEPS<DASH_STEPS-1: dash_index.append_array([p,p+count,p+1,p+count,p+count+1,p+1])
+
+# Called when the marker colors change.
+func repaint():
+ var usual=HELD==Color("ff5440")
+ held_fill=Color("c92c1c") if usual else HELD.darkened(.14)
+ freed_fill=Color("1c7f6c") if usual else FREED.darkened(.34)
+ dash_colors.clear()
+ for band in 4: for i in DASHES*DASH_STEPS: dash_colors.append(Color(HELD,.95 if band in [1,2] else 0.))
+ for tone in [["held_tone",HELD,Vector3(.93,.20,.13)],["freed_tone",FREED,Vector3(.16,.86,.70)],["home_tone",HOME,Vector3(.30,.74,1.)]]:
+  ink.set_shader_parameter(tone[0],tone[2] if usual else Vector3(tone[1].r,tone[1].g,tone[1].b))
 
 # Roads as one mesh of ribbons. The shader sets their width at each zoom.
 func road_mesh(g) -> ArrayMesh:
@@ -250,6 +260,7 @@ func glide(g,p:Vector2,scale:float):
  glide_zoom=clampf(scale,whole(g),MAX_ZOOM)
  glide_focus=limit(g,framed(g,p,glide_zoom),glide_zoom)
  gliding=true
+ if g.preferences.calm(): settle()
 
 func magnify(g,factor:float,anchor:Vector2):
  gliding=false
@@ -818,12 +829,12 @@ func symbol(g,kind:String,p:Vector2,text="",r=17.):
   "held","boss":
    g.hud.draw_colored_polygon(polygon(p,r+4.,6,PI/6.),dark)
    g.hud.draw_colored_polygon(polygon(p,r+1.,6,PI/6.),Color("ffd9d0"))
-   g.hud.draw_colored_polygon(polygon(p,r-1.5,6,PI/6.),Color("c92c1c"))
+   g.hud.draw_colored_polygon(polygon(p,r-1.5,6,PI/6.),held_fill)
    write(g,p+Vector2(0.,r*.38),text,roundi(r*1.08),Color.WHITE,true,bold)
    if kind=="boss": crown(g,p-Vector2(0.,r+8.),Color("ffbc59"))
   "freed":
    g.hud.draw_circle(p,r,dark)
-   g.hud.draw_circle(p,r-2.5,Color("1c7f6c"))
+   g.hud.draw_circle(p,r-2.5,freed_fill)
    g.hud.draw_arc(p,r-2.,0.,TAU,40,FREED,2.4,true)
    write(g,p+Vector2(0.,r*.38),"H",roundi(r*1.08),Color.WHITE,true,bold)
   "unseen":

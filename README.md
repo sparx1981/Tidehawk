@@ -65,7 +65,29 @@ The patrol boat is moored beside an orange buoy with a teal light, up to 110 m f
 
 The gun turns by itself toward the target nearest the middle of the screen. It has no ammunition limit, but it stops to cool when the GUN bar runs out. Driving into troops knocks them down. Small trees break, while walls, thick trunks and hard landings cost hull. Vehicles wade through shallow water and stop at the edge of deep water, but one that leaps in sinks. Missile launchers cannot track a vehicle, and troops notice it later when it moves slowly and holds fire. Walls and hills hide it. Pads repair it. Supply caches, flight recorders, smuggler crates and ordinary survey beacons can be reached by road. Lifts, rescues and relay flights still need the helicopter. When a vehicle is destroyed you are thrown clear with 60 health.
 
-A connected gamepad hides the flight touch overlay. Disconnect the last controller to restore it. Open **Settings** from the title or pause screen with touch, LB or F2. Select graphics, audio or controls using a tab or LB/RB, then use the arrows or D-pad. B or Escape returns to the menu. Changes save automatically on the device.
+A connected gamepad hides the flight touch overlay. Disconnect the last controller to restore it. The Android back button closes the open screen or pauses the game. It only quits from the title.
+
+### Settings
+
+Open **Settings** from the title or pause screen by touch, LB or F2. Tap a choice or drag a slider. On a controller, LB and RB change tabs and the D-pad picks a row and changes it. The panel on the right explains each row. Changes save by themselves, and settings from older versions carry over.
+
+| Tab | What you can change |
+| --- | --- |
+| Gameplay | Difficulty, aim assist, auto-fire, camera view, camera follow, time of day |
+| Graphics | Quality level, render scale, frame rate limit, smooth edges, shadows, water reflections, grass, smoke and debris, bloom |
+| Audio | Master, engines, weapons and effects, weather, warnings |
+| Controls | Turn, climb and look speed, up and down for flight and for looking, stick dead zone, fixed or floating left stick, vibration |
+| Display | Display and touch button opacity, radar, marker colors, damage flash, reduced motion |
+
+- **Difficulty.** Story halves the damage from hits and fire, spreads enemy fire wider and uses 40% less fuel. Tactical adds half as much damage again and tightens enemy fire.
+- **Quality.** High is the full look. Low turns off reflections, draws a third of the grass and renders at 70%. The performance test in the Graphics tab opens from the title. It takes about a minute and says whether the phone keeps up.
+- **Marker colors.** Two sets are easier to tell apart with red-green or blue-yellow color blindness, and a third is brighter. They change the map, the radar and the display.
+
+### Saved games
+
+The game saves itself as you play. Three slots keep copies. Open **Saves** from the title, or **Save game** while paused, by touch, X or F5. Pick a slot to save, load or delete. Anything that replaces or deletes a game asks first. Saving waits until nobody is shooting at you. Loading starts from Tidehawk Atoll with the progress of that slot. **New game** clears the current game and leaves the slots alone. **Main menu** on the pause screen returns to the title, and **Continue** goes on from the same place.
+
+### Views and the world map
 
 **Tactical** gives the original overhead view. **Chase** follows behind the helicopter as it turns, and **Nose** looks out from the front of the aircraft. Your chosen view is saved. Radar stays north-up and shows the helicopter's heading.
 
@@ -256,6 +278,8 @@ Install Godot 4.7.2 and matching export templates. Configure the Android SDK and
 ```sh
 godot --headless --import
 godot --headless -s test.gd
+godot --headless -s test_controls.gd
+godot --headless --fixed-fps 60 -s tools/settings/check.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
 zipalign -P 16 -f 4 ../normalized.apk ../aligned.apk

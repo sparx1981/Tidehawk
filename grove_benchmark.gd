@@ -110,6 +110,16 @@ func finish(elapsed):
  last=0
  samples.clear()
 
+# What the second pass, which shows the current plants, says about the quality level.
+func advice(g) -> String:
+ var screen=DisplayServer.screen_get_refresh_rate()
+ var goal:float=minf(Engine.max_fps,screen if screen>0. else 60.)
+ if rows[1][0]>=goal*.93: return "Steady at %d FPS with your graphics settings."%roundi(goal)
+ var level:int=g.preferences.quality()
+ if level==0: return "Below %d FPS at the lowest quality."%roundi(goal)
+ if level==4: return "Below %d FPS. Try a lower quality or no water reflections in the settings."%roundi(goal)
+ return "Below %d FPS. Try quality %s in the settings."%[roundi(goal),["LOW","MEDIUM","HIGH"][level-1]]
+
 const SPECIES=["Moreton Bay fig","Coconut palm","Norfolk Island pine","Rainbow eucalyptus","Flat-top acacia","Kapok"]
 var inspecting=false
 var selected=0
@@ -277,6 +287,7 @@ func draw(g):
      g.label(Vector2(xs[i],y),"%.2f"%rows[j][i] if i<2 else str(rows[j][i]),25)
    g.label(Vector2(72,492),"Target   60 FPS    /    16.67 ms per frame      •      18 seconds per pass",23)
    g.label(Vector2(72,537),"Calls and primitives are frame averages. Flora triangles count loaded batches before culling.",19,g.BLUE)
+   g.label(Vector2(72,577),advice(g),21,g.GOLD)
    g.label(Vector2(72,616),"Screenshot results. Tap or press A to compare the views.",23,g.GOLD)
    g.hud.draw_rect(inspect_button(g),Color("17404b"))
    g.label(inspect_button(g).get_center()+Vector2(0,8),"INSPECT    /    X",23,g.GOLD,true)

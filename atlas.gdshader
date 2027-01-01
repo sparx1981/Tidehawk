@@ -14,9 +14,10 @@ uniform vec4 sites[16];   // World x and z, state, territory.
 uniform int chosen = -1;
 uniform float beat;
 
-const vec3 HELD = vec3(.93, .20, .13);
-const vec3 FREED = vec3(.16, .86, .70);
-const vec3 HOME = vec3(.30, .74, 1.0);
+// The MARKER COLORS setting can change these.
+uniform vec3 held_tone = vec3(.93, .20, .13);
+uniform vec3 freed_tone = vec3(.16, .86, .70);
+uniform vec3 home_tone = vec3(.30, .74, 1.0);
 const vec3 UNSEEN = vec3(.42, .49, .54);
 
 float within(vec2 p) {
@@ -55,7 +56,7 @@ vec2 zone_warp(vec2 p, bool south) {
 }
 
 vec3 paint(int state) {
-	return state == 1 ? HELD : (state == 2 ? FREED : (state == 3 ? HOME : UNSEEN));
+	return state == 1 ? held_tone : (state == 2 ? freed_tone : (state == 3 ? home_tone : UNSEEN));
 }
 
 void fragment() {

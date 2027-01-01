@@ -344,16 +344,17 @@ func facing() -> Vector3: return Vector3.FORWARD.rotated(Vector3.UP,yaw)
 
 func gaze() -> Vector3: return Vector3.FORWARD.rotated(Vector3.RIGHT,pitch+kick*.03).rotated(Vector3.UP,yaw)
 
+var still=false            # Reduced motion.
+
 func eye(middle:Vector3) -> Vector3:
- var bob=sin(stride*PI)*.022*clampf(Vector2(velocity.x,velocity.z).length()/WALK,0.,1.2) if grounded else 0.
+ var bob=(0. if still else 1.)*sin(stride*PI)*.022*clampf(Vector2(velocity.x,velocity.z).length()/WALK,0.,1.2) if grounded else 0.
  return middle+Vector3.UP*(EYE-MIDDLE-dip+bob)
 
 func look(by:Vector2,g):
- var tuning:Array=g.preferences.values[2]
  # Slow down over a target, so fingers and sticks can settle on it.
- var drag:float=tuning[0]*.01*(.55 if on_target and g.pad>=0 else 1.)*lerpf(1.,.6,aim)
+ var drag:float=g.preferences.share("look")*(.55 if on_target and g.pad>=0 and g.preferences.on("aim") else 1.)*lerpf(1.,.6,aim)
  yaw=wrapf(yaw-by.x*drag,-PI,PI)
- pitch=clampf(pitch-by.y*drag*(-1. if tuning[2] else 1.),-1.35,1.35)
+ pitch=clampf(pitch-by.y*drag*(-1. if g.preferences.on("look_vertical") else 1.),-1.35,1.35)
 
 var on_target=false
 
@@ -540,6 +541,7 @@ func shoot(g,dt:float):
   return
  var target=pick(g)
  on_target=target!=null
+ if on_target and g.preferences.on("autofire"): firing=true
  if loaded<=0:
   start_reload(g)
   return
@@ -567,7 +569,7 @@ func pick(g):
   var nearest=Geometry3D.get_closest_points_between_segments(from,from+way*RANGE,spot[0],spot[1])
   var gap=nearest[0].distance_to(nearest[1])
   var far=from.distance_to(nearest[0])
-  var slack=spot[2]+far*(.016 if g.pad>=0 or OS.has_feature("mobile") else .004)
+  var slack=spot[2]+far*(.016 if g.preferences.on("aim") and (g.pad>=0 or OS.has_feature("mobile")) else .004)
   if gap>slack or gap/far>=least: continue
   if covered_shot(g,from,nearest[1]): continue
   least=gap/maxf(far,.1)
@@ -611,6 +613,7 @@ func fire(g,way:Vector3,target):
   var share=minf(g.impacts.solids.cast(from,end),reach_ground(g,from,end))
   end=from+way*RANGE*share
  say(g,"shot",-13.)
+ g.haptics.pulse(g,.22,.05)
  g.weapons.flash(tip,2.2,5.,.05)
  g.weapons.puff(tip+way*.1,way*2.+velocity,Color(6.,3.4,1.1,.85),.05,.07,.10)
  var far=from.distance_to(end)
@@ -698,11 +701,11 @@ func handle(g,e,tap:bool) -> bool:
  if e.position.distance_to(g.weapon_center(g.TouchRole.GUN))<66.: role=g.TouchRole.GUN
  elif e.position.distance_to(g.weapon_center(g.TouchRole.ROCKET))<60.: role=g.TouchRole.ROCKET
  elif e.position.distance_to(g.weapon_center(g.TouchRole.DEFENSE))<56.: role=g.TouchRole.DEFENSE
- elif e.position.distance_to(g.stick_center(g.TouchRole.MOVE))<125.: role=g.TouchRole.MOVE
+ elif g.floats(e.position) or (not g.preferences.on("stick") and e.position.distance_to(g.stick_center(g.TouchRole.MOVE))<125.): role=g.TouchRole.MOVE
  elif e.position.x>g.hud.size.x*.42: role=g.TouchRole.LOOK
  if role<0: return true
  for finger in g.fingers.values(): if finger.role==role: return true
- g.fingers[e.index]={"role":role,"point":e.position}
+ g.fingers[e.index]=g.grip(role,e.position)
  if role==g.TouchRole.ROCKET: leap=true
  if role==g.TouchRole.DEFENSE: g.sights=not g.sights
  return true
@@ -715,7 +718,8 @@ func view(g,dt:float):
  if not g.rover.active: capture(active and g.state=="" and g.pad<0)
  if not shown: return
  var moving=clampf(Vector2(velocity.x,velocity.z).length()/WALK,0.,1.8) if grounded else 0.
- var sway=Vector3(sin(stride*PI)*.009,-absf(cos(stride*PI))*.010,0.)*moving*lerpf(1.,.2,aim)
+ still=g.preferences.calm()
+ var sway=Vector3(sin(stride*PI)*.009,-absf(cos(stride*PI))*.010,0.)*(0. if still else moving*lerpf(1.,.2,aim))
  var away=clampf(sin(PI*clampf(1.-reload/RELOAD,0.,1.))*1.5,0.,1.) if reload>0. else 0.
  if swimming: away=1.
  var low:float=maxf(away,.42 if running else 0.)
@@ -731,7 +735,7 @@ func view(g,dt:float):
 func draw_pain(g):
  var size:Vector2=g.hud.size
  var left:float=health if active else g.rover.hull+12.
- var deep=clampf(maxf(g.hit*2.1,(1.-left/45.)*.55),0.,.75)
+ var deep=clampf(maxf(g.hit*2.1*g.preferences.share("flash"),(1.-left/45.)*.55),0.,.75)
  if deep>.01:
   var edge=Color(.85,.05,.01,deep)
   var none=Color(.85,.05,.01,0.)
@@ -780,7 +784,9 @@ func draw(g):
  var go=action(g)
  if g.pad>=0:
   if go!="" or g.garage.pad_id(g)>=0: g.label(Vector2(middle.x,h-46.),("Y   "+go if go!="" else "")+("      D-PAD UP   VEHICLES" if g.garage.pad_id(g)>=0 else ""),19,g.BLUE,true)
-  return
+
+func draw_touch(g):
+ var go=action(g)
  if go!="": tag(g,button(g),"E",go)
  if g.garage.pad_id(g)>=0: tag(g,g.garage.button(g),"G","VEHICLES")
  var base:Vector2=g.stick_center(0)

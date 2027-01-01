@@ -9,9 +9,13 @@ func check():
  game.camera_settings_path=""
  root.add_child(game)
  game.set_process(false)
+ # The test starts from the GRAPHICS tab of the settings.
  var tap=InputEventScreenTouch.new()
  tap.pressed=true
- tap.position=game.benchmark_rect().get_center()
+ tap.position=game.settings_button_rect().get_center()
+ game._input(tap)
+ game.preferences.select_tab(1)
+ tap.position=game.preferences.test_rect(game).get_center()
  game._input(tap)
  var b=game.benchmark
  assert(b and game.state=="GROVE TEST" and not game.is_physics_processing())

@@ -10,6 +10,8 @@ const EXTRA=72              # Flowers and other plants in a full cell.
 const STEP=1.               # Ground samples inside a cell, in metres.
 const FAR_SHARE=.46
 const SCARS=48
+var close_share=1.
+var far_share=FAR_SHARE
 const Zones=preload("res://world_zones.gd")
 
 # One clump per region: blades, spread, lowest and tallest blade, width, lean,
@@ -356,8 +358,15 @@ func dress(key:Vector2i,patch:Patch):
  var m=patch.turf.multimesh
  var shape=near if ring<2 else (middle if ring==2 else distant)
  if m.mesh!=shape[patch.region]: m.mesh=shape[patch.region]
- m.visible_instance_count=patch.count if ring<3 else ceili(patch.count*FAR_SHARE)
- patch.plants.multimesh.visible_instance_count=patch.extra if ring<3 else 0
+ m.visible_instance_count=ceili(patch.count*(close_share if ring<3 else far_share))
+ patch.plants.multimesh.visible_instance_count=ceili(patch.extra*close_share) if ring<3 else 0
+
+# How much of the grass to draw near you and at the rim. Clumps are in random order, so it thins evenly.
+func thin(close:float,far:float):
+ if close==close_share and far==far_share: return
+ close_share=close
+ far_share=far
+ for key in cells: if cells[key].turf.multimesh.mesh!=null: dress(key,cells[key])
 
 func retire(key:Vector2i):
  var patch:Patch=cells[key]

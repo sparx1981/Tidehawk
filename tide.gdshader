@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode depth_draw_never;
 uniform sampler2D mirror : filter_linear;
+uniform float mirrored=1.;    // 0 when reflections are switched off.
 uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 uniform sampler2D scene_color : hint_screen_texture,filter_linear,repeat_disable;
 uniform sampler2D wear : repeat_enable,filter_linear_mipmap;
@@ -275,6 +276,8 @@ void fragment(){
  vec3 reflected=texture(mirror,vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+slope*.042).rgb;
  // The mirror holds display values. Bright skies read close to their radiance, dim ones do not.
  reflected=mix(pow(reflected,vec3(2.2)),reflected,smoothstep(.55,1.,sky_sun.w));
+ // Without a mirror, the water takes the color of the sky above it.
+ reflected=mix(mix(sky_low.rgb,sky_high.rgb,.34+.3*(1.-edge)),reflected,mirrored);
  reflected=mix(reflected,vec3(.23,.31,.37)*sky_light.rgb*(1.+sky_mood.y),storm*.72);
  float deep=smoothstep(.28,6.6,travel+.43*grain);
  float sun=.63+.37*clear_sky(world);

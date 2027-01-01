@@ -87,7 +87,7 @@ func advance(g,h,dt:float):
  if aimed and beat<=0.:
   beat=lerpf(.52,.10,lock)
   beep.pitch_scale=lerpf(.92,1.25,lock)
-  beep.volume_db=-17.+g.weapons.effects_db
+  beep.volume_db=-17.+g.alarm_db
   beep.play()
  if lock>=1.: fire(g,h)
 

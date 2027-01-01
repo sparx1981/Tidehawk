@@ -1073,7 +1073,7 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  var flight=minf(from.distance_to(target)/arm.speed,.9)
  target+=g.speed*flight*lerpf(.30,.66,sharp)
  var direction=from.direction_to(target)
- var wobble=arm.spread*lerpf(1.35,.8,sharp)+(.17 if g.defenses.dazzling() else 0.)+Armory.frame(g.world_zones).blur
+ var wobble=arm.spread*lerpf(1.35,.8,sharp)*g.preferences.haze()+(.17 if g.defenses.dazzling() else 0.)+Armory.frame(g.world_zones).blur
  var straight=direction
  for i in arm.get("pellets",1):
   direction=(straight+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*wobble).normalized()
@@ -1352,7 +1352,7 @@ func advance(g,dt:float):
  shell(g,dt)
  gather(g,dt)
  if (incoming()>0 or raider()!=null or not strikes.is_empty()) and fmod(clock,.42)<dt:
-  siren.volume_db=-15.+g.weapons.effects_db
+  siren.volume_db=-15.+g.alarm_db
   siren.play()
 
 # Lock preference as a distance factor. A gun beats the soldier beside it.
@@ -1452,7 +1452,7 @@ func draw_refuge(g,radar:Vector2):
  var to:Vector3=g.world_zones.pad_point(id)-g.player.position
  var way=Vector2(to.x,to.z).normalized()
  var tip=radar+way*68.
- var teal=Color("5fe0bd")
+ var teal:Color=g.atlas.FREED
  g.hud.draw_colored_polygon(PackedVector2Array([tip+way*13.,tip+way.orthogonal()*8.,tip-way.orthogonal()*8.]),teal)
  var y=300. if g.pad>=0 else 269.
  g.hud.draw_rect(Rect2(32.,y,286.,32.),Color(.018,.055,.074,.77))

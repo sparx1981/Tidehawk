@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.68",
+      "build": 69,
+      "changes": [
+        "Settings have five tabs and 34 options. Pick a quality level, a difficulty, a floating stick, vibration, marker colors for color blindness, or less motion.",
+        "Three save slots. Open SAVES from the title or SAVE GAME from the pause screen to keep, load or delete a game.",
+        "The title shows CONTINUE, and the pause screen has a MAIN MENU button. The Android back button closes a screen or pauses instead of quitting.",
+        "The performance test is now in the GRAPHICS tab. Open it from the title to see if your phone keeps up."
+      ]
+    },
+    {
       "version": "0.67",
       "build": 68,
       "changes": [

@@ -379,8 +379,8 @@ func draw(v,g):
  var p:Vector2=g.guide_position(dock(id)+Vector3.UP*2.2,Rect2(55.,154.,g.hud.size.x-110.,g.hud.size.y-224.))
  # Markers for things behind sit along the bottom edge. This one gets a row of its own.
  if p.y>g.hud.size.y-122.: p.y=g.hud.size.y-122.
- mark(g,p,1.,Color("5fe0bd"))
- g.label(p+Vector2(0.,31.),"DOCK  "+g.distance_text(far),14,Color("5fe0bd"),true)
+ mark(g,p,1.,g.atlas.FREED)
+ g.label(p+Vector2(0.,31.),"DOCK  "+g.distance_text(far),14,g.atlas.FREED,true)
 
 # An anchor in a circle.
 static func mark(g,p:Vector2,s:float,hue:Color):

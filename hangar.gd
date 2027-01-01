@@ -219,7 +219,7 @@ func sockets() -> Array:
 
 # Camera place and aim that put the helicopter in the open part of the screen.
 func view(g,craft:Vector3,dt:float) -> Array:
- sway+=dt
+ if not g.preferences.calm(): sway+=dt
  var turn=.3*sin(sway*.35)
  var offset=Vector3(11.5,8.4,-16.4).rotated(Vector3.UP,turn)*maxf(1.,660./window(g).size.x)*(1. if g.airframe.flown=="scout" else 1.09)
  var tall=offset.length()*tan(deg_to_rad(g.cam.fov)*.5)

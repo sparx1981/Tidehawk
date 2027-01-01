@@ -63,6 +63,10 @@ var fill:DirectionalLight3D
 var environment:Environment
 var shown:=Vector3.ONE*-1.  # Sky lighting in use. It renders again only after a visible change.
 var random=RandomNumberGenerator.new()
+const MORNING=8.5           # The clock stays between these with ALWAYS DAY.
+const EVENING=17.
+var steady=false
+var soft=false              # No lightning flashes.
 var downpour:=AudioStreamPlayer.new()
 var thunder:=AudioStreamPlayer.new()
 
@@ -115,6 +119,7 @@ func blend():
 
 func advance(g,dt:float):
  hour=fposmod(hour+dt/HOUR,24.)
+ if steady: hour=clampf(hour,MORNING,EVENING)
  drift+=dt*(.45+wind*.9)
  mix=minf(1.,mix+dt/BLEND)
  left-=dt
@@ -129,14 +134,14 @@ func advance(g,dt:float):
   if strike<=0.:
    # One soft pulse at a time. The sky never strobes.
    strike=random.randf_range(8.,19.)
-   flash=random.randf_range(.5,1.)
+   flash=random.randf_range(.5,1.) if not soft else 0.
    thunder.pitch_scale=random.randf_range(.82,1.15)
-   thunder.volume_db=-12.+g.weapons.effects_db
+   thunder.volume_db=-12.+g.weather_db
    thunder.play()
  var title=g.state=="TIDEHAWK"
  apply(AFTERNOON if title else hour,0. if title else g.weather.intensity)
  var loud=0. if g.state!="" else g.weather.intensity
- downpour.volume_db=lerpf(-46.,-19.,sqrt(loud))+g.weapons.effects_db
+ downpour.volume_db=lerpf(-46.,-19.,sqrt(loud))+g.weather_db
  if loud>.02 and not downpour.playing: downpour.play()
  elif loud<=.02 and downpour.playing: downpour.stop()
 

@@ -1,131 +1,468 @@
 extends RefCounted
 
-const TABS=["GRAPHICS","AUDIO","CONTROLS"]
-const ROWS=[
- ["Render scale","Sun shadows","Bloom"],
- ["Master volume","Rotor volume","Effects volume"],
- ["Turn speed","Climb speed","Vertical axis","Stick dead zone"]]
-const HELP=[
- "Render scale affects the 3D world. The instruments stay sharp.",
- "Effects include weapons, impacts and splashes.",
- "Left stick moves and strafes. Right stick turns and adjusts height above terrain."]
-const DEFAULTS=[[100,1,1],[100,100,100],[100,8,0,16]]
-const LIMITS=[
- [Vector3i(60,100,10),Vector3i(0,1,1),Vector3i(0,1,1)],
- [Vector3i(0,100,10),Vector3i(0,100,10),Vector3i(0,100,10)],
- [Vector3i(50,150,10),Vector3i(4,16,2),Vector3i(0,1,1),Vector3i(4,32,2)]]
-var values=DEFAULTS.duplicate(true)
+# Every option in one table. A row has either choices or a range. base is the default.
+const TABS=["GAMEPLAY","GRAPHICS","AUDIO","CONTROLS","DISPLAY"]
+const OPTIONS=[
+ [
+  {"id":"difficulty","name":"Difficulty","choices":["STORY","STANDARD","TACTICAL"],"base":1,"notes":[
+   "Hits and fire do half the damage, enemies aim worse and fuel lasts longer.",
+   "The normal game.",
+   "Hits and fire do half as much damage again, and enemies aim better."],"tail":"You can change this at any time."},
+  {"id":"aim","name":"Aim assist","choices":["OFF","ON"],"base":1,"notes":[
+   "You do all the aiming. Only a target close to the nose or the middle of the screen is locked.",
+   "The helicopter turns to the nearest target as you fire. On foot and in vehicles, the gun helps you settle on a target."]},
+  {"id":"autofire","name":"Auto-fire","choices":["OFF","ON"],"base":0,"notes":[
+   "You fire the gun yourself.",
+   "The gun fires by itself while a target is in your sights. You still launch the rockets."]},
+  {"id":"camera","name":"Camera view","choices":["TACTICAL","CHASE","NOSE"],"base":0,"notes":[
+   "From high above, with north always up.",
+   "From behind the helicopter as it turns.",
+   "From the front of the aircraft."],"tail":"The VIEW button changes this during play. Vehicles use the same setting."},
+  {"id":"follow","name":"Camera follow","choices":["LOOSE","NORMAL","TIGHT"],"base":1,"notes":[
+   "The camera swings round slowly behind you.",
+   "The camera follows your turns with a short delay.",
+   "The camera stays right behind you."],"tail":"This affects the chase view and the vehicles."},
+  {"id":"day","name":"Time of day","choices":["CHANGES","ALWAYS DAY"],"base":0,"notes":[
+   "A full day and night lasts 24 minutes.",
+   "The clock stops before sunset, so it never gets dark. The weather still changes."]}],
+ [
+  {"id":"quality","name":"Quality","choices":["LOW","MEDIUM","HIGH","ULTRA","CUSTOM"],"base":2,"notes":[
+   "For older phones, or to save battery.",
+   "A balance of looks and speed.",
+   "The full look at 60 frames per second.",
+   "For the newest phones. It uses the most battery.",
+   "Your own mix of the options below."],"tail":"Choosing one sets every option below."},
+  {"id":"scale","name":"Render scale","low":60,"high":100,"step":5,"unit":"%","base":100,"help":"Sharpness of the 3D world. Lower is faster. The display and menus stay sharp."},
+  {"id":"fps","name":"Frame rate limit","choices":["30","60","90","120"],"base":1,"help":"The most frames drawn per second. 90 and 120 need a screen that supports them. 30 saves the most battery."},
+  {"id":"smooth","name":"Smooth edges","choices":["OFF","FXAA","MSAA 2X","MSAA 4X"],"base":1,"help":"Softens jagged edges. FXAA is quick. MSAA is cleaner but slower."},
+  {"id":"shadows","name":"Shadows","choices":["OFF","LOW","MEDIUM","HIGH","ULTRA"],"base":3,"help":"Shadows cast by the sun and the moon. Higher settings are sharper and reach further."},
+  {"id":"water","name":"Water reflections","choices":["OFF","LOW","HIGH"],"base":2,"help":"Mirrors the coast and sky in the water. Turning this off helps a lot on slower phones."},
+  {"id":"grass","name":"Grass","choices":["LOW","MEDIUM","HIGH","ULTRA"],"base":2,"help":"How thick the grass and flowers grow around you."},
+  {"id":"effects","name":"Smoke and debris","choices":["LOW","MEDIUM","HIGH"],"base":2,"help":"How much smoke, fire, spray and flying debris is drawn at once."},
+  {"id":"bloom","name":"Bloom","choices":["OFF","ON"],"base":1,"help":"A soft glow around very bright lights and explosions."}],
+ [
+  {"id":"master","name":"Master volume","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"All sound in the game."},
+  {"id":"engines","name":"Engines","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The rotor, and the engines of the vehicles and the boat."},
+  {"id":"sounds","name":"Weapons and effects","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Guns, rockets, explosions, impacts, footsteps and splashes."},
+  {"id":"weather","name":"Weather","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"Rain and thunder."},
+  {"id":"alarms","name":"Warnings","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"The missile siren and the lock-on beeps. The display also shows every warning."}],
+ [
+  {"id":"turn","name":"Turn speed","low":50,"high":150,"step":10,"unit":"%","base":100,"help":"How fast the helicopter turns when you push the right stick sideways."},
+  {"id":"climb","name":"Climb speed","low":4,"high":16,"step":2,"unit":" m/s","base":8,"help":"How fast the helicopter climbs and descends."},
+  {"id":"vertical","name":"Flight up and down","choices":["NORMAL","INVERTED"],"base":0,"notes":[
+   "Push the right stick up to climb.","Push the right stick down to climb."]},
+  {"id":"look","name":"Look speed","low":50,"high":150,"step":10,"unit":"%","base":100,"help":"How fast you look around on foot and in vehicles."},
+  {"id":"look_vertical","name":"Look up and down","choices":["NORMAL","INVERTED"],"base":0,"notes":[
+   "Push or drag up to look up.","Push or drag up to look down."]},
+  {"id":"dead","name":"Stick dead zone","low":4,"high":32,"step":2,"unit":"%","base":16,"help":"How far a stick moves before it does anything. Raise this if the helicopter drifts on its own."},
+  {"id":"stick","name":"Left touch stick","choices":["FIXED","FLOATING"],"base":0,"notes":[
+   "The stick stays in the corner.","The stick appears wherever your left thumb lands."]},
+  {"id":"buzz","name":"Vibration","choices":["OFF","LIGHT","FULL"],"base":2,"help":"Shakes the phone or the controller when you are hit, crash, land or fire."}],
+ [
+  {"id":"hud","name":"Display opacity","low":40,"high":100,"step":10,"unit":"%","base":100,"help":"How solid the gauges, radar and messages look during play."},
+  {"id":"touch","name":"Touch button opacity","low":30,"high":100,"step":10,"unit":"%","base":100,"help":"How solid the on-screen sticks and buttons look."},
+  {"id":"radar","name":"Radar","choices":["OFF","ON"],"base":1,"notes":[
+   "A MAP button takes the place of the radar.","The round radar shows nearby targets and places."]},
+  {"id":"colors","name":"Marker colors","choices":["STANDARD","RED-GREEN","BLUE-YELLOW","BRIGHT"],"base":0,"notes":[
+   "Red for enemies, green for freed sites and gold for goals.",
+   "Easier to tell apart if red and green look alike to you.",
+   "Easier to tell apart if blue and green, or yellow and pink, look alike to you.",
+   "Strong colors for bright sunlight or a dim screen."]},
+  {"id":"flash","name":"Damage flash","low":0,"high":100,"step":10,"unit":"%","base":100,"help":"How strongly the screen turns red when you are hit."},
+  {"id":"calm","name":"Reduced motion","choices":["OFF","ON"],"base":0,"notes":[
+   "The camera sways, bobs and pulls back with speed.",
+   "No head bob, sway, speed zoom, heat shimmer or lightning flashes."]}]]
+# What each quality level sets.
+const PRESETS=[
+ {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"effects":0,"bloom":0},
+ {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"effects":1,"bloom":1},
+ {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"effects":2,"bloom":1},
+ {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"effects":2,"bloom":1}]
+# Shadow map size, reach in metres and filter.
+const SHADOWS=[[1024,40.,0],[1024,40.,0],[1024,52.,1],[2048,62.,2],[4096,80.,3]]
+const PALETTES=[
+ {"RED":"ff6549","BLUE":"75f9ed","GOLD":"ffbc59","PIN":"eba3fb","HELD":"ff5440","FREED":"5fe0bd","HOME":"7fd0ff"},
+ {"RED":"ff4a3a","BLUE":"a6d4ff","GOLD":"f9ec8f","PIN":"bd8fd2","HELD":"e8200f","FREED":"3f7bff","HOME":"f5f9fc"},
+ {"RED":"ff5a50","BLUE":"7fe9dc","GOLD":"f9b935","PIN":"ee35b0","HELD":"ee1218","FREED":"1ca291","HOME":"e0eef4"},
+ {"RED":"ff5a48","BLUE":"ffffff","GOLD":"ffe600","PIN":"ff7bff","HELD":"ff2d1e","FREED":"2dff9a","HOME":"cdf0ff"}]
+# Names in settings files from before version 0.68.
+const OLDER={"scale":["GRAPHICS","Render scale"],"bloom":["GRAPHICS","Bloom"],"master":["AUDIO","Master volume"],
+ "engines":["AUDIO","Rotor volume"],"sounds":["AUDIO","Effects volume"],"turn":["CONTROLS","Turn speed"],"climb":["CONTROLS","Climb speed"],
+ "vertical":["CONTROLS","Vertical axis"],"look":["CONTROLS","Turn speed"],"look_vertical":["CONTROLS","Vertical axis"],"dead":["CONTROLS","Stick dead zone"]}
+const INK=Color("0b2229")
+const TILE=Color("123641")
+const SIDE=380.             # Width of the panel that explains a row.
+var values=defaults()
 var path="user://pilot.cfg"
 var opened=false
 var tab=0
 var row=0
+var sure=false              # RESET was pressed once.
+var grab=-1                 # The finger on a slider.
 var save_failed=false
+var shaded=-1
+
+static func defaults() -> Dictionary:
+ var all={}
+ for rows in OPTIONS:
+  for option in rows: if option.id not in ["quality","camera"]: all[option.id]=option.base
+ return all
+
+static func find(id:String) -> Dictionary:
+ for rows in OPTIONS: for option in rows: if option.id==id: return option
+ return {}
+
+static func limits(option:Dictionary) -> Vector2i:
+ return Vector2i(0,option.choices.size()-1) if option.has("choices") else Vector2i(option.low,option.high)
+
+# ---- Reading ----
+
+func of(id:String) -> int: return values[id]
+
+func on(id:String) -> bool: return values[id]>0
+
+func share(id:String) -> float: return values[id]*.01
+
+func calm() -> bool: return values.calm>0
+
+# Enemy damage, enemy spread and fuel use, by difficulty.
+func toll() -> float: return [.5,1.,1.5][values.difficulty]
+
+func haze() -> float: return [1.6,1.,.75][values.difficulty]
+
+func thirst() -> float: return [.6,1.,1.][values.difficulty]
+
+func quality() -> int:
+ for i in PRESETS.size():
+  if PRESETS[i].keys().all(func(id): return values[id]==PRESETS[i][id]): return i
+ return PRESETS.size()
+
+# The camera view belongs to the flight screen, which saves it too.
+func reading(g,id:String) -> int:
+ match id:
+  "camera": return g.camera_mode
+  "quality": return quality()
+ return values[id]
+
+# ---- Saving ----
 
 func restore(g):
  var cfg=ConfigFile.new()
+ values=defaults()
  if not path.is_empty() and cfg.load(path)==OK:
-  for i in TABS.size():
-   for j in ROWS[i].size():
-    var value=cfg.get_value(TABS[i],ROWS[i][j],DEFAULTS[i][j])
-    var bounds=LIMITS[i][j]
-    if value is int: values[i][j]=clampi(value,bounds.x,bounds.y)
+  var older=not cfg.has_section("options")
+  for id in values:
+   var from:Array=OLDER.get(id,["",""]) if older else ["options",id]
+   if not cfg.has_section_key(from[0],from[1]): continue
+   var value=cfg.get_value(from[0],from[1])
+   if value is int: values[id]=fitting(id,value)
+  # Shadows used to be on or off.
+  if older and cfg.get_value("GRAPHICS","Sun shadows",1) is int and cfg.get_value("GRAPHICS","Sun shadows",1)==0: values.shadows=0
  apply(g)
 
-func apply(g):
- g.get_viewport().scaling_3d_scale=values[0][0]*.01
- g.sun.shadow_enabled=bool(values[0][1])
- g.environment.glow_enabled=bool(values[0][2])
- AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.0001,values[1][0]*.01)))
- AudioServer.set_bus_mute(0,values[1][0]==0)
- g.engine_db=-17.+linear_to_db(maxf(.0001,values[1][1]*.01))
- g.engine.volume_db=g.engine_db
- g.weapons.effects_db=linear_to_db(maxf(.0001,values[1][2]*.01))
+# The closest value a row can show.
+static func fitting(id:String,value:int) -> int:
+ var option=find(id)
+ var bounds=limits(option)
+ if option.has("step"): value=option.low+roundi(float(value-option.low)/option.step)*option.step
+ return clampi(value,bounds.x,bounds.y)
 
-func adjust(g,direction):
- var bounds=LIMITS[tab][row]
- var v=values[tab][row]
- values[tab][row]=1-v if bounds.y==1 else clampi(v+direction*bounds.z,bounds.x,bounds.y)
- apply(g)
+func save():
  if path.is_empty(): return
  var cfg=ConfigFile.new()
- for i in TABS.size():
-  for j in ROWS[i].size(): cfg.set_value(TABS[i],ROWS[i][j],values[i][j])
+ for id in values: cfg.set_value("options",id,values[id])
  save_failed=cfg.save(path)!=OK
 
-func value_label(i):
- var n=values[tab][i]
- if tab==2 and i==2: return "Inverted" if n else "Normal"
- if tab==2 and i==1: return str(n)+" m/s"
- if tab==0 and i>0: return "On" if n else "Off"
- return str(n)+"%"
+func put(g,id:String,value:int):
+ value=fitting(id,value)
+ if value==reading(g,id): return
+ match id:
+  "camera":
+   g.set_camera(value)
+   return
+  "quality":
+   if value<PRESETS.size(): values.merge(PRESETS[value],true)
+  _: values[id]=value
+ apply(g)
+ if grab<0: save()
 
-func button(g):
- return Rect2(g.hud.size.x-292.,44,234,60)
+func adjust(g,direction:int,wrap=false):
+ var option=OPTIONS[tab][row]
+ var bounds=limits(option)
+ if option.id=="quality": bounds.y=PRESETS.size()-1
+ var now=reading(g,option.id)
+ var next=now+direction*option.get("step",1)
+ # From a custom mix, both ways lead back to a named level.
+ if option.id=="quality" and now==PRESETS.size(): next=2 if direction<0 else 3
+ if wrap: next=wrapi(next,bounds.x,bounds.y+1) if option.has("choices") else (bounds.x if next>bounds.y else next)
+ put(g,option.id,clampi(next,bounds.x,bounds.y))
 
-func origin(g):
- return (g.hud.size-Vector2(970,596))*.5
+func reset_tab(g):
+ for option in OPTIONS[tab]: if values.has(option.id): values[option.id]=option.base
+ if tab==0: g.set_camera(find("camera").base)
+ apply(g)
+ save()
 
-func back(g):
- return Rect2(origin(g)+Vector2(752,24),Vector2(180,54))
+static func decibels(volume:float) -> float: return linear_to_db(maxf(.0001,volume))
 
-func section(g,i):
- return Rect2(origin(g)+Vector2(39+i*300,102),Vector2(292,57))
+func apply(g):
+ var view:Viewport=g.get_viewport()
+ view.scaling_3d_scale=share("scale")
+ Engine.max_fps=[30,60,90,120][values.fps]
+ view.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if values.smooth==1 else Viewport.SCREEN_SPACE_AA_DISABLED
+ view.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][values.smooth]
+ g.sun.shadow_enabled=values.shadows>0
+ if shaded!=values.shadows:
+  shaded=values.shadows
+  var shade=SHADOWS[shaded]
+  RenderingServer.directional_shadow_atlas_set_size(shade[0],true)
+  RenderingServer.directional_soft_shadow_filter_set_quality(shade[2])
+  g.sun.directional_shadow_max_distance=shade[1]
+ g.environment.glow_enabled=on("bloom")
+ g.mirror.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if on("water") else SubViewport.UPDATE_DISABLED
+ g.sea_material.set_shader_parameter("mirrored",1. if on("water") else 0.)
+ g.meadow.thin([.34,.68,1.,1.][values.grass],[0.,.30,.46,.86][values.grass])
+ g.weapons.most=[240,460,g.weapons.LIMIT][values.effects]
+ g.weapons.lumps=[18,42,g.weapons.CHUNKS][values.effects]
+ g.weapons.lights=[3,5,8][values.effects]
+ AudioServer.set_bus_volume_db(0,decibels(share("master")))
+ AudioServer.set_bus_mute(0,values.master==0)
+ g.engine_db=-17.+decibels(share("engines"))
+ g.engine.volume_db=g.engine_db
+ g.weapons.effects_db=decibels(share("sounds"))
+ g.weather_db=decibels(share("weather"))
+ g.alarm_db=decibels(share("alarms"))
+ g.sky.steady=on("day")
+ g.sky.soft=calm()
+ var tones=PALETTES[values.colors]
+ for name in ["RED","BLUE","GOLD","PIN"]: g.set(name,Color(tones[name]))
+ for name in ["HELD","FREED","HOME"]: g.atlas.set(name,Color(tones[name]))
+ g.atlas.repaint()
 
-func arrow(g,i,side):
- return Rect2(origin(g)+Vector2(731+side*155,185+i*75),Vector2(64,56))
+# ---- Layout ----
 
-func select_tab(i):
+# Where the SETTINGS button sits on the pause screen.
+func button(_g) -> Rect2: return Rect2(554.,44.,234.,60.)
+
+func back(g) -> Rect2: return Rect2(g.hud.size.x-194.,12.,170.,52.)
+
+func section(g,i:int) -> Rect2:
+ var wide=(g.hud.size.x-48.)/TABS.size()
+ return Rect2(24.+i*wide,78.,wide-6.,50.)
+
+func line(g,i:int) -> Rect2:
+ var pitch=minf(62.,(g.hud.size.y-142.-46.)/OPTIONS[tab].size())
+ return Rect2(24.,142.+i*pitch,g.hud.size.x-48.-SIDE-14.,pitch-6.)
+
+func panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-SIDE,142.,SIDE,g.hud.size.y-142.-52.)
+
+func reset_rect(g) -> Rect2:
+ var box=panel(g)
+ return Rect2(box.position.x+14.,box.end.y-64.,SIDE-28.,50.)
+
+func test_rect(g) -> Rect2:
+ var box=reset_rect(g)
+ box.position.y-=60.
+ return box
+
+# Where the choices or the slider of a row go.
+func field(g,i:int) -> Rect2:
+ var box=line(g,i)
+ var from=minf(264.,box.size.x*.36)
+ return Rect2(box.position.x+from,box.position.y+4.,box.size.x-from-6.,box.size.y-8.)
+
+func choice(g,i:int,j:int) -> Rect2:
+ var box=field(g,i)
+ var wide=box.size.x/OPTIONS[tab][i].choices.size()
+ return Rect2(box.position.x+j*wide,box.position.y,wide-4.,box.size.y)
+
+func arrow(g,i:int,side:int) -> Rect2:
+ var box=field(g,i)
+ return Rect2(box.position.x if side<0 else box.end.x-64.,box.position.y,60.,box.size.y)
+
+func track(g,i:int) -> Rect2:
+ var box=field(g,i)
+ return Rect2(box.position.x+80.,box.position.y,box.size.x-80.-158.,box.size.y)
+
+func amount(option:Dictionary,value:int) -> String: return str(value)+option.unit
+
+# ---- Input ----
+
+func close(g):
+ opened=false
+ sure=false
+ if grab>=0: save()
+ grab=-1
+ g.hud.queue_redraw()
+
+func select_tab(i:int):
  tab=posmod(i,TABS.size())
  row=0
+ sure=false
 
-func handle(g,e,tap):
+func slide(g,i:int,x:float):
+ var option=OPTIONS[tab][i]
+ var bar=track(g,i)
+ put(g,option.id,roundi(lerpf(option.low,option.high,clampf((x-bar.position.x)/bar.size.x,0.,1.))))
+
+func press_reset(g):
+ if sure: reset_tab(g)
+ sure=not sure
+
+func testable(g) -> bool: return tab==1 and g.state=="TIDEHAWK"
+
+func handle(g,e,tap:bool):
+ if e is InputEventScreenDrag:
+  if e.index==grab: slide(g,row,e.position.x)
+  return
+ if e is InputEventScreenTouch and not e.pressed:
+  if e.index==grab:
+   grab=-1
+   save()
+  return
+ if tap:
+  touched(g,e)
+  return
  var key=e.keycode if e is InputEventKey and e.pressed and not e.echo else KEY_NONE
  var joy=e.button_index if e is InputEventJoypadButton and e.pressed else -1
- if key==KEY_ESCAPE or joy in [JOY_BUTTON_B,JOY_BUTTON_BACK] or (tap and back(g).has_point(e.position)):
-  opened=false
+ if key==KEY_NONE and joy<0: return
+ var count=OPTIONS[tab].size()
+ var keep=key==KEY_BACKSPACE or joy==JOY_BUTTON_X
+ if key==KEY_ESCAPE or joy in [JOY_BUTTON_B,JOY_BUTTON_BACK]: close(g)
  elif key==KEY_Q or joy==JOY_BUTTON_LEFT_SHOULDER: select_tab(tab-1)
  elif key in [KEY_E,KEY_TAB] or joy==JOY_BUTTON_RIGHT_SHOULDER: select_tab(tab+1)
- elif key==KEY_UP or joy==JOY_BUTTON_DPAD_UP: row=posmod(row-1,ROWS[tab].size())
- elif key==KEY_DOWN or joy==JOY_BUTTON_DPAD_DOWN: row=(row+1)%ROWS[tab].size()
+ elif key==KEY_UP or joy==JOY_BUTTON_DPAD_UP: row=posmod(row-1,count)
+ elif key==KEY_DOWN or joy==JOY_BUTTON_DPAD_DOWN: row=(row+1)%count
  elif key==KEY_LEFT or joy==JOY_BUTTON_DPAD_LEFT: adjust(g,-1)
- elif key in [KEY_RIGHT,KEY_ENTER] or joy in [JOY_BUTTON_A,JOY_BUTTON_DPAD_RIGHT]: adjust(g,1)
- elif tap:
-  for i in TABS.size():
-   if section(g,i).has_point(e.position): select_tab(i); return
-  for i in ROWS[tab].size():
-   for side in [-1,1]:
-    if arrow(g,i,side).grow(6).has_point(e.position):
-     row=i
-     adjust(g,side)
-     return
+ elif key==KEY_RIGHT or joy==JOY_BUTTON_DPAD_RIGHT: adjust(g,1)
+ elif key==KEY_ENTER or joy==JOY_BUTTON_A: adjust(g,1,true)
+ elif keep: press_reset(g)
+ elif testable(g) and (key==KEY_T or joy==JOY_BUTTON_Y): test(g)
+ if not keep: sure=false
+
+func touched(g,e):
+ var at:Vector2=e.position
+ if reset_rect(g).has_point(at):
+  press_reset(g)
+  return
+ sure=false
+ if back(g).has_point(at):
+  close(g)
+  return
+ if testable(g) and test_rect(g).has_point(at):
+  test(g)
+  return
+ for i in TABS.size():
+  if section(g,i).has_point(at):
+   select_tab(i)
+   return
+ for i in OPTIONS[tab].size():
+  if not line(g,i).has_point(at): continue
+  row=i
+  var option=OPTIONS[tab][i]
+  if option.has("choices"):
+   for j in option.choices.size():
+    # CUSTOM only reports a mix. It cannot be chosen.
+    if choice(g,i,j).grow(2.).has_point(at) and not (option.id=="quality" and j==PRESETS.size()): put(g,option.id,j)
+   return
+  for side in [-1,1]:
+   if arrow(g,i,side).grow(6.).has_point(at):
+    adjust(g,side)
+    return
+  if track(g,i).grow_individual(12.,4.,12.,4.).has_point(at):
+   grab=e.index
+   slide(g,i,at.x)
+  return
+
+func test(g):
+ close(g)
+ g.start_benchmark()
+
+# ---- Display ----
 
 func draw(g):
  var h=g.hud
- var o=origin(g)
- var panel=Color("0b2229")
- var tile=Color("17404b")
- h.draw_rect(Rect2(Vector2.ZERO,h.size),Color(0,.04,.06,.67))
- h.draw_rect(Rect2(o,Vector2(970,596)),panel)
- h.draw_rect(Rect2(o,Vector2(970,4)),g.BLUE)
- g.label(o+Vector2(40,63),"SETTINGS",32)
- h.draw_rect(back(g),tile)
- g.label(back(g).get_center()+Vector2(0,7),"BACK   /   B",20,g.GOLD,true)
+ var a=g.atlas
+ var size:Vector2=h.size
+ h.draw_rect(Rect2(Vector2.ZERO,size),Color(.02,.06,.08,.97 if g.state=="TIDEHAWK" else .70))
+ h.draw_rect(Rect2(0.,0.,size.x,134.),INK)
+ a.write(g,Vector2(26.,50.),"SETTINGS",30,Color.WHITE,false,a.bold)
+ a.button(g,back(g),"BACK","B",TILE,Color.WHITE)
  for i in TABS.size():
   var box=section(g,i)
-  h.draw_rect(box,tile if tab==i else Color("102f38"))
-  if tab==i: h.draw_rect(Rect2(box.position,Vector2(box.size.x,3)),g.GOLD)
-  g.label(box.get_center()+Vector2(0,7),TABS[i],21,g.GOLD if tab==i else g.BLUE,true)
- for i in ROWS[tab].size():
-  var y=185+i*75
-  var c=g.GOLD if row==i else Color.WHITE
-  if row==i: h.draw_rect(Rect2(o+Vector2(39,y),Vector2(892,56)),Color("11333d"))
-  g.label(o+Vector2(58,y+36),ROWS[tab][i],23,c)
-  g.label(o+Vector2(763,y+36),value_label(i),22,Color.WHITE,true)
-  for side in [-1,1]:
-   var box=arrow(g,i,side)
-   h.draw_rect(box,tile)
-   g.label(box.get_center()+Vector2(0,8),"<" if side<0 else ">",25,c,true)
- g.label(o+Vector2(40,515),HELP[tab],20,g.BLUE)
- var hint="LB / RB   Sections       D-pad   Adjust" if g.pad>=0 else "Tap arrows to adjust   •   Q / E   Sections"
- g.label(o+Vector2(40,562),hint,17)
- g.label(o+Vector2(695,562),"Save failed" if save_failed else "Auto-save on",17,g.GOLD if save_failed else g.BLUE)
+  h.draw_rect(box,Color("1d5564") if i==tab else TILE)
+  if i==tab: h.draw_rect(Rect2(box.position.x,box.end.y-4.,box.size.x,4.),g.GOLD)
+  a.write(g,box.get_center()+Vector2(0.,7.),TABS[i],18,Color.WHITE if i==tab else Color("b9c8cc"),true,a.bold)
+ for i in OPTIONS[tab].size(): draw_line(g,i)
+ draw_side(g)
+ var hint="LB  RB  Tabs      D-pad  Choose and change      X  Reset tab" if g.pad>=0 else "Tap a choice, or drag a slider."
+ a.write(g,Vector2(26.,size.y-18.),hint,15,Color("a9bbc0"))
+ var note="Could not save your settings" if save_failed else "Changes save by themselves"
+ a.write(g,Vector2(size.x-26.-a.width(note,15),size.y-18.),note,15,g.RED if save_failed else Color("a9bbc0"))
+
+func draw_line(g,i:int):
+ var h=g.hud
+ var a=g.atlas
+ var option=OPTIONS[tab][i]
+ var box=line(g,i)
+ var value=reading(g,option.id)
+ h.draw_rect(box,Color("17414d") if i==row else Color(INK,.96))
+ if i==row: h.draw_rect(Rect2(box.position,Vector2(4.,box.size.y)),g.GOLD)
+ var middle=box.get_center().y
+ a.write(g,Vector2(box.position.x+18.,middle+7.),option.name,19,Color.WHITE)
+ if option.has("choices"):
+  for j in option.choices.size():
+   var cell=choice(g,i,j)
+   var live=j==value
+   h.draw_rect(cell,Color(g.GOLD,.96) if live else Color("0f2c35"))
+   if not live: h.draw_rect(cell,Color(1.,1.,1.,.10),false,1.)
+   var type=16
+   while type>11 and a.width(option.choices[j],type,a.bold)>cell.size.x-10.: type-=1
+   var faint=option.id=="quality" and j==PRESETS.size() and not live
+   a.write(g,cell.get_center()+Vector2(0.,type*.36),option.choices[j],type,Color("10262d") if live else Color("7c9097" if faint else "d6e1e4"),true,a.bold)
+  return
+ for side in [-1,1]:
+  var key=arrow(g,i,side)
+  h.draw_rect(key,Color("1a4a57"))
+  var at=key.get_center()
+  h.draw_line(at-Vector2(9.,0.),at+Vector2(9.,0.),Color.WHITE,3.)
+  if side>0: h.draw_line(at-Vector2(0.,9.),at+Vector2(0.,9.),Color.WHITE,3.)
+ var bar=track(g,i)
+ var part=float(value-option.low)/(option.high-option.low)
+ var left=Vector2(bar.position.x,middle)
+ h.draw_line(left,left+Vector2(bar.size.x,0.),Color("3c545c"),6.)
+ h.draw_line(left,left+Vector2(bar.size.x*part,0.),g.GOLD,6.)
+ h.draw_circle(left+Vector2(bar.size.x*part,0.),11.,Color.WHITE)
+ a.write(g,Vector2(bar.end.x+52.,middle+7.),amount(option,value),19,Color.WHITE,true,a.bold)
+
+# The panel explains the chosen row and what its current choice does.
+func draw_side(g):
+ var a=g.atlas
+ var box=panel(g)
+ var option=OPTIONS[tab][row]
+ var value=reading(g,option.id)
+ a.plate(g,box,Color(INK,.98),Color(g.BLUE,.35))
+ var x=box.position.x+20.
+ var y=box.position.y+40.
+ a.write(g,Vector2(x,y),option.name,24,Color.WHITE,false,a.bold)
+ var shown:String=option.choices[value] if option.has("choices") else amount(option,value)
+ y+=34.
+ a.write(g,Vector2(x,y),shown,18,g.GOLD,false,a.bold)
+ y+=16.
+ for text in [option.notes[value] if option.has("notes") else option.help,option.get("tail","")]:
+  if text!="": y+=paragraph(g,text,Vector2(x,y),SIDE-40.)+12.
+ if option.id=="colors":
+  y+=34.
+  for item in [["held","Enemy site","9"],["freed","Freed site",""],["home","Your base",""],["goal","Next goal",""],["pin","Waypoint",""]]:
+   a.symbol(g,item[0],Vector2(x+18.,y),item[2],14.)
+   a.write(g,Vector2(x+52.,y+6.),item[1],17)
+   y+=42.
+ if testable(g): a.button(g,test_rect(g),"PERFORMANCE TEST","Y",TILE,g.BLUE,17)
+ a.button(g,reset_rect(g),"PRESS AGAIN TO RESET" if sure else "RESET THIS TAB","X",Color("5a2a22") if sure else TILE,Color.WHITE,17)
+
+func paragraph(g,text:String,at:Vector2,wide:float,size=18,color=Color("d3dfe2")) -> float:
+ var block=TextParagraph.new()
+ block.add_string(text,ThemeDB.fallback_font,size)
+ block.width=wide
+ block.draw(g.hud.get_canvas_item(),at,color)
+ return block.get_size().y

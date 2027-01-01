@@ -23,6 +23,9 @@ var sheets=[]
 var batch:=MultiMesh.new()
 var sound_bank={}
 var effects_db=0.
+var most=LIMIT              # The SMOKE AND DEBRIS setting lowers these.
+var lumps=CHUNKS
+var lights=8
 var random:=RandomNumberGenerator.new()
 var side:=1
 var carry=0.
@@ -104,7 +107,7 @@ func sound(key,volume):
 
 # wait holds a puff back, so smoke can follow the fire that makes it.
 func puff(point,velocity,tint,life,size,growth,gravity=0.,stretch=0.,wait=0.):
- if particles.size()>=LIMIT: return
+ if particles.size()>=most: return
  var particle=Puff.new()
  particle.p=point
  particle.v=velocity
@@ -118,7 +121,7 @@ func puff(point,velocity,tint,life,size,growth,gravity=0.,stretch=0.,wait=0.):
  particles.append(particle)
 
 func flash(point,energy,radius,span,color=Color("ffb457")):
- if flashes.size()>=8: return
+ if flashes.size()>=lights: return
  var light=OmniLight3D.new()
  light.light_energy=energy
  light.light_color=color
@@ -204,7 +207,7 @@ func burst(point:Vector3,large:bool,water:bool,metal:bool):
 # Solid fragments that arc, bounce once and settle.
 func debris(point:Vector3,count:int,floor:float):
  for i in count:
-  if chunks.size()>=CHUNKS: return
+  if chunks.size()>=lumps: return
   var chunk=Chunk.new()
   chunk.p=point
   chunk.v=scatter(9.5,6.6)+Vector3.UP*2.4

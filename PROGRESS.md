@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+- Version 0.68 (69) adds a full settings menu and three save slots.
+- `flight_settings.gd` holds 34 options in one table, in five tabs: gameplay, graphics, audio, controls and display. Each row is a set of choices or a slider, with an explanation beside it. Older settings files carry over.
+- New options: difficulty, aim assist, auto-fire, camera follow, time of day, four quality levels, frame rate limit, smooth edges, shadows, water reflections, grass, smoke, separate sliders for weather and warnings, look speed, a floating left stick, vibration, opacity, radar, marker colors, damage flash and reduced motion. The defaults play exactly like 0.67.
+- The marker colors were picked by simulating three kinds of color blindness. The standard gold and red, and the pink and blue, were close to identical for some players.
+- `saves.gd` keeps the automatic save and three slots in the same file format. It asks before it replaces anything, writes to a spare file first, and rebuilds the world from the file after a load.
+- `haptics.gd` shakes the phone or the controller for hits, crashes, landings, rockets and the guns.
+- The title shows CONTINUE once there is a game to go on with. The pause screen gained SAVE GAME and MAIN MENU. The Android back button now closes a screen or pauses instead of quitting. The grove test moved into the GRAPHICS tab as PERFORMANCE TEST.
+- Not done from the design document: changing the button layout, text size and subtitles.
+- All twenty-one test suites pass on desktop. `tools/settings/check.gd` is new, and `test_controls.gd` works again. Vibration, the back button and the speed of each quality level are untested on a real phone.
+- Next: radio voices and music, when wanted.
+
+## Previous milestones
+
 - Version 0.67 (68) adds an armed patrol boat at pads beside water, the fourth vehicle in the VEHICLES menu. It costs 1,800 CR.
 - `boat_kit.gd` builds the model in code: an inflatable hull with grab lines, a wheel stand, two outboard motors and a gunner with twin guns at the bow. It has 8,638 triangles.
 - `boat.gd` holds the sailing: the same waves as the water shader, planing, banking, shores, low bridges, bobbing at rest, sinking, spray, a foam trail, buoys and the display. One step takes about 0.1 ms on this desktop. `rover.gd` still holds the gun, cameras, bumps and damage for all four vehicles.
@@ -11,9 +24,6 @@
 - The world map shows moorings once it is zoomed in, and the symbol key lists them.
 - Land vehicles now lean out of a bend. In 0.66 they leaned into it.
 - All nineteen test suites pass on desktop. `tools/boats/check.gd` is new. Touch steering, sound balance and speed are untested on a real phone.
-- Next: settings with save slots.
-
-## Previous milestones
 
 - Version 0.66 (67) adds three land vehicles that swap with the helicopter at any open service pad.
 - `rover_kit.gd` builds the models in code. Their shapes start from the three large off-roaders in Paper Rally, folded smaller and given military parts: a bull bar, roof gun and spare fuel on the scout, armor plates, a ram and a turret on the patrol wagon, and long springs, a roll cage and a bed gun on the supply truck. Each has 10,000 to 12,500 triangles.

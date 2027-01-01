@@ -35,6 +35,8 @@ var garage=preload("res://garage.gd").new()
 var player:Node3D               # The helicopter, or the pilot on foot.
 var sights=false                # AIM is switched on by touch.
 var engine_db=-17.
+var weather_db=0.
+var alarm_db=0.
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
@@ -71,10 +73,11 @@ var roads=preload("res://roads.gd").new()
 var meadow=preload("res://flora/meadow.gd").new()
 var full_world=FullWorld.new()
 var suppress_map_confirm=false
-const GOLD = Color("ffbc59")
-const BLUE = Color("75f9ed")
-const RED = Color("ff6549")
-const PIN = Color("eba3fb")
+# Display colors. The MARKER COLORS setting can change them.
+var GOLD = Color("ffbc59")
+var BLUE = Color("75f9ed")
+var RED = Color("ff6549")
+var PIN = Color("eba3fb")
 const MAIN_ROTOR_SPEED = Airframe.MAIN
 const TAIL_ROTOR_SPEED = Airframe.FAN
 const ROTOR_SHUTTER_SECONDS = 1. / 42.
@@ -92,6 +95,7 @@ var camera_settings_path="user://flight-view.cfg"
 var reflected = Camera3D.new()
 var mirror = SubViewport.new()
 var hud = Control.new()
+var touch = Control.new()      # Sticks and buttons, which fade on their own.
 var noise = FastNoiseLite.new()
 const Scenery=preload("res://scenery.gd")
 var sea_material
@@ -138,6 +142,9 @@ var engine = AudioStreamPlayer.new()
 var hit = 0.
 var pad = -1
 var preferences=preload("res://flight_settings.gd").new()
+const Saves=preload("res://saves.gd")
+var saves=Saves.new()
+var haptics=preload("res://haptics.gd").new()
 var sun:DirectionalLight3D
 var environment:Environment
 var right_stick=Vector2.ZERO
@@ -998,7 +1005,6 @@ func _ready():
  add_child(engine)
  engine.stream=preload("res://rotor.wav")
  engine.volume_db=-17
- preferences.restore(self)
  Input.joy_connection_changed.connect(controller_changed)
  sync_controllers(Input.get_connected_joypads())
  engine.play()
@@ -1006,11 +1012,20 @@ func _ready():
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
+ add_child(touch)
+ touch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ touch.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ touch.draw.connect(draw_touch)
  atlas.setup(self)
+ preferences.restore(self)
+ # The Android back button closes a screen or pauses. It only quits from the title.
+ get_tree().quit_on_go_back=false
  var capturing=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args()
  if not capturing:
   restore_checkpoint()
   if world_zones.outlook.size()==2 and sky.KINDS.has(world_zones.outlook[1]): sky.reset(world_zones.outlook[0],world_zones.outlook[1])
+  if Saves.resume: state=""
+ Saves.resume=false
  if startup:
   await startup.stage(1.,"FLIGHT CHECK COMPLETE")
   startup.finish()
@@ -1077,9 +1092,11 @@ func _exit_tree():
 
 var benchmark
 
-func benchmark_rect():
- if state=="TIDEHAWK": return title_button(3)
- return Rect2(hud.size.x-588.,hud.size.y-202.,234.,48.)
+func start_benchmark():
+ # The test rebuilds the world when it ends, so keep what is done so far.
+ if begun(): save_checkpoint()
+ benchmark=preload("res://grove_benchmark.gd").new()
+ benchmark.begin(self)
 
 func _notification(what):
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -1089,6 +1106,17 @@ func _notification(what):
   fingers.clear()
   atlas.touches.clear()
   if state=="": state="PAUSED"
+  haptics.stop(self)
+ elif what==NOTIFICATION_WM_GO_BACK_REQUEST: go_back()
+
+func go_back():
+ if state=="TIDEHAWK" and not (hangar.opened or preferences.opened or saves.opened or changelog_open or benchmark):
+  get_tree().quit()
+  return
+ var e=InputEventKey.new()
+ e.keycode=KEY_ESCAPE
+ e.pressed=true
+ _input(e)
 
 func controller_changed(_device,_connected):
  sync_controllers(Input.get_connected_joypads())
@@ -1126,7 +1154,19 @@ func _input(e):
   preferences.handle(self,e,tap)
   hud.queue_redraw()
   return
+ if saves.opened:
+  saves.handle(self,e,tap)
+  hud.queue_redraw()
+  return
  if state in ["TIDEHAWK","PAUSED"] and not changelog_open:
+  if (tap and saves_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_F5) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X):
+   saves.open(self)
+   hud.queue_redraw()
+   return
+  if state=="PAUSED" and ((tap and menu_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_BACKSPACE) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK)):
+   state="TIDEHAWK"
+   hud.queue_redraw()
+   return
   if (tap and hangar_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_H) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_SHOULDER):
    hangar.opened=true
    hangar.settle(self)
@@ -1138,9 +1178,8 @@ func _input(e):
    hud.queue_redraw()
    return
  if state=="TIDEHAWK" and not changelog_open:
-  if (tap and benchmark_rect().has_point(e.position)) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X) or (e is InputEventKey and e.pressed and e.keycode==KEY_F8):
-   benchmark=preload("res://grove_benchmark.gd").new()
-   benchmark.begin(self)
+  if e is InputEventKey and e.pressed and e.keycode==KEY_F8:
+   start_benchmark()
    return
  var map_key=(e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_M) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK)
  var close_map=e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
@@ -1202,8 +1241,10 @@ func load_camera_mode():
  var saved=settings.get_value("flight","camera",CameraMode.TACTICAL)
  if saved is int and saved>=0 and saved<CAMERA_NAMES.size(): camera_mode=saved
 
-func cycle_camera():
- camera_mode=(camera_mode+1)%CAMERA_NAMES.size()
+func cycle_camera(): set_camera((camera_mode+1)%CAMERA_NAMES.size())
+
+func set_camera(mode:int):
+ camera_mode=mode
  camera_heading=craft.rotation.y
  if camera_settings_path.is_empty(): return
  var settings=ConfigFile.new()
@@ -1480,14 +1521,28 @@ func advance_flight(axis:Vector2,dt:float):
  desired=maxf(desired,impacts.solids.top(craft.position.x,craft.position.z,craft.position.y+.4)+3.)
  craft.position.y=motion.follow(craft.position.y,desired,dt)
 
+# A floating stick is centred where the thumb landed.
 func stick_center(i):
+ if i==TouchRole.MOVE:
+  for finger in fingers.values(): if finger.role==i and finger.has("anchor"): return finger.anchor
  return Vector2(157. if i==TouchRole.MOVE else hud.size.x-157.,hud.size.y-143.)
 
 func weapon_center(i):
  if i==TouchRole.DEFENSE: return hud.size-Vector2(456.,151.)
  return hud.size-Vector2(330.,218. if i==TouchRole.GUN else 85.)
 
+func floats(point:Vector2) -> bool:
+ return preferences.on("stick") and point.x<hud.size.x*.42 and point.y>hud.size.y*.34
+
+func grip(role:int,point:Vector2) -> Dictionary:
+ if role!=TouchRole.MOVE or not floats(point): return {"role":role,"point":point}
+ return {"role":role,"point":point,"anchor":point.clamp(Vector2(108.,108.),hud.size-Vector2(108.,108.))}
+
 func capture_touch(index,point):
+ if floats(point):
+  for finger in fingers.values(): if finger.role==TouchRole.MOVE: return
+  fingers[index]=grip(TouchRole.MOVE,point)
+  return
  for role in TouchRole.values():
   if role==TouchRole.DEFENSE and defenses.fitted(self)=="": continue
   var center=stick_center(role) if role<=TouchRole.LOOK else weapon_center(role)
@@ -1499,7 +1554,7 @@ func capture_touch(index,point):
   return
 
 func filtered_axis(v:Vector2) -> Vector2:
- var dead=preferences.values[2][3]*.01
+ var dead=preferences.share("dead")
  return v.limit_length() if v.length()>dead else Vector2.ZERO
 
 func view_axis(axis:Vector2) -> Vector2:
@@ -1529,11 +1584,10 @@ func controls(dt):
    TouchRole.LOOK: right_stick=filtered_axis((finger.point-stick_center(TouchRole.LOOK))/88.)
    TouchRole.GUN: cannon=true
    TouchRole.ROCKET: missile=true
- var tuning=preferences.values[2]
- var climb=right_stick.y*(1. if tuning[2] else -1.)
- altitude_trim=0. if impacts.landed else clampf(altitude_trim+climb*tuning[1]*dt,-1.2,60.)
+ var climb=right_stick.y*(1. if preferences.on("vertical") else -1.)
+ altitude_trim=0. if impacts.landed else clampf(altitude_trim+climb*preferences.of("climb")*dt,-1.2,60.)
  var agility:float=Armory.frame(world_zones).turn
- if not impacts.landed: craft.rotation.y-=right_stick.x*dt*2.2*tuning[0]*.01*agility
+ if not impacts.landed: craft.rotation.y-=right_stick.x*dt*2.2*preferences.share("turn")*agility
  var axis=view_axis(stick)
  # Only deliberate yaw and firing at a locked target may change heading.
  var dir=Vector3.ZERO
@@ -1541,10 +1595,15 @@ func controls(dt):
  impacts.advance(self,dt)
  var target=null
  var distance=18.
+ var assisted:bool=preferences.on("aim")
  for g in guns+hostiles.marks(self):
   if g.hp<=g.pending: continue
   var d=craft.position.distance_to(g.node.position)
   if d>=18.: continue
+  if not assisted:
+   # Without help, the nose has to point at the target.
+   var line:Vector3=g.node.position-craft.position
+   if absf(angle_difference(craft.rotation.y,atan2(-line.x,-line.z)))>.17+1.2/maxf(3.,d): continue
   if camera_mode!=CameraMode.TACTICAL:
    var offset:Vector3=g.node.position-craft.position
    if offset.dot(-cam.global_basis.z.slide(Vector3.UP).normalized())<2.: continue
@@ -1557,6 +1616,7 @@ func controls(dt):
    distance=d
  locked=target!=null
  held_target=target
+ if locked and not impacts.landed and preferences.on("autofire"): cannon=true
  if cannon and (not cannon_held or cooldown<=0.): trigger_buffer=.41
  cannon_held=cannon
  if missile and reload_time<=0 and (not rocket_held or locked):
@@ -1565,7 +1625,7 @@ func controls(dt):
  rocket_held=missile
  var want_rocket=rocket_buffer>0. and rockets>0 and (locked or free_rocket)
  var shooting=trigger_buffer>0. or want_rocket
- if locked and shooting: dir=target.node.position-craft.position
+ if locked and shooting and assisted: dir=target.node.position-craft.position
  var yaw=atan2(-dir.x,-dir.z)
  if Vector2(dir.x,dir.z).length()>.08 and not impacts.landed:
   craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*9.*agility)
@@ -1583,6 +1643,7 @@ func controls(dt):
   var round_power=cannon_power(target)
   var ammo=Armory.ammo(world_zones)
   weapons.warhead=Armory.frame(world_zones).warhead
+  haptics.pulse(self,.45 if heavy else .14,.12 if heavy else .04)
   weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0)
  trigger_buffer-=dt
  rocket_buffer-=dt
@@ -1645,6 +1706,8 @@ func flying() -> bool: return player==craft
 
 # All damage arrives here, to the helicopter, the vehicle or the pilot on foot.
 func harm(damage:float):
+ damage*=preferences.toll()
+ haptics.pulse(self,clampf(.25+damage*.05,.25,1.),.10+minf(.2,damage*.02))
  if walker.active: walker.wound(self,damage*walker.WOUND)
  elif rover.active: rover.wound(self,damage)
  elif not defenses.absorbs(self,damage): hp-=damage*Armory.plating(world_zones)
@@ -1709,7 +1772,7 @@ func mission(dt):
  port_moving=false
  var away=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
  var burn=.12+speed.length()*.0025 if sortie_complete and away else .35+speed.length()*.032
- if not impacts.landed: fuel-=dt*burn
+ if not impacts.landed: fuel-=dt*burn*preferences.thirst()
  active_service=world_zones.service_pad_at(craft.position,stage) if speed.length()<3. else -1
  if active_service>=0:
   fuel=min(100.,fuel+dt*28.)
@@ -1938,13 +2001,20 @@ func update_view(dt):
  if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin if flying() else player.position)
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed if flying() else Vector3.ZERO,null if flying() else player.position)
  harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
- heat_haze.update_effects(cam,craft,speed if flying() else Vector3.ZERO,atmosphere.plumes,atmosphere.elapsed)
+ heat_haze.visible=not preferences.calm() and preferences.on("effects")
+ if heat_haze.visible: heat_haze.update_effects(cam,craft,speed if flying() else Vector3.ZERO,atmosphere.plumes,atmosphere.elapsed)
  leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)
  leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
  leaves.set_shader_parameter("wash_lean",atmosphere.wash_lean)
  leaves.set_shader_parameter("wash_time",atmosphere.elapsed)
  atlas.refresh(self,dt)
  if state!="WORLD MAP" or atlas.due(self,dt): hud.queue_redraw()
+ var playing:bool=state=="" and not (hangar.opened or garage.opened or benchmark!=null)
+ hud.modulate.a=preferences.share("hud") if playing else 1.
+ touch.visible=playing and pad<0
+ if touch.visible:
+  touch.modulate.a=preferences.share("touch")
+  touch.queue_redraw()
 
 func update_camera(dt:float):
  var body=player if not hangar.opened and state!="TIDEHAWK" else craft
@@ -1961,12 +2031,12 @@ func update_camera(dt:float):
  var view_depth=780. if outside or forward_view else 140.
  reflected.fov=cam.fov
  var mirror_depth=420. if outside or forward_view else 140.
- var reflection_size=Vector2i(get_viewport().get_visible_rect().size/2.5)
+ var reflection_size=Vector2i(get_viewport().get_visible_rect().size/(2.5 if preferences.of("water")!=1 else 5.))
  if mirror.size!=reflection_size: mirror.size=reflection_size
  # Move the water's mesh bounds with the aircraft while sampling waves in world space.
  sea.position=Vector3(pose.origin.x,0.,pose.origin.z)
  var spread=820. if forward_view else (580. if outside else 110.)
- var cruise_scale=smoothstep(12.,Motion.TOP_SPEED,speed.length())
+ var cruise_scale=smoothstep(12.,Motion.TOP_SPEED,speed.length()) if not preferences.calm() else .4
  var focus=pose.origin+speed.limit_length(26.)*.29-Vector3.UP*2.3
  var offset=Vector3(0.,24.,27.)*(1.+cruise_scale*.75)
  if hangar.opened:
@@ -1985,7 +2055,7 @@ func update_camera(dt:float):
   focus=eye+walker.gaze()*20.
   offset=eye-focus
  elif mode==CameraMode.CHASE:
-  camera_heading=lerp_angle(camera_heading,heading,1.-exp(-dt*8.))
+  camera_heading=lerp_angle(camera_heading,heading,1.-exp(-dt*[5.,8.,16.][preferences.of("follow")]))
   var forward=Vector3.FORWARD.rotated(Vector3.UP,camera_heading)
   focus=pose.origin+forward*(3.1+4.*cruise_scale)+Vector3.UP*.25
   offset=Vector3.UP*(5.4+3.*cruise_scale)-forward*(13.5+11.*cruise_scale)
@@ -2072,11 +2142,19 @@ func hangar_button_rect() -> Rect2:
 func settings_button_rect() -> Rect2:
  return title_button(2) if state=="TIDEHAWK" else preferences.button(self)
 
+func saves_button_rect() -> Rect2:
+ return title_button(3) if state=="TIDEHAWK" else saves.button(self)
+
+func menu_button_rect() -> Rect2: return Rect2(802.,44.,234.,60.)
+
+# A game on file can be continued.
+func begun() -> bool: return stage>0 or sortie_complete or not world_zones.destroyed.is_empty()
+
 func draw_title():
  title_art.backdrop(hud)
  var area=Rect2((hud.size.x-1090.)*.5,hud.size.y-114.,1090.,114.)
  title_art.paper(hud,area)
- var captions=["LAUNCH  /  A","HQ HANGAR  /  RB","SETTINGS  /  LB","GROVE TEST  /  X","CHANGELOG  /  Y"]
+ var captions=["CONTINUE  /  A" if begun() else "START  /  A","HQ HANGAR  /  RB","SETTINGS  /  LB","SAVES  /  X","CHANGELOG  /  Y"]
  for index in captions.size():
   title_art.button(hud,title_button(index),captions[index],index==0)
  title_art.caption(hud,area.position+Vector2(0.,100.),release_label(0),16,area.size.x)
@@ -2097,6 +2175,9 @@ func display():
   return
  if preferences.opened:
   preferences.draw(self)
+  return
+ if saves.opened:
+  saves.draw(self)
   return
  if changelog_open:
   display_changelog()
@@ -2120,7 +2201,11 @@ func display():
    var options=preferences.button(self)
    hud.draw_rect(options,Color("12333e"))
    hud.draw_rect(options,BLUE,false,2.)
-   label(options.get_center()+Vector2(0,7),"SETTINGS   /   LB",21,BLUE,true)
+   label(options.get_center()+Vector2(0,7),"SETTINGS   /   LB",20,BLUE,true)
+   for extra in [[saves.button(self),"SAVE GAME   /   X"],[menu_button_rect(),"MAIN MENU   /   BACK"]]:
+    hud.draw_rect(extra[0],Color("12333e"))
+    hud.draw_rect(extra[0],Color(1.,1.,1.,.55),false,2.)
+    label(extra[0].get_center()+Vector2(0,7),extra[1],20 if extra[1].length()<18 else 18,Color.WHITE,true)
   var notes=changelog_button_rect()
   hud.draw_rect(notes,Color("17404b"))
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
@@ -2137,7 +2222,7 @@ func display():
   hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED"] else "RETRY    /    A",HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
   return
  if not flying(): walker.draw_pain(self)
- elif hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit))
+ elif hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit*preferences.share("flash")))
  hud.draw_rect(Rect2(32,24,314,86),dark)
  var names=["HEALTH","AMMO"] if walker.active else (["HULL","GUN"] if rover.active else ["HULL","FUEL"])
  var levels=[walker.health,100.*walker.loaded/walker.MAGAZINE] if walker.active else ([rover.hull,100.*(1.-rover.heat)] if rover.active else [hp,fuel])
@@ -2213,6 +2298,13 @@ func display():
  elif handing_over: hold=1.65*survey_handover_hold/SURVEY_HANDOVER_SECONDS
  if hold>0: hud.draw_rect(Rect2(mid.x-90,95,180*hold/1.65,7),BLUE)
  var radar=Vector2(w-190,105)
+ if not preferences.on("radar"):
+  # A plain button opens the map. Everything else the radar shows is drawn out of sight.
+  var box=Rect2(radar-Vector2(66.,28.),Vector2(132.,56.))
+  hud.draw_rect(box,dark)
+  hud.draw_rect(box,BLUE,false,2.)
+  label(radar+Vector2(0.,7.),"MAP",20,BLUE,true)
+  radar.y=-4000.
  hud.draw_circle(radar,78,dark)
  ring(radar,78,BLUE)
  label(radar+Vector2(0,101),"WORLD MAP",15,BLUE,true)
@@ -2285,6 +2377,18 @@ func display():
   var id=defenses.fitted(self)
   if id!="": label(Vector2(176,214),"X   %s"%Armory.ITEMS[id].tag if defenses.wait<=0. else "%s  %d s"%[Armory.ITEMS[id].tag,ceili(defenses.wait)],17,Color("5fe0bd") if defenses.wait<=0. else Color("c3ced2"))
   return
+
+# Everything a thumb rests on, on a layer of its own. Helpers draw on hud, so it stands in.
+func draw_touch():
+ var main=hud
+ hud=touch
+ if walker.active: walker.draw_touch(self)
+ elif rover.active: rover.draw_touch(self)
+ else: draw_sticks()
+ hud=main
+
+func draw_sticks():
+ var dark=Color(.018,.055,.074,.77)
  for i in 2:
   var base=stick_center(i)
   var accent=BLUE if i==0 else GOLD
