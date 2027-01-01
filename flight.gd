@@ -1998,7 +1998,7 @@ func vegetation(hub:Vector3,strength:float,focus:Vector3,budget=1):
 
 func populate_forest(budget=1):
  forest.stream(self,cam.position,budget)
- var seen=state=="" and camera_mode!=CameraMode.NOSE and not walker.active and not benchmark
+ var seen=state=="" and camera_mode!=CameraMode.NOSE and not walker.active and not benchmark and cam.position.distance_squared_to(player.position)>9.
  forest.part(player.position,(6.5 if player==craft else 4.5) if seen else 0.)
 
 func update_view(dt):

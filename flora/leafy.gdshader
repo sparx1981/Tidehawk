@@ -61,7 +61,7 @@ void fragment(){
  float open=gone;
  if(watched.w>0.){
   // Leaves between the camera and the player thin out.
-  float along=dot(VERTEX,player)/dot(player,player);
+  float along=clamp(dot(VERTEX,player)/max(dot(player,player),1.),0.,1.);
   float wide=watched.w*(.45+.55*along);
   open=max(open,step(along,.985)*.94*(1.-smoothstep(wide*.5,wide,length(VERTEX-player*along))));
  }

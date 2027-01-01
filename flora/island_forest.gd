@@ -17,7 +17,7 @@ const BLOCK=2               # Squares along each side of a far block.
 const RECORD=10             # Bytes for one tree in grove.dat.
 const BAND=Vector2(64.,94.)
 # By quality level: distance of full detail, scale of every other near distance, and the far limit.
-const LEVELS=[[17.,.70,380.],[22.,.84,560.],[25.,1.,800.],[46.,1.4,1050.]]
+const LEVELS=[[13.,.60,360.],[18.,.80,540.],[25.,1.,800.],[46.,1.4,1050.]]
 const SHADE=256             # Metres and pixels of the canopy shade map.
 
 var anchors={}              # Plants placed by other code, by square.
