@@ -148,6 +148,7 @@ class Round:
  var node:Node3D
  var trail=0.
  var by=""
+ var lure=null        # A flare this missile follows instead.
 
 var kit=Kit.new()
 var layouts={}           # rank -> settled posts, fixed for the session
@@ -626,7 +627,7 @@ func command(g,site:Site,dt:float):
  var medic:Unit=null
  for u in site.units:
   if u.hp<=0: continue
-  if u.kind in ["mast","comms"] and u.stall<=0.: radio=true
+  if u.kind in ["mast","comms"] and u.stall<=0. and not g.defenses.jamming(): radio=true
   if u.kind=="medic": medic=u
   if not site.alert and not quiet and sees(g,u): sound_alarm(g,site)
  if site.alert:
@@ -796,7 +797,7 @@ func strafe(g,site:Site,u:Unit,dt:float,quiet:bool):
   0:
    u.clock-=dt
    if u.clock>0.: return
-   if quiet or not site.alert:
+   if quiet or not site.alert or g.defenses.jamming():
     u.clock=1.
     return
    u.mode=1
@@ -911,7 +912,7 @@ func shell(g,dt:float):
    var q=p+Vector3(cos(i*1.57+.5),random.randf_range(-.2,.2),sin(i*1.57+.5))*(1.4+.5*i)
    g.weapons.burst(q,i==0,false,i<2)
   if flat(g.craft.position,p)<BARRAGE.radius and absf(g.craft.position.y-p.y)<9. and g.hp>0.:
-   g.hp-=BARRAGE.damage*Armory.plating(g.world_zones)
+   g.harm(BARRAGE.damage)
    g.hit=maxf(g.hit,.32)
    last_by="spotter"
 
@@ -931,6 +932,7 @@ func sound_alarm(g,site:Site):
 
 # Terrain and rooftops hide the aircraft. Sample the sightline between them.
 func in_view(g,u:Unit) -> bool:
+ if g.defenses.hidden(g): return false
  var eye=u.node.position+Vector3.UP*maxf(1.,u.aim)
  var target:Vector3=g.craft.position
  for i in range(1,6):
@@ -1013,6 +1015,10 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
  if u.spec.arm=="": return
  u.clock-=dt
  if quiet or not site.alert: return
+ if g.defenses.hidden(g) or g.defenses.blinds(g,u):
+  u.burst=0
+  u.clock=maxf(u.clock,.4)
+  return
  var arm=ARMS[u.arm()]
  var sharp=(site.rank-4)/11.
  var target:Vector3=g.craft.position
@@ -1049,7 +1055,7 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  var flight=minf(from.distance_to(target)/arm.speed,.9)
  target+=g.speed*flight*lerpf(.30,.66,sharp)
  var direction=from.direction_to(target)
- var wobble=arm.spread*lerpf(1.35,.8,sharp)
+ var wobble=arm.spread*lerpf(1.35,.8,sharp)+(.17 if g.defenses.dazzling() else 0.)
  var straight=direction
  for i in arm.get("pellets",1):
   direction=(straight+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*wobble).normalized()
@@ -1083,23 +1089,26 @@ func orient(shot:Round):
  shot.node.scale=big
 
 func fly(g,dt:float):
- var plating=Armory.plating(g.world_zones)
  var craft:Vector3=g.craft.position
  for i in range(rounds.size()-1,-1,-1):
   var shot=rounds[i]
   var old=shot.p
   if shot.turn>0.:
-   var want=shot.p.direction_to(craft)
+   var want=shot.p.direction_to(shot.lure.p if shot.lure!=null else craft)
    var now=shot.v.normalized()
    var angle=now.angle_to(want)
-   if angle>.001: shot.v=now.slerp(want,minf(1.,shot.turn*dt/angle)).normalized()*shot.v.length()
+   # Heat from a flare pulls harder than radar or a wire ever could.
+   var turn:float=shot.turn if shot.lure==null else 4.
+   if angle>.001: shot.v=now.slerp(want,minf(1.,turn*dt/angle)).normalized()*shot.v.length()
+   if shot.lure!=null and shot.p.distance_to(shot.lure.p)<1.1: shot.life=0.
   shot.p+=shot.v*dt
   shot.life-=dt
   var near=Geometry3D.get_closest_point_to_segment(craft,old,shot.p)
   var spent=shot.life<=0.
-  if near.distance_to(craft)<1.4 and g.hp>0.:
+  # A missile that took a flare passes the aircraft by.
+  if near.distance_to(craft)<1.4 and g.hp>0. and shot.lure==null:
    g.hit=maxf(g.hit,.32 if shot.damage>=5. else .13)
-   g.hp-=shot.damage*plating
+   g.harm(shot.damage)
    last_by=shot.by
    g.weapons.burst(near,shot.turn>0.,false,true)
    spent=true
@@ -1138,7 +1147,7 @@ func cause() -> String: return "Shot down by %s. "%TITLES[last_by] if TITLES.has
 func incoming() -> int:
  var count=0
  for shot in rounds:
-  if shot.turn>0.: count+=1
+  if shot.turn>0. and shot.lure==null: count+=1
  return count
 
 # Direct hits arrive from ordnance.gd with the target it locked.
@@ -1187,7 +1196,7 @@ func fell(g,site:Site,u:Unit):
   g.weapons.burst(point+Vector3.UP,true,false,false)
   blast(g,point,u.spec.blast,8,u)
   if g.craft.position.distance_to(point)<u.spec.blast*.8:
-   g.hp-=9.
+   g.harm(9.)
    last_by=u.kind
    g.hit=.3
  if u.kind=="hangar": say("HANGAR DESTROYED   /   NO MORE AIR ATTACKS")
@@ -1320,6 +1329,9 @@ func draw_hud(g,radar:Vector2):
   var p=g.cam.unproject_position(above)
   if p.y<118. or p.y>hud.size.y-40.: continue
   if u.spec.has("mark"): draw_mark(g,p,u.spec.mark)
+  if g.defenses.blinds(g,u):
+   hud.draw_circle(p-Vector2(0.,15.),14.,INK)
+   g.hangar.glyph(g,"jammer",p-Vector2(0.,15.),.40,Color("5fd8ff"))
   if u.core or u.hp<u.full:
    var wide=42. if u.core else 24.
    hud.draw_rect(Rect2(p.x-wide*.5-1.,p.y-1.,wide+2.,6.),Color(0.,0.,0.,.5))
@@ -1342,7 +1354,7 @@ func draw_hud(g,radar:Vector2):
  draw_boss(g)
  if (incoming()>0 or plane or not strikes.is_empty()) and fmod(clock,.42)<.28:
   hud.draw_rect(Rect2(middle-154.,196.,308.,34.),Color(.42,.04,.02,.86))
-  g.label(Vector2(middle,219.),"MISSILE   /   BREAK AWAY" if incoming()>0 else ("AIR ATTACK   /   LEAVE THE RED LINE" if plane else "BARRAGE   /   LEAVE THE RED CIRCLE"),17,Color.WHITE,true)
+  g.label(Vector2(middle,219.),("MISSILE   /   DROP FLARES" if g.defenses.ready(g) and g.defenses.fitted(g)=="flares" else "MISSILE   /   BREAK AWAY") if incoming()>0 else ("AIR ATTACK   /   LEAVE THE RED LINE" if plane else "BARRAGE   /   LEAVE THE RED CIRCLE"),17,Color.WHITE,true)
  var out=way_out(g)
  if out!=Vector3.ZERO: draw_way_out(g,Vector2(middle+182.,213.),out)
  if clock<notice_until:

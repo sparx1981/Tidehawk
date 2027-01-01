@@ -62,6 +62,7 @@ func attempt(rank:int,s:int):
  g.hp=100.
  g.fuel=100.
  g.rockets=z.Armory.rockets(z)
+ g.defenses.reset(g)
  var damage=0.
  var hits={}
  var fuel=0.
@@ -101,7 +102,12 @@ func fly(center:Vector3,radius:float):
  var to=Vector2(goal.x-g.craft.position.x,goal.z-g.craft.position.z)
  var wish=to.normalized()
  if near<16.: wish=to.normalized().rotated(PI*.5*turn)*.9+to.normalized()*(.5 if near>12. else -.4)
+ if g.defenses.kind=="smoke" and g.defenses.left>0.: # Fight from inside the cloud.
+  var back:Vector3=g.defenses.cloud-g.craft.position
+  wish=Vector2(back.x,back.z)*.25
  if randf()<.004: turn=-turn
+ # Any defense goes out once guns are in range, and flares for a missile too.
+ if g.defenses.ready(g) and (near<14. or (g.hostiles.incoming()>0 and g.defenses.fitted(g)=="flares")): g.defenses.use(g)
  g.fingers.clear()
  g.fingers[0]={"role":g.TouchRole.MOVE,"point":g.stick_center(g.TouchRole.MOVE)+wish.limit_length()*(88.*pace if near<20. else 88.)}
  if g.locked:

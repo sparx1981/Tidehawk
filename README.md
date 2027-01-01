@@ -19,6 +19,7 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 | Climb and descend | Right stick vertically | Right stick vertically | W / S |
 | Cannon | Hold GUN | A, RB or RT | Space |
 | Rocket | RKT | B or LB | R |
+| Defense, once one is fitted | The third button | X or LT | F |
 | Cycle camera | View | Right stick click (R3) | V |
 | Pause | II | Start | Esc |
 
@@ -81,7 +82,7 @@ Tap a site or any spot on the map, then tap **Set waypoint** to mark it. A purpl
 
 Open **HQ hangar** from the title or pause screen. Hover slowly over Tidehawk Atoll to buy or change parts. Credits come from rescues, targets, contracts and freed sites. Blueprints come from supply caches and commanders.
 
-The strip at the bottom shows your loadout: one kind of ammo, two extras and one armor part. Fitting a part you own is free, and a full slot gives up the part fitted first. Each part has three levels. The first is cheap and the later ones cost more.
+The strip at the bottom shows your loadout: one kind of ammo, two extras, one armor part and one defense. Fitting a part you own is free, and a full slot gives up the part fitted first. Each part has three levels. The first is cheap and the later ones cost more.
 
 | Part | Use |
 | --- | --- |
@@ -92,7 +93,13 @@ The strip at the bottom shows your loadout: one kind of ammo, two extras and one
 | High Ground | More cannon damage from 8 m above the target. Win Heron Run to unlock it |
 | Splash extender | Rockets damage a wider circle |
 | Rocket racks | Carry up to 14 rockets |
-| Composite armor | Every hit does less damage. The first level needs a blueprint |
+| Composite armor | Every hit does less damage |
+| Reactive armor | Each plate stops one missile, shell or blast completely. Pads and camps rebuild the plates |
+| Flares | Missiles chase the flares, and the glare makes gunners shoot wide for three seconds |
+| Smoke screen | Nobody can aim at you while you stay inside the cloud |
+| Radar jammer | Stops anti-air guns, missile launchers, aircraft and radio calls within 60 m |
+
+The first level of any armor or defense also needs a blueprint. A fitted defense adds a third button beside **GUN** and **RKT**. Its ring fills as it gets ready again, and a pad or camp reloads it at once.
 
 The card on the world map names the best rounds for a held site once you have scouted it. Commanders take only half of any cannon bonus.
 

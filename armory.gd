@@ -2,8 +2,8 @@ extends RefCounted
 
 # Everything the hangar sells and what it does. world_zones.gd stores which
 # levels are owned and fitted. Flight, weapons and garrisons read numbers here.
-const SLOTS={"ammo":1,"extra":2,"armor":1}
-const TABS=[["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"]]
+const SLOTS={"ammo":1,"extra":2,"armor":1,"defense":1}
+const TABS=[["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"],["defense","DEFENSE"]]
 # cost: credits for each level. blueprint: the first level also needs one.
 # value: the number each level gives. The caller supplies the unfitted number.
 const ITEMS={
@@ -30,8 +30,21 @@ const ITEMS={
   "levels":["10 rockets, up from 8","12 rockets","14 rockets"]},
  "composite":{"slot":"armor","name":"Composite armor","cost":[1200,1800,3000],"blueprint":true,"value":[.25,.32,.4],
   "about":"Every hit does less damage to your hull.",
-  "levels":["25% less damage","32% less damage","40% less damage"]}
+  "levels":["25% less damage","32% less damage","40% less damage"]},
+ "reactive":{"slot":"armor","name":"Reactive armor","cost":[1500,2400,3600],"blueprint":true,"value":[2,3,4],
+  "about":"Each plate stops one missile, shell or blast completely. Pads and camps rebuild them.",
+  "levels":["2 plates","3 plates","4 plates"]},
+ "flares":{"slot":"defense","name":"Flares","tag":"FLARES","cost":[1000,1800,3000],"blueprint":true,"value":[12.,9.,6.],
+  "about":"Tap when a missile comes. It chases the flares, and the glare makes gunners shoot wide for 3 s.",
+  "levels":["Ready again in 12 s","Ready again in 9 s","Ready again in 6 s"]},
+ "smoke":{"slot":"defense","name":"Smoke screen","tag":"SMOKE","cost":[1000,1800,3000],"blueprint":true,"value":[5.,7.,9.],
+  "about":"Drop a cloud and fight from inside it. Nobody can aim at you while you stay in. Ready again in 18 s.",
+  "levels":["Hides you for 5 s","Hides you for 7 s","Hides you for 9 s"]},
+ "jammer":{"slot":"defense","name":"Radar jammer","tag":"JAM","cost":[1500,2200,3600],"blueprint":true,"value":[5.,7.,9.],
+  "about":"Stops anti-air guns, missile launchers, aircraft and radio calls within 60 m. Ready again in 20 s.",
+  "levels":["Jams for 5 s","Jams for 7 s","Jams for 9 s"]}
 }
+const RECHARGE={"smoke":18.,"jammer":20.}
 # Each kind of target is weak to one kind of round.
 const WEAK={
  "ap":["checkpoint","flak","technical","boat","bunker","tank","juggernaut","siege","frigate","deckgun","ciws"],
@@ -71,6 +84,10 @@ static func value(z,id:String,plain):
  return ITEMS[id].value[level-1] if level>0 else plain
 
 static func ammo(z) -> String: return z.loadout.ammo[0] if not z.loadout.ammo.is_empty() else ""
+
+static func defense(z) -> String: return z.loadout.defense[0] if not z.loadout.defense.is_empty() else ""
+
+static func plates(z) -> int: return value(z,"reactive",0)
 
 static func plating(z) -> float: return 1.-value(z,"composite",0.)
 

@@ -22,6 +22,7 @@ const SITES = [WorldZones.POSITIONS[1],WorldZones.POSITIONS[2],WorldZones.POSITI
 var world_zones=WorldZones.new()
 var trial=preload("res://blueprint_run.gd").new()
 var hangar=preload("res://hangar.gd").new()
+var defenses=preload("res://defenses.gd").new()
 var hostiles=preload("res://hostiles.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
@@ -129,7 +130,7 @@ var sun:DirectionalLight3D
 var environment:Environment
 var right_stick=Vector2.ZERO
 var altitude_trim=0.
-enum TouchRole {MOVE,LOOK,GUN,ROCKET}
+enum TouchRole {MOVE,LOOK,GUN,ROCKET,DEFENSE}
 
 func material(code,light=false):
  var key = str(code)+str(light)
@@ -356,6 +357,7 @@ func terrain():
  build_frontier_scenery(stone,shapes,red_cargo)
  roads.build(self)
  hangar.build(self)
+ defenses.build(self)
  trial.build(self)
  add_child(hostiles)
  hostiles.build(self)
@@ -1156,6 +1158,8 @@ func _input(e):
   fingers.clear()
  elif (tap and camera_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_V) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_STICK):
   cycle_camera()
+ elif (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X):
+  defenses.use(self)
  elif e is InputEventScreenTouch:
   if tap: capture_touch(e.index,e.position)
   else: fingers.erase(e.index)
@@ -1441,15 +1445,18 @@ func stick_center(i):
  return Vector2(157. if i==TouchRole.MOVE else hud.size.x-157.,hud.size.y-143.)
 
 func weapon_center(i):
+ if i==TouchRole.DEFENSE: return hud.size-Vector2(456.,151.)
  return hud.size-Vector2(330.,218. if i==TouchRole.GUN else 85.)
 
 func capture_touch(index,point):
- for role in [TouchRole.MOVE,TouchRole.LOOK,TouchRole.GUN,TouchRole.ROCKET]:
+ for role in TouchRole.values():
+  if role==TouchRole.DEFENSE and defenses.fitted(self)=="": continue
   var center=stick_center(role) if role<=TouchRole.LOOK else weapon_center(role)
   if point.distance_to(center)>(109. if role<=TouchRole.LOOK else 60.): continue
   for finger in fingers.values():
    if finger.role==role: return
   fingers[index]={"role":role,"point":point}
+  if role==TouchRole.DEFENSE: defenses.use(self)
   return
 
 func filtered_axis(v:Vector2) -> Vector2:
@@ -1476,6 +1483,7 @@ func controls(dt):
   var look=filtered_axis(Vector2(Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X),Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y)))
   if look!=Vector2.ZERO: right_stick=look
   cannon=cannon or Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>.4
+  if Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)>.4: defenses.use(self)
  for finger in fingers.values():
   match finger.role:
    TouchRole.MOVE: stick=filtered_axis((finger.point-stick_center(TouchRole.MOVE))/88.)
@@ -1554,7 +1562,7 @@ func combat(dt):
   var diff=craft.position-g.node.position
   g.node.rotation.y=atan2(-diff.x,-diff.z)
   g.delay-=dt
-  if diff.length()<20 and g.delay<=0:
+  if diff.length()<20 and g.delay<=0 and not defenses.hidden(self) and not defenses.jamming():
    g.delay=randf_range(1.15,1.82)
    var start=g.node.to_global(Vector3(0,1.19,-2.06))
    var direction=start.direction_to(craft.position+speed*.19)
@@ -1573,12 +1581,16 @@ func combat(dt):
   var closest=Geometry3D.get_closest_point_to_segment(craft.position,old,shot[0].position)
   if closest.distance_to(craft.position)<1.45:
    hit=.32
-   hp-=8.*Armory.plating(world_zones)
+   harm(8.)
    weapons.burst(closest,false,false,true)
    shot[2]=0
   if shot[2]<=0:
    shot[0].queue_free()
    shots.erase(shot)
+
+# All damage to the hull arrives here.
+func harm(damage:float):
+ if not defenses.absorbs(self,damage): hp-=damage*Armory.plating(world_zones)
 
 func near(p):
  return Vector2(craft.position.x-p.x,craft.position.z-p.z).length()<3.35
@@ -1604,6 +1616,7 @@ func restore_checkpoint():
   if world_zones.destroyed.has(gun.id): show_emplacement_wreck(gun)
  recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
  hangar.restore(self)
+ defenses.reset(self)
  trial.reset()
  hostiles.reset()
  mistfall_crew.visible=not world_zones.mistfall_rescued
@@ -1632,6 +1645,7 @@ func mission(dt):
   fuel=min(100.,fuel+dt*28.)
   hp=min(100.,hp+dt*22.)
   rockets=Armory.rockets(world_zones)
+  defenses.service(self)
  if hp<=0 or fuel<=0:
   if supply.carrying or supply.hold>0.: supply.reset(world_zones.ironclad_supplied)
   if harbor_launch.travelled>0.: harbor_launch.restore(world_zones.port_legs)
@@ -1769,6 +1783,7 @@ func _physics_process(dt):
   controls(dt)
   combat(dt)
   hostiles.advance(self,dt)
+  defenses.advance(self,dt)
   mission(dt)
   if state=="": trial.advance(self,previous,dt)
   if world_zones.scan(craft.position): save_checkpoint()
@@ -2028,6 +2043,9 @@ func display():
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
   label(Vector2(286,58+i*34),str(ceili(amount)),16)
+ for i in Armory.plates(world_zones):
+  # Reactive plates sit along the top of the hull bar.
+  hud.draw_rect(Rect2(117.+i*40.,37.,34.,5.),Color("5fe0bd") if i<defenses.plates else Color("45585b"))
  if weather.intensity>.28:
   hud.draw_rect(Rect2(32.,115.,168.,30.),dark)
   label(Vector2(46.,137.),"COASTAL SQUALL",15,BLUE)
@@ -2141,6 +2159,8 @@ func display():
  label(Vector2(47,178),"AGL  %.1f m    %+.1f"%[agl,altitude_trim],17,BLUE)
  if pad>=0:
   label(Vector2(47,214),"ROCKETS  %d"%rockets,17,GOLD)
+  var id=defenses.fitted(self)
+  if id!="": label(Vector2(176,214),"X   %s"%Armory.ITEMS[id].tag if defenses.wait<=0. else "%s  %d s"%[Armory.ITEMS[id].tag,ceili(defenses.wait)],17,Color("5fe0bd") if defenses.wait<=0. else Color("c3ced2"))
   return
  for i in 2:
   var base=stick_center(i)
@@ -2157,6 +2177,7 @@ func display():
   ring(p,54,[BLUE,GOLD][i])
   label(p+Vector2(0,7),["GUN","RKT  "+str(rockets)][i],19,Color.WHITE,true)
   if i==0 and Armory.ammo(world_zones)!="": label(p+Vector2(0,29),Armory.ITEMS[Armory.ammo(world_zones)].tag,14,GOLD,true)
+ if defenses.fitted(self)!="": defenses.draw(self,weapon_center(TouchRole.DEFENSE))
  var camera_button=camera_button_rect()
  hud.draw_rect(camera_button,dark)
  hud.draw_rect(camera_button,Color(.46,.98,.93,.6),false,1.5)

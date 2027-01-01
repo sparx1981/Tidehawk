@@ -27,6 +27,7 @@ func run():
  perimeter()
  weapons_fire()
  ammunition()
+ defenses()
  radio_and_troops()
  fuel_and_supplies()
  air_and_water()
@@ -160,6 +161,9 @@ func perimeter():
 
 func weapons_fire():
  var site=ready_for(4)
+ # Effects and tracers are drawn everywhere, not only around HQ.
+ for p in g.WorldZones.POSITIONS:
+  for cover in [g.weapons.batch.custom_aabb,h.tracers.custom_aabb]: assert(cover.has_point(p+Vector3.UP*200.) and cover.has_point(p))
  # Lock and hit a moving truck through the real controls.
  var truck=one(site,"truck")
  for u in site.units.duplicate():
@@ -303,6 +307,143 @@ func ammunition():
  z.modules.clear()
  z.loadout=z.Armory.empty()
  print("PASS counted damage, burning, spreading fire, stalled machines and wider rocket blasts")
+
+# Hover, let a launcher fire, and count what reaches the hull.
+func under_fire(site,act:Callable) -> float:
+ var launcher=one(site,"rocketeer")
+ var from:Vector3=launcher.node.position+Vector3.UP
+ g.hp=100.
+ g.speed=Vector3.ZERO
+ g.craft.position=from+Vector3(0.,7.,-13.)
+ h.shoot(g,site,launcher,h.ARMS.rpg,from,0.)
+ for i in 200:
+  act.call(i)
+  h.fly(g,STEP)
+  g.defenses.advance(g,STEP)
+ return 100.-g.hp
+
+func defenses():
+ var d=g.defenses
+ var site=ready_for(6)
+ var idle=func(_i): pass
+ assert(under_fire(site,idle)>10.)
+ # Flares draw off a missile already in the air, and one fired a second later.
+ for level in [1,2,3]:
+  fit("flares",level)
+  d.reset(g)
+  assert(under_fire(site,func(i): if i==(45 if level<3 else 62): d.use(g))==0. and h.incoming()==0,"level %d"%level)
+  assert(is_equal_approx(d.span,[12.,9.,6.][level-1]))
+ d.reset(g)
+ d.use(g)
+ for i in 60: d.advance(g,STEP)
+ assert(under_fire(site,idle)==0.)
+ # The glare also spoils a gunner's aim while it lasts.
+ var gunner=one(site,"gunner")
+ var spot_from:Vector3=gunner.node.position+Vector3.UP
+ g.craft.position=spot_from+Vector3(0.,6.,12.)
+ var drift=[0.,0.]
+ for lit in 2:
+  h.rounds.clear()
+  d.left=2. if lit==1 else 0.
+  for i in 40: h.shoot(g,site,gunner,h.ARMS.mg,spot_from,0.)
+  for shot in h.rounds: drift[lit]+=shot.v.angle_to(spot_from.direction_to(g.craft.position))
+ h.rounds.clear()
+ assert(drift[1]>drift[0]*2.)
+ # The button does nothing until it is ready. A pad reloads it.
+ d.flares.clear()
+ d.use(g)
+ assert(d.flares.is_empty() and d.wait>0.)
+ d.left=0.
+ d.service(g)
+ assert(d.ready(g))
+ # Inside the smoke nobody can aim. Leaving it, or waiting, ends that.
+ fit("smoke",1)
+ d.reset(g)
+ site=ready_for(6)
+ var soldier=one(site,"rifleman")
+ g.craft.position=soldier.node.position+Vector3(0.,9.,8.)
+ assert(h.in_view(g,soldier) and h.sees(g,soldier))
+ d.use(g)
+ assert(d.hidden(g) and not h.sees(g,soldier))
+ h.sound_alarm(g,site)
+ h.rounds.clear()
+ for i in 240:
+  h.advance(g,STEP)
+  d.advance(g,STEP)
+ assert(h.rounds.is_empty() and d.hidden(g))
+ g.craft.position.x+=d.RADIUS+1.
+ assert(not d.hidden(g))
+ g.craft.position.x-=d.RADIUS+1.
+ var fired=0
+ for i in 300:
+  h.advance(g,STEP)
+  d.advance(g,STEP)
+  fired=maxi(fired,h.rounds.size())
+ assert(not d.hidden(g) and fired>0)
+ # The jammer silences anti-air, launchers, aircraft and radios. Rifles fire on.
+ fit("jammer",3)
+ d.reset(g)
+ site=ready_for(12)
+ h.sound_alarm(g,site)
+ h.rounds.clear()
+ site.call=5.
+ g.craft.position=site.center+Vector3(0.,9.,0.)
+ d.use(g)
+ var loud={}
+ for i in 500:
+  g.hp=100.
+  h.advance(g,STEP)
+  d.advance(g,STEP)
+  for shot in h.rounds: loud[shot.by]=true
+ assert(d.jamming() and site.call==0. and site.waves==0)
+ assert(not loud.is_empty() and not loud.has("sam") and not loud.has("flak") and not loud.has("gunship"),str(loud))
+ for i in 800:
+  g.hp=100.
+  h.advance(g,STEP)
+  d.advance(g,STEP)
+  for shot in h.rounds: loud[shot.by]=true
+ assert(not d.jamming() and (loud.has("sam") or loud.has("gunship") or loud.has("flak")),str(loud))
+ # Each plate stops one heavy hit. Small arms pass, and a pad rebuilds them.
+ fit("reactive",1)
+ d.reset(g)
+ g.hp=100.
+ for check in [[8.,92.,2],[13.,92.,1],[9.,92.,0],[13.,79.,0]]:
+  g.harm(check[0])
+  assert(is_equal_approx(g.hp,check[1]) and d.plates==check[2],"%.1f %d"%[g.hp,d.plates])
+ g.craft.position=g.HOME+Vector3.UP*5.
+ g.speed=Vector3.ZERO
+ g.mission(STEP)
+ assert(d.plates==2)
+ # Touch, key and controller all reach the same button, and only when fitted.
+ g.state=""
+ var spot:Vector2=g.weapon_center(g.TouchRole.DEFENSE)
+ for role in [g.TouchRole.GUN,g.TouchRole.ROCKET]: assert(spot.distance_to(g.weapon_center(role))>120.)
+ for way in 3:
+  for on in [false,true]:
+   z.loadout=z.Armory.empty()
+   if on: fit("flares",1)
+   d.reset(g)
+   g.pad=-1
+   g.fingers.clear()
+   var e
+   if way==0:
+    e=InputEventScreenTouch.new()
+    e.position=spot
+   elif way==1:
+    e=InputEventKey.new()
+    e.keycode=KEY_F
+   else:
+    e=InputEventJoypadButton.new()
+    e.button_index=JOY_BUTTON_X
+   e.pressed=true
+   g._input(e)
+   assert((d.wait>0.)==on and d.flares.size()==(6 if on else 0),"way %d fitted %s"%[way,on])
+ g.fingers.clear()
+ h.rounds.clear()
+ z.modules.clear()
+ z.loadout=z.Armory.empty()
+ d.reset(g)
+ print("PASS flares, smoke, jamming, reactive plates, recharge and the defense button")
 
 func radio_and_troops():
  var site=ready_for(4)
@@ -805,7 +946,7 @@ func saves():
  past.run_best_ms=9000
  write(past)
  assert(reader.read_checkpoint(fixture).completed)
- assert(reader.modules=={"cooling":1} and reader.loadout=={"ammo":[],"extra":["cooling","high_ground"],"armor":[]})
+ assert(reader.modules=={"cooling":1} and reader.loadout=={"ammo":[],"extra":["cooling","high_ground"],"armor":[],"defense":[]})
  past.run_best_ms=0
  write(past)
  assert(reader.read_checkpoint(fixture).is_empty())

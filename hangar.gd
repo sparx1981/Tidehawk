@@ -11,7 +11,10 @@ const INK=Color("081e27")
 const GLASS=Color(.024,.063,.086,.95)
 const SOFT=Color("a9bdc4")
 const TEAL=Color("5fe0bd")
-const SLOT_NAMES={"ammo":"AMMO","extra":"EXTRA","armor":"ARMOR"}
+const SLOT_NAMES={"ammo":"AMMO","extra":"EXTRA","armor":"ARMOR","defense":"DEFENSE"}
+# Names that fit the strip at the bottom.
+const SHORT={"ap":"Piercing","emp":"EMP","cooling":"Cooling","splash":"Splash","racks":"Racks","composite":"Composite","reactive":"Reactive","smoke":"Smoke","jammer":"Jammer"}
+const RULES={"ammo":"one kind of ammo","extra":"two extras","armor":"one armor part","defense":"one defense"}
 var crates=[]
 var hold=0.
 var target=-1
@@ -280,8 +283,7 @@ func draw(g):
 
 func hint(g) -> String:
  if not at_base(g): return "Slow to a hover over Tidehawk Atoll to change parts."
- var rule="one kind of ammo" if tab==0 else ("two extras" if Armory.TABS[tab][0]=="extra" else "one part here")
- return "You can fit %s at a time. Swapping is free."%rule
+ return "You can fit %s at a time. Swapping is free."%RULES[Armory.TABS[tab][0]]
 
 func pips(g,id:String,p:Vector2,size:float):
  var level:int=g.world_zones.grade(id)
@@ -314,7 +316,7 @@ func draw_socket(g,socket:Array,box:Rect2):
  var many:bool=Armory.SLOTS[socket[0]]>1
  a.write(g,box.position+Vector2(12.,24.),SLOT_NAMES[socket[0]]+(" %d"%(socket[1]+1) if many else ""),14,SOFT,false,a.bold)
  if id!="": glyph(g,id,Vector2(box.end.x-26.,box.position.y+24.),.52,TEAL)
- var text=name_of(id) if id!="" else ("Standard" if socket[0]=="ammo" else "Empty")
+ var text=SHORT.get(id,name_of(id)) if id!="" else ("Standard" if socket[0]=="ammo" else "Empty")
  var size=17
  while size>12 and a.width(text,size,a.bold)>box.size.x-22.: size-=1
  a.write(g,box.position+Vector2(12.,58.),text,size,Color.WHITE if id!="" else Color("7e9098"),false,a.bold)
@@ -389,6 +391,21 @@ func glyph(g,id:String,c:Vector2,s:float,hue:Color):
     var p=c+Vector2(-17+j*17,0)*s
     h.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-25)*s,p+Vector2(6,-13)*s,p+Vector2(6,17)*s,p+Vector2(-6,17)*s,p+Vector2(-6,-13)*s]),hue)
     h.draw_line(p+Vector2(-9,21)*s,p+Vector2(9,21)*s,hue,4.*s)
+  "flares":
+   for j in 5:
+    var way=Vector2.from_angle(PI*(.18+.16*j))
+    h.draw_line(c+Vector2(0,-19)*s+way*7.*s,c+Vector2(0,-19)*s+way*28.*s,hue,3.*s,true)
+    h.draw_circle(c+Vector2(0,-19)*s+way*33.*s,5.*s,hue)
+  "smoke":
+   for puff in [Vector3(-14,6,12),Vector3(1,-7,15),Vector3(16,5,11),Vector3(1,10,12)]: h.draw_circle(c+Vector2(puff.x,puff.y)*s,puff.z*s,hue)
+  "jammer":
+   h.draw_line(c+Vector2(0,24)*s,c+Vector2(0,-2)*s,hue,5.*s,true)
+   h.draw_circle(c+Vector2(0,-6)*s,5.5*s,hue)
+   for r in [14.,24.]:
+    h.draw_arc(c+Vector2(0,-6)*s,r*s,-.75,.75,12,hue,3.5*s,true)
+    h.draw_arc(c+Vector2(0,-6)*s,r*s,PI-.75,PI+.75,12,hue,3.5*s,true)
+  "reactive":
+   for j in 3: h.draw_rect(Rect2(c+Vector2(-24+j*17,-20+j*4)*s,Vector2(14,36)*s),hue,j==1,-1. if j==1 else 3.*s)
   _:
    var points=PackedVector2Array()
    for p in [Vector2(0,-26),Vector2(23,-17),Vector2(18,12),Vector2(0,28),Vector2(-18,12),Vector2(-23,-17),Vector2(0,-26)]: points.append(c+p*s)

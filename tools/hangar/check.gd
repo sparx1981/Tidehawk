@@ -244,7 +244,7 @@ func loadouts(g,path:String):
  assert(z.modules.high_ground==2 and z.credits(g.stage)==before-1200)
  # Level numbers reach the cannon, the rockets, the blast and the hull.
  z.modules={"cooling":3,"splash":3,"racks":3,"composite":3,"high_ground":2,"ap":2}
- z.loadout={"ammo":["ap"],"extra":["cooling","racks"],"armor":["composite"]}
+ z.loadout={"ammo":["ap"],"extra":["cooling","racks"],"armor":["composite"],"defense":[]}
  assert(is_equal_approx(A.value(z,"cooling",.13),.06) and A.rockets(z)==14 and is_equal_approx(A.plating(z),.6))
  assert(is_equal_approx(A.cannon(z,"tank",true),2.1) and is_equal_approx(A.cannon(z,"rifleman",true),1.))
  z.loadout.extra=["splash","high_ground"]

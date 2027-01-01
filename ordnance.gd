@@ -47,7 +47,8 @@ func _ready():
  batch.mesh=QuadMesh.new()
  batch.instance_count=LIMIT
  batch.visible_instance_count=0
- batch.custom_aabb=AABB(Vector3(-72,-16,-72),Vector3(144,48,144))
+ # Cover the whole world. A box around HQ hid every effect on the mainland.
+ batch.custom_aabb=AABB(Vector3(-6000.,-50.,-8000.),Vector3(12000.,900.,10000.))
  node.multimesh=batch
  node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  var mat=ShaderMaterial.new()
