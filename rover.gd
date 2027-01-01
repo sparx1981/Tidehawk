@@ -83,7 +83,9 @@ func build(g):
   add_child(hub)
   wheels.append(hub)
   rolls.append(roll)
- for node in [bodywork,cradle,barrel]+rolls: node.material_override=g.hostiles.kit.paint
+ for node in [bodywork,cradle,barrel]+rolls:
+  node.material_override=g.hostiles.kit.paint
+  g.hostiles.kit.settle(node,6,.22,.3)
  lamp.spot_range=52.
  lamp.spot_angle=38.
  lamp.spot_attenuation=.7
@@ -182,7 +184,9 @@ func station(g,id:String,at:Vector3,heading:float):
  dress(id)
  placed=true
  wrecked=false
- for node in [bodywork,cradle,barrel]+rolls: node.material_override=g.hostiles.kit.paint
+ for node in [bodywork,cradle,barrel]+rolls:
+  node.material_override=g.hostiles.kit.paint
+  g.hostiles.kit.settle(node,6,.22,.3)
  mount.show()
  hull=100.
  heat=0.

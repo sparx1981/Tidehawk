@@ -1,6 +1,8 @@
 extends Node3D
 
 const WorldZones = preload("res://world_zones.gd")
+const Landmarks=preload("res://landmarks.gd")
+const Mason=preload("res://walls/mason.gd")
 const Terrain=preload("res://mainland.gd")
 const FullWorld=preload("res://world_scale.gd")
 const Soil=preload("res://land/soil.gd")
@@ -378,10 +380,7 @@ func terrain():
     gun.position=center+Vector3(4*i,1.45,-1)
     contact.stamp(gun.position,Vector2.ONE*.94,.65,.6)
     guns.append({"node":gun,"id":WorldZones.EMPLACEMENTS[site][0 if i<0 else 1],"hp":6,"pending":0,"delay":randf(),"charge":0.,"wreck":null})
-    part(gun,Vector3.ZERO,Vector3(2,.72,2),"312e29",2)
-    part(gun,Vector3.UP*.64,Vector3(1.35,.88,1.65),"904532")
-    part(gun,Vector3(0,.89,-1.12),Vector3(.21,.22,2),"302c29").rotation.x=.31
-    part(gun,Vector3(0,1.2,0),Vector3.ONE*.25,"ff3515",1,true)
+    Landmarks.piece(gun,"emplacement",Vector3.ZERO)
   for i in 3:
    var q=center+Vector3(-3+i*2,1.56,4)
    var color=["88462d","395463","997849"][i]
@@ -419,21 +418,12 @@ func build_hq_operations():
  add_child(station)
  var floor_point=surface_point(HOME,HQ_OPERATIONS_OFFSET)
  contact.stamp(floor_point,Vector2(1.9,1.4),.46,.56)
- part(station,floor_point+Vector3.UP*.075,Vector3(3.65,.31,2.65),"858475")
- part(station,floor_point+Vector3.UP*.91,Vector3(3.10,1.75,2.15),"7e8b85")
- part(station,floor_point+Vector3.UP*1.84,Vector3(3.44,.18,2.61),"5f655d")
- part(station,floor_point+Vector3(0.,1.48,-1.11),Vector3(2.26,.31,.07),"183544")
- part(station,floor_point+Vector3(-.79,.59,-1.11),Vector3(.67,1.10,.09),"344e4a")
- part(station,floor_point+Vector3(.58,1.03,-1.31),Vector3(1.09,.105,.62),"8c7352")
- part(station,floor_point+Vector3(1.29,2.46,.36),Vector3(.087,1.18,.09),"585d54",2)
- part(station,floor_point+Vector3(1.29,2.85,.36),Vector3(.79,.10,.085),"bab29b").rotation.y=.68
+ Landmarks.piece(station,"operations",floor_point,PI)
  hq_operations_lamp=part(station,floor_point+Vector3(.54,1.11,-1.64),Vector3(.30,.136,.14),"af9878",1,true)
 
 func survey_beacon(site:Node3D,marker:Vector3):
  contact.stamp(marker,Vector2.ONE*1.1,.52,.54)
- part(site,marker+Vector3.UP*.08,Vector3(1.75,.36,1.75),"55564f",2)
- part(site,marker+Vector3.UP*.44,Vector3(.2,.68,.2),"525b56")
- part(site,marker+Vector3.UP*.84,Vector3(.24,.18,.24),"ffbc59",1,true)
+ Landmarks.piece(site,"beacon",marker)
 
 func build_agricultural_scenery(stone,shapes:Array):
  for offset in WorldZones.WESTERN_COUNT:
@@ -447,16 +437,12 @@ func build_agricultural_scenery(stone,shapes:Array):
    0:
     pass # Instanced cane and fencing are built together in road_farms.gd.
    1:
-    var barn=surface_point(center,Vector2(-3.7,-3.6))
-    contact.stamp(barn,Vector2(2.2,1.8),.65,.59,false)
-    part(site,barn+Vector3.UP*.94,Vector3(4.08,1.96,3.19),"853d2e")
-    part(site,barn+Vector3(0,.8,1.62),Vector3(1.37,1.58,.12),"42352b")
-    for side in [-1,1]:
-     part(site,barn+Vector3(0,2.15,side*.78),Vector3(4.42,.14,2.03),"554637").rotation.x=side*.46
-    var silo=surface_point(center,Vector2(.07,-4.5))
-    contact.stamp(silo,Vector2.ONE*.82,.52,.64)
-    part(site,silo+Vector3.UP*1.29,Vector3(1.54,2.57,1.54),"a5a598",2)
-    part(site,silo+Vector3.UP*2.58,Vector3(1.57,.68,1.57),"aaa899",1)
+    var barn=surface_point(center,Vector2(-5.,-4.2))
+    contact.stamp(barn,Vector2(2.9,2.4),.65,.59,false)
+    Landmarks.piece(site,"barn",barn)
+    var silo=surface_point(center,Vector2(.6,-5.))
+    contact.stamp(silo,Vector2.ONE*1.05,.52,.64)
+    Landmarks.piece(site,"silo",silo)
    2:
     for outcrop in 9:
      var ledge=Vector2(-7.6+sin(outcrop*2.)*2.,-8.+outcrop*.84)
@@ -470,17 +456,11 @@ func build_agricultural_scenery(stone,shapes:Array):
      contact.stamp(rock.position,Vector2.ONE*.63,.42,.57)
    3:
     # One continuous strip on the level apron.
-    part(site,Vector3(-213.,2.385,24.),Vector3(2.35,.18,14.2),"585752")
-    for slab in 11:
-     var strip=surface_point(center,Vector2(3.,-7.+slab*1.29))
-     contact.stamp(strip,Vector2(1.13,.64),.32,.36,false)
-     strip.y=2.32
-     if slab%2==0:
-      part(site,strip+Vector3.UP*.18,Vector3(.12,.026,.56),"d3be87")
-    var shed=surface_point(center,Vector2(-3.9,-4.2))
-    contact.stamp(shed,Vector2(1.2,1.4),.46,.56,false)
-    part(site,shed+Vector3.UP*.65,Vector3(2.29,1.43,2.73),"74634b")
-    part(site,shed+Vector3.UP*1.41,Vector3(2.5,.18,2.96),"553b30").rotation.z=.13
+    Landmarks.piece(site,"airstrip",Vector3(-213.,2.385,24.))
+    for slab in 11: contact.stamp(surface_point(center,Vector2(3.,-7.+slab*1.29)),Vector2(1.13,.64),.32,.36,false)
+    var shed=surface_point(center,Vector2(-4.,-8.))
+    contact.stamp(shed,Vector2(1.9,2.1),.46,.56,false)
+    Landmarks.piece(site,"shed",shed)
     build_dustbowl_wreck(site,center)
 
 func build_wetland_scenery():
@@ -496,35 +476,22 @@ func build_wetland_scenery():
     var dock_end=Vector3(dock_start.x,0.,Terrain.river_z(dock_start.x)+1.8)
     add_wetland_boardwalk(site,dock_start,dock_end,2.1)
     var station=surface_point(center,Vector2(-4.,1.8))
-    part(site,station+Vector3.UP*1.06,Vector3(3.45,1.9,2.86),"938668")
-    part(site,station+Vector3.UP*2.11,Vector3(3.86,.17,3.29),"646751").rotation.z=-.13
+    Landmarks.piece(site,"fieldhut",station)
     contact.stamp(station,Vector2(1.7,1.45),.54,.61,false)
    1:
     var deck=Vector3(center.x-9.,0.,center.z-4.)
     add_wetland_boardwalk(site,center+Vector3(-2.1,0.,-.8),deck,1.68)
     var station=Vector3(deck.x,2.38,deck.z)
-    part(site,station,Vector3(3.2,.21,2.62),"88734f")
-    part(site,station+Vector3.UP*.72,Vector3(2.82,1.09,2.2),"747d69")
-    part(site,station+Vector3.UP*1.32,Vector3(3.12,.16,2.55),"47594b")
-    for dx in [-1.24,1.24]:
-     for dz in [-.94,.94]:
-      var footing=station+Vector3(dx,0.,dz)
-      var reach=footing.y-height(footing.x,footing.z)+.22
-      part(site,footing+Vector3.DOWN*reach*.5,Vector3(.24,reach,.24),"60513e",2)
+    Landmarks.piece(site,"stilthut",Vector3(station.x,2.385,station.z))
    2:
     var gate_z=Terrain.river_z(center.x)
     for side in [-1.,1.]:
      for slab in 6:
       if side>0. and slab==2: continue
       var point=Vector3(center.x-5.5+float(slab)*1.9,.42,gate_z+side*4.12)
-      var bottom=minf(-.35,height(point.x,point.z)-.24)
-      var wall_height=1.48-bottom
-      part(site,Vector3(point.x,bottom+wall_height*.5,point.z),Vector3(1.91,wall_height,.82),"76796e")
-      part(site,point+Vector3.UP*1.11,Vector3(1.94,.27,1.05),"b5ac8d")
-      if slab in [0,5]: part(site,point+Vector3.UP*1.6,Vector3(.47,1.22,.47),"665845",2)
+      Landmarks.piece(site,"lock",point,0. if side>0. else PI)
     var tower=surface_point(center,Vector2(3.8,-3.8))
-    part(site,tower+Vector3.UP*1.27,Vector3(1.23,2.55,1.47),"6a6e60")
-    part(site,tower+Vector3.UP*2.63,Vector3(1.62,.36,1.75),"8a7659")
+    Landmarks.piece(site,"lockhouse",tower)
 
 func build_frontier_scenery(stone:Material,shapes:Array,red_cargo:Material):
  for rank in range(WorldZones.FIRST_HIGHLAND,WorldZones.POSITIONS.size()):
@@ -533,28 +500,19 @@ func build_frontier_scenery(stone:Material,shapes:Array,red_cargo:Material):
   site.name=WorldZones.NAMES[rank].replace(" ","")
   add_child(site)
   var pad_center=surface_point(center,Vector2.ZERO)
-  part(site,pad_center+Vector3.UP*.18,Vector3(12.,.9,12.),"555851",2)
-  for side in [-1.,1.]:
-   part(site,pad_center+Vector3(side*1.6,.66,0.),Vector3(.21,.05,3.7),"e9e1bc")
-   part(site,pad_center+Vector3(side*4.5,.67,3.3),Vector3(.25,.2,.25),"ffb951",1,true)
-  part(site,pad_center+Vector3(0.,.66,0.),Vector3(3.24,.055,.24),"e9e1bc")
+  Landmarks.piece(site,"helipad",pad_center)
   var marker=surface_point(center,Vector2(5.,5.))
   survey_beacon(site,marker)
   match rank:
    WorldZones.MISTFALL:
     build_mistfall_station(site,center)
     var lookout=surface_point(center,Vector2(-17.,-8.))
-    part(site,lookout+Vector3.UP*4.6,Vector3(4.2,9.2,4.2),"706756",2)
-    part(site,lookout+Vector3.UP*9.2,Vector3(7.1,.6,6.5),"b39465")
-    part(site,lookout+Vector3.UP*10.2,Vector3(6.9,.18,6.3),"6a644e")
-    for x in [-3.,3.]:
-     part(site,lookout+Vector3(x,9.8,0.),Vector3(.19,1.35,6.1),"514d40")
+    Landmarks.piece(site,"lookout",lookout)
    WorldZones.IRONCLAD:
     build_ironclad_supply(site,center)
     for side in [-1.,1.]:
      var gate=surface_point(center,Vector2(side*13.,-14.))
-     part(site,gate+Vector3.UP*2.2,Vector3(9.1,5.,9.2),"64635c")
-     part(site,gate+Vector3.UP*5.03,Vector3(9.9,.53,10.2),"a29b82")
+     Landmarks.piece(site,"gatehouse",gate,-side*PI*.5)
     # Ground-anchored shoulders keep the skyline irregular as the road enters the pass.
     var patches=[Vector2(-46,29),Vector2(-36,26),Vector2(-19,25),Vector2(-2,21),
      Vector2(18,25),Vector2(37,25),Vector2(48,31),Vector2(39,-17),Vector2(47,-31)]
@@ -568,37 +526,34 @@ func build_frontier_scenery(stone:Material,shapes:Array,red_cargo:Material):
      outcrop.scale=Vector3(4.3+float(i%3),3.1+float(i%4)*.54,3.4+float(i%2))
     for i in 5:
      var p=surface_point(center,Vector2(-21.+i*4.3,12.8))
-     part(site,p+Vector3.UP*.78,Vector3(4.29,2.,.75),"77786b")
-     part(site,p+Vector3.UP*1.87,Vector3(4.32,.19,1.),"a59d86")
+     Landmarks.piece(site,"rampart",p)
    WorldZones.CLOUDSPIRE:
     build_cloudspire_relays(site,center)
     var station=surface_point(center,Vector2(17.,-14.))
-    part(site,station+Vector3.UP*3.8,Vector3(8.3,8.,7.7),"b0ab97")
-    part(site,station+Vector3.UP*13.8,Vector3(.6,13.,.63),"515c5c",2)
-    part(site,station+Vector3.UP*17.8,Vector3(7.,3.,.8),"dfd0ad").rotation.y=.7
-    part(site,station+Vector3.UP*20.6,Vector3(.45,.45,.45),"ff714a",1,true)
+    var block=Mason.raise("office 8.3 7.7 2 3.745 1 a o",Color("bdb6a0"),Mason.Trim.PLASTER)
+    site.add_child(block)
+    block.position=station
+    Landmarks.piece(site,"mast",station+Vector3(1.6,block.mesh.get_meta("top"),-1.9))
    WorldZones.PORT_SOVEREIGN:
     for row in 3:
      for bay in 4:
       var shed=surface_point(center,Vector2(16.+bay*14.,-29.+row*16.))
-      part(site,shed+Vector3.UP*2.45,Vector3(12.,5.2,10.8),"8e8070" if bay%2==0 else "6a7777")
-      part(site,shed+Vector3.UP*5.05,Vector3(12.55,.38,11.5),"766956")
+      var hall=Mason.raise("hall 12.0 10.8 5.22 a 2 f",Color(["a08f78","6d7f84","8d5f48","7d8a72"][(row*3+bay)%4]),Mason.Trim.IRON)
+      site.add_child(hall)
+      hall.position=shed
+      hall.rotation.y=PI if row==0 else 0.
     var pier_start=center+Vector3(36.,0.,63.)
     var pier_end=center+Vector3(108.,0.,63.)
     add_wetland_boardwalk(site,pier_start,pier_end,5.2)
     var crane=surface_point(center,Vector2(40.,58.))
-    for side in [-1.,1.]:
-     part(site,crane+Vector3(side*6.,7.8,0.),Vector3(.74,15.9,.82),"9a663a")
-    part(site,crane+Vector3(0.,15.4,0.),Vector3(16.,.72,.69),"ad793e")
-    part(site,crane+Vector3(0.,11.7,0.),Vector3(.18,7.3,.2),"574a3d")
+    Landmarks.piece(site,"crane",crane)
     build_harbor_launch(site,center)
    WorldZones.CITADEL:
     site.add_child(citadel)
-    var facade=shader(preload("res://citadel_facade.gdshader"))
-    facade.set_shader_parameter("rooms",preload("res://materials/rooms.png"))
-    citadel.build(pad_center,height,part,facade)
-    full_world.district.depot(height,part,facade,red_cargo)
-    full_world.network.build(height,part,facade,red_cargo)
+    citadel.build(pad_center,height,part)
+    for i in citadel.planting.size(): forest.anchor(citadel.planting[i],[forest.Garden.LAUREL,forest.Garden.PERIWINKLE][i%2],Vector3.ONE*1.5,i*1.9)
+    full_world.district.depot(height,part,red_cargo)
+    full_world.network.build(height,part,red_cargo)
 
 func build_harbor_launch(site:Node3D,center:Vector3):
  site.add_child(harbor_launch)
@@ -623,9 +578,7 @@ func build_harbor_launch(site:Node3D,center:Vector3):
   var direction=(harbor_launch.route[index+1]-harbor_launch.route[index]).normalized()
   var side=Vector3(direction.z,0.,-direction.x)
   var mark=harbor_launch.route[index+1]+side*7.
-  part(site,mark+Vector3.UP*.08,Vector3(1.58,.59,1.58),"994d34",2)
-  part(site,mark+Vector3.UP*.79,Vector3(.34,1.48,.34),"d17c44",2)
-  part(site,mark+Vector3.UP*1.38,Vector3(.61,.22,.61),"e5cf9b",2)
+  Landmarks.piece(site,"buoy",mark,index*1.3)
   harbor_launch.lamps.append(part(site,mark+Vector3.UP*1.67,Vector3(.41,.37,.41),"ba7a36",1,true))
 
 func build_cloudspire_relays(site:Node3D,center:Vector3):
@@ -646,14 +599,7 @@ func build_cloudspire_relays(site:Node3D,center:Vector3):
   var heading=Vector2(next.x-platform.x,next.z-platform.z).normalized()
   var side=Vector2(-heading.y,heading.x)
   var mast=surface_point(platform,side*13.5)
-  part(site,mast+Vector3.UP*.19,Vector3(5.3,.74,5.15),"817e72")
-  part(site,mast+Vector3.UP*3.41,Vector3(.63,6.8,.63),"555a54",2)
-  for foot in [-1.,1.]:
-   var brace=part(site,mast+Vector3(side.x*foot*.94,2.02,side.y*foot*.94),Vector3(.19,4.75,.21),"6c6860")
-   brace.rotation.z=foot*.35
-  var panel=part(site,mast+Vector3.UP*5.64,Vector3(3.15,1.42,.21),"c4c7bc")
-  panel.rotation.y=atan2(heading.x,heading.y)
-  part(site,mast+Vector3.UP*1.02,Vector3(.97,1.64,1.04),"767d72")
+  Landmarks.piece(site,"relay",mast,atan2(heading.x,heading.y))
   cloudspire_lamps.append(part(site,mast+Vector3.UP*6.86,Vector3(.55,.55,.55),"ff9c40",1,true))
   var gate=MeshInstance3D.new()
   gate.mesh=ring_mesh
@@ -670,55 +616,31 @@ func build_ironclad_supply(site:Node3D,center:Vector3):
  var ground=height(IRONCLAD_STAGING.x,IRONCLAD_STAGING.y)
  var staging=Vector3(IRONCLAD_STAGING.x,ground,IRONCLAD_STAGING.y)
  var platform=staging+Vector3.UP*.21
- part(site,platform,Vector3(9.3,.58,7.4),"777365")
- for z in [-2.9,2.9]:
-  part(site,platform+Vector3(0.,.3,z),Vector3(7.4,.042,.16),"d2b969")
- for x in [-3.9,3.9]:
-  for z in [-2.8,2.8]:
-   var foot=platform+Vector3(x,0.,z)
-   var post=maxf(.72,foot.y-height(foot.x,foot.z)+.38)
-   part(site,foot-Vector3.UP*post*.5,Vector3(.42,post,.42),"615744")
+ Landmarks.piece(site,"platform",staging)
  var dispatch=surface_point(staging,Vector2(10.6,-1.7))
- part(site,dispatch+Vector3.UP*1.06,Vector3(4.1,2.3,3.16),"a18d72")
- part(site,dispatch+Vector3.UP*2.24,Vector3(4.48,.23,3.43),"65717a")
+ Landmarks.piece(site,"dispatch",dispatch)
  for v in [-1.,1.]:
   var post=surface_point(staging,Vector2(v*4.12,-4.7))
-  part(site,post+Vector3.UP*1.08,Vector3(.17,2.15,.17),"716553")
-  part(site,post+Vector3.UP*2.17,Vector3(.23,.18,.23),"ffc044",1,true)
+  Landmarks.piece(site,"yardlamp",post)
  var payload=Node3D.new()
  site.add_child(payload)
- part(payload,Vector3.ZERO,Vector3(1.55,.91,1.22),"596247")
- for z in [-.41,.41]:
-  part(payload,Vector3(0.,.467,z),Vector3(1.56,.038,.105),"e6ae48")
- for x in [-.81,.81]:
-  part(payload,Vector3(x,0.,0.),Vector3(.065,.54,.74),"8d815a")
- part(payload,Vector3(0.,.51,0.),Vector3(.31,.17,.29),"303a34",2)
+ Landmarks.piece(payload,"payload",Vector3.ZERO)
  var cable=part(self,Vector3.ZERO,Vector3(.025,1.,.025),"505c57",2)
  cable.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  supply.configure(payload,cable,platform+Vector3.UP*.77,surface_point(center,Vector2.ZERO)+Vector3.UP*1.)
 
 func build_mistfall_station(site:Node3D,center:Vector3):
  var station=surface_point(center,Vector2(-9.,11.))
- part(site,station+Vector3.UP*1.1,Vector3(5.4,2.3,3.9),"8a7863")
- part(site,station+Vector3.UP*2.3,Vector3(5.9,.26,4.35),"5a6763").rotation.z=.12
- part(site,station+Vector3(0.,1.02,-1.99),Vector3(1.26,1.67,.16),"423e33")
- part(site,station+Vector3(1.46,1.89,-2.03),Vector3(.77,.31,.17),"8ff6d7",0,true)
+ Landmarks.piece(site,"ranger",station,PI)
  var ledge=Vector3(MISTFALL_PICKUP.x,height(MISTFALL_PICKUP.x,MISTFALL_PICKUP.y),MISTFALL_PICKUP.y)
  var deck=ledge+Vector3.UP*.58
- part(site,deck,Vector3(6.2,.27,4.5),"80684a")
- for dx in [-2.67,2.67]:
-  for dz in [-1.81,1.81]:
-   var p=deck+Vector3(dx,0.,dz)
-   var footing_y=height(p.x,p.z)-.25
-   var span=maxf(.74,p.y-footing_y)
-   part(site,p-Vector3.UP*span*.5,Vector3(.28,span,.28),"57483b",2)
+ Landmarks.piece(site,"ledge",deck+Vector3.UP*.135)
  mistfall_crew=Node3D.new()
  site.add_child(mistfall_crew)
  mistfall_crew.position=deck+Vector3.UP*.14
  for side in [-1.,1.]:
   var person=hostiles.kit.piece(mistfall_crew,"ranger" if side<0. else "castaway",Vector3(side*.52,0.,.06))
   person.rotation.y=PI+side*.4
- part(site,deck+Vector3(2.42,.29,-1.12),Vector3(.35,.28,.4),"ffc052",0,true)
 
 func add_wetland_boardwalk(site:Node3D,start:Vector3,end:Vector3,width:float):
  var displacement=end-start
@@ -726,17 +648,12 @@ func add_wetland_boardwalk(site:Node3D,start:Vector3,end:Vector3,width:float):
  var side=Vector3(facing.z,0.,-facing.x)
  var yaw=atan2(facing.x,facing.z)
  var y=maxf(1.98,height(start.x,start.z)+.36)
- var segments=ceili(displacement.length()/.52)
+ var key="walk_5.2" if width>4. else ("walk_2.1" if width>2. else "walk_1.68")
+ var segments=maxi(1,roundi(displacement.length()/2.6))
  for i in segments:
   var station=start.lerp(end,(float(i)+.5)/float(segments))
   station.y=y
-  part(site,station,Vector3(width,.14,.49),"8c7653" if i%3 else "756549").rotation.y=yaw
-  if i%5!=0: continue
-  for sign_x in [-1.,1.]:
-   var footing=station+side*sign_x*width*.43
-   var depth=height(footing.x,footing.z)
-   var post=maxf(.62,footing.y-depth+.25)
-   part(site,footing+Vector3.DOWN*post*.5,Vector3(.19,post,.19),"60513e",2)
+  Landmarks.piece(site,key,station,yaw+(PI if i%2 else 0.),Vector3(1.,1.,displacement.length()/segments/2.6))
 
 func build_dustbowl_wreck(site:Node3D,center:Vector3):
  var landing=surface_point(center,RECORDER_OFFSET)
@@ -745,18 +662,12 @@ func build_dustbowl_wreck(site:Node3D,center:Vector3):
  wreck.position=landing
  wreck.rotation.y=-.63
  contact.stamp(landing,Vector2(.95,1.65),.8,.77,false)
- part(wreck,Vector3(0,.38,0),Vector3(.78,.64,3.04),"3f4240",1).rotation.x=.12
- part(wreck,Vector3(0,.53,-.67),Vector3(.57,.43,.95),"2d4248",1)
- part(wreck,Vector3(-.79,.4,.11),Vector3(1.43,.11,.78),"696352").rotation.z=.26
- part(wreck,Vector3(.34,.3,1.1),Vector3(.1,.65,.53),"795f40").rotation.z=-.53
- var wing=surface_point(center,RECORDER_OFFSET+Vector2(1.52,1.84))
- part(site,wing+Vector3.UP*.1,Vector3(1.66,.08,.64),"585243").rotation.y=.82
- contact.stamp(wing,Vector2(.58,.31),.36,.47,false)
+ hostiles.kit.piece(wreck,"wreck_plane")
+ contact.stamp(surface_point(center,RECORDER_OFFSET+Vector2(1.52,1.84)),Vector2(.58,.31),.36,.47,false)
  recorder=Node3D.new()
  site.add_child(recorder)
  recorder.position=surface_point(center,RECORDER_OFFSET+Vector2(.92,-.42))+Vector3.UP*.15
- part(recorder,Vector3.ZERO,Vector3(.34,.22,.24),"de6b31")
- part(recorder,Vector3(0,.14,0),Vector3(.14,.072,.12),"ffbf51",0,true)
+ hostiles.kit.piece(recorder,"recorder",Vector3.DOWN*.15)
  recovery_cable=part(self,Vector3.ZERO,Vector3(.025,1.,.025),"53564f",2)
  recovery_cable.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  recovery_cable.hide()
@@ -770,41 +681,13 @@ func build_starter_landmark(site:int,anchor:Vector3) -> Node3D:
  match site:
   0:
    landmark.name="BeaconCayLighthouse"
-   part(landmark,Vector3(0,.19,0),Vector3(2.55,.42,2.55),"6f6759",2)
-   for level in 3:
-    var diameter=1.75-float(level)*.17
-    var wall=part(landmark,Vector3(0,.93+float(level)*1.23,0),Vector3(diameter,1.24,diameter),
-     "a84f36" if level==1 else "ded1b1",2)
-    wall.mesh.top_radius=.46
-   part(landmark,Vector3(0,3.93,0),Vector3(1.7,.28,1.7),"303a39",2)
-   part(landmark,Vector3(0,4.39,0),Vector3(.96,.68,.96),"ffe1a2",2,true)
-   for i in 4:
-    var corner=Vector3.RIGHT.rotated(Vector3.UP,TAU*float(i)/4.)*.46
-    part(landmark,corner+Vector3.UP*4.39,Vector3(.07,.69,.07),"303a39")
-   var roof=part(landmark,Vector3(0,4.93,0),Vector3(1.43,.44,1.43),"8a3e30",2)
-   roof.mesh.top_radius=.05
+   Landmarks.piece(landmark,"lighthouse",Vector3.ZERO)
   1:
    landmark.name="SaltmarshBoathouse"
-   for x in [-1.23,1.23,2.8,4.]:
-    for z in [-.96,.96]:
-     part(landmark,Vector3(x,.15,z),Vector3(.17,1.24,.17),"59473a")
-   part(landmark,Vector3(.18,.72,0),Vector3(3.28,.18,2.38),"8c7251")
-   part(landmark,Vector3(0,1.46,0),Vector3(2.73,1.51,2.02),"7c8571")
-   part(landmark,Vector3(1.38,1.32,0),Vector3(.07,1.16,1.34),"34433c")
-   for side in [-1,1]:
-    part(landmark,Vector3(0,2.31,side*.53),Vector3(2.98,.12,1.28),"665448").rotation.x=side*.37
-   for plank in 9:
-    part(landmark,Vector3(1.72+float(plank)*.31,.73,0),Vector3(.29,.13,1.96),"9d8059")
+   Landmarks.piece(landmark,"boathouse",Vector3.ZERO)
   2:
    landmark.name="BreakerRidgeRadar"
-   part(landmark,Vector3(0,.16,0),Vector3(2.35,.38,2.13),"696b61")
-   part(landmark,Vector3(0,1.01,0),Vector3(1.61,1.38,1.51),"75786a")
-   part(landmark,Vector3(0,2.08,0),Vector3(.23,1.54,.23),"344243")
-   part(landmark,Vector3(0,2.77,0),Vector3(2.55,.15,.28),"35464a")
-   part(landmark,Vector3(0,3.15,0),Vector3(2.52,.87,.23),"9ca899").rotation.x=-.29
-   for i in 5:
-    part(landmark,Vector3(-1.+float(i)*.5,3.16,.14),Vector3(.046,.86,.043),"465750").rotation.x=-.29
-   part(landmark,Vector3(0,3.65,0),Vector3(.19,.17,.19),"ff9d51",1,true)
+   Landmarks.piece(landmark,"radar",Vector3.ZERO)
  return landmark
 
 func aircraft():
@@ -1775,7 +1658,9 @@ func show_emplacement_wreck(g:Dictionary):
  g.hp=0
  g.node.hide()
  if not is_instance_valid(g.wreck):
-  g.wreck=part(self,g.node.position,Vector3(2,.38,2),"211e19",2)
+  g.wreck=Landmarks.piece(self,"emplacement",g.node.position-Vector3.UP*.16)
+  g.wreck.material_override=hostiles.kit.charred
+  g.wreck.rotation=Vector3(.14,g.node.rotation.y,.10)
 
 func restore_checkpoint():
  var saved=world_zones.read_checkpoint(checkpoint_path)

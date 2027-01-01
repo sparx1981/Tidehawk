@@ -38,13 +38,22 @@ func run():
  g.set_physics_process(false)
  var blocks=0
  for node in root.find_children("*","MeshInstance3D",true,false):
-  var skin=node.material_override as ShaderMaterial
-  if skin==null or skin.shader==null or not skin.shader.resource_path.ends_with("citadel_facade.gdshader"): continue
+  if node.mesh==null or node.mesh.get_surface_count()!=2 or node.get_surface_override_material_count()!=2: continue
+  var skin=node.get_surface_override_material(0) as ShaderMaterial
+  if skin==null or skin.shader==null or not skin.shader.resource_path.ends_with("facade.gdshader"): continue
   blocks+=1
   assert(skin.get_shader_parameter("rooms")==rooms)
-  var span=node.get_instance_shader_parameter("storeys")
-  var top=node.global_position.y+node.get_aabb().size.y*node.scale.y*.5
-  assert(span is Vector2 and absf(span.y-top)<.01 and span.y-span.x>3. and span.y-span.x<40.)
+  # Openings are counted in whole columns and storeys, in cells of a believable size.
+  var data=node.mesh.surface_get_arrays(0)
+  var high=0.
+  for i in data[Mesh.ARRAY_VERTEX].size():
+   var uv:Vector2=data[Mesh.ARRAY_TEX_UV][i]
+   var cell:Vector2=data[Mesh.ARRAY_TEX_UV2][i]
+   var v:Vector3=data[Mesh.ARRAY_VERTEX][i]
+   assert(uv.is_equal_approx(uv.round()) and cell.x>1.6 and cell.x<4. and cell.y>2.8 and cell.y<9.,str(uv,cell))
+   assert(absf(v.y-uv.y*cell.y)<.5,str(v,uv,cell))
+   high=maxf(high,v.y)
+  assert(high<=node.mesh.get_meta("top")+.01)
  assert(blocks>100,str(blocks))
  print("PASS windows on %d buildings line up with the street and stop below the roof"%blocks)
  g.queue_free()

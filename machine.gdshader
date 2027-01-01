@@ -4,11 +4,16 @@ shader_type spatial;
 // A tank's gun carries the height of its pins plus twenty in y, and their place in x.
 #include "res://sky.gdshaderinc"
 #include "res://paintwork.gdshaderinc"
+#include "res://weathering.gdshaderinc"
 // Metres travelled, steering angle, half the width between the wheels and the gun's elevation.
-instance uniform vec4 motion=vec4(0.,0.,.7,0.);
+instance uniform vec4 motion : instance_index(0)=vec4(0.,0.,.7,0.);
+// How worn it is, from 0 to 1, and where on the sheet it starts.
+instance uniform vec4 history : instance_index(1)=vec4(.22,.1,.4,0.);
 varying float belt;
+varying float upright;
 
 void vertex(){
+ upright=1.-abs(NORMAL.y);
  belt=step(UV2.y,-.5);
  if(UV2.y>15.){
   vec2 pins=vec2(UV2.y-20.,UV2.x);
@@ -43,6 +48,7 @@ void vertex(){
 void fragment(){
  vec3 glow;
  paintwork(UV,COLOR,NORMAL,VERTEX,ALBEDO,ROUGHNESS,METALLIC,glow);
+ if(COLOR.a>.63) corrode(texture(age,UV*vec2(1.,-1.)/2.2+history.yz),history.x,turned(NORMAL,VERTEX),upright,ALBEDO,ROUGHNESS,METALLIC);
  // Shoes of the track, joined by pins.
  float shoe=fract((UV.x+motion.x)/.15);
  ALBEDO*=mix(1.,mix(.38,1.25,smoothstep(.10,.18,shoe)*smoothstep(.98,.88,shoe)),belt);

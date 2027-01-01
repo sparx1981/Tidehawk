@@ -155,7 +155,7 @@ func run():
  assert(z.surveyed==1)
  var point=g.goal()
  assert(point.x==-110. and point.z==19. and g.atlas.marker(g,5)==g.atlas.screen(g,Vector2(-110,19)))
- assert(g.get_node("RedBarnFlats").get_child(0).position.is_equal_approx(point+Vector3.UP*.08))
+ assert(g.get_node("RedBarnFlats").get_child(0).position.is_equal_approx(point))
  g.craft.position=point+Vector3.UP*5.
  g.update_survey(2.)
  assert(z.surveyed==2)

@@ -228,6 +228,7 @@ func launch(g,place:Dictionary):
   b.node=MeshInstance3D.new()
   b.node.mesh=meshes[["boat",Villagers.HULLS[random.randi()%3]]]
   b.node.material_override=g.hostiles.kit.paint
+  g.hostiles.kit.settle(b.node,boats.size()*3+1,.35,1.)
   add_child(b.node)
   b.fisher=newcomer(FISHER)
   b.fisher.aboard=b
@@ -497,6 +498,7 @@ func arrive(g,near:float):
   var kit=g.hostiles.kit
   c.node.mesh=kit.mesh(c.kind)
   c.node.material_override=kit.steel
+  kit.settle(c.node,cars.size()*3+2,.05,.9)
   c.node.lod_bias=kit.LESS
   add_child(c.node)
   cars.append(c)

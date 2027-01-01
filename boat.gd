@@ -41,6 +41,7 @@ var wash:=AudioStreamPlayer.new()
 func build(g,v):
  crew.mesh=kit.mesh("driver")
  crew.material_override=g.hostiles.kit.paint
+ g.hostiles.kit.settle(crew,2,0.,.1)
  crew.hide()
  v.chassis.add_child(crew)
  wash.stream=rush()

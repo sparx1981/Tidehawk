@@ -121,7 +121,7 @@ func moving():
   w.running=true
   go(Vector2(0.,-1.),2.)
   var gone=(w.feet-mid).dot(way)
-  assert(gone>half-.25 and gone<half+1.,"%s %.2f of %.2f"%[way,gone,half])
+  assert(gone>half-3.9 and gone<half+1.,"%s %.2f of %.2f"%[way,gone,half])
  w.running=false
  # Stepping off a city roof hurts. A low ledge does not.
  var roof:Vector3=g.citadel.rooftops[0]

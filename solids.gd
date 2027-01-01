@@ -33,7 +33,10 @@ func build(g):
 func gather(node:Node,skip:Dictionary):
  for child in node.get_children():
   if skip.has(child): continue
-  if child is MeshInstance3D and child.mesh and child.is_visible_in_tree(): add(child.global_transform,child.mesh.get_aabb(),child.mesh is CylinderMesh)
+  if child is MeshInstance3D and child.mesh and child.is_visible_in_tree():
+   # Buildings say which boxes they are made of.
+   if child.mesh.has_meta("blocks"): for box in child.mesh.get_meta("blocks"): add(child.global_transform,box,false)
+   else: add(child.global_transform,child.mesh.get_aabb(),child.mesh is CylinderMesh)
   gather(child,skip)
 
 func add(where:Transform3D,box:AABB,tube:bool) -> int:

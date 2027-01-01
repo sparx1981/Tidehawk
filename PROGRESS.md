@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+- Version 0.76 (77) rebuilds every building, landmark and enemy base in detail. Houses, shops, flats, offices and halls have balconies, shutters, awnings, stairs, tanks and coolers.
+- Enemy gun pits, launchers, bunkers, towers, masts, depots, hangars, helicopters, planes, patrol boats and the frigate are new, and so are the three kinds of wreck. Guns fire from the same places as before.
+- Paint peels, iron rusts, plaster falls off to the brick and concrete cracks. The wear sheet is layered in SubCraft. Each building, base and vehicle shows a different part of it and a different age.
+- All windows still show rooms that shift as you fly past.
+- Solid shapes follow the real outline of each building, so you can land on any roof.
+- `tools/walls/check.gd` is new: no face points inward, hits match what is drawn, roofs are where the pilot is told they are, and the wear sheet has no seams.
+- All twenty-six test suites pass on desktop. Nobody has tried this on a phone yet.
+- Next: damage to trees and buildings and bigger fires, then every land and sea vehicle to drive.
+
+## Previous milestones
+
 - Version 0.75 (76) fixes flights that ended without a reason. Near the starting islands and the Heron Coast, the tank used to last only 63 to 74 seconds at full speed. Then the screen said "Aircraft lost" and nothing else.
 - Fuel use is now the same everywhere. A full tank lasts about 7 minutes at full speed and 16 in a hover.
 - `mayday.gd` warns at 30, 15 and 6 percent fuel, and at 40 and 20 percent hull. Each warning names the closest open pad with its distance and direction. The last one counts down the seconds.
@@ -9,9 +20,6 @@
 - The lost screen always names the cause. Bumps say what was hit and how much hull is left. The edge of the map asks the pilot to turn back.
 - In 42 test flights of 45 seconds at full speed over the whole map, none ended or lost any hull.
 - All twenty-five test suites pass on desktop. Nobody has tried this on a phone yet.
-- Next: buildings and bases with wear and rust, then damage to trees and buildings and bigger fires, then every land and sea vehicle to drive.
-
-## Previous milestones
 
 - Version 0.74 (75) rebuilds all plants and the ground, with seven landscapes that look clearly different.
 - 466,730 trees and boulders are planted once by `tools/flora/plant.gd` and stored in `flora/grove.dat`. The models come from free Poly Haven scans. Rainforest has up to several hundred trees in each 120 m block, and a check makes sure no forest has holes.

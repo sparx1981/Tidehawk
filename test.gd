@@ -191,7 +191,7 @@ func simulate():
  assert(game.WorldZones.NAMES.size()==16 and game.WorldZones.TERRITORIES.size()==6)
  assert(game.starter_landmarks.size()==3)
  for landmark in game.starter_landmarks:
-  assert(landmark.get_child_count()>=8 and landmark.position.y>=.04)
+  assert(landmark.get_child(0).mesh.surface_get_arrays(0)[0].size()>900 and landmark.position.y>=.04)
  var map=InputEventKey.new()
  map.keycode=KEY_M
  map.pressed=true

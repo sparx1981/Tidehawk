@@ -35,12 +35,12 @@ func shells():
 # The files in models/ must match the scripts, and nothing may shape models on several threads.
 func baked():
  var count=0
- for maker in [preload("res://hostile_kit.gd"),preload("res://creatures.gd"),preload("res://villagers.gd")]:
+ for maker in [preload("res://hostile_kit.gd"),preload("res://creatures.gd"),preload("res://villagers.gd"),preload("res://walls/mason.gd"),preload("res://landmarks.gd")]:
   var group:Dictionary=maker.catalogue()
   assert(Foundry.fresh(group.name,group.sources),"run tools/models/bake.gd")
   var meshes:Dictionary=Foundry.supply(group.name,group.sources,group.keys,group.shape)
   assert(meshes.size()==group.keys.size())
-  for key in group.keys: assert(meshes[key] is ArrayMesh and meshes[key].get_surface_count()==1)
+  for key in group.keys: assert(meshes[key] is ArrayMesh and meshes[key].get_surface_count()==(2 if group.name=="houses" else 1))
   # One of each group is shaped again and has to come out the same.
   var again:ArrayMesh=group.shape.call(group.keys[1]).commit()
   assert(again.surface_get_arrays(0)[Mesh.ARRAY_INDEX]==meshes[group.keys[1]].surface_get_arrays(0)[Mesh.ARRAY_INDEX])

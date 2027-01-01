@@ -222,9 +222,10 @@ func clear_site(g,p:Vector2) -> bool:
 func marks_near(g,area:Rect2) -> PackedVector3Array:
  var marks=PackedVector3Array()
  for pad in Zones.POSITIONS:
-  var margin=11. if pad.z> -200. and pad.x< -30. else 15.
+  # Mountain sites have a lookout, a gatehouse or a station beside the pad.
+  var margin=11. if pad.z> -200. and pad.x< -30. else 24. if pad.z< -1400. and pad.x<3000. else 15.
   if area.grow(margin).has_point(Vector2(pad.x,pad.z)): marks.append(Vector3(pad.x,pad.z,margin*margin))
- for spot in [[g.MISTFALL_PICKUP,15.],[g.citadel.center,170.],[g.FullWorld.PORT,120.]]:
+ for spot in [[g.MISTFALL_PICKUP,15.],[g.IRONCLAD_STAGING,13.],[g.citadel.center,170.],[g.FullWorld.PORT,120.]]:
   if area.grow(spot[1]).has_point(spot[0]): marks.append(Vector3(spot[0].x,spot[0].y,spot[1]*spot[1]))
  var from=Vector2i(((area.position-Vector2.ONE*8.)/4.).floor())
  var to=Vector2i(((area.end+Vector2.ONE*8.)/4.).floor())

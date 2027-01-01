@@ -85,6 +85,7 @@ func leave(g,r,kind:String,q:Vector2,dir:Vector2) -> Parked:
  add_child(p.node)
  p.node.transform=pose
  p.node.set_instance_shader_parameter("motion",Vector4(random.randf()*2.,random.randf_range(-.28,.28),size.get("front",size.track),0.))
+ kit.settle(p.node,fleet.size()*5+3,.1,1.)
  var box=AABB(Vector3(-size.wide*.5,0.,-size.long*.5),Vector3(size.wide,size.tall,size.long))
  r.standing.append([box,pose])
  g.contact.stamp(pose.origin,Vector2(size.long,size.wide)*.47,.61,.77,false)

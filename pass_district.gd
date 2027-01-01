@@ -24,20 +24,17 @@ func add_landscape(ground:Material):
  terrain.material_override=ground
  terrain.create_trimesh_collision()
 
-func depot(height_at:Callable,part:Callable,facade:ShaderMaterial,cargo:Material):
+func depot(height_at:Callable,part:Callable,cargo:Material):
  # Service sheds face the switchback. Keep the ravine and bridge landings open.
  var plots=[
   [-65,-27,19,35,10],[-65,14,20,29,7],[-65,42,19,18,9],
   [-24,-23,18,24,8],[4,-21,23,28,12],[27,-18,13,20,6],
   [-17,11,34,18,9],[64,-27,17,37,10],[83,24,16,17,7]]
+ var paints=[Color("8fa39f"),Color("b06b4b"),Color("9c9686"),Color("7d8f97")]
  for i in plots.size():
   var p=plots[i]
-  var size=Vector2(p[2],p[3])
-  var roof=build_block(Vector2(p[0],p[1]),size,p[4],COLORS[i%4],height_at,part,facade)
-  for j in 3:
-   part.call(self,roof+Vector3(-3.+j*3.,.32,0),Vector3(1.6,.64,size.y*.58),"525f60")
-  for j in 2:
-   part.call(self,roof+Vector3(size.x*.5+.23,2.-p[4],j*6.-3.),Vector3(.3,4.,4.6),"414b49")
+  var eaves=p[4]-minf(p[2],p[3])*.17+.5
+  raise("hall %d %d %.1f a %d"%[p[2],p[3],eaves,3 if p[2]>30 else 2],Vector2(p[0],p[1]),0,paints[i%4],[Trim.IRON,Trim.BRICK,Trim.IRON][i%3],height_at)
  for i in 6:
   var p=Vector2(1153.+i*4.,-3276.)
   part.call(self,Vector3(p.x,height_at.call(p.x,p.y)+1.3,p.y),Vector3(2.5,2.6,8.),"88462d").material_override=cargo

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.76",
+      "build": 77,
+      "changes": [
+        "Every building and landmark is rebuilt with real detail, such as balconies, shutters, awnings and stairs",
+        "Enemy bases, aircraft, ships and wrecks are rebuilt too",
+        "Paint peels, iron rusts and plaster falls off. Each building and vehicle has aged in its own way",
+        "You can land on any roof, and every window still has a room behind it"
+      ]
+    },
+    {
       "version": "0.75",
       "build": 76,
       "changes": [

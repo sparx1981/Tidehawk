@@ -28,7 +28,9 @@ func shapes():
  var tried=0
  for block in g.citadel.buildings:
   var mid=block.get_center()
+  # Porches, balconies and arcades stand in front of some walls.
   var low=Vector3(block.end.x+.5,block.position.y+2.5,mid.z)
+  while s.push(low,1.5,.7,1.1).length()<=.3 and low.x>block.end.x-3.9: low.x-=.3
   var out:Vector3=s.push(low,1.5,.7,1.1)
   assert(out.length()>.3 and absf(out.y)<.01,"%s %s"%[out,low])
   assert(close(s.top(mid.x,mid.z,block.end.y+20.),block.end.y,1.2))

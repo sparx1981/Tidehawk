@@ -3,30 +3,35 @@ shader_type spatial;
 // Walls with real-looking windows and no extra geometry. Each window is set back into the wall.
 // Behind its glass, the eye's ray finds where it lands in a room, and the picture of that room
 // is looked up there, so the room shifts as you move. See tools/rooms/render.gd for the pictures.
+// walls/mason.gd builds the walls: UV counts openings along and storeys up, UV2 is the size of one
+// opening's cell in metres, and the alpha of the colour is the kind of opening in sixteenths.
 #include "res://sky.gdshaderinc"
+#include "res://walls/cladding.gdshaderinc"
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray rooms : source_color, filter_linear_mipmap, repeat_disable;
-instance uniform vec4 cladding : source_color=vec4(.58,.57,.54,1.);
-// World height of the street, and of the roof.
-instance uniform vec2 storeys=vec2(-10000.,10000.);
-const vec2 CELL=vec2(2.0,3.05);
+// Paint of a building, and the layer of its walls in sixteenths.
+instance uniform vec4 cladding : source_color, instance_index(0)=vec4(.58,.57,.54,.0625);
+// Middle and half size of each kind of opening: none, window, band, tall glass, door, shop, high window and balcony door.
+const vec4 OPENING[8]=vec4[](vec4(.5,.5,0.,0.),vec4(.5,.56,.29,.28),vec4(.5,.56,.455,.235),vec4(.5,.53,.42,.40),
+ vec4(.5,.36,.24,.36),vec4(.5,.44,.44,.37),vec4(.5,.72,.38,.13),vec4(.5,.41,.27,.38));
 const float RECESS=.17;
 const float DEEP=4.2;
 const float PICTURE=512.;
-varying vec3 wall_point;
 varying vec3 sight;
 varying vec3 face;
 varying flat vec2 building;
+varying flat vec2 CELL;
+varying flat float kind;
+varying flat vec3 past;     // How worn it is and where on the sheet of age it starts.
 
 void vertex(){
- vec3 size=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
- wall_point=VERTEX*size;
  face=NORMAL;
  building=MODEL_MATRIX[3].xz;
- vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
- vec3 gap=world-INV_VIEW_MATRIX[3].xyz;
- sight=vec3(dot(gap,MODEL_MATRIX[0].xyz),dot(gap,MODEL_MATRIX[1].xyz),dot(gap,MODEL_MATRIX[2].xyz))/size;
- wall_point.y+=MODEL_MATRIX[3].y-storeys.x;
+ past=vec3(years(building),another(building));
+ CELL=UV2;
+ kind=COLOR.a;
+ vec3 gap=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz-INV_VIEW_MATRIX[3].xyz;
+ sight=vec3(dot(gap,MODEL_MATRIX[0].xyz),dot(gap,MODEL_MATRIX[1].xyz),dot(gap,MODEL_MATRIX[2].xyz));
 }
 
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -39,44 +44,46 @@ float within(vec2 away,vec2 half_size,vec2 soft){
 
 void fragment(){
  bool along=abs(face.z)>.5;
- vec2 meters=vec2(along ? wall_point.x : wall_point.z,wall_point.y);
- vec2 units=meters/CELL;
+ vec2 units=UV;
+ vec2 meters=units*CELL;
  vec2 pixel=max(fwidth(meters),vec2(.002));
  vec2 soft=pixel/CELL;
  float far=smoothstep(.16,.62,max(soft.x,soft.y));
- float wall=1.-step(.5,abs(face.y));
  vec2 index=floor(units);
  vec2 cell=fract(units);
  float side=along ? sign(face.z) : 2.*sign(face.x);
  vec2 block=floor(building*3.1)+side*17.;
- float style=hash(floor(building*3.1));
  float seed=hash(index+block);
+ int opening=int(kind*16.+.5);
  bool ground=index.y<.5;
- // Three kinds of building: single windows, wide bands, and tall glass.
- vec2 middle=vec2(.5,.56);
- vec2 size=style<.5 ? vec2(.31,.28) : (style<.78 ? vec2(.455,.235) : vec2(.40,.37));
- bool entry=ground && seed<.17;
- if(entry){ middle=vec2(.5,.36); size=vec2(.29,.36); }
- // No window crosses the parapet or the ground.
- float tall=(storeys.y-storeys.x)/CELL.y;
- wall*=step(index.y+middle.y+size.y+.03,tall)*step(0.,index.y);
+ bool entry=opening==4;
+ vec2 middle=OPENING[opening].xy;
+ vec2 size=OPENING[opening].zw;
+ float style=opening==1 || opening==7 || entry ? .2 : (opening==2 || opening==6 ? .6 : .9);
+ float wall=opening==0 ? 0. : 1.;
  vec2 away=abs(cell-middle);
  float windows=within(away,size,soft)*wall;
  float cover=mix(windows,wall*size.x*size.y*4.,far);
 
- float seam=(1.-far)*wall*(1.-smoothstep(.01,.055,min(cell.y,1.-cell.y)));
+ // Paint over a scanned wall.
+ vec3 tone;
+ vec4 body;
+ clad(meters+side*.37,floor(cladding.a*16.+.5),tone,body);
+ vec3 paint=cladding.rgb*COLOR.rgb;
  vec3 weather=texture(wear,meters*.087+building*.008).rgb;
- float streak=texture(wear,meters*vec2(.31,.034)+building*.028).r;
- vec3 stone=cladding.rgb*(.63+weather.r*.24+streak*.13)*(1.-.18*seam);
+ mellow(meters+vec2(side*.37,0.),past.yz,floor(cladding.a*16.+.5),past.x,1.,paint,tone,body);
+ vec3 stone=tone*mix(.45,1.,body.a)*(.92+weather.r*.16);
+ // Splashes from the ground.
+ stone*=mix(vec3(1.),vec3(.60,.53,.46),.8*smoothstep(.9,0.,meters.y+weather.g*.9));
  // A pale sill and a dark line of damp under each opening.
  vec2 below=vec2(away.x,middle.y-size.y-cell.y);
- float sill=(1.-far)*wall*(1.-smoothstep(size.x+.02,size.x+.03+soft.x,below.x));
- stone=mix(stone,cladding.rgb*1.16,.8*sill*smoothstep(-soft.y,0.,below.y)*(1.-smoothstep(.032,.036+soft.y,below.y)));
+ float sill=(1.-far)*wall*(entry || opening==7 ? 0. : 1.)*(1.-smoothstep(size.x+.02,size.x+.03+soft.x,below.x));
+ stone=mix(stone,paint*1.16,.8*sill*smoothstep(-soft.y,0.,below.y)*(1.-smoothstep(.032,.036+soft.y,below.y)));
  stone*=1.-.24*sill*smoothstep(.034,.04+soft.y,below.y)*(1.-smoothstep(.05,.17,below.y));
 
  vec3 tint=stone;
  vec3 shine=vec3(0.);
- float rough=.72+weather.g*.2;
+ float rough=mix(.6,1.,body.b);
  float metal=0.;
  float polish=.5;
  float night=sky_light.w;
@@ -100,7 +107,7 @@ void fragment(){
    vec2 at=glass-index;
    vec2 reach=abs(at-middle);
    glazed=within(reach,size,soft);
-   reveal=cladding.rgb*(at.y>middle.y+size.y ? .30 : (at.y<middle.y-size.y ? .95 : .56));
+   reveal=paint*(at.y>middle.y+size.y ? .30 : (at.y<middle.y-size.y ? .95 : .56));
    // A frame round the glass, and bars across it.
    vec2 rim=vec2(.045,.030);
    frame=1.-within(reach,size-rim,soft*.7);
@@ -161,11 +168,13 @@ void fragment(){
   // Old glass is never flat. Each pane leans a little, and ripples.
   vec2 lean=(vec2(seed,fract(seed*7.13))-.5)*.034+(vec2(weather.g,weather.b)-.5)*.014;
   vec3 tilt=(along ? vec3(lean.x,lean.y,0.) : vec3(0.,lean.y,lean.x))*(1.-far);
-  NORMAL=normalize(NORMAL+(VIEW_MATRIX*MODEL_MATRIX*vec4(tilt*pane/max(length(MODEL_MATRIX[0].xyz),.001),0.)).xyz);
+  NORMAL=normalize(NORMAL+(VIEW_MATRIX*MODEL_MATRIX*vec4(tilt*pane,0.)).xyz);
   float facing=clamp(dot(NORMAL,VIEW),0.,1.);
   float mirror=.16+.84*pow(1.-facing,5.);
   shine=inside*(1.-mirror*.85)*pane;
  }
+ float near=(1.-cover)*(1.-smoothstep(40.,110.,-VERTEX.z));
+ if(near>.01) NORMAL=raised(NORMAL,VERTEX,meters,body.rg*2.-1.,.8*near);
  ALBEDO=tint;
  ROUGHNESS=rough;
  METALLIC=metal;
