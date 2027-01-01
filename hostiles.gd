@@ -936,7 +936,7 @@ func sight_floor(g,p:Vector3) -> float:
  return maxf(g.height(p.x,p.z),maxf(g.roof_at(q).end.y,g.roads.deck(q)))
 
 func sees(g,u:Unit,cover=1.) -> bool:
- return u.spec.sight>0. and u.node.position.distance_to(g.player.position)<u.spec.sight*cover*g.walker.noticed() and in_view(g,u)
+ return u.spec.sight>0. and u.node.position.distance_to(g.player.position)<u.spec.sight*cover*(g.rover.noticed() if g.rover.active else g.walker.noticed()) and in_view(g,u)
 
 func sound_alarm(g,site:Site):
  if site.alert: return
@@ -955,7 +955,7 @@ func in_view(g,u:Unit) -> bool:
   if g.height(p.x,p.z)>p.y+.2: return false
   var roof:AABB=g.roof_at(Vector2(p.x,p.z))
   if roof.size.y>0. and roof.end.y>p.y+.2: return false
- return not g.walker.active or not g.walker.covered(g,eye,target)
+ return g.flying() or not g.walker.covered(g,eye,target)
 
 # Traffic keeps to its own side, waits behind slower vehicles and slows to turn.
 func drive(site:Site,u:Unit,dt:float):
@@ -1034,7 +1034,7 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
   u.burst=0
   u.clock=maxf(u.clock,.4)
   return
- if g.walker.active and u.arm()=="sam": return # It needs an engine to track.
+ if not g.flying() and u.arm()=="sam": return # It only tracks aircraft.
  var arm=ARMS[u.arm()]
  var sharp=(site.level-4)/11.
  # Radar-aimed weapons pick up the stealth helicopter late.
@@ -1110,7 +1110,7 @@ func orient(shot:Round):
 func fly(g,dt:float):
  var craft:Vector3=g.player.position
  var size:float=g.girth()
- var afoot:bool=g.walker.active
+ var afoot:bool=not g.flying()
  for i in range(rounds.size()-1,-1,-1):
   var shot=rounds[i]
   var old=shot.p
@@ -1132,7 +1132,7 @@ func fly(g,dt:float):
    g.harm(shot.damage)
    last_by=shot.by
    if afoot: g.walker.sting(g,-shot.v,shot.turn>0.)
-   else: g.weapons.burst(near,shot.turn>0.,false,true)
+   if not g.walker.active: g.weapons.burst(near,shot.turn>0.,false,true)
    spent=true
   elif shot.turn>0.:
    shot.trail-=dt
@@ -1447,7 +1447,7 @@ func draw_boss(g):
 
 # Point to the nearest repair when the hull or tank runs low.
 func draw_refuge(g,radar:Vector2):
- if not g.sortie_complete or g.active_service>=0 or (g.hp>=45. and g.fuel>=22.): return
+ if not g.sortie_complete or g.active_service>=0 or (g.hp>=45. and g.fuel>=22. if not g.rover.active else g.rover.hull>=45.): return
  var id=g.world_zones.nearest_pad(g.player.position,g.stage)
  var to:Vector3=g.world_zones.pad_point(id)-g.player.position
  var way=Vector2(to.x,to.z).normalized()

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.66",
+      "build": 67,
+      "changes": [
+        "Land vehicles: press VEHICLES at any open service pad to swap the helicopter for a Scout 4x4, a patrol wagon or a supply truck. The scout is free, the others cost credits once.",
+        "Each vehicle has its own gun, strengths and three camera views. Ram barricades, jump hills, wade shallow water and drive by headlight at night.",
+        "Get in and out of vehicles, repair them at pads, and collect caches and survey beacons by road. If one is destroyed you carry on on foot.",
+        "Fixes: grass no longer fades out when you walk far from the helicopter, and collected supply caches no longer block your way."
+      ]
+    },
+    {
       "version": "0.65",
       "build": 66,
       "changes": [

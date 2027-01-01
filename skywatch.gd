@@ -52,7 +52,7 @@ static func high(g) -> bool: return g.altitude_trim>=CHOSEN and above(g)>=HIGH
 # The closest team with a clear line to the aircraft.
 func team(g,h):
  over=""
- if g.hp<=0. or g.walker.active or g.trial.index>0 or not high(g): return null
+ if g.hp<=0. or not g.flying() or g.trial.index>0 or not high(g): return null
  var best=null
  var short=INF
  for site in h.sites.values():

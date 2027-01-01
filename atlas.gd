@@ -990,6 +990,12 @@ func draw_markers(g,view:Rect2):
    var axis=Vector2.from_angle(way*PI*.5)
    g.hud.draw_line(at+axis*11.,at+axis*24.,Color(.01,.03,.045,.8),6.,true)
    g.hud.draw_line(at+axis*12.,at+axis*23.,g.GOLD,2.6,true)
+ if not g.flying():
+  # What was left behind: the helicopter, and a vehicle when on foot.
+  var craft=screen(g,flat(g.craft.position))
+  if room.has_point(craft): g.walker.emblem(g,craft,1.)
+  var wheels=screen(g,flat(g.rover.base))
+  if g.walker.active and g.rover.placed and not g.rover.wrecked and room.has_point(wheels): g.walker.wheels_mark(g,wheels,1.)
  var here=screen(g,flat(g.player.position))
  if room.has_point(here):
   var beat=fmod(clock*.7,1.)

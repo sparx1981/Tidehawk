@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+- Version 0.66 (67) adds three land vehicles that swap with the helicopter at any open service pad.
+- `rover_kit.gd` builds the models in code. Their shapes start from the three large off-roaders in Paper Rally, folded smaller and given military parts: a bull bar, roof gun and spare fuel on the scout, armor plates, a ram and a turret on the patrol wagon, and long springs, a roll cage and a bed gun on the supply truck. Each has 10,000 to 12,500 triangles.
+- `rover.gd` holds the driving: four wheel heights, grip, sliding, hills, hops, landings, wading, bumps, ramming, the gun, three cameras, headlights, tyre tracks, dust, engine sound and the display. One step takes about 0.6 ms on this desktop.
+- `garage.gd` is the menu at the pads. It finds a clear, level parking spot beside all 16 pads and shows the real vehicle there before you choose or buy. It opens within 20 ms.
+- Measured off-road top speeds are 86, 65 and 112 km/h. In random driving over 1,800 m no vehicle went through a wall or under the ground.
+- A simple test driver that circles in the open made 27 raids of up to 75 seconds, one per vehicle at nine sites. It cleared four sites at ranks 4 to 6, lost ten vehicles and sank two. At ranks 11 to 15 it took out at most four targets. The helicopter test pilot clears ranks 4, 8 and 10 in 28 to 57 seconds, so the air is still the faster way in.
+- Grass now fades around the player. Before, it thinned out once a pilot on foot walked 44 m from the helicopter. It also lies flat under a vehicle and in its track.
+- Collected supply caches no longer leave an invisible box behind, and the world map shows a parked helicopter and vehicle.
+- All eighteen test suites pass on desktop. `tools/garage/check.gd` is new, and `tools/garage/raid.gd` measures fights by vehicle. Touch driving, sound balance and speed are untested on a real phone.
+- Next: an armed patrol boat at pads beside water, then settings with save slots.
+
+## Previous milestones
+
 - Version 0.65 (66) lets the pilot get out and walk in first person with a rifle.
 - `walker.gd` holds the pilot: getting in and out, walking, running, jumping, swimming, falling, the rifle, health, touch controls and the on-foot display. Everything that looks for the player now reads `g.player`, which is the helicopter or the pilot.
 - Solid scenery, trunks, vehicles and the parked helicopter block the pilot. `solids.gd` gained straight-line tests, so the same shapes stop rounds and hide the pilot from enemy troops.
@@ -9,9 +22,6 @@
 - A plain simulated fighter that walks straight in went down 3 times in 18 tries of 100 seconds, and took out few targets before the rifle was strengthened. Sites are still meant to be cleared from the air.
 - If the helicopter is more than 25 m away and no enemy is firing, it can be called over to flat ground nearby.
 - All seventeen test suites pass on desktop. `tools/walker/check.gd` is new, and `tools/walker/assault.gd` measures fights on foot. Touch aiming is untested on a real phone.
-- Next: land vehicles at service pads, based on the large vehicles in Paper Rally. After that come a patrol boat, and settings with save slots.
-
-## Previous milestones
 
 - Version 0.64 (65) makes the helicopter collide with the world and lets it land.
 - `solids.gd` turns 1,991 static pieces of scenery into boxes and tubes in an 8 m grid: buildings, walls, silos, masts, parked vehicles, rails and bridge piers. It answers two questions: which way is out, and how high is the top here. Walking in first person will use it too.

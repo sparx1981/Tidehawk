@@ -1,0 +1,839 @@
+extends Node3D
+# The player's land vehicle: driving, its gun, bumps, the camera and the display.
+# This node sits at the middle of the body, above the ground between the wheels.
+const Armory=preload("res://armory.gd")
+const RoverKit=preload("res://rover_kit.gd")
+const MIDDLE=.85
+const STEP_UP=.5
+const GRAVITY=15.
+const LEAVE=2.5          # Slow below this to get out.
+const REVERSE=.34
+const IDLE_LOOK=1.5      # Seconds before the camera swings back behind.
+const REPAIR=22.
+const FINGER_LOOK=.0042
+const MOUSE_LOOK=.0026
+const TRACKS=220
+var kit=RoverKit.new()
+var active=false         # The player is driving.
+var placed=false         # It stands somewhere in the world.
+var wrecked=false
+var kind=""
+var spec:Dictionary
+var shape:Dictionary
+var base:=Vector3.ZERO   # Ground point below the middle.
+var yaw=0.
+var velocity:=Vector3.ZERO
+var pushed:=Vector3.ZERO
+var spin=0.              # Turn rate, in radians a second.
+var wheel_turn=0.        # Steering, -1 to 1.
+var grounded=true
+var paved=false
+var up:=Vector3.UP
+var hull=100.
+var heat=0.
+var jammed=false
+var cooldown=0.
+var firing=false
+var braking=false
+var look_yaw=0.
+var look_pitch=-.10
+var idle=9.
+var cam_heading=0.
+var sprung=0.
+var lean:=Vector2.ZERO
+var bump_wait=0.
+var told=0.
+var mark=0.
+var felled=false
+var target=null
+var gas=0.
+var gear=0
+var revs=0.
+var dust=0.
+var tread=0.
+var trunk_time=0.
+var track=0.
+var chassis:=Node3D.new()
+var bodywork:=MeshInstance3D.new()
+var mount:=Node3D.new()
+var cradle:=MeshInstance3D.new()
+var barrel:=MeshInstance3D.new()
+var wheels:Array[Node3D]=[]
+var rolls:Array[MeshInstance3D]=[]
+var lamp:=SpotLight3D.new()
+var prints:=MultiMesh.new()
+var print_next=0
+var motor:=AudioStreamPlayer.new()
+var skid:=AudioStreamPlayer.new()
+
+func build(g):
+ physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_ON
+ add_child(chassis)
+ chassis.add_child(bodywork)
+ chassis.add_child(mount)
+ mount.add_child(cradle)
+ mount.add_child(barrel)
+ for i in 4:
+  var hub=Node3D.new()
+  var roll=MeshInstance3D.new()
+  hub.add_child(roll)
+  add_child(hub)
+  wheels.append(hub)
+  rolls.append(roll)
+ for node in [bodywork,cradle,barrel]+rolls: node.material_override=g.hostiles.kit.paint
+ lamp.spot_range=52.
+ lamp.spot_angle=38.
+ lamp.spot_attenuation=.7
+ lamp.light_color=Color("ffe6b8")
+ lamp.visible=false
+ chassis.add_child(lamp)
+ # Tyre marks: a ring of small dark strips that lie on the ground.
+ var strip=PlaneMesh.new()
+ strip.size=Vector2(.24,1.)
+ prints.transform_format=MultiMesh.TRANSFORM_3D
+ prints.mesh=strip
+ prints.instance_count=TRACKS
+ prints.visible_instance_count=0
+ prints.custom_aabb=AABB(Vector3(-6000.,-50.,-8000.),Vector3(12000.,900.,10000.))
+ var marks=MultiMeshInstance3D.new()
+ marks.multimesh=prints
+ var ink=StandardMaterial3D.new()
+ ink.albedo_color=Color(.10,.075,.05,.42)
+ ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ ink.roughness=1.
+ ink.render_priority=-1
+ marks.material_override=ink
+ marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ marks.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+ marks.top_level=true
+ add_child(marks)
+ motor.stream=engine_loop()
+ motor.volume_db=-80.
+ skid.stream=g.impacts.noise(.5,420.,.9)
+ add_child(motor)
+ add_child(skid)
+ hide()
+
+# One second of a rough four-stroke engine. It loops, and its pitch follows the revs.
+func engine_loop() -> AudioStreamWAV:
+ var rate=22050
+ var bytes=PackedByteArray()
+ bytes.resize(rate*2)
+ var random=RandomNumberGenerator.new()
+ random.seed=77
+ var grit=[]
+ for i in 64: grit.append(random.randf_range(-1.,1.))
+ for i in rate:
+  var t=float(i)/rate
+  var v=0.
+  for h in [[30.,.50],[60.,.80],[90.,.34],[120.,.42],[180.,.20],[240.,.14]]: v+=sin(TAU*h[0]*t+h[0]*.3)*h[1]
+  var beat=.72+.28*sin(TAU*15.*t)
+  v=v*beat+grit[int(t*60.*64.)%64]*.16*beat
+  bytes.encode_s16(i*2,int(clampf(tanh(v*.9),-1.,1.)*15000.))
+ var wave=AudioStreamWAV.new()
+ wave.format=AudioStreamWAV.FORMAT_16_BITS
+ wave.mix_rate=rate
+ wave.data=bytes
+ wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ wave.loop_end=rate
+ return wave
+
+# ---- Choosing, entering and leaving ----
+
+func dress(id:String):
+ if kind==id: return
+ kind=id
+ spec=Armory.VEHICLES[id]
+ shape=RoverKit.SHAPES[id]
+ bodywork.mesh=kit.mesh(id,"body")
+ cradle.mesh=kit.mesh(id,"cradle")
+ barrel.mesh=kit.mesh(id,"barrel")
+ mount.position=shape.mount-Vector3.UP*MIDDLE
+ barrel.position=Vector3(0.,shape.tip.y,-.16)
+ for roll in rolls: roll.mesh=kit.mesh(id,"wheel")
+ lamp.position=Vector3(0.,shape.belt+1.1,-shape.long*.5-.25) # High, so that it does not skim the road.
+ lamp.rotation.x=-.24
+
+# Put the chosen vehicle down, whole and empty.
+func station(g,id:String,at:Vector3,heading:float):
+ dress(id)
+ placed=true
+ wrecked=false
+ for node in [bodywork,cradle,barrel]+rolls: node.material_override=g.hostiles.kit.paint
+ mount.show()
+ hull=100.
+ heat=0.
+ jammed=false
+ base=at
+ yaw=heading
+ velocity=Vector3.ZERO
+ spin=0.
+ wheel_turn=0.
+ grounded=true
+ lean=Vector2.ZERO
+ sprung=0.
+ up=Vector3.UP
+ mount.rotation.y=0.
+ barrel.rotation.x=0.
+ for i in 3: rest(g,1./60.)
+ show()
+ reset_physics_interpolation()
+
+func remove(g):
+ placed=false
+ g.meadow.press(Vector3.ZERO,Vector3.FORWARD,Vector3.ONE,0.)
+ wrecked=false
+ active=false
+ motor.stop()
+ hide()
+
+func enter(g):
+ active=true
+ g.player=self
+ g.speed=Vector3.ZERO
+ velocity=Vector3.ZERO
+ pushed=Vector3.ZERO
+ g.locked=false
+ g.held_target=null
+ g.hostiles.grounded=true
+ look_yaw=yaw
+ cam_heading=yaw
+ look_pitch=-.10
+ idle=9.
+ target=null
+ g.walker.release(g)
+ motor.play()
+ if not spec.get("taught",false):
+  spec=spec.duplicate()
+  spec.taught=true
+  g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("LEFT STICK DRIVES   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD DRIVES   /   SPACE BRAKES   /   MOUSE AIMS AND FIRES"),5.)
+
+func leave():
+ active=false
+ firing=false
+ gas=0.
+ braking=true
+ velocity=Vector3.ZERO
+ motor.stop()
+
+func can_leave() -> bool: return grounded and velocity.length()<LEAVE
+
+# ---- Shape and place ----
+
+func facing() -> Vector3: return Vector3.FORWARD.rotated(Vector3.UP,yaw)
+
+# Distance from a point to the vehicle's side, seen from above.
+func gap(p:Vector3) -> float:
+ if not placed or absf(p.y-base.y)>2.4: return INF
+ var d=(p-base).slide(Vector3.UP)
+ var f=facing()
+ var side=f.cross(Vector3.UP)
+ var out=Vector2(maxf(0.,absf(d.dot(side))-shape.wide*.5),maxf(0.,absf(d.dot(f))-shape.long*.5))
+ return out.length()
+
+# The way out of the vehicle's outline for something of this size, or zero.
+func push(p:Vector3,wide:float) -> Vector3:
+ if gap(p)>=wide: return Vector3.ZERO
+ var d=(p-base).slide(Vector3.UP)
+ var f=facing()
+ var side=f.cross(Vector3.UP)
+ var x=d.dot(side)
+ var z=d.dot(f)
+ var over=Vector2(shape.wide*.5+wide-absf(x),shape.long*.5+wide-absf(z))
+ if over.x<over.y: return side*signf(x if x!=0. else 1.)*over.x
+ return f*signf(z)*over.y
+
+func floor_at(g,p:Vector3,from:float) -> float: return g.walker.floor_at(g,p.x,p.z,from)
+
+# Centers of the circles that stand in for the body.
+func ribs() -> Array:
+ var f=facing()
+ var far:float=shape.long*.5-shape.wide*.5
+ return [base+f*far,base,base-f*far]
+
+# ---- Driving ----
+
+func read(g,dt:float) -> Vector2:
+ var turn=Input.get_axis("ui_left","ui_right")+float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A))
+ var push_on=Input.get_axis("ui_down","ui_up")+float(Input.is_key_pressed(KEY_W))-float(Input.is_key_pressed(KEY_S))
+ braking=Input.is_key_pressed(KEY_SPACE)
+ firing=Input.is_key_pressed(KEY_CTRL) or (Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+ if g.pad>=0:
+  var v:Vector2=g.filtered_axis(Vector2(Input.get_joy_axis(g.pad,JOY_AXIS_LEFT_X),Input.get_joy_axis(g.pad,JOY_AXIS_LEFT_Y)))
+  if v!=Vector2.ZERO: turn=signf(v.x)*pow(absf(v.x),1.4)
+  var pull=Input.get_joy_axis(g.pad,JOY_AXIS_TRIGGER_RIGHT)-Input.get_joy_axis(g.pad,JOY_AXIS_TRIGGER_LEFT)
+  if absf(pull)>.06: push_on=pull
+  elif absf(v.y)>.45: push_on=-v.y
+  braking=braking or g.down(JOY_BUTTON_B)
+  firing=firing or g.down(JOY_BUTTON_RIGHT_SHOULDER) or g.down(JOY_BUTTON_A)
+  var aim:Vector2=g.filtered_axis(Vector2(Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_X),Input.get_joy_axis(g.pad,JOY_AXIS_RIGHT_Y)))
+  if aim!=Vector2.ZERO: look(aim*aim.length()*Vector2(2.9,1.7)*dt,g)
+ g.stick=Vector2(clampf(turn,-1.,1.),clampf(-push_on,-1.,1.))
+ for finger in g.fingers.values():
+  match finger.role:
+   g.TouchRole.MOVE:
+    var v:Vector2=g.filtered_axis((finger.point-g.stick_center(g.TouchRole.MOVE))/88.)
+    g.stick=v
+    turn=signf(v.x)*pow(absf(v.x),1.3)
+    # Pushing mostly sideways still keeps the power on.
+    push_on=clampf(-v.y*1.6,-1.,1.)
+   g.TouchRole.GUN: firing=true
+   g.TouchRole.ROCKET: braking=true
+ return Vector2(clampf(turn,-1.,1.),clampf(push_on,-1.,1.))
+
+func look(by:Vector2,g):
+ var tuning:Array=g.preferences.values[2]
+ look_yaw=wrapf(look_yaw-by.x*tuning[0]*.01,-PI,PI)
+ look_pitch=clampf(look_pitch-by.y*tuning[0]*.01*(-1. if tuning[2] else 1.),-.9,.55)
+ idle=0.
+
+func advance(g,dt:float):
+ g.impacts.rest(dt)
+ velocity+=g.speed-pushed      # Blasts push it.
+ g.walker.pain_time=maxf(0.,g.walker.pain_time-dt)
+ mark=maxf(0.,mark-dt)
+ told=maxf(0.,told-dt)
+ bump_wait=maxf(0.,bump_wait-dt)
+ cooldown-=dt
+ idle=0. if firing else idle+dt
+ trunk_time-=dt
+ if trunk_time<=0.:
+  trunk_time=.15
+  g.walker.trunks.clear()
+  for item in g.forest.trees_near(Vector2(base.x,base.z),8.): g.walker.trunks.append([item[0].origin,g.forest.trunk(item)])
+ var wish=read(g,dt)
+ drive(g,wish.y,wish.x,braking,dt)
+ if not active: return        # It sank.
+ if idle>IDLE_LOOK and velocity.length()>2.5:
+  var behind=yaw if velocity.dot(facing())>-1. else yaw+PI
+  look_yaw=lerp_angle(look_yaw,behind,1.-exp(-dt*3.2))
+  look_pitch=lerpf(look_pitch,-.10,1.-exp(-dt*2.))
+ gunnery(g,dt)
+ g.speed=velocity
+ pushed=velocity
+ if hull<=0.: blow_up(g)
+
+# One step of driving. gas and turn run from -1 to 1.
+func drive(g,push_on:float,turn:float,hand:bool,dt:float):
+ gas=push_on
+ var f=facing()
+ var side=f.cross(Vector3.UP)
+ var along=velocity.dot(f)
+ var slide=velocity.dot(side)
+ var ground:float=g.height(base.x,base.z)
+ var deck:float=g.roads.deck(Vector2(base.x,base.z))
+ paved=deck>.05 and absf(base.y-deck)<.3
+ var wet=clampf(-ground/spec.wade,0.,1.) if not paved else 0.
+ var loose:float=(1. if paved else .80)*lerpf(1.,.82,g.weather.intensity)
+ var top:float=(spec.top if paved else spec.rough)*lerpf(1.,.34,wet)
+ if grounded:
+  var old=along
+  if hand: along=move_toward(along,0.,dt*17.)
+  elif push_on*along<-.4: along=move_toward(along,0.,dt*24.*absf(push_on))
+  elif push_on!=0.:
+   var want=top*(push_on if push_on>0. else push_on*REVERSE)
+   var pull:float=spec.power*clampf(1.15-absf(along)/maxf(top*(1. if push_on>0. else REVERSE),.1),.16,1.)
+   along=move_toward(along,want,dt*(pull if absf(along)<absf(want) else 7.))
+  else: along=move_toward(along,0.,dt*(2.4+absf(along)*.10))
+  # Hills pull, but a stopped vehicle holds its place.
+  var grade=f.y if up.y>.999 else -(up.x*f.x+up.z*f.z)/up.y
+  if absf(along)>.3 or absf(grade)>.5 or push_on!=0.: along-=grade*dt*9.8*.72
+  # Tyres turn sideways speed back into forward speed until they slip.
+  var grip:float=spec.grip*loose*(.26 if hand else 1.)
+  var held=move_toward(slide,0.,dt*grip)
+  if absf(along)>1.: along=signf(along)*sqrt(along*along+(slide*slide-held*held)*(.72 if not hand else .2))
+  slide=held
+  wheel_turn=move_toward(wheel_turn,turn,dt*(5.5 if absf(turn)<absf(wheel_turn) else 3.6))
+  var fast=clampf(absf(along)/spec.top,0.,1.)
+  var lock=lerpf(spec.turn,spec.turn*.20,pow(fast,.55))
+  var want_spin=along/(shape.axle*2.)*tan(lock*wheel_turn)
+  var limit=(spec.grip*loose*1.06)/maxf(absf(along),2.)*(1.7 if hand else 1.)
+  spin=lerpf(spin,clampf(want_spin,-limit,limit),1.-exp(-dt*9.))
+  lean=lean.lerp(Vector2(clampf((old-along)/dt*-.0042,-.075,.075),clampf(spin*along*-.0060,-.12,.12)*spec.sway),1.-exp(-dt*7.))
+  if absf(slide)>4. and not skid.playing and paved: say(g,skid,-24.,.8)
+ else:
+  spin*=exp(-dt*.6)
+  lean=lean.lerp(Vector2.ZERO,1.-exp(-dt*3.))
+ yaw=wrapf(yaw-spin*dt,-PI,PI)
+ velocity=f*along+side*slide+Vector3.UP*velocity.y
+ travel(g,dt)
+ contact(g,dt)
+ rest(g,dt)
+ wear(g,along,slide,wet,dt)
+
+# Move over the ground, stopping at banks too steep and water too deep.
+func travel(g,dt:float):
+ var run=velocity.slide(Vector3.UP)
+ if run.length_squared()<1e-6: return
+ var step=run*dt
+ var reach:float=shape.long*.5
+ var halted=true
+ for way in [step,Vector3(step.x,0.,0.),Vector3(0.,0.,step.z)]:
+  if way.length_squared()<1e-9: continue
+  var q=base+way
+  var ahead=q+way.normalized()*reach
+  if grounded:
+   var slope=-(up.x*(ahead.x-base.x)+up.z*(ahead.z-base.z))/up.y
+   var y=floor_at(g,ahead,base.y+maxf(0.,slope))
+   if y-base.y>reach*spec.climb+.30: continue
+   if y<-spec.wade and y<base.y:
+    deep(g)
+    continue
+  # A low hop off a bank stops at the edge. Only a real leap ends in deep water.
+  elif base.y<1.6 and floor_at(g,ahead,base.y)<-spec.wade:
+   deep(g)
+   continue
+  base.x=q.x
+  base.z=q.z
+  halted=way!=step
+  if halted: velocity=Vector3(way.x/dt,velocity.y,way.z/dt)*.96
+  break
+ if halted and base.distance_squared_to(base+step)>0. and run.length()>.5: velocity=velocity.lerp(Vector3(0.,velocity.y,0.),.25)
+ var bounds:Rect2=g.WorldZones.FOOTPRINT
+ base.x=clampf(base.x,bounds.position.x,bounds.end.x)
+ base.z=clampf(base.z,bounds.position.y,bounds.end.y)
+
+func deep(g):
+ if told>0.: return
+ told=4.
+ g.hostiles.say("TOO DEEP FOR THE %s"%spec.name.to_upper(),1.8)
+
+# Follow the ground with four wheels, or fly when it falls away.
+func rest(g,dt:float):
+ var f=facing()
+ var side=f.cross(Vector3.UP)
+ var hs=[]
+ for i in 4:
+  var d=side*(shape.wide*.5-shape.tyre*.5)*(-1. if i%2==0 else 1.)+f*shape.axle*(1. if i<2 else -1.)
+  hs.append(floor_at(g,base+d,base.y-(up.x*d.x+up.z*d.z)/up.y))
+ var middle=floor_at(g,base,base.y)
+ var want=maxf((hs[0]+hs[1]+hs[2]+hs[3])*.25,middle-.10)
+ var fore=(hs[0]+hs[1]-hs[2]-hs[3])*.5/(shape.axle*2.)
+ var cant=(hs[1]+hs[3]-hs[0]-hs[2])*.5/(shape.wide-shape.tyre)
+ var normal=(Vector3.UP-f*clampf(fore,-1.5,1.5)-side*clampf(cant,-1.2,1.2)).normalized()
+ var was=base.y
+ if grounded:
+  var climb=(want-base.y)/dt
+  # Gravity alone cannot keep the wheels down over this crest.
+  if want<base.y+velocity.y*dt-GRAVITY*dt*dt*.5-spec.travel*.16 and velocity.slide(Vector3.UP).length()>7.:
+   grounded=false
+  else:
+   base.y=lerpf(base.y,want,1.-exp(-dt*26.))
+   velocity.y=lerpf(velocity.y,clampf(climb,-14.,14.),1.-exp(-dt*14.))
+   up=up.slerp(normal,1.-exp(-dt*11.)).normalized()
+ if not grounded:
+  velocity.y-=GRAVITY*dt
+  base.y+=velocity.y*dt
+  # The nose drops a little while it flies.
+  up=up.slerp((Vector3.UP+f*.10).normalized(),1.-exp(-dt*.9)).normalized()
+  if base.y<=want:
+   var slope=velocity.slide(Vector3.UP).dot(Vector3(-normal.x,0.,-normal.z)/normal.y)
+   var hard=-velocity.dot(normal)   # Speed straight into the surface.
+   base.y=want
+   grounded=true
+   velocity.y=slope
+   if want<-spec.wade-.25 and active:
+    sink(g)
+    return
+   if hard>3.5:
+    sprung=minf(spec.travel,hard*.045)
+    say(g,g.impacts.thud,lerpf(-24.,-9.,clampf(hard/18.,0.,1.)),.8)
+    for i in 10:
+     var way=Vector3.RIGHT.rotated(Vector3.UP,TAU*i/10.)
+     g.weapons.puff(base+way*1.1+Vector3.UP*.15,way*2.2+velocity*.3+Vector3.UP*.6,Color(.62,.55,.42,.34),.8,.35,1.1)
+   if hard>spec.land and active: hurt(g,minf(45.,(hard-spec.land)*5.),"the ground",hard)
+ # The body lags behind the wheels on its springs.
+ sprung=clampf(lerpf(sprung+(base.y-was)*.55,0.,1.-exp(-dt*9.)),-spec.travel,spec.travel)
+ position=base+Vector3.UP*MIDDLE
+ basis=Basis(f.cross(up).normalized(),up,-f.slide(up).normalized()) if f.cross(up).length()>.1 else Basis(Vector3.UP,yaw)
+ basis=basis.orthonormalized()
+ chassis.position=Vector3.DOWN*(MIDDLE+sprung*.8)
+ chassis.rotation=Vector3(lean.x,0.,lean.y)
+ bodywork.position=Vector3.ZERO
+ mount.position=shape.mount
+ for i in 4:
+  var x:float=(shape.wide*.5-shape.tyre*.5)*(-1. if i%2==0 else 1.)
+  var z:float=-shape.axle if i<2 else shape.axle
+  var flat_y=base.y+(basis*Vector3(x,0.,z)).y
+  var drop=clampf(hs[i]-flat_y,-spec.travel,spec.travel*.6) if grounded else -spec.travel
+  wheels[i].position.x=x
+  wheels[i].position.z=z
+  wheels[i].position.y=lerpf(wheels[i].position.y,shape.r-MIDDLE+drop,1.-exp(-dt*22.))
+  if i<2: wheels[i].rotation.y=-wheel_turn*spec.turn*.9
+  rolls[i].rotate_x(-velocity.dot(f)*dt/shape.r*(0. if braking and grounded else 1.))
+
+# ---- Bumps ----
+
+func contact(g,dt:float):
+ var r:float=shape.wide*.5
+ var f=facing()
+ for rib in ribs():
+  var p:Vector3=rib
+  var out:Vector3=g.impacts.solids.push(Vector3(p.x,base.y-(up.x*(p.x-base.x)+up.z*(p.z-base.z))/up.y+STEP_UP+.06,p.z),r,0.,.9)
+  if out!=Vector3.ZERO: shove(g,out.slide(Vector3.UP),p,"a wall")
+ for item in g.forest.trees_near(Vector2(base.x,base.z),shape.long*.5+1.6):
+  var size:Vector2=g.forest.trunk(item)
+  if absf(item[0].origin.y-base.y)>3.: continue
+  for rib in ribs():
+   var d:Vector3=(rib-item[0].origin).slide(Vector3.UP)
+   var near=d.length()
+   var reach=size.x*.8+r
+   if near>=reach: continue
+   var way=d/near if near>.01 else -f
+   var into=-velocity.dot(way)
+   var tough=size.x*size.y
+   if into>lerpf(2.5,24.,smoothstep(.5,6.,tough))/spec.ram:
+    g.forest.drop(g,item,-way)
+    say(g,g.impacts.crack,-8.)
+    velocity*=clampf(1.-tough*.07/spec.ram,.45,.96)
+    hurt(g,minf(8.,tough*.9)/spec.ram,"a tree",into)
+   else: shove(g,way*(reach-near),rib,"a tree")
+   break
+ for rib in ribs():
+  var near:float=g.walker.craft_gap(g,rib)
+  if near<r:
+   var along:Vector3=-g.craft.global_basis.z.slide(Vector3.UP).normalized()
+   var d:Vector3=(rib-g.craft.position).slide(Vector3.UP)
+   shove(g,(d-along*clampf(d.dot(along),-2.6,1.9)).normalized()*(r-near),rib,"your helicopter")
+ meet(g,r,f)
+ for gun in g.guns: if gun.hp>0: post(g,gun.node.position,1.1,r,"a gun post")
+ for crate in g.hangar.crates: if crate.visible: post(g,crate.position,.55,r,"a crate")
+
+func post(g,at:Vector3,wide:float,r:float,what:String):
+ if absf(at.y-base.y)>2.5 or Vector2(at.x-base.x,at.z-base.z).length_squared()>64.: return
+ for rib in ribs():
+  var d:Vector3=(rib-at).slide(Vector3.UP)
+  var near=d.length()
+  if near<wide+r: shove(g,(d/near if near>.01 else Vector3.RIGHT)*(wide+r-near),rib,what)
+
+# Troops go under the bumper. Posts and machines take the ram and give some back.
+func meet(g,r:float,f:Vector3):
+ var side=f.cross(Vector3.UP)
+ var fast=velocity.slide(Vector3.UP).length()
+ for site in g.hostiles.sites.values():
+  for u in site.units.duplicate():
+   if u.spec.has("air") or not is_instance_valid(u.node): continue
+   var d:Vector3=u.node.position-base
+   if absf(d.y)>2.4 or d.length_squared()>80.: continue
+   if u.spec.has("foot"):
+    if u.hp<=0 or fast<3.: continue
+    if absf(d.dot(side))>shape.wide*.5+.28 or absf(d.dot(f))>shape.long*.5+.35: continue
+    g.hostiles.struck(g,u,ceili(fast*.55*spec.ram),u.node.position+Vector3.UP*.7,false)
+    say(g,g.impacts.thud,-16.,1.3)
+    hit_mark(u)
+    velocity*=.94
+    continue
+   if u.hp<=0 and u.kind in ["mast","tower"]: continue
+   for rib in ribs():
+    var away:Vector3=(rib-u.node.position).slide(Vector3.UP)
+    var near=away.length()
+    var reach:float=u.spec.r*.8+r
+    if near>=reach: continue
+    var way=away/near if near>.01 else -f
+    var into=-velocity.dot(way)
+    if u.hp>0 and into>5. and bump_wait<=0.:
+     g.hostiles.struck(g,u,ceili((into-3.)*.42*spec.ram),u.node.position+Vector3.UP*u.aim,false)
+     hit_mark(u)
+     if u.hp<=0:
+      velocity*=.78
+      hurt(g,2./spec.ram,"a wreck",into)
+      break
+    shove(g,way*(reach-near),rib,"an enemy vehicle" if u.spec.get("move",0.)>0. else "a barricade")
+    break
+
+func hit_mark(u):
+ mark=.18
+ felled=u.hp<=0
+
+# Push out of something solid. Glancing blows also turn the nose along it.
+func shove(g,out:Vector3,at:Vector3,what:String):
+ var far=out.length()
+ if far<.0001: return
+ var way=out/far
+ base+=out
+ var into=-velocity.dot(way)
+ if into>0.: velocity+=way*into*(1.18 if into>3. else 1.)
+ var arm=(at-base).slide(Vector3.UP)
+ var twist=arm.cross(way).y
+ yaw=wrapf(yaw+clampf(twist*far*.35,-.05,.05),-PI,PI)
+ if into>7.: hurt(g,(into-5.)*(into-5.)*.075+1.,what,into)
+ elif into>2.5 and bump_wait<=0.:
+  bump_wait=.3
+  say(g,g.impacts.thud,-20.,1.15)
+
+func hurt(g,damage:float,what:String,into:float):
+ if bump_wait>0.: return
+ bump_wait=.4
+ g.hostiles.last_by="crash"
+ g.hostiles.crashed=what
+ wound(g,damage)
+ say(g,g.impacts.thud,lerpf(-15.,-4.,clampf(into/24.,0.,1.)),1.)
+ for i in 6: g.weapons.puff(base+facing()*shape.long*.5+Vector3.UP*.7,Vector3(randf_range(-3.,3.),randf_range(.5,3.),randf_range(-3.,3.)),Color(5.,2.6,.8,.9),.22,.06,0.,7.)
+
+# Pads repair a stopped vehicle. Returns the pad, or -1.
+func service(g,dt:float) -> int:
+ if not active or velocity.length()>=3.: return -1
+ var id:int=g.world_zones.nearest_pad(position,g.stage)
+ if g.walker.flat(g.world_zones.pad_point(id),position)>12.: return -1
+ hull=minf(100.,hull+REPAIR*dt)
+ return id
+
+# All damage to the vehicle, before its armor.
+func wound(g,damage:float):
+ hull-=damage*spec.hull
+ g.hit=maxf(g.hit,.10 if damage<6. else .22)
+
+# ---- Losing it ----
+
+func blow_up(g):
+ hull=0.
+ wrecked=true
+ var at=position
+ leave()
+ for node in [bodywork,cradle,barrel]+rolls: node.material_override=g.hostiles.kit.charred
+ mount.hide()
+ lamp.visible=false
+ g.weapons.burst(at,true,false,true)
+ g.atmosphere.ignite(base)
+ g.walker.bail(g)
+ g.hostiles.say("VEHICLE LOST   /   GET TO COVER",3.5)
+
+func sink(g):
+ g.atmosphere.waves.splash(base,.8)
+ var spot=Vector3(base.x,0.,base.z)
+ var heading=yaw
+ remove(g)
+ g.walker.feet=spot-Vector3.UP*.86
+ g.walker.begin(g,heading)
+ g.hostiles.say("THE VEHICLE SANK   /   SWIM TO SHORE",4.)
+
+# ---- Gun ----
+
+func sight(g) -> Vector3: return -g.cam.global_basis.z
+
+func muzzle() -> Vector3: return barrel.global_transform*Vector3(0.,.02,shape.tip.z+.10)
+
+func gunnery(g,dt:float):
+ heat=maxf(0.,heat-dt*.15)
+ if jammed and heat<.45: jammed=false
+ var pin:Vector3=mount.global_position+mount.global_basis.y*shape.tip.y
+ target=pick(g,pin)
+ var goal:Vector3
+ if target: goal=target.point
+ else:
+  # Shoot at whatever the middle of the screen shows.
+  var from:Vector3=g.cam.global_position
+  var way=sight(g)
+  var skip:float=from.distance_to(position)+1.
+  var start=from+way*skip
+  var end=start+way*spec.reach
+  var share:float=minf(g.impacts.solids.cast(start,end),g.walker.reach_ground(g,start,end))
+  goal=start+way*spec.reach*share
+ var local=chassis.global_basis.orthonormalized().inverse()*(goal-pin)
+ var want_yaw=atan2(-local.x,-local.z)
+ var want_rise=clampf(atan2(local.y,Vector2(local.x,local.z).length()),-.30,1.10)
+ mount.rotation.y=rotate_toward(mount.rotation.y,want_yaw,dt*spec.swing)
+ barrel.rotation.x=lerp_angle(barrel.rotation.x,want_rise,1.-exp(-dt*14.))
+ var ready=absf(angle_difference(mount.rotation.y,want_yaw))<.12
+ if not firing or jammed or cooldown>0. or not ready: return
+ cooldown=spec.pace
+ heat+=spec.warm
+ if heat>=1.:
+  heat=1.
+  jammed=true
+  say(g,g.walker.sounds.click,-12.,.7)
+ var tip=muzzle()
+ var way=tip.direction_to(goal)
+ if not target: way=(way+Vector3(randf_range(-1.,1.),randf_range(-1.,1.),randf_range(-1.,1.))*.010).normalized()
+ g.walker.say(g,"shot",-10.,spec.tone)
+ g.weapons.flash(tip,2.6,6.,.05)
+ g.weapons.puff(tip+way*.15,way*2.+velocity,Color(6.,3.4,1.1,.85),.06,.11,.16)
+ var end=goal if target else tip+way*spec.reach*minf(g.impacts.solids.cast(tip,tip+way*spec.reach),g.walker.reach_ground(g,tip,tip+way*spec.reach))
+ for i in 3: g.weapons.puff(tip.lerp(end,.10+.2*i),way*95.,Color(5.,3.2,1.3,.6),.05,.026,0.,0.,1.9,i*.012)
+ if target:
+  mark=.16
+  g.walker.strike(g,target.foe,target.point,spec.gun,true)
+  felled=g.walker.felled
+ elif tip.distance_to(end)<spec.reach*.98:
+  if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.15)
+  else: for i in 3: g.weapons.puff(end-way*.1,Vector3(randf_range(-1.,1.),randf_range(.5,2.),randf_range(-1.,1.)),Color(.55,.5,.42,.5),.45,.08,.6,3.)
+
+# The foe nearest the middle of the view that the gun can really reach.
+func pick(g,pin:Vector3):
+ var from:Vector3=g.cam.global_position
+ var way=sight(g)
+ var wide=.20 if g.pad>=0 or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED else .07
+ var best=null
+ var least=INF
+ for u in g.walker.foes(g,position,spec.reach):
+  var spot=g.walker.body(u)
+  var mid:Vector3=(spot[0]+spot[1])*.5
+  var off=way.angle_to(mid-from)
+  var slack=wide+spot[2]/maxf(4.,from.distance_to(mid))
+  if off>slack: continue
+  var score=off*(1. if target==null or not is_same(target.foe,u) else .6)+position.distance_to(mid)*.0012
+  if score>=least or g.walker.covered_shot(g,pin,mid): continue
+  least=score
+  best={"foe":u,"point":mid}
+ return best
+
+# ---- Dust, tracks and sound ----
+
+func say(g,voice:AudioStreamPlayer,volume:float,tone=1.):
+ voice.volume_db=volume+g.weapons.effects_db
+ voice.pitch_scale=tone*randf_range(.94,1.06)
+ voice.play()
+
+func wear(g,along:float,slide:float,wet:float,dt:float):
+ if not active: return
+ var fast=Vector2(along,slide).length()
+ var f=facing()
+ var side=f.cross(Vector3.UP)
+ dust-=dt
+ if dust<=0. and grounded and fast>4.:
+  dust=lerpf(.11,.045,clampf(fast/26.,0.,1.))
+  for x in [-1.,1.]:
+   var p=base-f*(shape.axle+.35)+side*x*shape.wide*.38
+   if wet>.05: g.weapons.puff(Vector3(p.x,.1,p.z),-velocity*.12+side*x*1.6+Vector3.UP*randf_range(1.4,2.8),Color(.84,.92,.94,.45),.5,.12,.5,6.)
+   elif not paved and g.weather.intensity<.35: g.weapons.puff(p+Vector3.UP*.18,velocity*.16+Vector3(randf_range(-.5,.5),randf_range(.5,1.2),randf_range(-.5,.5)),Color(.66,.57,.42,.26),1.1,.28,1.5,-.1)
+   elif absf(slide)>4.: g.weapons.puff(p+Vector3.UP*.15,velocity*.1+Vector3.UP*.6,Color(.78,.78,.76,.22),.8,.24,1.1,-.1)
+ tread+=fast*dt
+ if tread>.9 and grounded and wet<=0. and (not paved or absf(slide)>4.):
+  tread=0.
+  var travelled=velocity.slide(Vector3.UP).normalized()
+  var lie=Basis(travelled.cross(up).normalized(),up,-travelled.slide(up).normalized())
+  for x in [-1.,1.]:
+   var p=base-f*shape.axle+side*x*(shape.wide*.5-shape.tyre*.5)
+   p.y=floor_at(g,p,base.y)+.025
+   prints.set_instance_transform(print_next,Transform3D(lie,p))
+   print_next=(print_next+1)%TRACKS
+  prints.visible_instance_count=mini(TRACKS,prints.visible_instance_count+2)
+ # Four gears: the revs climb, drop and climb again.
+ var share=clampf(absf(along)/spec.top,0.,1.1)
+ var next=clampi(floori(share*4.3),0,3)
+ gear=next
+ var want=lerpf(.45,1.,clampf(share*4.3-gear,0.,1.)) if absf(along)>.6 else .18
+ if absf(gas)>.1 and absf(along)<3.: want=maxf(want,.5)
+ if not grounded: want=1.1
+ revs=lerpf(revs,want,1.-exp(-dt*6.))
+
+func view(g,_dt:float):
+ if placed:
+  var pose=get_global_transform_interpolated() if g.is_physics_processing() else global_transform
+  track=lerpf(track,minf(9.,velocity.length()*.7),.06)
+  g.meadow.press(pose.origin,-pose.basis.z.slide(Vector3.UP).normalized(),Vector3(shape.wide*.5+.05,shape.long*.5+.1,.3+track),1.)
+ var dark:float=g.sky.lamps
+ lamp.visible=active and dark>.15 and not wrecked
+ lamp.light_energy=52.*dark
+ if not active:
+  return
+ motor.pitch_scale=clampf((.62+revs*1.05)*spec.tone,.3,3.)
+ motor.volume_db=(g.engine_db-3.+4.*revs+2.*absf(gas)) if g.state=="" else -80.
+ if g.player==self: g.walker.capture(g.state=="" and g.pad<0)
+
+# Camera aim and offset for the three views.
+func lens(g,pose:Transform3D,dt:float) -> Array:
+ var way=Vector3.FORWARD.rotated(Vector3.RIGHT,look_pitch).rotated(Vector3.UP,look_yaw)
+ if g.camera_mode==g.CameraMode.NOSE:
+  var eye=pose*Vector3(0.,shape.belt+.52-MIDDLE,shape.front-.52)
+  way=Vector3.FORWARD.rotated(Vector3.RIGHT,look_pitch+.05).rotated(Vector3.UP,look_yaw)
+  return [eye+way*20.,-way*20.]
+ var high:bool=g.camera_mode==g.CameraMode.TACTICAL
+ if high: way=Vector3.FORWARD.rotated(Vector3.RIGHT,clampf(look_pitch-.78,-1.35,-.2)).rotated(Vector3.UP,look_yaw)
+ var fast=clampf(velocity.length()/34.,0.,1.)
+ var pivot=pose.origin+Vector3.UP*(1.55 if not high else .6)
+ var far=(6.9+1.9*fast)*(shape.long/3.9) if not high else 17.+7.*fast
+ var eye=pivot-way*far
+ # Stay out of walls and above the ground.
+ var clear:float=g.impacts.solids.cast(pivot,eye)
+ if clear<1.: eye=pivot-way*maxf(1.6,far*clear-.35)
+ eye.y=maxf(eye.y,maxf(g.height(eye.x,eye.z),g.roads.deck(Vector2(eye.x,eye.z)))+.45)
+ return [eye+way*20.,-way*20.]
+
+func zoom(g) -> float:
+ var fast=clampf(velocity.length()/34.,0.,1.)
+ return lerpf(48.,54.,fast) if g.camera_mode==g.CameraMode.TACTICAL else lerpf(58.,68.,fast)
+
+# How far off troops can pick the vehicle out, against a helicopter.
+func noticed() -> float: return 1. if firing else lerpf(.55,.95,clampf(velocity.length()/20.,0.,1.))
+
+# ---- Input ----
+
+# Returns true when the event is used up.
+func handle(g,e,tap:bool) -> bool:
+ if e is InputEventMouseMotion:
+  if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: look(e.relative*MOUSE_LOOK,g)
+  return true
+ if e is InputEventKey and e.pressed and e.keycode==KEY_F: return true
+ if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_X]: return true
+ if not (e is InputEventScreenTouch or e is InputEventScreenDrag): return false
+ if g.pad>=0 or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: return true
+ if e is InputEventScreenDrag:
+  if not g.fingers.has(e.index): return true
+  var finger=g.fingers[e.index]
+  finger.point=e.position
+  if finger.role in [g.TouchRole.LOOK,g.TouchRole.GUN]: look(e.relative*FINGER_LOOK,g)
+  return true
+ if not tap:
+  g.fingers.erase(e.index)
+  return true
+ if (e.position.y<90. and e.position.x>g.hud.size.x-98.) or e.position.distance_to(Vector2(g.hud.size.x-190.,105.))<78. or g.camera_button_rect().has_point(e.position): return false
+ var role=-1
+ if e.position.distance_to(g.weapon_center(g.TouchRole.GUN))<66.: role=g.TouchRole.GUN
+ elif e.position.distance_to(g.weapon_center(g.TouchRole.ROCKET))<60.: role=g.TouchRole.ROCKET
+ elif e.position.distance_to(g.stick_center(g.TouchRole.MOVE))<125.: role=g.TouchRole.MOVE
+ elif e.position.x>g.hud.size.x*.42: role=g.TouchRole.LOOK
+ if role<0: return true
+ for finger in g.fingers.values(): if finger.role==role: return true
+ g.fingers[e.index]={"role":role,"point":e.position}
+ return true
+
+# ---- Display ----
+
+func draw(g):
+ var w:float=g.hud.size.x
+ var h:float=g.hud.size.y
+ var middle=Vector2(w,h)*.5
+ var ink=Color(0.,.045,.055,.72)
+ var dark=Color(.018,.055,.074,.77)
+ var spot=middle
+ if target and not g.cam.is_position_behind(target.point): spot=g.cam.unproject_position(target.point)
+ var tint:Color=g.RED if target else Color(1.,1.,1.,.85)
+ for i in 4:
+  var way=Vector2.RIGHT.rotated(i*PI*.5)
+  g.hud.draw_line(spot+way*9.,spot+way*19.,ink,4.,true)
+  g.hud.draw_line(spot+way*9.,spot+way*19.,tint,2.,true)
+ if mark>0.:
+  for i in 4:
+   var way=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
+   g.hud.draw_line(spot+way*9.,spot+way*18.,g.RED if felled else Color.WHITE,3.,true)
+ if jammed: g.label(middle+Vector2(0.,58.),"GUN COOLING",15,g.GOLD,true)
+ g.hud.draw_rect(Rect2(32.,153.,211.,36.),dark)
+ g.label(Vector2(47.,178.),"%d km/h    %s"%[roundi(velocity.slide(Vector3.UP).length()*3.6),"ROAD" if paved else "OFF-ROAD"],17,g.BLUE)
+ var away:float=g.walker.flat(base,g.craft.position)
+ if away>12.:
+  var p:Vector2=g.guide_position(g.craft.position+Vector3.UP*2.2,Rect2(55.,154.,w-110.,h-224.))
+  g.walker.emblem(g,p,1.)
+  g.label(p+Vector2(0.,31.),g.distance_text(away),14,g.BLUE,true)
+ var go:String=g.walker.action(g)
+ var swap:bool=g.garage.pad_id(g)>=0
+ if g.pad>=0:
+  if go!="": g.label(Vector2(middle.x,h-46.),"Y   "+go+("      D-PAD UP   VEHICLES" if swap else ""),19,g.BLUE,true)
+  return
+ if go!="": g.walker.tag(g,g.walker.button(g),"E",go)
+ if swap: g.walker.tag(g,g.garage.button(g),"G","VEHICLES")
+ var base_at:Vector2=g.stick_center(0)
+ g.hud.draw_circle(base_at,91.,Color(.02,.07,.08,.40))
+ g.ring(base_at,91.,Color(g.BLUE,.72))
+ g.hud.draw_circle(base_at+g.stick*60.,30.,Color(g.BLUE,.72))
+ g.label(base_at+Vector2(0.,122.),"DRIVE  /  STEER",17,Color.WHITE,true)
+ for item in [[g.TouchRole.GUN,"FIRE",g.BLUE,54.],[g.TouchRole.ROCKET,"BRAKE",g.GOLD,48.]]:
+  var p:Vector2=g.weapon_center(item[0])
+  g.hud.draw_circle(p,item[3],dark)
+  g.ring(p,item[3],item[2])
+  g.label(p+Vector2(0.,7.),item[1],19 if item[3]>50. else 17,Color.WHITE,true)
+ var view_button:Rect2=g.camera_button_rect()
+ g.hud.draw_rect(view_button,dark)
+ g.hud.draw_rect(view_button,Color(.46,.98,.93,.6),false,1.5)
+ g.label(view_button.get_center()+Vector2(0.,-7.),"VIEW  /  R3",14.,g.BLUE,true)
+ g.label(view_button.get_center()+Vector2(0.,17.),["HIGH","CHASE","DRIVER"][g.camera_mode],19.,Color.WHITE,true)

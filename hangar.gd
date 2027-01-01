@@ -74,14 +74,14 @@ func advance(g,dt:float):
    g.save_checkpoint()
    banner="CACHE FOUND    /    "+Zones.CACHE_NAMES[i].to_upper()
    until=g.timer+3.
-  if distance>REACH: continue
+  if distance>REACH+(1.4 if g.rover.active else 0.): continue
   if target!=i: hold=0.
   target=i
   var altitude=g.player.position.y-g.atmosphere.ground_at(p)
-  if (g.speed.length()>=3. and not g.walker.active) or altitude>CEILING or altitude<-1.:
+  if (g.speed.length()>=3. and g.flying()) or altitude>CEILING or altitude<-1.:
    hold=0.
    return
-  hold+=dt*(2.5 if g.walker.active else 1.)
+  hold+=dt*(1. if g.flying() else 2.5)
   if hold<HOLD: return
   var pin=z.waypoint
   if pin is Vector2 and pin.is_equal_approx(q): z.waypoint=null

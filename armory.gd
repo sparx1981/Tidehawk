@@ -78,6 +78,22 @@ const FRAMES={
  "stealth":{"speed":64.,"thrust":1.25,"turn":1.2,"hull":.85,"gun":0.,"warhead":6,"rockets":-2,"seen":.6,"lock":.6,"blur":.075,"size":1.5,"rating":[1.,.55,.4,.95]}
 }
 const RATINGS=["Speed","Armor","Weapons","Stealth"]
+# Land vehicles, taken out at any open service pad. top is the speed on a road
+# and rough the speed off it. climb is the steepest bank, wade the deepest water.
+# hull multiplies damage taken, land is the drop it shrugs off, ram its push.
+# gun scales each round, pace is seconds between rounds and warm the heat of one.
+const VEHICLES={
+ "badger":{"name":"Scout 4x4","cost":[0],"about":"Nimble, and climbs almost anything. A light gun sits on the roof.",
+  "top":31.,"rough":24.,"power":11.5,"grip":15.,"turn":.60,"climb":1.05,"wade":.62,"travel":.24,"land":9.5,"hull":.78,"ram":1.,"sway":1.,
+  "gun":1.,"pace":.105,"warm":.030,"reach":62.,"swing":7.,"tone":1.12,"rating":[.75,.45,.45,1.]},
+ "drover":{"name":"Patrol wagon","cost":[2000],"about":"Tall and tough. It rams through barricades and gun trucks, but turns slowly.",
+  "top":25.,"rough":18.,"power":7.6,"grip":12.5,"turn":.47,"climb":.80,"wade":.74,"travel":.20,"land":8.,"hull":.36,"ram":2.3,"sway":1.35,
+  "gun":1.25,"pace":.10,"warm":.026,"reach":66.,"swing":4.2,"tone":.80,"rating":[.5,1.,.75,.6]},
+ "mule":{"name":"Supply truck","cost":[1500],"about":"The fastest, with long springs made for jumps. A heavy gun stands in the bed.",
+  "top":38.,"rough":31.,"power":13.,"grip":13.5,"turn":.53,"climb":.92,"wade":.90,"travel":.42,"land":17.,"hull":.72,"ram":1.3,"sway":1.15,
+  "gun":1.9,"pace":.145,"warm":.040,"reach":74.,"swing":5.,"tone":.92,"rating":[1.,.5,.95,.85]}
+}
+const DRIVES=["Speed","Armor","Gun","Off-road"]
 const HIDES={"desert":[4,5,6,7],"jungle":[8,9,10,11,12,13],"city":[14,15]}
 const SPOTTED=.85           # Sight range against matching camouflage.
 const SHARK_MS=12000
@@ -100,9 +116,12 @@ const HEIGHT=8.             # High Ground works from this far above the target.
 static func in_slot(slot:String) -> Array:
  return ITEMS.keys().filter(func(id): return ITEMS[id].slot==slot)
 
-static func price(id:String,level:int) -> int: return ITEMS[id].cost[level-1]
+# A hangar part or a land vehicle.
+static func info(id:String) -> Dictionary: return ITEMS[id] if ITEMS.has(id) else VEHICLES[id]
 
-static func top(id:String) -> int: return ITEMS[id].cost.size()
+static func price(id:String,level:int) -> int: return info(id).cost[level-1]
+
+static func top(id:String) -> int: return info(id).cost.size()
 
 static func spent(modules:Dictionary) -> int:
  var total=0
@@ -112,7 +131,7 @@ static func spent(modules:Dictionary) -> int:
 
 static func blueprints(modules:Dictionary) -> int:
  var total=0
- for id in modules: total+=int(ITEMS[id].has("blueprint"))
+ for id in modules: total+=int(info(id).has("blueprint"))
  return total
 
 # The number a fitted module gives, or the plain one without it.
@@ -133,9 +152,9 @@ static func paint(z) -> String: return z.loadout.paint[0] if not z.loadout.paint
 # How much of its usual range a garrison can spot the aircraft from.
 static func stealth(z,rank:int) -> float: return frame(z).seen*(SPOTTED if rank in HIDES.get(paint(z),[]) else 1.)
 
-# Everything given for a feat, without payment. The scout is always yours.
+# Everything given for a feat, without payment. Both scouts are always yours.
 static func gifts(best_ms:int,freed:Dictionary,logs=0) -> Array:
- var list=["scout"]
+ var list=["scout","badger"]
  if best_ms>0: list.append("high_ground")
  if best_ms>0 and best_ms<SHARK_MS: list.append("shark")
  for id in ITEMS:
@@ -177,7 +196,7 @@ static func read_modules(data,given:Array):
  var modules={}
  for id in data:
   var level=data[id]
-  if not ITEMS.has(id) or not (level is float or level is int) or level!=floor(level) or level<1 or level>top(id): return null
+  if not (ITEMS.has(id) or VEHICLES.has(id)) or not (level is float or level is int) or level!=floor(level) or level<1 or level>top(id): return null
   if id=="high_ground" and id not in given: return null
   modules[id]=int(level)
  return modules

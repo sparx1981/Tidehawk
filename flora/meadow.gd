@@ -367,6 +367,7 @@ func retire(key:Vector2i):
  cells.erase(key)
 
 func stream(g,focus:Vector3,budget=1):
+ ink.set_shader_parameter("heart",Vector2(focus.x,focus.z))
  var key=Vector2i((Vector2(focus.x,focus.z)/SIDE).floor())
  if center!=key:
   center=key
@@ -393,6 +394,11 @@ func char_ground(point:Vector3,radius:float):
  if scars.size()>SCARS: scars.pop_front()
  for key in cells:
   if Rect2(Vector2(key)*SIDE,Vector2.ONE*SIDE).grow(radius).has_point(here) and not key in pending: pending.append(key)
+
+# Lay the grass flat under a vehicle and in its track. size: half width, half length, track.
+func press(at:Vector3,way:Vector3,size:Vector3,strength:float):
+ ink.set_shader_parameter("tyres",Vector4(at.x,at.z,way.x,way.z))
+ ink.set_shader_parameter("pressed",Vector4(size.x,size.y,size.z,strength))
 
 # A pressure wave flattens the grass as it passes.
 func push(point:Vector3,strength:float):

@@ -148,15 +148,15 @@ func advance(g,dt:float):
    mark(g,f)
    g.hangar.banner=("FLIGHT RECORDER FOUND" if f.drop<0 else "SMUGGLER CRATE FOUND")+"    /    "+f.name.to_upper()
    g.hangar.until=g.timer+3.
-  if distance>REACH: continue
+  if distance>REACH+(1.2 if g.rover.active else 0.): continue
   near=true
   if target!=f: hold=0.
   target=f
   var altitude:float=g.player.position.y-maxf(0.,g.atmosphere.ground_at(here))
-  if (g.speed.length()>=3. and not g.walker.active) or altitude>CEILING or altitude<-1.:
+  if (g.speed.length()>=3. and g.flying()) or altitude>CEILING or altitude<-1.:
    hold=0.
    break
-  hold+=dt*(2.5 if g.walker.active else 1.)
+  hold+=dt*(1. if g.flying() else 2.5)
   if hold>=HOLD: collect(g,f)
   break
  if not near: reset_hover()

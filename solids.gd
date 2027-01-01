@@ -22,6 +22,7 @@ func build(g):
  for list in [g.survivors,g.cloudspire_gates]:
   for node in list: skip[node]=true
  for gun in g.guns: skip[gun.node]=true
+ for crate in g.hangar.crates: skip[crate]=true   # Gone once collected.
  for node in g.get_children():
   if node is MeshInstance3D and node.mesh is ArrayMesh: skip[node]=true   # Terrain tiles.
  gather(g,skip)

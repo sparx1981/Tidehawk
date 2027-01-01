@@ -142,15 +142,26 @@ func say(g,key:String,volume:float,pitch_to=1.):
 # What the action button would do now, or nothing.
 func action(g) -> String:
  if g.state!="": return ""
+ if g.rover.active: return "GET OUT" if g.rover.can_leave() else ""
  if not active: return "GET OUT" if g.impacts.landed else ""
- if craft_gap(g,feet)<USE: return "GET IN"
+ if craft_gap(g,feet)<USE or near_rover(g): return "GET IN"
  if flat(feet,g.craft.position)>CALL_FROM and not g.hostiles.engaged(): return "CALL HELICOPTER"
  return ""
 
+# Close enough to drive off in the parked vehicle, and closer than the helicopter.
+func near_rover(g) -> bool:
+ if not g.rover.placed or g.rover.wrecked: return false
+ var gap:float=g.rover.gap(feet)
+ return gap<USE and gap<craft_gap(g,feet)
+
 func act(g):
  match action(g):
-  "GET OUT": leave(g)
-  "GET IN": board(g)
+  "GET OUT":
+   if g.rover.active: step_out(g)
+   else: leave(g)
+  "GET IN":
+   if near_rover(g): drive_off(g)
+   else: board(g)
   "CALL HELICOPTER": summon(g)
 
 # How far off troops can pick the pilot out, against a helicopter.
@@ -167,6 +178,41 @@ func craft_gap(g,p:Vector3) -> float:
  if absf(d.y)>3.: return INF
  d.y=0.
  return (d-along*clampf(d.dot(along),-2.6,1.9)).length()-.85
+
+# From the driver's seat to the ground beside the vehicle.
+func step_out(g):
+ var v=g.rover
+ for turn in [-PI*.5,PI*.5,PI,0.]:
+  for reach in [.7,1.1,1.8]:
+   var way:Vector3=Vector3.FORWARD.rotated(Vector3.UP,v.yaw-turn)
+   var half:float=v.shape.wide*.5 if absf(sin(turn))>.5 else v.shape.long*.5
+   var q:Vector3=v.base+way*(half+reach)
+   var y=floor_at(g,q.x,q.z,v.base.y+.2)
+   if absf(y-v.base.y)>1.2 or y<-.6 or not room(g,Vector3(q.x,y,q.z)): continue
+   v.leave()
+   feet=Vector3(q.x,y,q.z)
+   begin(g,v.look_yaw)
+   return
+ g.hostiles.say("NO ROOM TO GET OUT HERE",2.)
+
+func drive_off(g):
+ active=false
+ rifle.hide()
+ g.rover.enter(g)
+
+# Thrown clear of a burning vehicle.
+func bail(g):
+ var v=g.rover
+ var best=Vector3.INF
+ for i in 12:
+  for reach in [3.2,4.4]:
+   var q:Vector3=v.base+Vector3.FORWARD.rotated(Vector3.UP,v.yaw+PI*.5+TAU*i/12.)*reach
+   q.y=floor_at(g,q.x,q.z,v.base.y+.6)
+   if best==Vector3.INF and absf(q.y-v.base.y)<2. and room(g,q): best=q
+ feet=best if best!=Vector3.INF else v.base+Vector3.UP*.1
+ begin(g,v.yaw)
+ health=60.
+ dip=.6
 
 func leave(g):
  var heading:float=g.craft.rotation.y
@@ -198,6 +244,7 @@ func begin(g,heading:float):
  place()
  reset_physics_interpolation()
  g.player=self
+ g.hostiles.grounded=true
  g.speed=Vector3.ZERO
  g.locked=false
  g.held_target=null
@@ -216,7 +263,8 @@ func release(g):
  leap=false
 
 func board(g):
- if not active: return
+ if g.player==g.craft: return
+ if g.rover.active: g.rover.leave()
  active=false
  g.hostiles.grounded=false
  g.player=g.craft
@@ -425,6 +473,8 @@ func clear(g):
    if u.spec.has("foot") or u.spec.has("air") or (u.hp<=0 and u.kind in ["mast","tower"]): continue
    var gap=feet-u.node.position
    if gap.y<2.6 and gap.y>-2.: away(u.node.position,u.spec.r*.8+WIDE)
+ feet+=g.rover.push(feet,WIDE)
+ for crate in g.hangar.crates: if crate.visible and absf(crate.position.y-feet.y)<1.: away(crate.position,.62+WIDE)
  for gun in g.guns: if gun.hp>0: away(gun.node.position,1.1+WIDE)
 
 func away(from:Vector3,reach:float):
@@ -442,6 +492,7 @@ func wound(g,damage:float):
 func sting(g,from:Vector3,large:bool):
  pain=from.normalized()
  pain_time=1.1
+ if not active: return
  if large: g.weapons.burst(feet+from.normalized()*1.2,true,false,false)
  else: say(g,"step",-9.,1.7)
 
@@ -486,7 +537,7 @@ func pick(g):
  var way=gaze()
  var best=null
  var least=INF
- for u in foes(g):
+ for u in foes(g,position):
   var spot=body(u)
   var nearest=Geometry3D.get_closest_points_between_segments(from,from+way*RANGE,spot[0],spot[1])
   var gap=nearest[0].distance_to(nearest[1])
@@ -502,12 +553,12 @@ func covered_shot(g,from:Vector3,to:Vector3) -> bool:
  return g.impacts.solids.cast(from,to)<.985 or reach_ground(g,from,to)<.97
 
 # Anything that can take a round: garrison troops, machines and the starter guns.
-func foes(g) -> Array:
+func foes(g,at:Vector3=position,reach=RANGE) -> Array:
  var found=[]
  for site in g.hostiles.sites.values():
   for u in site.units:
-   if u.hp>0 and u.node.position.distance_squared_to(position)<RANGE*RANGE: found.append(u)
- for gun in g.guns: if gun.hp>0 and gun.node.position.distance_squared_to(position)<RANGE*RANGE: found.append(gun)
+   if u.hp>0 and u.node.position.distance_squared_to(at)<reach*reach: found.append(u)
+ for gun in g.guns: if gun.hp>0 and gun.node.position.distance_squared_to(at)<reach*reach: found.append(gun)
  return found
 
 func body(u) -> Array:
@@ -547,25 +598,27 @@ func fire(g,way:Vector3,target):
   if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.12)
   else: for i in 3: g.weapons.puff(end-way*.1,Vector3(random.randf_range(-1.,1.),random.randf_range(.5,2.),random.randf_range(-1.,1.)),Color(.55,.5,.42,.5),.4,.06,.5,3.)
 
-func strike(g,foe,point:Vector3):
+# scale is the strength of one round. A vehicle's gun bites far deeper into machines.
+func strike(g,foe,point:Vector3,scale=1.,mounted=false):
  mark=.16
  if foe is Dictionary:
-  bites[foe.id]=bites.get(foe.id,0.)+.25
+  bites[foe.id]=bites.get(foe.id,0.)+(.25 if not mounted else .32)*scale
   if bites[foe.id]<1.: return
   bites[foe.id]=0.
   foe.hp-=1
   if foe.hp<=0: g.emplacement_down(foe)
   felled=foe.hp<=0
   return
- var power=1. if foe.spec.has("foot") else (.16 if foe.kind in HARD else .5)
+ var power:float=scale*(1. if foe.spec.has("foot") else ((.16 if foe.kind in HARD else .5) if not mounted else (.22 if foe.kind in HARD else .44)))
  bites[foe]=bites.get(foe,0.)+power
  felled=false
  if bites[foe]<1.:
   g.hostiles.sound_alarm(g,g.hostiles.owner_of(foe))
   if random.randf()<.5: g.weapons.puff(point,Vector3(random.randf_range(-2.,2.),2.,random.randf_range(-2.,2.)),Color(6.,3.,.9,.9),.14,.05,0.,7.)
   return
- bites[foe]-=1.
- g.hostiles.struck(g,foe,1,point,false)
+ var whole=floori(bites[foe])
+ bites[foe]-=whole
+ g.hostiles.struck(g,foe,whole,point,false)
  felled=foe.hp<=0
  if felled: bites.erase(foe)
 
@@ -589,6 +642,8 @@ func handle(g,e,tap:bool) -> bool:
  if go!="" and ((e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_E) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_Y) or (tap and g.pad<0 and button(g).has_point(e.position))):
   act(g)
   return true
+ if g.garage.summoned(g,e,tap): return true
+ if g.rover.active: return g.rover.handle(g,e,tap)
  if not active: return false
  if e is InputEventMouseMotion:
   if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: look(e.relative*MOUSE_LOOK,g)
@@ -632,7 +687,7 @@ func handle(g,e,tap:bool) -> bool:
 func view(g,dt:float):
  var shown:bool=active and not g.hangar.opened and g.state!="TIDEHAWK"
  rifle.visible=shown and g.state!="PILOT DOWN"
- capture(active and g.state=="" and g.pad<0)
+ if not g.rover.active: capture(active and g.state=="" and g.pad<0)
  if not shown: return
  var moving=clampf(Vector2(velocity.x,velocity.z).length()/WALK,0.,1.8) if grounded else 0.
  var sway=Vector3(sin(stride*PI)*.009,-absf(cos(stride*PI))*.010,0.)*moving*lerpf(1.,.2,aim)
@@ -650,7 +705,8 @@ func view(g,dt:float):
 # Red edges, and a wedge that points at whoever fired.
 func draw_pain(g):
  var size:Vector2=g.hud.size
- var deep=clampf(maxf(g.hit*2.1,(1.-health/45.)*.55),0.,.75)
+ var left:float=health if active else g.rover.hull+12.
+ var deep=clampf(maxf(g.hit*2.1,(1.-left/45.)*.55),0.,.75)
  if deep>.01:
   var edge=Color(.85,.05,.01,deep)
   var none=Color(.85,.05,.01,0.)
@@ -661,7 +717,7 @@ func draw_pain(g):
    var j=(i+1)%4
    g.hud.draw_polygon(PackedVector2Array([outer[i],outer[j],near[j],near[i]]),PackedColorArray([edge,edge,none,none]))
  if pain_time<=0.: return
- var turn=atan2(-pain.x,-pain.z)-yaw
+ var turn:float=atan2(-pain.x,-pain.z)-(yaw if active else g.rover.look_yaw)
  var out=Vector2.UP.rotated(-turn)
  var side=out.orthogonal()
  var from=size*.5+out*104.
@@ -686,7 +742,11 @@ func draw(g):
    var way=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
    g.hud.draw_line(middle+way*9.,middle+way*18.,g.RED if felled else Color.WHITE,3.,true)
  if reload>0.: g.label(middle+Vector2(0.,46.),"RELOADING",15,g.GOLD,true)
- # The way back to the helicopter.
+ # The way back to the vehicle and the helicopter.
+ if g.rover.placed and not g.rover.wrecked and flat(feet,g.rover.base)>5. and flat(feet,g.rover.base)<400.:
+  var q:Vector2=g.guide_position(g.rover.base+Vector3.UP*2.4,Rect2(55.,154.,w-110.,h-224.))
+  wheels_mark(g,q,1.)
+  g.label(q+Vector2(0.,31.),g.distance_text(flat(feet,g.rover.base)),14,g.GOLD,true)
  var gap=flat(feet,g.craft.position)
  if gap>5.:
   var p:Vector2=g.guide_position(g.craft.position+Vector3.UP*2.2,Rect2(55.,154.,w-110.,h-224.))
@@ -694,9 +754,10 @@ func draw(g):
   g.label(p+Vector2(0.,31.),g.distance_text(gap),14,g.BLUE,true)
  var go=action(g)
  if g.pad>=0:
-  if go!="": g.label(Vector2(middle.x,h-46.),"Y   "+go,19,g.BLUE,true)
+  if go!="" or g.garage.pad_id(g)>=0: g.label(Vector2(middle.x,h-46.),("Y   "+go if go!="" else "")+("      D-PAD UP   VEHICLES" if g.garage.pad_id(g)>=0 else ""),19,g.BLUE,true)
   return
  if go!="": tag(g,button(g),"E",go)
+ if g.garage.pad_id(g)>=0: tag(g,g.garage.button(g),"G","VEHICLES")
  var base:Vector2=g.stick_center(0)
  g.hud.draw_circle(base,91.,Color(.02,.07,.08,.40))
  g.ring(base,91.,Color(g.BLUE,.72))
@@ -711,8 +772,15 @@ func draw(g):
 func tag(g,area:Rect2,key:String,words:String):
  g.hud.draw_rect(area,Color(.06,.28,.27,.88))
  g.hud.draw_rect(area,Color(.46,.98,.93,.85),false,2.)
- g.label(area.get_center()+Vector2(0.,-9.),"%s  /  Y"%key,14,g.BLUE,true)
+ g.label(area.get_center()+Vector2(0.,-9.),key+("  /  Y" if key=="E" else "  /  D-PAD UP"),14,g.BLUE,true)
  g.label(area.get_center()+Vector2(0.,17.),words,19 if words.length()<10 else 16,Color.WHITE,true)
+
+# A small 4x4 seen from above.
+func wheels_mark(g,p:Vector2,s:float):
+ g.hud.draw_circle(p,13.*s,Color("081e27"))
+ g.hud.draw_arc(p,12.*s,0.,TAU,24,g.GOLD,1.6*s,true)
+ g.hud.draw_rect(Rect2(p-Vector2(3.4,6.5)*s,Vector2(6.8,13.)*s),g.GOLD)
+ for x in [-5.6,3.6]: for y in [-5.6,2.2]: g.hud.draw_rect(Rect2(p+Vector2(x,y)*s,Vector2(2.,3.6)*s),g.GOLD)
 
 # A small helicopter seen from above.
 func emblem(g,p:Vector2,s:float):

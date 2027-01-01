@@ -43,6 +43,25 @@ Once landed, press **GET OUT** (E on a keyboard, Y on a controller) to walk in f
 
 Two rounds stop a rifleman. Trucks and guns take far more, and tanks shrug most of it off, so clear big sites from the air. Troops notice you much later on foot, above all when you stand still and hold fire. Walls, trees, hills and the parked helicopter stop their rounds. Red edges and a wedge show who is shooting. Health returns after five quiet seconds. Supply caches, flight recorders and smuggler crates can be picked up on foot. You can swim. A fall of more than about four metres hurts. If you are more than 25 m away and nobody is firing, call the helicopter and it lands close by. If you go down, you continue from the nearest open pad.
 
+When you are stopped at an open pad, press **VEHICLES** (G on a keyboard, D-pad up on a controller) to swap the helicopter for a land vehicle. The vehicle stands beside the pad while you choose. The helicopter waits where you left it, and the same menu at any other open pad brings it there. A vehicle you have bought stays yours. The four small starting islands have little room to drive, so begin at a mainland pad.
+
+| Vehicle | Price | Road / off-road | Good at |
+| --- | --- | --- | --- |
+| Scout 4x4 | Free | 112 / 86 km/h | Steep banks and quick turns, with a light roof gun |
+| Patrol wagon | 2,000 CR | 90 / 65 km/h | Taking hits and ramming barricades and gun trucks, with twin guns in a turret |
+| Supply truck | 1,500 CR | 137 / 112 km/h | Jumps, with a heavy gun in the bed |
+
+| Driving | Touch | Controller | Keyboard and mouse |
+| --- | --- | --- | --- |
+| Gas, reverse and steering | Left stick | RT, LT and left stick | WASD or arrows |
+| Look and aim | Drag the right side | Right stick | Mouse |
+| Fire | FIRE, and drag it to turn | RB or A | Left button or Ctrl |
+| Brake hard, and slide | BRAKE | B | Space |
+| Camera: high, chase or driver | View | Right stick click | V |
+| Get out, get in | Teal button | Y | E |
+
+The gun turns by itself toward the target nearest the middle of the screen. It has no ammunition limit, but it stops to cool when the GUN bar runs out. Driving into troops knocks them down. Small trees break, while walls, thick trunks and hard landings cost hull. Vehicles wade through shallow water and stop at the edge of deep water, but one that leaps in sinks. Missile launchers cannot track a vehicle, and troops notice it later when it moves slowly and holds fire. Walls and hills hide it. Pads repair it. Supply caches, flight recorders, smuggler crates and ordinary survey beacons can be reached by road. Lifts, rescues and relay flights still need the helicopter. When a vehicle is destroyed you are thrown clear on foot with 60 health.
+
 A connected gamepad hides the flight touch overlay. Disconnect the last controller to restore it. Open **Settings** from the title or pause screen with touch, LB or F2. Select graphics, audio or controls using a tab or LB/RB, then use the arrows or D-pad. B or Escape returns to the menu. Changes save automatically on the device.
 
 **Tactical** gives the original overhead view. **Chase** follows behind the helicopter as it turns, and **Nose** looks out from the front of the aircraft. Your chosen view is saved. Radar stays north-up and shows the helicopter's heading.
