@@ -176,7 +176,7 @@ for i,(cx,cz) in enumerate(towns):
             w,d=sizes[variant]
             if road_tree.query(point)[0]<np.hypot(w,d)*.5+4: continue
             lots.append([i,*point,w,d,5+(i+3*ox+oz)%8])
-Path('network.json').write_text(json.dumps(dict(towns=towns,lots=lots,roads=[r.round(2).tolist() for r in routes]),separators=(',',':'))+'\n')
+Path('tools/roads/source.json').write_text(json.dumps(dict(towns=towns,lots=lots,roads=[r.round(2).tolist() for r in routes]),separators=(',',':'))+'\n')
 print('Height range',terrain.min(),terrain.max(),'summit',at(terrain,[(2130,-4270)]))
 print('Buildings per town',np.bincount(np.array(lots)[:,0].astype(int)))
 print('New km',sum(np.linalg.norm(np.diff(r,axis=0),axis=1).sum() for r in routes)/1000)

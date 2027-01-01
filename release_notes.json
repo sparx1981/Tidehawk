@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.70",
+      "build": 71,
+      "changes": [
+        "Every road junction is rebuilt. Towns have proper crossings with rounded corners, zebra stripes and stop lines.",
+        "Roads no longer run over helipads or through buildings. Short drives lead to the pads instead.",
+        "Vehicles and boots sit properly on every road.",
+        "Convoys turn smoothly through towns, and the world map shows the real curves of the roads."
+      ]
+    },
+    {
       "version": "0.69",
       "build": 70,
       "changes": [

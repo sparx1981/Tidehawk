@@ -21,7 +21,7 @@ Run from the repository root with the source files above, Blender 4.3.2, Blender
 
 1. Run `godot --headless -s tools/island/reference.gd` to save the old island envelope and trunk road samples.
 2. Run `blender -b --python-exit-code 1 -P tools/island/greybox.py` for the three projected DEM meshes and OSM guides.
-3. Run `python tools/island/bake.py`. The bake rotates and blends the cuts, preserves the protected areas and uses least-cost routes with slope and water penalties. It grades shared approaches, terraces the lots and exports island.f32, erosion.f32, forest.u8 and network.json. The forest density controls instanced tree batches streamed with the terrain.
+3. Run `python tools/island/bake.py`. The bake rotates and blends the cuts, preserves the protected areas and uses least-cost routes with slope and water penalties. It grades shared approaches, terraces the lots and exports island.f32, erosion.f32, forest.u8 and tools/roads/source.json. Then run `python tools/roads/plan.py`, which turns those paths into network.json: one clean crossing in each town, side roads that meet the main road square on, and short drives to the helipads. The forest density controls instanced tree batches streamed with the terrain.
 4. Run `blender -b --python-exit-code 1 -P tools/valley/import.py` directly. The island bake already supplied /tmp/base.json. Running the original valley/base.gd here would overwrite the new boundary. The [Subcraft recipe](../valley/README.md) supplies the triplanar basalt maps.
 5. Run `godot --headless --import`, then `godot --headless -s test.gd` and `godot --headless -s tools/valley/flight_test.gd`. Look for assertion failures as well as the exit code. Verify the APK with verify_release.py before distributing it.
 

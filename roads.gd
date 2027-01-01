@@ -10,31 +10,28 @@ const BASIN=[Vector2(-185,-139),Vector2(-161,-134),Vector2(-142,-141),Vector2(-1
 const LOCK=[Vector2(-183,-93),Vector2(-203,-99),Vector2(-205,-116)]
 const LOCAL=[Terrain.ROAD,Terrain.WETLAND_ROAD,NORTH,BASIN,LOCK]
 var lanes=[]
-var spans={}
 var kit={}
 var groups={}
 var pavement=ShaderMaterial.new()
 var metrics=[]
-var north_join=0.
 var farms=preload("res://road_farms.gd").new()
 var paths=[]
 # Finished centre lines for vehicle patrols: points, deck heights, half width.
 var courses=[]
 var history=preload("res://road_history.gd").new()
-# A temporary 2D index of stations. Vertex attributes describe neighbouring
-# carriageways without changing a single station, triangle or height.
+# A temporary 2D index of stations, to keep props clear of other roads.
 const BIN=12.
 var corridors={}
 var neighbours=[]
-var junction_rows=0
+var joints=preload("res://road_junctions.gd").new()
 
-func register_route(points,width,route_id,seal):
+func register_route(points,width,route_id):
  for p in points:
   var cell=Vector2i((p/BIN).floor())
   if not corridors.has(cell): corridors[cell]={}
   var bin=corridors[cell]
   if not bin.has(route_id): bin[route_id]=[]
-  bin[route_id].append(Vector4(p.x,p.y,width,seal))
+  bin[route_id].append(Vector3(p.x,p.y,width))
 
 func approach(p:Vector2,width:float,route_id:int):
  neighbours.clear()
@@ -49,15 +46,6 @@ func approach(p:Vector2,width:float,route_id:int):
      var radius=width*1.4+q.z*2.3
      if p.distance_squared_to(Vector2(q.x,q.y))<radius*radius:
       neighbours.append(q)
- if not neighbours.is_empty(): junction_rows+=1
-
-func junction(q:Vector2) -> Vector2:
- var mask=Vector2.ZERO
- for v in neighbours:
-  var d=q.distance_to(Vector2(v.x,v.y))/v.z
-  var influence=1.-smoothstep(1.18,2.24,d)
-  mask=mask.max(Vector2(influence,v.w*influence))
- return mask
 
 static func path(route:Array,step:float,straight=false):
  var curve=Curve2D.new()
@@ -141,9 +129,8 @@ func clear_lot(pos:Vector2,radius:float) -> bool:
  return true
 
 func near_junction(p:Vector2) -> bool:
- for route in LOCAL:
-  for end in [route.front(),route.back()]:
-   if p.distance_squared_to(end)<5.*5.: return true
+ for n in joints.nodes: if n.pos.distance_to(p)<n.radius+4.: return true
+ for arm in joints.ends: if arm.strip.at(arm.at).distance_to(p)<5.: return true
  return false
 
 func build(g):
@@ -161,17 +148,33 @@ func build(g):
  var column=BoxMesh.new()
  kit["Pier"]=column
  var w=g.full_world
+ var paved:int=w.FRONTIER_ROADS.size()
+ var towns=[]
+ for town in w.network.towns: towns.append(town.center)
  for i in w.routes.size():
   var route=w.routes[i]
-  var local=i>=w.FRONTIER_ROADS.size()
-  var points=path(route,3. if local else 2.,route==w.Pass.SPUR or route.size()==2)
-  paths.append(points)
-  register_route(points,2.6 if local else 3.1,i,.56 if local else 1.)
- for i in lanes.size(): register_route(lanes[i][0],1.14,-1-i,.07)
- for i in paths.size():
-  ribbon(g,paths[i],PackedFloat32Array(),2.6 if i>=w.FRONTIER_ROADS.size() else 3.1,i,true)
- for i in lanes.size():
-  ribbon(g,lanes[i][0],lanes[i][1],1.14,i,false)
+  var points=path(route,2. if i<paved else 3.,route==w.Pass.SPUR or route.size()==2)
+  joints.add(points,PackedFloat32Array(),w.width(i),i,true,1. if i<paved or route.size()==2 else .56)
+ for i in lanes.size(): joints.add(lanes[i][0],lanes[i][1],1.14,i,false,.07)
+ joints.plan(towns)
+ for strip in joints.strips:
+  register_route(strip.points,strip.width,strip.index if strip.large else -1-strip.index)
+  if strip.large: paths.append(strip.points)
+  survey(g,strip)
+ joints.level(g)
+ for strip in joints.strips: ribbon(g,strip)
+ for n in joints.nodes:
+  if n.rings.is_empty(): continue
+  show_surface(joints.patch(n,g.height)).name="Junction"
+  g.meadow.reserve(n.outline,1.6)
+ for arm in joints.ends:
+  var i:int=arm.strip.index
+  if not arm.strip.large or i<paved or i>=paved+w.network.streets: continue
+  show_surface(joints.cap(arm,g.height)).name="Cap"
+  # A bend sign closes the end of the street.
+  var out:Vector2=-arm.strip.way(arm.at)*arm.way
+  var q:Vector2=arm.strip.at(arm.at)+out*5.2
+  props("Bend",Vector3(q.x,g.height(q.x,q.y),q.y),out,Vector3.ONE)
  farms.build(g,self)
  add_child(history)
  history.setup(g,self)
@@ -198,97 +201,124 @@ func build(g):
    get_child(-1).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  groups.clear()
 
-func remember(p:Vector2,width:float,y:float):
- var key=Vector2i((p/8.).floor())
- for dz in range(-1,2):
-  for dx in range(-1,2):
-   var k=key+Vector2i(dx,dz)
-   if not spans.has(k): spans[k]=[]
-   spans[k].append(Vector4(p.x,p.y,width*width,y))
+# Raised stretches of road by 8 metre cell, for feet, wheels, boats and shots.
+var spans={}
+var tops=PackedVector3Array()
+var flanks=PackedFloat32Array()
+var squares=[]
+
+func remember(a:Vector3,b:Vector3,width:float):
+ var id=tops.size()/2
+ tops.append_array([a,b])
+ flanks.append(width)
+ var low=(Vector2(minf(a.x,b.x),minf(a.z,b.z))-Vector2.ONE*width)/8.
+ var high=(Vector2(maxf(a.x,b.x),maxf(a.z,b.z))+Vector2.ONE*width)/8.
+ for z in range(floori(low.y),floori(high.y)+1):
+  for x in range(floori(low.x),floori(high.x)+1):
+   var key=Vector2i(x,z)
+   if not spans.has(key): spans[key]=PackedInt32Array()
+   spans[key].append(id)
 
 func deck(p:Vector2) -> float:
  var key=Vector2i((p/8.).floor())
  if not spans.has(key): return 0.
  var y=0.
- for v in spans[key]:
-  if p.distance_squared_to(Vector2(v.x,v.y))<v.z: y=maxf(y,v.w)
+ for id in spans[key]:
+  if id<0:
+   if Geometry2D.is_point_in_polygon(p,squares[-1-id][0]): y=maxf(y,squares[-1-id][1])
+   continue
+  var a=tops[id*2]
+  var b=tops[id*2+1]
+  var run=Vector2(b.x-a.x,b.z-a.z)
+  var t=clampf((p-Vector2(a.x,a.z)).dot(run)/maxf(run.length_squared(),.0001),0.,1.)
+  if p.distance_squared_to(Vector2(a.x,a.z)+run*t)<flanks[id]*flanks[id]: y=maxf(y,lerpf(a.y,b.y,t))
  return y
 
-func ribbon(g,points:PackedVector2Array,levels:PackedFloat32Array,width:float,index:int,large:bool):
- var count=points.size()
- if count<2: return
- g.meadow.reserve(points,width*1.36)
- var side=PackedVector2Array()
- var heights=PackedFloat32Array()
- var banks=PackedFloat32Array()
- var along=PackedFloat32Array()
- var wet=[]
- var length=0.
- var grade_limit=.105 if large else .085
+func remember_square(outline:PackedVector2Array,y:float):
+ var box=Rect2(outline[0],Vector2.ZERO)
+ for p in outline: box=box.expand(p)
+ squares.append([outline,y])
+ for z in range(floori(box.position.y/8.),floori(box.end.y/8.)+1):
+  for x in range(floori(box.position.x/8.),floori(box.end.x/8.)+1):
+   var key=Vector2i(x,z)
+   if not spans.has(key): spans[key]=PackedInt32Array()
+   spans[key].append(-squares.size())
+
+# The lowest level each station may have, from the ground under its width.
+func survey(g,s):
+ var count=s.points.size()
  for i in count:
-  var p=points[i]
-  if i: length+=p.distance_to(points[i-1])
-  along.append(length)
-  var across=(points[mini(i+1,count-1)]-points[maxi(i-1,0)]).normalized().orthogonal()
-  side.append(across)
+  var p:Vector2=s.points[i]
+  var across:Vector2=s.facing(i)
   var high=-INF
   var low=INF
   for j in [-1.,-.5,0.,.5,1.]:
-   var q=p+across*width*j
+   var q=p+across*s.width*j
    var h=g.height(q.x,q.y)
    high=maxf(high,h)
    low=minf(low,h)
-  banks.append(low)
-  var bridge=low<.43 or (not large and index==2 and p.y< -183.) or (large and index==2 and absf(p.y+3330.)<.1 and absf(p.x-1145.)<27.)
-  wet.append(bridge)
-  var floor_y=maxf(1.65,high+.315) if large else maxf(levels[i]+.082,high+.11)
-  if large and index==2 and bridge: floor_y=maxf(35.24,floor_y)
-  if not large and index==2 and i==count-1: floor_y=maxf(floor_y,north_join)
-  heights.append(floor_y)
- # The least upper envelope with bounded grade clears both road edges.
- # Symmetric tangents prevent isolated terrain spikes producing vertical steps.
- for pass_index in 2:
-  for i in range(1,count):
-   heights[i]=maxf(heights[i],heights[i-1]-grade_limit*(along[i]-along[i-1]))
-  for i in range(count-2,-1,-1):
-   heights[i]=maxf(heights[i],heights[i+1]-grade_limit*(along[i+1]-along[i]))
-  if pass_index==0:
-   var smooth=heights.duplicate()
-   for i in range(2,count-2):
-    smooth[i]=maxf(heights[i],(heights[i-2]+heights[i-1]+heights[i]+heights[i+1]+heights[i+2])*.2)
-   heights=smooth
- if large and index==0: north_join=heights[0]
+  var flyover=s.large and s.index==2 and absf(p.y+3330.)<.1 and absf(p.x-1145.)<27.
+  var bridge=low<.43 or (not s.large and s.index==2 and p.y< -183.) or flyover
+  s.banks.append(low)
+  s.wet.append(bridge)
+  var floor_y=maxf(1.65,high+.315) if s.large else maxf(s.levels[i]+.082,high+.11)
+  s.heights.append(maxf(35.24,floor_y) if flyover else floor_y)
+
+func show_surface(mesh:ArrayMesh) -> MeshInstance3D:
+ var node=MeshInstance3D.new()
+ node.mesh=mesh
+ node.layers|=history.ROAD
+ node.material_override=pavement
+ node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(node)
+ return node
+
+func ribbon(g,s):
+ var points:PackedVector2Array=s.points
+ var heights:PackedFloat32Array=s.heights
+ var along:PackedFloat32Array=s.along
+ var width:float=s.width
+ var large:bool=s.large
+ var index:int=s.index
+ var count=points.size()
+ g.meadow.reserve(points,width*1.36)
  courses.append([points,heights,width])
  var peak=0.
  var crossings=0
  var last_pier=-100.
  var rail_start=-1
  var last_post=0.
- var st=SurfaceTool.new()
- st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var st:SurfaceTool
  var first=0
  var segments=0
  for i in count:
   var p=points[i]
   var y=heights[i]
-  var forward=-side[i].orthogonal()
-  var gap=y-banks[i]
-  var bridge=wet[i]
+  var gap:float=y-s.banks[i]
+  var bridge:bool=s.wet[i]
+  var after=i>0 and s.filled((along[i]+along[i-1])*.5)
+  var before=i<count-1 and s.filled((along[i]+along[i+1])*.5)
   if i>0:
    peak=maxf(peak,absf(y-heights[i-1])/maxf(.0001,along[i]-along[i-1]))
-  if bridge and (not i or not wet[i-1]):
+   if large or bridge or s.wet[i-1] or gap>.25:
+    remember(Vector3(points[i-1].x,heights[i-1],points[i-1].y),Vector3(p.x,y,p.y),maxf(s.wide[i],s.wide[i-1])+.35)
+  if after: rail_start=-1
+  if after and before: continue
+  var across:Vector2=s.facing(i)
+  var forward=-across.orthogonal()
+  if bridge and (not i or not s.wet[i-1]):
    crossings+=1
    if not large: history.transfer(Vector3(p.x,y,p.y),forward)
-  if bridge or gap>.62: remember(p,width+.35,y)
-  if bridge and along[i]-last_pier>width*3.3 and not (large and index==2):
+  var flyover=large and index==2
+  if bridge and along[i]-last_pier>width*3.3 and not flyover:
    last_pier=along[i]
    props("Pier",Vector3(p.x,y-gap*.5-.24,p.y),forward,Vector3(width*.37,gap+.18,width*1.64))
-  var protected_edge=(bridge or gap>1.1) and not (large and index==2)
+  var protected_edge=(bridge or gap>1.1) and not flyover
   if protected_edge and rail_start<0: rail_start=i
-  if rail_start>=0 and (not protected_edge or i==count-1 or along[i]-along[rail_start]>=3.8):
+  if rail_start>=0 and (not protected_edge or i==count-1 or before or along[i]-along[rail_start]>=3.8):
    for sign_x in [-1.,1.]:
-    var a=points[rail_start]+side[rail_start]*width*.96*sign_x
-    var b=p+side[i]*width*.96*sign_x
+    var a:Vector2=points[rail_start]+s.facing(rail_start)*s.wide[rail_start]*.96*sign_x
+    var b:Vector2=p+across*s.wide[i]*.96*sign_x
     var middle=(a+b)*.5
     if a.distance_to(b)>.12:
      var pos=Vector3(middle.x,(y+heights[rail_start])*.5,middle.y)
@@ -301,44 +331,43 @@ func ribbon(g,points:PackedVector2Array,levels:PackedFloat32Array,width:float,in
   if not bridge and along[i]-last_post>(66. if large else 11.):
    last_post=along[i]
    var sign_x=1. if segments%2 else -1.
-   var pos=p+side[i]*width*1.64*sign_x
+   var pos=p+across*width*1.64*sign_x
    var ground=g.height(pos.x,pos.y)
    var kind=["Riprap","Bend","Riprap","Bend","Riprap"][segments%5]
    if segments%5 in [1,2,3] and neighbours.is_empty() and ground>.68 and g.roof_at(pos,1.).size.y==0. and pos.distance_to(STRIP)>10. and not near_junction(pos):
     if not large: g.contact.stamp(Vector3(pos.x,ground,pos.y),Vector2.ONE*.29,.35,.6)
-    props(kind,Vector3(pos.x,ground,pos.y),side[i]*sign_x if kind=="Bend" else forward,Vector3.ONE*(1. if large else .72))
+    props(kind,Vector3(pos.x,ground,pos.y),across*sign_x if kind=="Bend" else forward,Vector3.ONE*(1. if large else .72))
    segments+=1
-  var seal=1. if large and index<4 else (.56 if large else .07)
-  if bridge: seal=1.
-  var verge=1.03 if bridge else 1.36
-  row(st,p,side[i],width,y,verge,bridge,along[i],seal,large,g)
+  if st==null or after:
+   st=SurfaceTool.new()
+   st.begin(Mesh.PRIMITIVE_TRIANGLES)
+   first=i
+  row(st,s,i,across,g)
   if i>first:
    for j in 4:
     var k=(i-first)*5+j
     for t in [k-5,k-4,k,k-4,k+1,k]: st.add_index(t)
-  if i==count-1 or along[i]-along[first]>260.:
-   st.generate_normals()
-   st.generate_tangents()
-   var node=MeshInstance3D.new()
-   node.mesh=st.commit()
-   node.layers|=history.ROAD
-   node.material_override=pavement
-   node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-   add_child(node)
-   if i<count-1:
-    st=SurfaceTool.new()
-    st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    row(st,p,side[i],width,y,verge,bridge,along[i],seal,large,g)
-    first=i
- metrics.append([large,index,length,peak,crossings])
+  if i==count-1 or before or along[i]-along[first]>260.:
+   if i>first:
+    st.generate_normals()
+    st.generate_tangents()
+    show_surface(st.commit())
+   st=SurfaceTool.new()
+   st.begin(Mesh.PRIMITIVE_TRIANGLES)
+   row(st,s,i,across,g)
+   first=i
+ metrics.append([large,index,along[-1],peak,crossings])
 
-func row(st,p,across,width,y,verge,bridge,meters,seal,large,g):
+func row(st,s,i:int,across:Vector2,g):
+ var bridge:bool=s.wet[i]
+ var verge=1.03 if bridge else 1.36
+ var y:float=s.heights[i]
+ st.set_color(Color(1. if bridge else s.seal[i],float(bridge),float(s.large),s.kind[i]/5.))
  for u in [-verge,-1.,0.,1.,verge]:
-  var q=p+across*u*width
+  var q:Vector2=s.points[i]+across*u*s.wide[i]
   var h=y+.018*(1.-minf(1.,absf(u)))
   if absf(u)>1.:
    h=y-.24 if bridge else minf(y-.042,g.height(q.x,q.y)-.08)
-  st.set_uv(Vector2(u,meters/width))
-  st.set_uv2(junction(q))
-  st.set_color(Color(seal,float(bridge),float(large),1.))
+  st.set_uv(Vector2(u,s.along[i]/s.width))
+  st.set_uv2(Vector2(0.,s.mark[i]))
   st.add_vertex(Vector3(q.x,h,q.y))

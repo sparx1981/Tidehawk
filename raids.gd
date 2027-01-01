@@ -70,12 +70,24 @@ func restart():
 
 func road(g,legs:Array) -> PackedVector3Array:
  var track=PackedVector3Array()
+ var turns=[]
  for leg in legs:
+  if not track.is_empty(): turns.append(track[-1])
   var course:Array=g.roads.courses[leg[0]]
   var last:int=course[0].size()-1
   for i in range(int(last*leg[1]),int(last*leg[2])+1):
    var p=Vector3(course[0][i].x,course[1][i]+.03,course[0][i].y)
    if track.is_empty() or track[-1].distance_to(p)>.2: track.append(p)
+ # Roads meet in the middle of a town. Cut the corner as a driver would.
+ for corner in turns:
+  var near=[]
+  for i in track.size(): if track[i].distance_to(corner)<11.: near.append(i)
+  if near.size()<3 or near[0]==0 or near[-1]==track.size()-1: continue
+  var a=track[near[0]]
+  var b=track[near[-1]]
+  for i in near:
+   var t=float(i-near[0])/(near[-1]-near[0])
+   track[i]=a.lerp(corner,t).lerp(corner.lerp(b,t),t)
  return track
 
 # A smooth closed course through the given points.

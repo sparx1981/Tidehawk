@@ -24,12 +24,12 @@ void fragment(){
  vec3 gravel=sample_bank(aggregate,uv,w);
  float lip=abs(UV.x);
  float bridge=COLOR.g;
- // UV2 is continuous across chunk breaks. Its channels reserve the
- // crossing and carry the strongest incoming road material.
- float crossing=smoothstep(.12,.54,UV2.x);
- float boundary=max(bridge,crossing);
+ // UV2.x clears wheel tracks and the centre line inside a junction. UV2.y is
+ // the distance to the mouth of the next one, and COLOR.a how it is painted.
+ float crossing=smoothstep(.2,.8,UV2.x);
+ float boundary=bridge;
  float edge=lip+((noise.y-.5)*.83+(grit.a-.5)*.37+(info.r-.5)*.27)*(1.-boundary);
- float seal=max(COLOR.r,smoothstep(.25,.53,UV2.y));
+ float seal=COLOR.r;
  float paving=smoothstep(.19,.84,seal+(noise.x-.5)*.55)*(1.-smoothstep(.79,1.06,edge)*(1.-boundary));
  float chips=height_mix(paving,1.-info.r,info.r);
  // Shared steering wander plus independent wear on each wheel.
@@ -40,8 +40,8 @@ void fragment(){
  float radius=.072+.064*noise.y+.022*sin(along*1.86+sign(UV.x));
  float intensity=smoothstep(.27,.66,noise.y+.132*sin(along*.85+UV.x*3.));
  float print_dist=abs(track)+.056*(grit.a-.5);
- float rut=(1.-smoothstep(radius*.32,radius*1.31,print_dist))*intensity;
- float berm=(1.-smoothstep(.0,.066,abs(print_dist-radius*1.38)))*intensity;
+ float rut=(1.-smoothstep(radius*.32,radius*1.31,print_dist))*intensity*(1.-crossing);
+ float berm=(1.-smoothstep(.0,.066,abs(print_dist-radius*1.38)))*intensity*(1.-crossing);
  float soil=height_mix(smoothstep(.29,.74,noise.r+rut*.22),info.r,1.-info.r)*(1.-chips);
  float unsealed=(1.-chips)*(1.-bridge);
  vec3 asphalt=mix(vec3(.049,.056,.06),gravel*vec3(.29,.34,.39),.57);
@@ -53,8 +53,21 @@ void fragment(){
  color*=1.+unsealed*(.17*berm-.38*rut);
  color*=1.-.065*chips*rut*(1.-crossing);
  float dash=1.-smoothstep(.19,.27,abs(fract(UV.y*.42)-.5));
- float stripe=(1.-smoothstep(.008,.024,lip))*dash+(1.-smoothstep(.012,.028,abs(lip-.83)));
- float paint=stripe*COLOR.b*chips*(1.-crossing)*smoothstep(.13,.57,info.r+grit.g*.36);
+ float style=floor(COLOR.a*5.+.5);
+ float ahead=UV2.y;
+ float marked=step(style,3.5);
+ dash*=(1.-crossing)*mix(1.,smoothstep(4.6,4.9,ahead),marked);
+ float line=(1.-smoothstep(.012,.028,abs(lip-.83)));
+ // A zebra crossing in towns, a stop line on the lane that gives way elsewhere.
+ float soft=fwidth(ahead)+.02;
+ float bars=(1.-smoothstep(.22,.26,abs(fract(UV.x*2.9)-.5)))*step(lip,.76);
+ float zebra=bars*smoothstep(.8-soft,.8+soft,ahead)*(1.-smoothstep(3.2-soft,3.2+soft,ahead));
+ float mine=step(0.,UV.x*(mod(style,2.)<.5?1.:-1.))*step(lip,.79);
+ float from=style<1.5?4.:.5;
+ float halt=mine*smoothstep(from-soft,from+soft,ahead)*(1.-smoothstep(from+.42-soft,from+.42+soft,ahead));
+ line=max(line,marked*max(halt,style<1.5?zebra:0.));
+ float stripe=(1.-smoothstep(.008,.024,lip))*dash+line;
+ float paint=stripe*COLOR.b*chips*smoothstep(.13,.57,info.r+grit.g*.36);
  color=mix(color,vec3(.64,.59,.46),paint*.79);
  float dirt=height_mix(smoothstep(.55,1.13,edge)*(1.-boundary),info.r,1.-info.r);
  float margin=height_mix(smoothstep(.83,1.23,edge)*(1.-boundary),info.r,grit.r);

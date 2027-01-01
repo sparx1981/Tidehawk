@@ -3,6 +3,7 @@ extends Node3D
 const District=preload("res://citadel_district.gd")
 const BLOCK=256.
 var routes=[]
+var streets=0 # Roads before the short drives to the helipads.
 var towns=[]
 var lots=[]
 var blocks={}
@@ -10,7 +11,8 @@ var density:PackedByteArray
 func prepare():
  var data=JSON.parse_string(FileAccess.get_file_as_string("res://network.json"))
  lots=data.lots
- for line in data.roads:
+ streets=data.roads.size()
+ for line in data.roads+data.spurs:
   var route=[]
   for p in line: route.append(Vector2(p[0],p[1]))
   routes.append(route)

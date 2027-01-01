@@ -23,9 +23,9 @@ func run():
   if not row[0]: local_peak=maxf(local_peak,row[3])
   if not row[0] or row[1]<4: print(row)
  print("length ",total," peak ",worst," local ",local_peak)
- var junction=0
+ junctions(g)
  var crossing=0
- var rows={}
+ var patches=0
  var tested=0
  var buried=0
  var depth=0.
@@ -35,17 +35,19 @@ func run():
   var v=arrays[Mesh.ARRAY_VERTEX]
   var ids=arrays[Mesh.ARRAY_INDEX]
   var masks=arrays[Mesh.ARRAY_TEX_UV2]
-  for j in v.size():
-   if Vector2(v[j].x,v[j].z).distance_to(Vector2(-426,-720))<2.:
-    junction+=1
-    assert(masks[j].x>.54 and masks[j].y>.53)
-   if masks[j].x>.54: crossing+=1
-  for i in [0,ids.size()-24]:
-   for off in [0,23]:
-    var j=ids[i+off]
-    var key=Vector4(v[j].x,v[j].y,v[j].z,arrays[Mesh.ARRAY_TEX_UV][j].y)
-    if rows.has(key): assert(rows[key].distance_to(masks[j])<.001)
-    rows[key]=masks[j]
+  for mask in masks: if mask.x>.54: crossing+=1
+  if ids==null or ids.is_empty():
+   patches+=1
+   # Every face of a junction lies above the ground, up to its edge line.
+   var lip=arrays[Mesh.ARRAY_TEX_UV]
+   for i in range(0,v.size(),3):
+    if absf(lip[i].x)>1. or absf(lip[i+1].x)>1. or absf(lip[i+2].x)>1.: continue
+    for p in [(v[i]+v[i+1]+v[i+2])/3.,(v[i]+v[i+1])*.5,(v[i+1]+v[i+2])*.5]:
+     tested+=1
+     if g.height(p.x,p.z)>p.y:
+      buried+=1
+      print("buried junction ",p)
+   continue
   # SurfaceTool can reorder vertices while computing tangents. Follow
   # the indices of the two carriageway quads, excluding buried skirts.
   for i in range(0,ids.size(),24):
@@ -63,8 +65,8 @@ func run():
  print("samples ",tested," buried ",buried," worst ",depth)
  assert(tested>400000 and buried==0)
  assert(roads.kit.size()==9)
- print("junction ",junction," reserved ",crossing," panels ",roads.farms.panels," vehicles ",roads.farms.trucks.size())
- assert(junction>=3 and crossing>100)
+ print("patches ",patches," reserved ",crossing," panels ",roads.farms.panels," vehicles ",roads.farms.trucks.size())
+ assert(patches>=60 and crossing>1000)
  assert(roads.farms.panels>=40 and roads.farms.paddocks==3)
  var history=roads.history
  assert(history.pool.size()==history.CAP and history.transfers.size()>=2)
@@ -113,3 +115,64 @@ func run():
  await process_frame
  await process_frame
  quit()
+
+# Every place where roads meet: square enough, far enough apart, joined without
+# a gap, level, and with nothing standing on it.
+func junctions(g):
+ var j=g.roads.joints
+ var towns=0
+ for n in j.nodes:
+  var count=n.arms.size()
+  if count==2:
+   assert(n.pos.distance_to(Vector2(-185,-214))<3.)
+   continue
+  if n.town:
+   towns+=1
+   assert(count==4)
+  else: assert(count==3 and not n.through.is_empty(),str(n.pos))
+  for i in count:
+   var a=n.arms[i]
+   var turn=fposmod(n.arms[(i+1)%count].dir.angle()-a.dir.angle(),TAU)
+   assert(turn>(.9 if n.large else .8),str(n.pos)+" "+str(rad_to_deg(turn)))
+   for k in j.held(a): assert(absf(a.strip.heights[k]-n.height)<.002)
+   # The last row of the road is the first of the junction.
+   var at=a.strip.along.bsearch(a.at+a.way*a.cut-.01)
+   assert(absf(a.strip.along[at]-a.at-a.way*a.cut)<.02)
+   var across=a.strip.facing(at)*a.strip.wide[at]
+   for q in [a.strip.points[at]+across,a.strip.points[at]-across]:
+    assert(minf(q.distance_to(a.edge(1.)),q.distance_to(a.edge(-1.)))<.01,str(n.pos))
+  for q in n.outline: assert(g.roof_at(q,.4).size.y==0.,"building on a junction "+str(q))
+  for other in j.nodes:
+   if other!=n: assert(other.pos.distance_to(n.pos)>n.radius*.5+other.radius*.5+2.,str(n.pos))
+ assert(towns==16)
+ # Away from its junctions no road runs onto another one or under a building.
+ var clear=0
+ for s in j.strips:
+  for i in s.points.size():
+   var p:Vector2=s.points[i]
+   if s.filled(s.along[i]) or near(j,p): continue
+   clear+=1
+   if s.large and not (s.index==2 and absf(p.y+3330.)<1.):
+    assert(g.roof_at(p,s.width*.5).size.y==0.,"building on a road "+str(p))
+ # The index used while building is gone, so compare the roads directly.
+ var cells={}
+ for s in j.strips:
+  for i in s.points.size():
+   if s.filled(s.along[i]): continue
+   var key=Vector2i((s.points[i]/12.).floor())
+   if not cells.has(key): cells[key]=[]
+   cells[key].append([s,i])
+ for key in cells:
+  for dz in 2:
+   for dx in range(-1,2):
+    for a in cells[key]:
+     for b in cells.get(key+Vector2i(dx,dz),[]):
+      if a[0]==b[0]: continue
+      var p:Vector2=a[0].points[a[1]]
+      var gap=p.distance_to(b[0].points[b[1]])
+      if gap<(a[0].width+b[0].width)*1.05: assert(near(j,p),"roads overlap at "+str(p))
+ print("PASS ",j.nodes.size()," junctions, ",towns," town crossings, ",clear," clear stations")
+
+func near(j,p:Vector2) -> bool:
+ for n in j.nodes: if n.pos.distance_to(p)<n.radius+9.: return true
+ return false

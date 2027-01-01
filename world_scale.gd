@@ -21,13 +21,13 @@ var routes=[]
 var erosion:PackedFloat32Array
 const FRONTIER_ROADS=[
  [Vector2(-185,-214),Vector2(-189,-410),Vector2(-426,-720),Vector2(-865,-1010),
-  Vector2(-1220,-1290),Vector2(-1580,-1450),Vector2(-1830,-1710),Vector2(-1810,-2120),
-  Vector2(-1450,-2510),Vector2(-1070,-2760),Vector2(-580,-2910),Vector2(-40,-2960),Vector2(460,-2830)],
- [Vector2(460,-2830),Vector2(820,-3110),Vector2(970,-3195),Vector2(1100,-3220),Vector2(1190,-3260),Vector2(1290,-3345),Vector2(1380,-3460),Vector2(1515,-3560),Vector2(2150,-4010)],
+  Vector2(-1220,-1290),Vector2(-1440,-1368),Vector2(-1595,-1424),Vector2(-1712,-1540),Vector2(-1830,-1710),Vector2(-1810,-2120),
+  Vector2(-1450,-2510),Vector2(-1070,-2760),Vector2(-580,-2910),Vector2(-40,-2960),Vector2(320,-2895),Vector2(470,-2876)],
+ [Vector2(470,-2876),Vector2(610,-2952),Vector2(820,-3110),Vector2(970,-3195),Vector2(1100,-3220),Vector2(1190,-3260),Vector2(1290,-3345),Vector2(1380,-3460),Vector2(1472,-3499),Vector2(1616,-3597),Vector2(1758,-3690),Vector2(1907,-3795),Vector2(2118,-3986)],
  Pass.SPUR,
- [Vector2(460,-2830),Vector2(496,-2710),Vector2(675,-2640),Vector2(1210,-2560),Vector2(1680,-2250),Vector2(2310,-2060),
-  Vector2(2910,-2190),Vector2(3400,-2440),PORT,Vector2(3920,-2560),Vector2(4100,-2820),
-  CITADEL+CitadelStreets.APPROACH+Vector2(-22.,0.),CITADEL+CitadelStreets.APPROACH]
+ [Vector2(470,-2876),Vector2(485,-2848),Vector2(488,-2812),Vector2(492,-2764),Vector2(530,-2696),Vector2(675,-2640),Vector2(1210,-2560),Vector2(1680,-2250),Vector2(2310,-2060),
+  Vector2(2910,-2190),Vector2(3400,-2440),Vector2(3580,-2468),Vector2(3700,-2473),Vector2(3800,-2482),Vector2(3920,-2560),Vector2(4100,-2820),
+  CITADEL+CitadelStreets.APPROACH+Vector2(-82.,78.),CITADEL+CitadelStreets.APPROACH+Vector2(-40.,8.),CITADEL+CitadelStreets.APPROACH]
 ]
 var elevations:=PackedFloat32Array()
 var depths:Image
@@ -56,6 +56,11 @@ func prepare():
    water[i]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
  depths=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_R8,water)
  surface=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_RF,elevations.to_byte_array())
+
+# Half the width of a road, by its place in the list of routes.
+func width(i:int) -> float:
+ if i<FRONTIER_ROADS.size(): return 3.1
+ return 2.6 if i<FRONTIER_ROADS.size()+network.streets else 2.3
 
 static func profile(p:Vector2,noise:FastNoiseLite) -> float:
  # The central landmass includes a low south cape and a large eastern harbor.

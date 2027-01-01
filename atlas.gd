@@ -135,7 +135,12 @@ func road_mesh(g) -> ArrayMesh:
  var marks=PackedColorArray()
  var index=PackedInt32Array()
  for local in 2:
-  for route in (g.full_world.routes if local==0 else g.roads.LOCAL):
+  for k in range(0 if local==0 else g.full_world.routes.size(),g.full_world.routes.size() if local==0 else g.roads.courses.size()):
+   # The finished road, at every third station, so side roads meet it on the map too.
+   var route=[]
+   var course:PackedVector2Array=g.roads.courses[k][0]
+   for i in range(0,course.size(),3): route.append(course[i])
+   if route[-1]!=course[-1]: route.append(course[-1])
    for i in route.size():
     var p:Vector2=route[i]
     var before:Vector2=(p-route[i-1]).normalized() if i>0 else Vector2.ZERO

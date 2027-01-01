@@ -21,13 +21,17 @@ func run():
    var coarse=game.FullWorld.sample_height(game.full_world.surface,Vector2(pass_node.GRID)+edge/4.)
    assert(absf(coarse-pass_node.field.get_pixelv(Vector2i(edge)).r)<.15)
  for input in [Vector2.RIGHT,Vector2.ONE,Vector2.UP,Vector2(-1,1)]:
+  var motion=m.new()
   var v=Vector3.ZERO
-  for i in 120: v=m.horizontal(v,input,dt)
-  assert(absf(v.length()-64.)<.001)
-  var reversed=m.horizontal(v,-input,dt)
-  assert(absf(v.distance_to(reversed)-72.*dt)<.001)
-  for i in 81: v=m.horizontal(v,Vector2.ZERO,dt)
-  assert(v==Vector3.ZERO)
+  for i in 300: v=motion.horizontal(v,input,dt)
+  assert(absf(v.length()-m.TOP_SPEED)<.05)
+  # Reversing never pulls harder than its limit, in any frame.
+  for i in 60:
+   var old=v
+   v=motion.horizontal(v,-input,dt)
+   assert(old.distance_to(v)<m.REVERSE*dt+.001)
+  for i in 300: v=motion.horizontal(v,Vector2.ZERO,dt)
+  assert(v.length()<.01)
  for target in [0.,120.]:
   var expected=m.new().follow(50.,target,.5)
   for hz in [30,60,120]:
@@ -99,7 +103,7 @@ func run():
    highest=maxf(highest,surface)
    lowest=minf(lowest,pos.y-surface)
    largest=maxf(largest,absf(old-pos.y))
-   if tick>120: assert(absf(game.speed.length()-64.)<.001)
+   if tick>300: assert(absf(game.speed.length()-m.TOP_SPEED)<.05)
   print("%s peak %.2f min clearance %.2f largest vertical step %.2f speed %.2f"%[run[0],highest,lowest,largest,game.speed.length()])
   failed=failed or lowest<2.9
  game.queue_free()

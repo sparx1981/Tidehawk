@@ -11,7 +11,7 @@ const DROP_PAY=350
 # a road in roads.courses. loop is a closed course on open water.
 const CONVOYS=[
  {"id":"convoy/farm-run","name":"Farm supply run","level":6,"home":7,"ends":"the farm road and the mainland",
-  "legs":[[69,.70,1.],[0,0.,.26]],"units":["technical","truck","tanker","truck","technical"]},
+  "legs":[[-3,.70,1.],[0,0.,.26]],"units":["technical","truck","tanker","truck","technical"]},
  {"id":"convoy/mistfall-fuel","name":"Mistfall fuel run","level":9,"home":11,"ends":"Mistfall Gorge and Ironclad Pass",
   "legs":[[0,.47,.96]],"units":["technical","tanker","tanker","truck","technical"]},
  {"id":"convoy/pass-column","name":"Pass ammunition column","level":11,"home":12,"ends":"Ironclad Pass and Cloudspire Peak",

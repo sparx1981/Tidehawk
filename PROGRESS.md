@@ -2,6 +2,18 @@
 
 ## Current milestone
 
+- Version 0.70 (71) rebuilds every road junction, from the phone feedback.
+- Before, roads simply lay across each other. Up to six met in one town centre, side roads ran beside the road they joined, and five helipads had a road over them.
+- `tools/roads/plan.py` now cleans up the baked paths. Each of the 16 towns has one four-way crossing and every long road arrives along a street. Side roads meet the main road close to square, and never run beside it. Roads pass the helipads and short drives lead to them.
+- `road_junctions.gd` finds where roads meet, stops each road short and fills the middle with one level piece. Corners are rounded and carry the edge line on. Towns have zebra crossings, side roads have stop lines, and the main road keeps its centre line. Streets that lead nowhere end in a rounded kerb and a sign.
+- Two depot sheds at the freight pass stood on the road and have moved.
+- Vehicles and boots now rest on the road surface everywhere. Before, they sank about 30 cm into most of it, and only raised stretches counted as ROAD.
+- Convoys cut the corner in towns instead of turning on the spot. The world map draws the finished curves.
+- All twenty-one test suites pass on desktop. The road check now walks every junction: spacing, angles, level joins, no overlaps and no buildings on the road. The valley flight test works again after the change of flight speed.
+- Next: sandy beaches, better models and more vehicles to drive, from the same feedback.
+
+## Previous milestones
+
 - Version 0.69 (70) answers the first phone feedback: calmer flying, a proper icon and a sea that follows the weather.
 - `flight_motion.gd` eases speed instead of stepping it. Top speed is 42 m/s instead of 64, full speed takes 3.3 s instead of 2, and turning starts and ends softly at 1.7 rad/s instead of 2.2. Turning to a target while firing tops out at 5.5 rad/s instead of 9. The aircraft leans with its acceleration.
 - The touch sticks had 88 pixels of travel, about a centimetre on a phone. They now have 112, with a soft centre. Weapon buttons win where they sit close to the turning stick.
@@ -10,9 +22,6 @@
 - `tools/icon/make.py` cuts the artwork from its white surround and carries the cardboard frame out to the edge of every launcher shape.
 - `swell.gd` and `tide.gdshader` share one set of waves. Six kinds of weather set their strength, from 6 cm in fog to about a metre in a storm, with rollers, white caps and heavier surf. Boats, the launch, enemy ships, buoys and swimmers ride them.
 - All twenty-one test suites pass on desktop. New checks cover smooth handling, waves in each kind of weather and sailing through a storm. The feel on a real phone still needs the pilot's verdict.
-- Next: road junctions, beaches, better models and more vehicles to drive, from the same feedback.
-
-## Previous milestones
 
 - Version 0.68 (69) adds a full settings menu and three save slots.
 - `flight_settings.gd` holds 34 options in one table, in five tabs: gameplay, graphics, audio, controls and display. Each row is a set of choices or a slider, with an explanation beside it. Older settings files carry over.

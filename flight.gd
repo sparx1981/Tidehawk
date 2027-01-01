@@ -534,7 +534,7 @@ func build_frontier_scenery(stone:Material,shapes:Array,red_cargo:Material):
      part(site,gate+Vector3.UP*5.03,Vector3(9.9,.53,10.2),"a29b82")
     # Ground-anchored shoulders keep the skyline irregular as the road enters the pass.
     var patches=[Vector2(-46,29),Vector2(-36,26),Vector2(-19,25),Vector2(-2,21),
-     Vector2(18,25),Vector2(37,25),Vector2(48,31),Vector2(28,-26),Vector2(44,-29)]
+     Vector2(18,25),Vector2(37,25),Vector2(48,31),Vector2(39,-17),Vector2(47,-31)]
     for i in patches.size():
      var outcrop=MeshInstance3D.new()
      outcrop.mesh=shapes[i%shapes.size()]

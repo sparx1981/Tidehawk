@@ -4,7 +4,7 @@ const GRID=Vector2i(320,160)
 const SIDE=161
 const STEP=4.9875
 const YARD=Vector2(1145,-3280)
-const SPUR=[Vector2(1100,-3220),Vector2(1100,-3330),Vector2(1190,-3330),Vector2(1190,-3260)]
+const SPUR=[Vector2(1100,-3220),Vector2(1100,-3317),Vector2(1100.99,-3321.97),Vector2(1103.81,-3326.19),Vector2(1108.03,-3329.01),Vector2(1113,-3330),Vector2(1177,-3330),Vector2(1181.97,-3329.01),Vector2(1186.19,-3326.19),Vector2(1189.01,-3321.97),Vector2(1190,-3317),Vector2(1190,-3260)]
 var field:Image
 var origin:Vector2
 var landscape:Node3D
@@ -38,7 +38,7 @@ func depot(height_at:Callable,part:Callable,facade:ShaderMaterial,cargo:Material
  var plots=[
   [-65,-27,19,35,10],[-65,14,20,29,7],[-65,42,19,18,9],
   [-24,-23,18,24,8],[4,-21,23,28,12],[27,-18,13,20,6],
-  [-17,11,34,18,9],[64,-19,17,37,10],[64,13,16,17,7]]
+  [-17,11,34,18,9],[64,-27,17,37,10],[83,24,16,17,7]]
  for i in plots.size():
   var p=plots[i]
   var size=Vector2(p[2],p[3])

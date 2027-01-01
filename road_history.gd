@@ -101,9 +101,11 @@ func setup(g,r):
    var h=maxf(g.height(at.x,at.y)+.32,r.deck(at))
    project(k,kind,Vector3(at.x,h,at.y),dir,[Vector2(2.1,6.),Vector2(1.,1.55),Vector2(1.55,2.14)][kind])
    k+=1
- # Anchored wear at the frontier junction and the two principal depots.
- for q in [Vector2(-435,-716.8),Vector2(4309,-2998.3),Vector2(3705,-2421)]:
-  project(k,OIL,Vector3(q.x,g.height(q.x,q.y)+.28,q.y),Vector2.RIGHT,Vector2(.91,1.33))
+ # Anchored wear at the busiest junctions.
+ for spot in [Vector2(-472,-757),Vector2(470,-2876),Vector2(3696,-2473)]:
+  var q:Vector2=spot
+  for n in r.joints.nodes: if n.pos.distance_to(spot)<20.: q=n.pos+Vector2(1.1,.6)
+  project(k,OIL,Vector3(q.x,maxf(g.height(q.x,q.y)+.28,r.deck(q)),q.y),Vector2.RIGHT,Vector2(.91,1.33))
   k+=1
  vehicles=r.farms.trucks
  add_child(head)
