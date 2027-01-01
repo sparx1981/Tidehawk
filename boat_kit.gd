@@ -296,16 +296,7 @@ func barrel(f):
 # ---- Crew and motors ----
 
 # The driver, standing at the wheel.
-func driver(f):
- var kit=Kit.new()
- kit.trooper(f,"4c5639","3a4530")
- f.tint("d8612c").box(Vector3(0.,.86,0.),Vector3(.47,.40,.36))
- f.tint("23271f").box(Vector3(0.,.86,0.),Vector3(.10,.41,.37))
- f.box(Vector3(0.,1.25,-.125),Vector3(.23,.07,.03))
- for side in [-1.,1.]:
-  f.tint("4c5639")
-  Land.rod(f,Vector3(side*.25,1.00,-.02),Vector3(side*.19,.80,-.24),.055,7)
-  f.tint("2f2b22").box(Vector3(side*.16,.77,-.29),Vector3(.08,.08,.09))
+func driver(f): Kit.Figures.build(f,Kit.FRIENDS.driver)
 
 # One outboard. It turns about its own upright pin.
 func motor(f):

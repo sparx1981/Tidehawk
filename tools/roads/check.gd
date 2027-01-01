@@ -64,8 +64,9 @@ func run():
       if buried<8: print("buried ",p," by ",delta)
  print("samples ",tested," buried ",buried," worst ",depth)
  assert(tested>400000 and buried==0)
- assert(roads.kit.size()==9)
- print("patches ",patches," reserved ",crossing," panels ",roads.farms.panels," vehicles ",roads.farms.trucks.size())
+ assert(roads.kit.size()==7)
+ assert(roads.parking.fleet.size()>40)
+ print("patches ",patches," reserved ",crossing," panels ",roads.farms.panels," vehicles ",roads.parking.fleet.size())
  assert(patches>=60 and crossing>1000)
  assert(roads.farms.panels>=40 and roads.farms.paddocks==3)
  var history=roads.history

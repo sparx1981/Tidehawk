@@ -36,22 +36,7 @@ static func rod(f,from:Vector3,to:Vector3,r:float,sides=6):
  f.tube((from+to)*.5,r,r,from.distance_to(to),Basis(Quaternion(Vector3.UP,from.direction_to(to))).get_euler(),sides)
 
 # A solid with a convex side outline of (z,y) points. It can narrow toward the top.
-static func hull(f,outline:Array,low:float,high:float):
- var bottom=INF
- var top=-INF
- var middle=Vector2.ZERO
- for p in outline:
-  bottom=minf(bottom,p.y)
-  top=maxf(top,p.y)
-  middle+=p/outline.size()
- var half=func(y): return lerpf(low,high,(y-bottom)/maxf(top-bottom,.001))*.5
- for side in [-1.,1.]:
-  f.face(outline.map(func(p): return Vector3(side*half.call(p.y),p.y,p.x)),Vector3(side,0.,0.))
- for i in outline.size():
-  var a:Vector2=outline[i]
-  var b:Vector2=outline[(i+1)%outline.size()]
-  var out=(a+b)*.5-middle
-  f.face([Vector3(-half.call(a.y),a.y,a.x),Vector3(half.call(a.y),a.y,a.x),Vector3(half.call(b.y),b.y,b.x),Vector3(-half.call(b.y),b.y,b.x)],Vector3(0.,out.y,out.x))
+static func hull(f,outline:Array,low:float,high:float): f.prism(outline,low,high,.028)
 
 # Points on the cab's outside. u runs across or along, v from belt to roof.
 static func cab_half(s:Dictionary,v:float) -> float: return lerpf(.43,.375,v)*s.wide
@@ -385,16 +370,12 @@ func mule(f,s:Dictionary):
 
 # ---- Guns ----
 
+# The crew member behind a mounted gun, from the waist up.
 func gunner(f,y:float):
- f.tint("4c5639").box(Vector3(0.,y+.20,.40),Vector3(.42,.46,.27),Vector3.ZERO,Vector2(1.10,.92))
- f.tint("37402a").box(Vector3(0.,y+.22,.27),Vector3(.34,.32,.05))
- f.tint(Kit.SKIN).box(Vector3(0.,y+.52,.37),Vector3(.20,.20,.20))
- f.tint("3a4530").box(Vector3(0.,y+.64,.39),Vector3(.32,.16,.35),Vector3.ZERO,Vector2(.66,.66))
- f.tint(BLACK).box(Vector3(0.,y+.55,.265),Vector3(.22,.07,.03))
- for side in [-1.,1.]:
-  f.tint("4c5639")
-  rod(f,Vector3(side*.23,y+.36,.36),Vector3(side*.15,y+.26,.08),.055,7)
-  f.tint("2f2b22").box(Vector3(side*.10,y+.27,.03),Vector3(.08,.08,.09))
+ var before:Transform3D=f.frame
+ f.frame=before*Transform3D(Basis.IDENTITY,Vector3(0.,y-.86,.34))
+ Kit.Figures.build(f,Kit.FRIENDS.mate)
+ f.frame=before
 
 # The part that turns: cradle, shield and the crew member at the gun.
 func cradle(f,id:String,_s:Dictionary):
@@ -453,7 +434,7 @@ func wheel(f,id:String,s:Dictionary):
  for i in count:
   for side in [-1.,1.]:
    var a=TAU*(i+(.5 if side>0. else 0.))/count
-   f.box(Vector3(side*t*.24,sin(a)*r*.965,cos(a)*r*.965),Vector3(t*.42,r*.075,TAU*r/count*.56),Vector3(PI*.5-a,0.,0.))
+   f.box(Vector3(side*t*.24,sin(a)*r*.965,cos(a)*r*.965),Vector3(t*.42,r*.075,TAU*r/count*.56),Vector3(PI*.5-a,0.,0.),Vector2.ONE,0.)
  # Dish, rim bolts and hub cap on both faces.
  for side in [-1.,1.]:
   f.tint(BLACK).tube(Vector3(side*t*.44,0.,0.),r*.60,r*.60,.02,flat,18)

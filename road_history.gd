@@ -155,9 +155,9 @@ func tick(observer,dt):
  for light in [head,brake,cutoff]: light.visible=near>=0
  if near<0: return
  var pose=vehicles[near]
- var dir=pose.basis.x.normalized()
- head.position=pose*Vector3(2.26,.93,0)
+ var dir=-pose.basis.z
+ head.position=pose*Vector3(0,.66,-2.05)
  head.look_at(head.position+dir-Vector3.UP*.18)
- brake.position=pose*Vector3(-2.36,.74,0)
+ brake.position=pose*Vector3(0,.74,2.15)
  cutoff.position=head.position+dir*4.-Vector3.UP*.72
  cutoff.rotation.y=atan2(-dir.x,-dir.z)

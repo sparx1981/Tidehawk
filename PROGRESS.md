@@ -2,6 +2,18 @@
 
 ## Current milestone
 
+- Version 0.72 (73) replaces the boxy soldiers, parked vehicles and small items, from the phone feedback.
+- `forge.gd` is the shared modelling kit: soft-edged boxes, round tubes, and skins stretched over curved sections, each with lighter versions for distance. `paintwork.gdshaderinc` gives them worn paint, cloth, glass and bare metal.
+- `people.gd` sculpts every person: ten kinds of soldier, the tower guard, your gunner and boat driver, the Mistfall crew and the survivors. `people.gdshader` bends them, so they walk, raise a weapon at you, fall over and get up again. Shots leave the end of the raised weapon.
+- `motor_pool.gd` builds pickups, freight trucks, gun trucks, army trucks, tankers and tanks. In `machine.gdshader` wheels roll and steer, tracks run and only the barrel of a tank lifts.
+- `parking.gd` leaves 67 vehicles beside roads, in town streets and on farms. There were three. Each stands level, is solid, and keeps clear of roads, trees and buildings.
+- `stores.gd` holds crates, supply cases, drums, sacks, hay bales, rafts, flight recorders and missiles.
+- All models are shaped at the start on every processor core, in 0.2 seconds on the build machine.
+- All twenty-three test suites pass on desktop. The new model check covers size, moving parts, steps, falls, wheels, parked spots and faces that point the wrong way.
+- Next: island life with birds, sea life, land animals, villagers and traffic, then buildings and bases, then every land and sea vehicle to drive.
+
+## Previous milestones
+
 - Version 0.71 (72) adds sandy beaches, from the phone feedback. Before, every shore was a brown rocky bank.
 - `beaches.gd` lists 16 bays: 13 on the mainland, two on the farm coast and one on the home island. Each is a smooth profile from the shallows over dry sand to low dunes, blended into the rocky coast at both ends.
 - Mainland bays replace the 20 m terrain squares with a 5 m patch. `height_at`, collision and the mesh read the same numbers. The detailed islands are reshaped in their own grid.
@@ -9,9 +21,6 @@
 - Lines of surf roll up the shallow water and run out on the sand. They grow with the weather, like the waves.
 - The world map shows the beaches.
 - All twenty-two test suites pass on desktop. The new beach check covers slopes, joins, collision, trees, moorings, patrol lanes, pads and roads.
-- Next: new models for soldiers, parked vehicles and small items, then buildings and bases, then every land and sea vehicle to drive.
-
-## Previous milestones
 
 - Version 0.70 (71) rebuilds every road junction, from the phone feedback.
 - Before, roads simply lay across each other. Up to six met in one town centre, side roads ran beside the road they joined, and five helipads had a road over them.

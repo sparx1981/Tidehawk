@@ -103,9 +103,10 @@ func grade(values:PackedFloat32Array):
    var edge=(q-Vector2(1.56,7.48)).max(Vector2.ZERO).length()
    values[k]=lerpf(values[k],2.4,1.-smoothstep(0.,1.7,edge))
 
-# Parked vehicles, rails, signs and piers are solid. solids.gd takes the list.
-const STANDING=["Pickup","Freight","Bend","Bale","Rail","Pier"]
+# Rails, signs and piers are solid. solids.gd takes the list.
+const STANDING=["Bend","Bale","Rail","Pier"]
 var standing=[]
+var parking=preload("res://parking.gd").new()
 
 func props(kind:String,p:Vector3,dir:Vector2,size:Vector3):
  var axis=Vector3(dir.x,0,dir.y)
@@ -143,8 +144,11 @@ func build(g):
  pavement.set_shader_parameter("relief",preload("res://materials/road/Normal.png"))
  pavement.set_shader_parameter("orm",preload("res://materials/road/ORM.png"))
  var scene=preload("res://verge.glb").instantiate()
- for node in scene.find_children("*","MeshInstance3D",true,false): kit[node.name]=node.mesh
+ for node in scene.find_children("*","MeshInstance3D",true,false):
+  # Vehicles come from motor_pool.gd.
+  if not node.name in ["Pickup","Freight"]: kit[node.name]=node.mesh
  scene.free()
+ kit["Bale"]=g.hostiles.kit.mesh("bale")
  var column=BoxMesh.new()
  kit["Pier"]=column
  var w=g.full_world
@@ -175,7 +179,9 @@ func build(g):
   var out:Vector2=-arm.strip.way(arm.at)*arm.way
   var q:Vector2=arm.strip.at(arm.at)+out*5.2
   props("Bend",Vector3(q.x,g.height(q.x,q.y),q.y),out,Vector3.ONE)
+ add_child(parking)
  farms.build(g,self)
+ parking.build(g,self)
  add_child(history)
  history.setup(g,self)
  paths.clear()
@@ -195,7 +201,7 @@ func build(g):
  concrete.albedo_color=Color("706e65")
  for cluster in groups.values():
   for kind in cluster:
-   var material={"Pier":concrete,"Rail":metal,"Bend":vehicles,"Freight":vehicles,"Pickup":vehicles}.get(kind,paint)
+   var material={"Pier":concrete,"Rail":metal,"Bend":vehicles,"Bale":g.hostiles.kit.paint}.get(kind,paint)
    preload("res://scenery.gd").batch_instances(self,kit[kind],material,cluster[kind])
    get_child(-1).visibility_range_end=520. if kind!="Pier" else 810.
    get_child(-1).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -71,7 +71,7 @@ func model():
  var spec=A.VEHICLES[ID]
  var total=0
  for part in ["body","cradle","barrel","motor","motor","driver"]: total+=s.kit.mesh(part).surface_get_array_index_len(0)/3
- assert(total>6000 and total<14000,str(total))
+ assert(total>6000 and total<24000,str(total))   # Full detail. Level of detail trims it with distance.
  var box:AABB=s.kit.mesh("body").get_aabb()
  # The keel is under water, and the deck above it.
  assert(box.position.y<-.3 and box.position.y>-.6 and box.size.x<2.7 and box.size.z<6.,str(box))
@@ -92,7 +92,8 @@ func model():
   var a:Vector3=data[Mesh.ARRAY_VERTEX][index[i]]
   var b:Vector3=data[Mesh.ARRAY_VERTEX][index[i+1]]
   var c:Vector3=data[Mesh.ARRAY_VERTEX][index[i+2]]
-  wrong+=int((c-a).cross(b-a).dot(data[Mesh.ARRAY_NORMAL][index[i]])<-1e-7)
+  var n:Vector3=data[Mesh.ARRAY_NORMAL][index[i]]+data[Mesh.ARRAY_NORMAL][index[i+1]]+data[Mesh.ARRAY_NORMAL][index[i+2]]
+  wrong+=int((c-a).cross(b-a).dot(n)<-1e-7)
  assert(wrong==0,str(wrong))
  print("PASS model with %d triangles, ratings and price"%total)
 

@@ -37,11 +37,7 @@ func build(g):
   g.add_child(box)
   box.position=base
   crates.append(box)
-  g.part(box,Vector3.UP*.38,Vector3(1.32,.86,1.02),"a65b19")
-  g.part(box,Vector3.UP*.81,Vector3(1.4,.16,1.08),"ffb532")
-  for x in [-.45,.45]:
-   g.part(box,Vector3(x,.44,0.),Vector3(.12,.94,1.10),"303d40")
-  g.part(box,Vector3.UP*.905,Vector3(.42,.03,.42),"ffce60",0,true)
+  g.hostiles.kit.piece(box,"cache",Vector3.DOWN*.04)
 
 func restore(g):
  for i in crates.size():

@@ -75,7 +75,7 @@ func models():
    total+=mesh.surface_get_array_index_len(0)/3*(4 if part=="wheel" else 1)
    assert(mesh.get_surface_count()==1)
   var box=v.kit.mesh(id,"body").get_aabb()
-  assert(total<14000 and box.size.z<s.long+1.2 and box.size.x<s.wide+.6 and box.position.y>.05,id)
+  assert(total<26000 and box.size.z<s.long+1.2 and box.size.x<s.wide+.6 and box.position.y>.05,id)
   assert(close(v.kit.mesh(id,"wheel").get_aabb().size.y,s.r*2.,.05),id)
   # Tyres stay inside the arches and clear of the ground.
   assert(s.axle+s.r<s.long*.5+.1 and s.r>.35,id)

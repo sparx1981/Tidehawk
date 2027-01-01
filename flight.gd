@@ -291,6 +291,7 @@ func terrain():
  var beacon_mesh=CylinderMesh.new()
  beacon_mesh.height=1.
  beacon_mesh.radial_segments=16
+ hostiles.kit.weld()
  # Keep batches local so the camera and reflection pass can cull each island.
  for center in SITES+[HOME]:
   var rocks={}
@@ -351,8 +352,9 @@ func terrain():
    group.position=base
    survivors.append(group)
    for i in [-1,1]:
-    part(group,Vector3(i*.55,.68,0),Vector3(.38,1,.32),"ff782d")
-    part(group,Vector3(i*.55,1.31,0),Vector3.ONE*.36,"ffcb62",1,true)
+    # One waves the helicopter in, the other waits.
+    var person=hostiles.kit.piece(group,"castaway" if i<0 else "stray",Vector3(i*.55,.095,i*.12))
+    person.rotation.y=PI+i*.35
    for i in [-1,1]:
     var gun=Node3D.new()
     add_child(gun)
@@ -697,9 +699,8 @@ func build_mistfall_station(site:Node3D,center:Vector3):
  site.add_child(mistfall_crew)
  mistfall_crew.position=deck+Vector3.UP*.14
  for side in [-1.,1.]:
-  part(mistfall_crew,Vector3(side*.52,.54,.06),Vector3(.37,.82,.31),"ea7933")
-  part(mistfall_crew,Vector3(side*.52,1.08,.06),Vector3(.31,.32,.31),"f7d897",1)
-  part(mistfall_crew,Vector3(side*.52,.1,.06),Vector3(.36,.2,.29),"3b4e47")
+  var person=hostiles.kit.piece(mistfall_crew,"ranger" if side<0. else "castaway",Vector3(side*.52,0.,.06))
+  person.rotation.y=PI+side*.4
  part(site,deck+Vector3(2.42,.29,-1.12),Vector3(.35,.28,.4),"ffc052",0,true)
 
 func add_wetland_boardwalk(site:Node3D,start:Vector3,end:Vector3,width:float):
@@ -1983,6 +1984,10 @@ func update_view(dt):
   citadel.beacons[i].material_override=material(lamp,true)
  supply.update_visual(dt if state=="" else 0.,craft,speed,full_world,state!="AIRCRAFT LOST")
  var gorge_winch=mistfall_hold>0. and not mistfall_carrying
+ for group in survivors+[mistfall_crew]:
+  if not group.visible or group.position.distance_squared_to(craft.position)>160.*160.: continue
+  var wave=atmosphere.elapsed*5.5+group.position.x
+  for k in group.get_child_count(): group.get_child(k).set_instance_shader_parameter("gait",Vector4(0.,0.,.05*sin(wave*.3+k),.84+.16*sin(wave) if k==0 else 1.))
  recovery_cable.visible=(recovery_hold>0. or gorge_winch) and state!="AIRCRAFT LOST"
  if recovery_cable.visible:
   var hook=craft.to_global(Vector3(0,-.72,.18))

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.72",
+      "build": 73,
+      "changes": [
+        "New soldiers. Every kind has its own build, clothes and gear. They walk, aim up at you, and fall over.",
+        "New vehicles. Pickups, trucks, tankers and tanks have curved bodies, real glass, rolling wheels and moving tracks.",
+        "Parked vehicles stand along roads, in towns and on farms all over the island.",
+        "Crates, hay bales, drums and other small items are rebuilt. Survivors wave when you come close."
+      ]
+    },
+    {
       "version": "0.71",
       "build": 72,
       "changes": [
