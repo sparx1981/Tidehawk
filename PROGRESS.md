@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+- Version 0.67 (68) adds an armed patrol boat at pads beside water, the fourth vehicle in the VEHICLES menu. It costs 1,800 CR.
+- `boat_kit.gd` builds the model in code: an inflatable hull with grab lines, a wheel stand, two outboard motors and a gunner with twin guns at the bow. It has 8,638 triangles.
+- `boat.gd` holds the sailing: the same waves as the water shader, planing, banking, shores, low bridges, bobbing at rest, sinking, spray, a foam trail, buoys and the display. One step takes about 0.1 ms on this desktop. `rover.gd` still holds the gun, cameras, bumps and damage for all four vehicles.
+- Twelve pads have a mooring, at most 110 m away. `tools/boats/docks.gd` picks them, and checks that each one has deep water, a clear run out and a way to the open sea.
+- Measured top speed is 86 km/h, and a hard stop takes 24 m. In 1,700 m of random sailing the boat never touched land or went through a wall. In the test, the twin guns sank a two-boat patrol in 20 seconds.
+- The crew can step onto a beach, swim, climb back in, or be winched up by the helicopter. A lost boat sinks and a new one waits at the next mooring. Crates that float at sea can be lifted aboard.
+- The world map shows moorings once it is zoomed in, and the symbol key lists them.
+- Land vehicles now lean out of a bend. In 0.66 they leaned into it.
+- All nineteen test suites pass on desktop. `tools/boats/check.gd` is new. Touch steering, sound balance and speed are untested on a real phone.
+- Next: settings with save slots.
+
+## Previous milestones
+
 - Version 0.66 (67) adds three land vehicles that swap with the helicopter at any open service pad.
 - `rover_kit.gd` builds the models in code. Their shapes start from the three large off-roaders in Paper Rally, folded smaller and given military parts: a bull bar, roof gun and spare fuel on the scout, armor plates, a ram and a turret on the patrol wagon, and long springs, a roll cage and a bed gun on the supply truck. Each has 10,000 to 12,500 triangles.
 - `rover.gd` holds the driving: four wheel heights, grip, sliding, hills, hops, landings, wading, bumps, ramming, the gun, three cameras, headlights, tyre tracks, dust, engine sound and the display. One step takes about 0.6 ms on this desktop.
@@ -11,9 +24,6 @@
 - Grass now fades around the player. Before, it thinned out once a pilot on foot walked 44 m from the helicopter. It also lies flat under a vehicle and in its track.
 - Collected supply caches no longer leave an invisible box behind, and the world map shows a parked helicopter and vehicle.
 - All eighteen test suites pass on desktop. `tools/garage/check.gd` is new, and `tools/garage/raid.gd` measures fights by vehicle. Touch driving, sound balance and speed are untested on a real phone.
-- Next: an armed patrol boat at pads beside water, then settings with save slots.
-
-## Previous milestones
 
 - Version 0.65 (66) lets the pilot get out and walk in first person with a rifle.
 - `walker.gd` holds the pilot: getting in and out, walking, running, jumping, swimming, falling, the rifle, health, touch controls and the on-foot display. Everything that looks for the player now reads `g.player`, which is the helicopter or the pilot.

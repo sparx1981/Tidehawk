@@ -1,10 +1,10 @@
 extends RefCounted
-# The menu at service pads that swaps the helicopter for a land vehicle and back.
+# The menu at service pads that swaps the helicopter for a land vehicle or the boat.
 const Armory=preload("res://armory.gd")
 const CRAFT="craft"
 const AROUND=12.         # Metres from a pad's middle that count as being there.
 const PANEL=Rect2(0.,0.,560.,720.)
-const ROW=76.
+const ROW=62.
 const TEAL=Color("5fe0bd")
 const SOFT=Color("a9bdc4")
 const GLASS=Color(.024,.063,.086,.93)
@@ -17,6 +17,8 @@ var sway=0.
 var before={}            # What stood where when the menu opened.
 var shown=""
 var spot=[]              # Where the previewed vehicle stands: [point, heading].
+var berth=[]             # The same for the boat. Empty when the pad has no water near.
+var showing=false        # A vehicle is on view, rather than the helicopter.
 
 func list() -> Array: return [CRAFT]+Armory.VEHICLES.keys()
 
@@ -27,6 +29,7 @@ func pad_id(g) -> int:
  if g.state!="" and not opened: return -1
  if g.player==g.craft and not g.impacts.landed: return -1
  if g.speed.length()>3.: return -1
+ if g.rover.active and g.rover.water(): return g.rover.sea.at_dock(g,g.rover.base)
  var at:Vector3=g.player.position
  var id:int=g.world_zones.nearest_pad(at,g.stage)
  return id if g.walker.flat(g.world_zones.pad_point(id),at)<AROUND else -1
@@ -54,6 +57,8 @@ func open(g):
  confirming=false
  status=""
  spot=parking(g)
+ var docks:Dictionary=v.sea.DOCKS
+ berth=[v.sea.dock(pad),docks[pad][2]] if docks.has(pad) else []
  shown=""
  selected=list().find(v.kind) if v.active else (0 if g.player==g.craft else maxi(0,list().find(v.kind) if v.placed and not v.wrecked else 0))
  g.walker.release(g)
@@ -121,16 +126,21 @@ func preview(g):
  var id:String=list()[selected]
  if id==shown: return
  shown=id
- if id==CRAFT:
-  recall(g)
-  return
- if before.placed and before.kind==id and not before.wrecked and near_pad(g,before.base):
-  recall(g)
-  return
- if spot.is_empty(): return
- g.rover.station(g,id,spot[0],spot[1])
+ var at=place(id)
+ showing=id!=CRAFT and (waiting(g,id) or not at.is_empty())
+ if not showing or waiting(g,id): recall(g)
+ else: g.rover.station(g,id,at[0],at[1])
 
-func near_pad(g,p:Vector3) -> bool: return g.walker.flat(g.world_zones.pad_point(pad),p)<AROUND+6.
+func afloat(id:String) -> bool: return id!=CRAFT and Armory.VEHICLES[id].has("water")
+
+func place(id:String) -> Array: return berth if afloat(id) else spot
+
+# The same vehicle already stands at this pad.
+func waiting(g,id:String) -> bool: return before.placed and before.kind==id and not before.wrecked and near_pad(g,before.base)
+
+func near_pad(g,p:Vector3) -> bool:
+ if afloat(before.kind): return not berth.is_empty() and g.walker.flat(berth[0],p)<g.rover.sea.AROUND+10.
+ return g.walker.flat(g.world_zones.pad_point(pad),p)<AROUND+6.
 
 # Put everything back as it was before the menu opened.
 func recall(g):
@@ -155,7 +165,8 @@ func close(g):
 # Why the choice cannot be used now, or nothing.
 func blocked(g,id:String) -> String:
  if id==CRAFT: return ""
- if g.world_zones.grade(id)>0: return "NO ROOM HERE" if spot.is_empty() and not (before.placed and before.kind==id and not before.wrecked and near_pad(g,before.base)) else ""
+ if afloat(id) and berth.is_empty(): return "NO WATER NEAR HERE"
+ if g.world_zones.grade(id)>0: return "NO ROOM HERE" if place(id).is_empty() and not waiting(g,id) else ""
  var short:int=Armory.price(id,1)-g.world_zones.credits(g.stage)
  return "NEED %s CR"%g.atlas.comma(short) if short>0 else ""
 
@@ -197,7 +208,7 @@ func bring(g):
  var p:Vector3=g.world_zones.pad_point(pad)
  if g.impacts.landed and g.walker.flat(g.craft.position,p)<AROUND: return
  var v=g.rover
- if v.placed and v.gap(Vector3(p.x,v.base.y,p.z))<4. and not spot.is_empty():
+ if v.placed and not v.water() and v.gap(Vector3(p.x,v.base.y,p.z))<4. and not spot.is_empty():
   var seat:bool=v.active
   var whole:float=v.hull
   v.station(g,v.kind,spot[0],spot[1])
@@ -249,10 +260,10 @@ func pick(g,i:int):
 # Camera aim and offset: a slow look around whatever is under review.
 func lens(g,dt:float) -> Array:
  sway+=dt
- var craft:bool=list()[selected]==CRAFT
+ var craft:bool=not showing
  var middle:Vector3=g.craft.position if craft else g.rover.base+Vector3.UP*1.1
  var heading:float=g.craft.rotation.y if craft else g.rover.yaw
- var out=Vector3(4.3,2.9,-6.4)*(1.42 if craft else 1.)
+ var out=Vector3(4.3,2.9,-6.4)*(1.42 if craft or afloat(list()[selected]) else 1.)
  out=out.rotated(Vector3.UP,heading+.42*sin(sway*.4))
  # Another side, when something stands in the way.
  for turn in [0.,-1.3,1.7,2.6,-2.6]:
@@ -292,7 +303,7 @@ func draw(g):
  if id!=CRAFT: bars(g,id,Vector2(24.,y+4.))
  else: a.write(g,Vector2(24.,y+12.),"Change helicopters and parts at the HQ Hangar.",16,SOFT)
  var why=blocked(g,id)
- var note=status if status!="" else ("This island is small. Roads start at the mainland pads." if id!=CRAFT and pad<g.WorldZones.FIRST_SURVEY else "")
+ var note=status if status!="" else remark(g,id)
  if note!="": a.write(g,Vector2(24.,h.size.y-98.),note,16,g.GOLD)
  var words="CANCEL" if current(g,id) and why=="" else why
  if why=="" and not current(g,id):
@@ -302,6 +313,14 @@ func draw(g):
  elif why=="": words="KEEP FLYING" if id==CRAFT else "KEEP DRIVING"
  a.button(g,use_rect(g),words,"A" if why=="" else "",g.GOLD if why=="" else Color("22343c"),Color("14232a") if why=="" else Color("93a5ad"),20)
  a.button(g,back_rect(g),"CANCEL" if confirming else "BACK","B",Color("123641"),Color.WHITE)
+
+func remark(g,id:String) -> String:
+ if id==CRAFT: return ""
+ if afloat(id):
+  if berth.is_empty(): return "Start it from a pad near the sea or a river."
+  var far:float=g.walker.flat(berth[0],g.world_zones.pad_point(pad))
+  return "It is moored by the teal light, %s from this pad."%g.distance_text(far)
+ return "This island is small. Roads start at the mainland pads." if pad<g.WorldZones.FIRST_SURVEY else ""
 
 func draw_row(g,i:int):
  var a=g.atlas
@@ -313,9 +332,9 @@ func draw_row(g,i:int):
  if current(g,id): g.hud.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),TEAL)
  var hue:Color=g.GOLD if active else (TEAL if current(g,id) else Color("8fc3cc"))
  figure(g,id,box.position+Vector2(66.,box.size.y*.5),hue)
- a.write(g,box.position+Vector2(128.,33.),name_of(g,id),23,Color.WHITE if mine else Color("d3dee2"),false,a.bold)
+ a.write(g,box.position+Vector2(128.,28.),name_of(g,id),22,Color.WHITE if mine else Color("d3dee2"),false,a.bold)
  var tag="IN USE" if current(g,id) else ("YOURS" if mine else a.comma(Armory.price(id,1))+" CR")
- a.write(g,box.position+Vector2(128.,58.),tag,16,TEAL if current(g,id) else (SOFT if mine else g.GOLD),false,a.bold)
+ a.write(g,box.position+Vector2(128.,50.),tag,15,TEAL if current(g,id) else (SOFT if mine else g.GOLD),false,a.bold)
 
 # Side views drawn with a few strokes.
 func figure(g,id:String,c:Vector2,hue:Color):
@@ -327,6 +346,18 @@ func figure(g,id:String,c:Vector2,hue:Color):
   h.draw_line(c+Vector2(40.,-16.),c+Vector2(40.,4.),hue,3.,true)
   h.draw_line(c+Vector2(-28.,17.),c+Vector2(10.,17.),hue,2.5,true)
   for x in [-18.,2.]: h.draw_line(c+Vector2(x,9.),c+Vector2(x,17.),hue,2.,true)
+  return
+ if id=="petrel":
+  h.draw_colored_polygon(PackedVector2Array([c+Vector2(-46.,-5.),c+Vector2(-36.,-3.),c+Vector2(42.,-1.),c+Vector2(42.,8.),c+Vector2(36.,14.),c+Vector2(-26.,14.),c+Vector2(-40.,5.)]),hue)
+  h.draw_colored_polygon(PackedVector2Array([c+Vector2(-4.,-3.),c+Vector2(0.,-15.),c+Vector2(9.,-15.),c+Vector2(12.,-3.)]),hue)
+  h.draw_line(c+Vector2(0.,-15.),c+Vector2(5.,-23.),hue,2.5,true)
+  h.draw_line(c+Vector2(30.,-2.),c+Vector2(26.,-22.),hue,2.5,true)
+  h.draw_line(c+Vector2(22.,-22.),c+Vector2(31.,-22.),hue,4.,true)
+  h.draw_line(c+Vector2(-22.,-4.),c+Vector2(-22.,-13.),hue,4.,true)
+  h.draw_line(c+Vector2(-18.,-14.),c+Vector2(-42.,-15.),hue,3.,true)
+  h.draw_rect(Rect2(c+Vector2(41.,-9.),Vector2(8.,15.)),hue)
+  h.draw_line(c+Vector2(-37.,4.),c+Vector2(42.,5.),Color("081e27"),2.,true)
+  for k in 4: h.draw_arc(c+Vector2(-34.+k*23.,21.),11.,PI*1.2,PI*1.8,8,Color(hue,.6),2.,true)
   return
  var outline={
   "badger":[[-38.,10.],[-38.,-3.],[-17.,-6.],[-9.,-20.],[32.,-20.],[35.,-5.],[37.,-4.],[37.,10.]],
@@ -350,9 +381,10 @@ func figure(g,id:String,c:Vector2,hue:Color):
  h.draw_line(c+top,c+top+Vector2(2.,8.),hue,5.,true)
 
 func bars(g,id:String,p:Vector2):
- for i in Armory.DRIVES.size():
+ var words:Array=Armory.VEHICLES[id].get("bars",Armory.DRIVES)
+ for i in words.size():
   var at=p+Vector2(266.*(i%2),24.*floori(i/2.))
-  g.atlas.write(g,at+Vector2(0.,10.),Armory.DRIVES[i],16,Color("d8e4e8"))
+  g.atlas.write(g,at+Vector2(0.,10.),words[i],16,Color("d8e4e8"))
   var bar=Rect2(at.x+84.,at.y,162.,10.)
   g.hud.draw_rect(bar,Color(1.,1.,1.,.10))
   g.hud.draw_rect(Rect2(bar.position,Vector2(bar.size.x*Armory.VEHICLES[id].rating[i],bar.size.y)),TEAL)

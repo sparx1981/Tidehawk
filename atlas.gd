@@ -18,6 +18,7 @@ const UNSEEN=Color("8b9aa2")
 const SAND=Color("e6d3a3")
 const BAR=76.              # Height of the top bar.
 const MAX_ZOOM=6.
+const ROWS=33.              # Height of a row in the symbol key.
 const NEAR=.45             # From this zoom up, the southern sites are apart.
 const TOUCH=27.            # Finger reach around a symbol.
 const DASHES=30
@@ -39,7 +40,8 @@ const SYMBOLS=[["held","Held by enemies. The number is its danger rank"],["boss"
  ["goal","Your next goal"],["camp","Field camp. Repair and refuel"],["cache","Supply cache"],["run","Heron Run time trial"],
  ["pin","Your waypoint"],["craft","You"],["storm","Coastal squall. Poor visibility"],
  ["convoy","Enemy convoy. Points the way it travels"],["patrol","Enemy boat patrol"],
- ["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"]]
+ ["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"],
+ ["dock","Mooring for the patrol boat"]]
 # Each filter keeps one kind of symbol. You, your waypoint and your next goal stay.
 const LAYERS=["ALL","MISSIONS","THREATS","SAFE ZONES","COLLECT"]
 
@@ -311,7 +313,7 @@ func kept(g,item:Dictionary) -> bool:
  match layer:
   1: return item.kind in ["run","roof"] or state in ["held","unseen"]
   2: return state=="held" or item.kind in ["convoy","drop"]
-  3: return state in ["home","freed"] or item.kind=="camp"
+  3: return state in ["home","freed"] or item.kind in ["camp","dock"]
  return item.kind in ["cache","recorder","drop"]
 
 func every_symbol(g) -> Array:
@@ -326,6 +328,12 @@ func every_symbol(g) -> Array:
   for i in Zones.CACHE_IDS.size():
    if g.world_zones.found_caches.has(Zones.CACHE_IDS[i]): found.append({"kind":"cache","rank":i,"p":Zones.CACHE_POINTS[i]})
  if zoom>=NEAR: found.append({"kind":"run","p":g.trial.start()})
+ # Moorings, once there is room between each one and its pad.
+ var boat=g.rover.sea
+ if g.sortie_complete:
+  for id in boat.DOCKS:
+   var at=flat(boat.dock(id))
+   if g.world_zones.pad_unlocked(id,g.stage) and at.distance_to(site_point(id))*zoom>34.: found.append({"kind":"dock","rank":id,"p":at})
  if zoom>=1.4 and (status(g,Zones.CITADEL)!="unseen" or g.citadel_available()):
   for i in g.citadel.rooftops.size(): found.append({"kind":"roof","rank":i,"p":flat(g.citadel.rooftops[i])})
  for f in g.salvage.open(g):
@@ -499,6 +507,11 @@ func facts(g) -> Dictionary:
   if cursor.is_equal_approx(flat(z.camps[rank])):
    rows.append(["Hover over the pad to repair, refuel and rearm.",Color.WHITE])
    return {"title":"Camp at "+Zones.NAMES[rank],"chip":"FIELD CAMP","tone":FREED,"rows":rows}
+ for id in g.rover.sea.DOCKS:
+  if not cursor.is_equal_approx(flat(g.rover.sea.dock(id))) or not z.pad_unlocked(id,g.stage): continue
+  rows.append(["The patrol boat starts here. Press VEHICLES at the pad%s."%("" if z.grade("petrel")>0 else " to buy it for %s CR"%comma(Zones.Armory.price("petrel",1))),g.GOLD])
+  rows.append(["Stop beside the teal light to repair the boat or swap vehicles.",Color.WHITE])
+  return {"title":Zones.NAMES[id]+" mooring","chip":"BOAT MOORING","tone":FREED,"rows":rows}
  for i in g.citadel.rooftops.size():
   if cursor.is_equal_approx(flat(g.citadel.rooftops[i])):
    rows.append(["Roof scanned." if i<z.citadel_stops else "Hover over this roof to scan it.",Color.WHITE])
@@ -614,7 +627,7 @@ func side_button(g,index:int) -> Rect2: return Rect2(g.hud.size.x-84.,BAR+18.+in
 
 func drawer() -> Rect2: return Rect2(24.,BAR+8.,692.,604.)
 
-func symbols_panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-520.,BAR+8.,520.,24.+SYMBOLS.size()*36.)
+func symbols_panel(g) -> Rect2: return Rect2(g.hud.size.x-24.-520.,BAR+8.,520.,24.+SYMBOLS.size()*ROWS)
 
 # Two columns of eight sites, then two activities.
 func places() -> Array:
@@ -847,6 +860,7 @@ func symbol(g,kind:String,p:Vector2,text="",r=17.):
    ripple(g,p,r)
   "recorder","drop": g.salvage.symbol(g,p,kind=="drop",r/13.)
   "craft": arrow(g,p,0.)
+  "dock": g.rover.sea.mark(g,p,r/15.,FREED)
   "storm": g.hud.draw_rect(Rect2(p-Vector2.ONE*r*.7,Vector2.ONE*r*1.4),Color(.48,.73,.92,.55))
 
 func star(p:Vector2,r:float) -> PackedVector2Array:
@@ -968,7 +982,7 @@ func draw_markers(g,view:Rect2):
     if rank==goal and has_goal(g): symbol(g,"goal",at-Vector2(0.,(45. if state=="held" and boss(g,rank)!="" else 34.)+sin(clock*3.)*3.))
     name_tag(g,at,Zones.NAMES[rank],17,{"home":HOME,"freed":Color("b5f2e2"),"held":Color("ffe1d9"),"unseen":Color("b9c5ca")}[state],21.)
    "south": draw_south(g,at,goal)
-   "camp": symbol(g,"camp",at)
+   "camp","dock": symbol(g,item.kind,at)
    "cache":
     if g.world_zones.collected_caches.has(Zones.CACHE_IDS[item.rank]): g.hud.draw_circle(at,5.,Color(g.GOLD,.45))
     else: symbol(g,"cache",at)
@@ -1117,6 +1131,6 @@ func draw_symbols(g):
  var box=symbols_panel(g)
  plate(g,box,Color(INK,.98),EDGE)
  for i in SYMBOLS.size():
-  var at=box.position+Vector2(38.,30.+i*36.)
+  var at=box.position+Vector2(38.,28.+i*ROWS)
   symbol(g,SYMBOLS[i][0],at+(Vector2(0.,5.) if SYMBOLS[i][0]=="boss" else Vector2.ZERO),{"held":"9","boss":"12"}.get(SYMBOLS[i][0],""),13.)
   write(g,at+Vector2(36.,6.),SYMBOLS[i][1],17)

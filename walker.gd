@@ -152,7 +152,7 @@ func action(g) -> String:
 func near_rover(g) -> bool:
  if not g.rover.placed or g.rover.wrecked: return false
  var gap:float=g.rover.gap(feet)
- return gap<USE and gap<craft_gap(g,feet)
+ return gap<USE+(2.2 if g.rover.water() else 0.) and gap<craft_gap(g,feet)
 
 func act(g):
  match action(g):
@@ -183,7 +183,7 @@ func craft_gap(g,p:Vector3) -> float:
 func step_out(g):
  var v=g.rover
  for turn in [-PI*.5,PI*.5,PI,0.]:
-  for reach in [.7,1.1,1.8]:
+  for reach in [.7,1.1,1.8]+([2.6,3.6] if v.water() else []):
    var way:Vector3=Vector3.FORWARD.rotated(Vector3.UP,v.yaw-turn)
    var half:float=v.shape.wide*.5 if absf(sin(turn))>.5 else v.shape.long*.5
    var q:Vector3=v.base+way*(half+reach)
@@ -193,7 +193,18 @@ func step_out(g):
    feet=Vector3(q.x,y,q.z)
    begin(g,v.look_yaw)
    return
- g.hostiles.say("NO ROOM TO GET OUT HERE",2.)
+ if v.water(): overboard(g)
+ else: g.hostiles.say("NO ROOM TO GET OUT HERE",2.)
+
+# Over the side of a boat, into the water.
+func overboard(g):
+ var v=g.rover
+ var spot:Vector3=v.base+Vector3.FORWARD.rotated(Vector3.UP,v.yaw+PI*.5)*(v.shape.wide*.5+.6)
+ var heading:float=v.look_yaw
+ v.leave()
+ feet=Vector3(spot.x,-.86,spot.z)
+ begin(g,heading)
+ g.atmosphere.waves.splash(feet,.3)
 
 func drive_off(g):
  active=false
@@ -209,7 +220,8 @@ func bail(g):
    var q:Vector3=v.base+Vector3.FORWARD.rotated(Vector3.UP,v.yaw+PI*.5+TAU*i/12.)*reach
    q.y=floor_at(g,q.x,q.z,v.base.y+.6)
    if best==Vector3.INF and absf(q.y-v.base.y)<2. and room(g,q): best=q
- feet=best if best!=Vector3.INF else v.base+Vector3.UP*.1
+ if best==Vector3.INF: best=v.base+Vector3.FORWARD.rotated(Vector3.UP,v.yaw+PI*.5)*3.-Vector3.UP*.86 if v.water() else v.base+Vector3.UP*.1
+ feet=best
  begin(g,v.yaw)
  health=60.
  dip=.6
@@ -296,7 +308,20 @@ func summon(g):
    g.hostiles.say("YOUR HELICOPTER IS %d M AWAY"%roundi(flat(feet,g.craft.position)),3.)
    return
  g.craft.position=was
- g.hostiles.say("NO FLAT GROUND NEAR YOU FOR THE HELICOPTER",3.)
+ if floor_at(g,feet.x,feet.z,feet.y+.5)<-.7: hoist(g)
+ else: g.hostiles.say("NO FLAT GROUND NEAR YOU FOR THE HELICOPTER",3.)
+
+# Out at sea the helicopter hovers overhead and winches the swimmer up.
+func hoist(g):
+ g.craft.rotation=Vector3(0.,yaw,0.)
+ g.craft.position=Vector3(feet.x,g.flight_surface(Vector2(feet.x,feet.z))+4.,feet.z)
+ g.craft.reset_physics_interpolation()
+ g.impacts.take_off(g)
+ g.impacts.spin=1.
+ g.impacts.tilt=Basis.IDENTITY
+ board(g)
+ g.atmosphere.waves.splash(feet,.3)
+ g.hostiles.say("WINCHED UP FROM THE WATER",3.)
 
 # ---- Moving ----
 
@@ -777,6 +802,9 @@ func tag(g,area:Rect2,key:String,words:String):
 
 # A small 4x4 seen from above.
 func wheels_mark(g,p:Vector2,s:float):
+ if g.rover.water():
+  g.rover.sea.emblem(g,p,s)
+  return
  g.hud.draw_circle(p,13.*s,Color("081e27"))
  g.hud.draw_arc(p,12.*s,0.,TAU,24,g.GOLD,1.6*s,true)
  g.hud.draw_rect(Rect2(p-Vector2(3.4,6.5)*s,Vector2(6.8,13.)*s),g.GOLD)

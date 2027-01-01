@@ -91,7 +91,10 @@ const VEHICLES={
   "gun":1.25,"pace":.10,"warm":.026,"reach":66.,"swing":4.2,"tone":.80,"rating":[.5,1.,.75,.6]},
  "mule":{"name":"Supply truck","cost":[1500],"about":"The fastest, with long springs made for jumps. A heavy gun stands in the bed.",
   "top":38.,"rough":31.,"power":13.,"grip":13.5,"turn":.53,"climb":.92,"wade":.90,"travel":.42,"land":17.,"hull":.72,"ram":1.3,"sway":1.15,
-  "gun":1.9,"pace":.145,"warm":.040,"reach":74.,"swing":5.,"tone":.92,"rating":[1.,.5,.95,.85]}
+  "gun":1.9,"pace":.145,"warm":.040,"reach":74.,"swing":5.,"tone":.92,"rating":[1.,.5,.95,.85]},
+ "petrel":{"name":"Patrol boat","cost":[1800],"about":"Quick over open sea and up rivers, with twin guns at the bow. It starts from pads near water.","water":true,
+  "top":24.,"rough":24.,"power":8.5,"grip":9.,"turn":1.15,"climb":0.,"wade":0.,"travel":.1,"land":6.,"hull":.60,"ram":1.15,"sway":1.,
+  "gun":1.6,"pace":.105,"warm":.034,"reach":70.,"swing":6.,"tone":1.34,"rating":[.6,.65,.85,.9],"bars":["Speed","Armor","Gun","Turning"]}
 }
 const DRIVES=["Speed","Armor","Gun","Off-road"]
 const HIDES={"desert":[4,5,6,7],"jungle":[8,9,10,11,12,13],"city":[14,15]}

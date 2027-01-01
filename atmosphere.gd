@@ -106,7 +106,8 @@ func ground_at(point:Vector2) -> float:
  var south=lerpf(image.get_pixelv(pixel+Vector2i.DOWN).r,image.get_pixelv(pixel+Vector2i.ONE).r,blend.x)
  return maxf(0.,lerpf(north,south,blend.y))
 
-func update_effects(dt,craft,velocity):
+# focus: where the player is, when that is not the helicopter.
+func update_effects(dt,craft,velocity,focus=null):
  elapsed+=dt
  var p=craft.position
  var here=Vector2(p.x,p.z)
@@ -149,8 +150,9 @@ func update_effects(dt,craft,velocity):
  previous_aircraft=here
  previous_emission=emission
  have_footprint=true
- waves.advance(dt,Vector3(center.x,0.,center.y),power,radius,wash_flow)
- ocean.set_shader_parameter("aircraft",here)
+ if focus==null: waves.advance(dt,Vector3(center.x,0.,center.y),power,radius,wash_flow)
+ else: waves.advance(dt,focus,0.)
+ ocean.set_shader_parameter("aircraft",here if focus==null else Vector2(focus.x,focus.z))
  ocean.set_shader_parameter("wake",trail)
  ocean.set_shader_parameter("wash_frame",wash_frame)
  ocean.set_shader_parameter("wash_flow",wash_flow)

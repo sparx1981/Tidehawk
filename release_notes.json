@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.67",
+      "build": 68,
+      "changes": [
+        "Patrol boat: at pads beside water, press VEHICLES to take a fast inflatable with twin guns at the bow for 1,800 CR. Twelve pads have a mooring, marked by a teal light.",
+        "Sail rivers and coasts, sink boat patrols, lift crates from the sea and repair at any open mooring. The world map shows moorings when you zoom in.",
+        "Step out onto a beach or swim, climb back in, or call the helicopter to winch you out of the water. A destroyed boat sinks.",
+        "Fix: land vehicles now lean the right way in a bend."
+      ]
+    },
+    {
       "version": "0.66",
       "build": 67,
       "changes": [

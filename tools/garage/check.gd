@@ -66,7 +66,7 @@ func go(push:float,turn:float,seconds:float,hand=false):
 
 func models():
  var A=g.world_zones.Armory
- assert(A.VEHICLES.keys()==IDS and "badger" in A.gifts(0,{}))
+ assert(A.VEHICLES.keys()==IDS+["petrel"] and "badger" in A.gifts(0,{}))
  for id in IDS:
   var s=v.RoverKit.SHAPES[id]
   var total=0
@@ -221,6 +221,8 @@ func driving():
   go(.6,0.,1.2)
   go(.6,1.,.6)
   assert(angle_difference(0.,v.yaw)<-.25,"%s %s"%[id,v.yaw])
+  # The body leans out of the bend.
+  assert((v.chassis.global_basis.y-v.basis.y).dot(v.basis.x)<-.004,id)
   assert(close(v.up.length(),1.) and v.basis.determinant()>.99)
  # Full lock on the slow wagon against the scout, at the same speed.
  var turned=[]

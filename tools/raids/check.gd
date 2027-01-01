@@ -353,7 +353,7 @@ func map():
   g._input(touch)
   assert(a.layer==i and a.touches.is_empty())
   for kind in kinds.call():
-   assert(i==0 or kind=="run" and i==1 or kind in [[],["held","unseen"],["held","convoy","drop"],["home","freed","camp"],["cache","recorder","drop"]][i])
+   assert(i==0 or kind=="run" and i==1 or kind in [[],["held","unseen"],["held","convoy","drop"],["home","freed","camp","dock"],["cache","recorder","drop"]][i])
  var pull=InputEventJoypadMotion.new()
  pull.axis=JOY_AXIS_TRIGGER_RIGHT
  for value in [.3,.8,1.,.2,.9]:

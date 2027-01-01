@@ -30,6 +30,9 @@ uniform vec4 wake[8];
 uniform vec4 harbor_wake_segments[3];
 uniform vec3 harbor_wake_distances;
 uniform float harbor_wake_strength;
+// The player's boat: place, metres astern and strength, newest first.
+uniform vec4 hull_wake[12];
+uniform float hull_wake_on=0.;
 uniform float wake_interval;
 uniform float phase;
 uniform float since_sample;
@@ -67,6 +70,30 @@ float launch_wake(vec2 p, float grain){
   foam=max(foam,life*(shoulder*.48+turbulence*.42));
  }
  return harbor_wake_strength*foam*smoothstep(.16,.77,grain);
+}
+
+// A churned middle with two arms that spread behind the stern.
+float hull_foam(vec2 p,float grain){
+ float foam=0.;
+ for(int i=0;i<11;i++){
+  vec4 a=hull_wake[i];
+  vec4 b=hull_wake[i+1];
+  vec2 course=b.xy-a.xy;
+  float span_squared=dot(course,course);
+  if(span_squared<.01 || max(a.w,b.w)<.001) continue;
+  vec2 offset=p-a.xy;
+  float along=dot(offset,course)/span_squared;
+  if(along<-.15 || along>1.15) continue;
+  float u=clamp(along,0.,1.);
+  float behind=mix(a.z,b.z,u);
+  float lateral=abs(course.x*offset.y-course.y*offset.x)/sqrt(span_squared);
+  float arm=abs(lateral-(.95+behind*.17));
+  float shoulder=exp(-arm*(3.4-min(behind,40.)*.05));
+  float churn=exp(-lateral*lateral/(.34+behind*.050));
+  float life=smoothstep(.3,2.4,behind)*(1.-smoothstep(12.,38.,behind));
+  foam=max(foam,mix(a.w,b.w,u)*life*(shoulder*.52+churn*.74));
+ }
+ return foam*smoothstep(.10,.70,grain);
 }
 
 vec3 swell_train(vec2 shore_point,vec2 outward,vec2 direction,float distance,float period_speed,float wave_number){
@@ -231,6 +258,7 @@ void fragment(){
  float grain=texture(wear,p*.19+slope*.08-t*.025).a;
  float foam=max(0.,froth)*smoothstep(.17,.68,grain);
  if(harbor_wake_strength>.001) foam+=launch_wake(p,grain);
+ if(hull_wake_on>.001 && distance(p,hull_wake[0].xy)<46.) foam+=hull_foam(p,grain);
  if(coast.y<8. && coast.y>-.6){
   float lace=texture(wear,p*.55+slope*.31-t*.031).a;
   float shallow=smoothstep(.02,.25,coast.x)*(1.-smoothstep(.8,1.85,coast.x));

@@ -1858,6 +1858,7 @@ func _physics_process(dt):
   if walker.active: walker.advance(self,dt)
   elif rover.active: rover.advance(self,dt)
   else: controls(dt)
+  if rover.placed and not rover.active and rover.water(): rover.sea.idle(rover,self,dt)
   combat(dt)
   hostiles.advance(self,dt)
   defenses.advance(self,dt)
@@ -1935,7 +1936,7 @@ func update_view(dt):
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
  var strength=0. if state=="AIRCRAFT LOST" else impacts.spin
  if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin if flying() else player.position)
- atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed if flying() else Vector3.ZERO)
+ atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed if flying() else Vector3.ZERO,null if flying() else player.position)
  harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.update_effects(cam,craft,speed if flying() else Vector3.ZERO,atmosphere.plumes,atmosphere.elapsed)
  leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)

@@ -1,8 +1,10 @@
 extends Node3D
-# The player's land vehicle: driving, its gun, bumps, the camera and the display.
+# The player's vehicle: driving, its gun, bumps, the camera and the display.
+# boat.gd takes over the handling when the vehicle is the patrol boat.
 # This node sits at the middle of the body, above the ground between the wheels.
 const Armory=preload("res://armory.gd")
 const RoverKit=preload("res://rover_kit.gd")
+const Boat=preload("res://boat.gd")
 const MIDDLE=.85
 const STEP_UP=.5
 const GRAVITY=15.
@@ -14,6 +16,7 @@ const FINGER_LOOK=.0042
 const MOUSE_LOOK=.0026
 const TRACKS=220
 var kit=RoverKit.new()
+var sea=Boat.new()
 var active=false         # The player is driving.
 var placed=false         # It stands somewhere in the world.
 var wrecked=false
@@ -112,6 +115,7 @@ func build(g):
  skid.stream=g.impacts.noise(.5,420.,.9)
  add_child(motor)
  add_child(skid)
+ sea.build(g,self)
  hide()
 
 # One second of a rough four-stroke engine. It loops, and its pitch follows the revs.
@@ -140,10 +144,29 @@ func engine_loop() -> AudioStreamWAV:
 
 # ---- Choosing, entering and leaving ----
 
+func water() -> bool: return spec.has("water")
+
 func dress(id:String):
  if kind==id: return
  kind=id
  spec=Armory.VEHICLES[id]
+ if water():
+  shape=Boat.BoatKit.SHAPE
+  bodywork.mesh=sea.kit.mesh("body")
+  cradle.mesh=sea.kit.mesh("cradle")
+  barrel.mesh=sea.kit.mesh("barrel")
+  barrel.position=Vector3(0.,shape.tip.y,-.16)
+  sea.crew.position=shape.helm
+  for i in 4:
+   wheels[i].visible=i<2
+   rolls[i].transform=Transform3D.IDENTITY
+   rolls[i].mesh=sea.kit.mesh("motor")
+  lamp.position=Vector3(0.,2.3,-2.9)
+  lamp.rotation.x=-.20
+  return
+ for hub in wheels:
+  hub.transform=Transform3D.IDENTITY
+  hub.show()
  shape=RoverKit.SHAPES[id]
  bodywork.mesh=kit.mesh(id,"body")
  cradle.mesh=kit.mesh(id,"cradle")
@@ -175,7 +198,13 @@ func station(g,id:String,at:Vector3,heading:float):
  up=Vector3.UP
  mount.rotation.y=0.
  barrel.rotation.x=0.
- for i in 3: rest(g,1./60.)
+ if water():
+  sea.level=sea.swell(g,at)
+  sea.planing=0.
+  sea.sinking=0.
+  base.y=sea.level
+  sea.settle(self,g,1./60.)
+ else: for i in 3: rest(g,1./60.)
  show()
  reset_physics_interpolation()
 
@@ -206,7 +235,7 @@ func enter(g):
  if not spec.get("taught",false):
   spec=spec.duplicate()
   spec.taught=true
-  g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("LEFT STICK DRIVES   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD DRIVES   /   SPACE BRAKES   /   MOUSE AIMS AND FIRES"),5.)
+  g.hostiles.say("RT GAS   /   LT BRAKE   /   RIGHT STICK LOOKS" if g.pad>=0 else ("LEFT STICK DRIVES   /   DRAG THE RIGHT SIDE TO LOOK" if OS.has_feature("mobile") else "WASD %s   /   SPACE BRAKES   /   MOUSE AIMS AND FIRES"%("STEERS" if water() else "DRIVES")),5.)
 
 func leave():
  active=false
@@ -316,6 +345,10 @@ func advance(g,dt:float):
 # One step of driving. gas and turn run from -1 to 1.
 func drive(g,push_on:float,turn:float,hand:bool,dt:float):
  gas=push_on
+ if water():
+  paved=false
+  sea.drive(self,g,push_on,turn,hand,dt)
+  return
  var f=facing()
  var side=f.cross(Vector3.UP)
  var along=velocity.dot(f)
@@ -349,7 +382,7 @@ func drive(g,push_on:float,turn:float,hand:bool,dt:float):
   var want_spin=along/(shape.axle*2.)*tan(lock*wheel_turn)
   var limit=(spec.grip*loose*1.06)/maxf(absf(along),2.)*(1.7 if hand else 1.)
   spin=lerpf(spin,clampf(want_spin,-limit,limit),1.-exp(-dt*9.))
-  lean=lean.lerp(Vector2(clampf((old-along)/dt*-.0042,-.075,.075),clampf(spin*along*-.0060,-.12,.12)*spec.sway),1.-exp(-dt*7.))
+  lean=lean.lerp(Vector2(clampf((old-along)/dt*-.0042,-.075,.075),clampf(spin*along*.0060,-.12,.12)*spec.sway),1.-exp(-dt*7.))
   if absf(slide)>4. and not skid.playing and paved: say(g,skid,-24.,.8)
  else:
   spin*=exp(-dt*.6)
@@ -514,7 +547,9 @@ func meet(g,r:float,f:Vector3):
   for u in site.units.duplicate():
    if u.spec.has("air") or not is_instance_valid(u.node): continue
    var d:Vector3=u.node.position-base
-   if absf(d.y)>2.4 or d.length_squared()>80.: continue
+   # Ships are long, so they are met along their whole middle line.
+   var half:float=u.spec.get("stern",2.7)-u.spec.r*.66 if u.spec.has("sea") else 0.
+   if absf(d.y)>2.4 or d.length_squared()>(80. if half==0. else (half+7.)*(half+7.)): continue
    if u.spec.has("foot"):
     if u.hp<=0 or fast<3.: continue
     if absf(d.dot(side))>shape.wide*.5+.28 or absf(d.dot(f))>shape.long*.5+.35: continue
@@ -526,8 +561,11 @@ func meet(g,r:float,f:Vector3):
    if u.hp<=0 and u.kind in ["mast","tower"]: continue
    for rib in ribs():
     var away:Vector3=(rib-u.node.position).slide(Vector3.UP)
+    if half>0.:
+     var line:Vector3=-u.node.basis.z.slide(Vector3.UP).normalized()
+     away-=line*clampf(away.dot(line),-half,half)
     var near=away.length()
-    var reach:float=u.spec.r*.8+r
+    var reach:float=u.spec.r*(.8 if half==0. else .66)+r
     if near>=reach: continue
     var way=away/near if near>.01 else -f
     var into=-velocity.dot(way)
@@ -573,8 +611,8 @@ func hurt(g,damage:float,what:String,into:float):
 # Pads repair a stopped vehicle. Returns the pad, or -1.
 func service(g,dt:float) -> int:
  if not active or velocity.length()>=3.: return -1
- var id:int=g.world_zones.nearest_pad(position,g.stage)
- if g.walker.flat(g.world_zones.pad_point(id),position)>12.: return -1
+ var id:int=sea.at_dock(g,base) if water() else g.world_zones.nearest_pad(position,g.stage)
+ if id<0 or not water() and g.walker.flat(g.world_zones.pad_point(id),position)>12.: return -1
  hull=minf(100.,hull+REPAIR*dt)
  return id
 
@@ -594,9 +632,10 @@ func blow_up(g):
  mount.hide()
  lamp.visible=false
  g.weapons.burst(at,true,false,true)
- g.atmosphere.ignite(base)
+ if water(): g.atmosphere.waves.splash(base,.85)
+ else: g.atmosphere.ignite(base)
  g.walker.bail(g)
- g.hostiles.say("VEHICLE LOST   /   GET TO COVER",3.5)
+ g.hostiles.say("THE BOAT IS GOING DOWN   /   SWIM CLEAR" if water() else "VEHICLE LOST   /   GET TO COVER",3.5)
 
 func sink(g):
  g.atmosphere.waves.splash(base,.8)
@@ -717,8 +756,9 @@ func wear(g,along:float,slide:float,wet:float,dt:float):
  if not grounded: want=1.1
  revs=lerpf(revs,want,1.-exp(-dt*6.))
 
-func view(g,_dt:float):
- if placed:
+func view(g,dt:float):
+ sea.view(self,g,dt)
+ if placed and not water():
   var pose=get_global_transform_interpolated() if g.is_physics_processing() else global_transform
   track=lerpf(track,minf(9.,velocity.length()*.7),.06)
   g.meadow.press(pose.origin,-pose.basis.z.slide(Vector3.UP).normalized(),Vector3(shape.wide*.5+.05,shape.long*.5+.1,.3+track),1.)
@@ -735,19 +775,23 @@ func view(g,_dt:float):
 func lens(g,pose:Transform3D,dt:float) -> Array:
  var way=Vector3.FORWARD.rotated(Vector3.RIGHT,look_pitch).rotated(Vector3.UP,look_yaw)
  if g.camera_mode==g.CameraMode.NOSE:
-  var eye=pose*Vector3(0.,shape.belt+.52-MIDDLE,shape.front-.52)
+  var eye=pose*(shape.get("eye",Vector3(0.,shape.belt+.52,shape.front-.52))-Vector3.UP*MIDDLE)
   way=Vector3.FORWARD.rotated(Vector3.RIGHT,look_pitch+.05).rotated(Vector3.UP,look_yaw)
   return [eye+way*20.,-way*20.]
  var high:bool=g.camera_mode==g.CameraMode.TACTICAL
  if high: way=Vector3.FORWARD.rotated(Vector3.RIGHT,clampf(look_pitch-.78,-1.35,-.2)).rotated(Vector3.UP,look_yaw)
  var fast=clampf(velocity.length()/34.,0.,1.)
  var pivot=pose.origin+Vector3.UP*(1.55 if not high else .6)
+ if water():
+  # Waves rock the boat, not the camera.
+  sea.smooth=pose.origin.y if absf(sea.smooth-pose.origin.y)>1.5 else lerpf(sea.smooth,pose.origin.y,1.-exp(-dt*2.2))
+  pivot.y+=sea.smooth-pose.origin.y
  var far=(6.9+1.9*fast)*(shape.long/3.9) if not high else 17.+7.*fast
  var eye=pivot-way*far
  # Stay out of walls and above the ground.
  var clear:float=g.impacts.solids.cast(pivot,eye)
  if clear<1.: eye=pivot-way*maxf(1.6,far*clear-.35)
- eye.y=maxf(eye.y,maxf(g.height(eye.x,eye.z),g.roads.deck(Vector2(eye.x,eye.z)))+.45)
+ eye.y=maxf(eye.y,maxf(maxf(0.,g.height(eye.x,eye.z)),g.roads.deck(Vector2(eye.x,eye.z)))+(.75 if water() else .45))
  return [eye+way*20.,-way*20.]
 
 func zoom(g) -> float:
@@ -809,8 +853,9 @@ func draw(g):
    g.hud.draw_line(spot+way*9.,spot+way*18.,g.RED if felled else Color.WHITE,3.,true)
  if jammed: g.label(middle+Vector2(0.,58.),"GUN COOLING",15,g.GOLD,true)
  g.hud.draw_rect(Rect2(32.,153.,211.,36.),dark)
- g.label(Vector2(47.,178.),"%d km/h    %s"%[roundi(velocity.slide(Vector3.UP).length()*3.6),"ROAD" if paved else "OFF-ROAD"],17,g.BLUE)
+ g.label(Vector2(47.,178.),"%d km/h    %s"%[roundi(velocity.slide(Vector3.UP).length()*3.6),"AFLOAT" if water() else ("ROAD" if paved else "OFF-ROAD")],17,g.BLUE)
  var away:float=g.walker.flat(base,g.craft.position)
+ if water(): sea.draw(self,g)
  if away>12.:
   var p:Vector2=g.guide_position(g.craft.position+Vector3.UP*2.2,Rect2(55.,154.,w-110.,h-224.))
   g.walker.emblem(g,p,1.)
