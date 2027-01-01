@@ -163,7 +163,7 @@ func flames(g,fire:Fire,strength:float,dt:float):
 
 func scorch_aircraft(g,fire:Fire,strength:float,dt:float):
  var gap:Vector3=g.player.position-fire.p
- if gap.y>CEILING or gap.y<-1. or g.state!="": return
+ if gap.y>CEILING or gap.y<-1. or g.state!="" or g.mayday.falling: return
  var flat=Vector2(gap.x,gap.z).length()
  var reach=fire.size+1.5
  if flat>=reach: return

@@ -1243,10 +1243,11 @@ func raider() -> Unit:
  return null
 
 func cause() -> String:
- if last_by=="fall": return "You fell too far. "
- if last_by=="fire": return "Burned by a fire on the ground. "
- if last_by=="crash": return "You crashed into %s. "%crashed
- return ("Hit by %s. " if grounded else "Shot down by %s. ")%TITLES[last_by] if TITLES.has(last_by) else ""
+ if last_by=="fall": return "You fell too far."
+ if last_by=="fire": return "You stayed too low over a fire." if not grounded else "Burned by a fire on the ground."
+ if last_by=="crash": return "You crashed into %s."%crashed
+ if last_by=="fuel": return "You ran out of fuel. Hover over a pad or camp to refuel."
+ return ("Hit by %s." if grounded else "Shot down by %s.")%TITLES.get(last_by,"enemy fire")
 
 func incoming() -> int:
  var count=0
@@ -1484,6 +1485,7 @@ func draw_hud(g,radar:Vector2):
  if (incoming()>0 or plane or not strikes.is_empty()) and fmod(clock,.42)<.28:
   hud.draw_rect(Rect2(middle-154.,196.,308.,34.),Color(.42,.04,.02,.86))
   g.label(Vector2(middle,219.),("MISSILE   /   DROP FLARES" if g.defenses.ready(g) and g.defenses.fitted(g)=="flares" else "MISSILE   /   BREAK AWAY") if incoming()>0 else ("AIR ATTACK   /   LEAVE THE RED LINE" if plane else "BARRAGE   /   LEAVE THE RED CIRCLE"),17,Color.WHITE,true)
+ g.mayday.draw(g)
  var out=way_out(g)
  if out!=Vector3.ZERO: draw_way_out(g,Vector2(middle+182.,213.),out)
  if clock<notice_until:
@@ -1527,13 +1529,14 @@ func draw_boss(g):
 
 # Point to the nearest repair when the hull or tank runs low.
 func draw_refuge(g,radar:Vector2):
- if not g.sortie_complete or g.active_service>=0 or (g.hp>=45. and g.fuel>=22. if not g.rover.active else g.rover.hull>=45.): return
+ if g.active_service>=0 or g.mayday.falling or (g.hp>=45. and g.fuel>=30. if not g.rover.active else g.rover.hull>=45.): return
  var id=g.world_zones.nearest_pad(g.player.position,g.stage)
  var to:Vector3=g.world_zones.pad_point(id)-g.player.position
  var way=Vector2(to.x,to.z).normalized()
  var tip=radar+way*68.
  var teal:Color=g.atlas.FREED
  g.hud.draw_colored_polygon(PackedVector2Array([tip+way*13.,tip+way.orthogonal()*8.,tip-way.orthogonal()*8.]),teal)
+ if g.mayday.showing(g): return
  var y=300. if g.pad>=0 else 269.
  g.hud.draw_rect(Rect2(32.,y,286.,32.),Color(.018,.055,.074,.77))
  g.label(Vector2(49.,y+22.),"REPAIR   %s   %s"%["CAMP" if id>=g.WorldZones.CAMP else "PAD",g.distance_text(Vector2(to.x,to.z).length())],16,teal)

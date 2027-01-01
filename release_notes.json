@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.75",
+      "build": 76,
+      "changes": [
+        "Fuel lasts much longer: about 7 minutes at full speed, everywhere on the map",
+        "Clear warnings for low fuel and a damaged hull, with the way to the closest pad",
+        "An empty tank now stops the engine, and the helicopter crashes and explodes",
+        "The lost screen always tells you what happened"
+      ]
+    },
+    {
       "version": "0.74",
       "build": 75,
       "changes": [

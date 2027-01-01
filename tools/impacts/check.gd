@@ -79,7 +79,7 @@ func trees():
  for pace in [1.,5.,12.,20.]: costs.append(ram(old,pace))
  assert(costs[0]==0. and costs[1]>=1. and costs[1]<5. and costs[2]>5. and costs[2]<14. and costs[3]>costs[2] and costs[3]<40.,str(costs))
  assert(not g.forest.downed.has(g.forest.tag(old)))
- assert(g.hostiles.cause()=="You crashed into a tree. ")
+ assert(g.hostiles.cause()=="You crashed into a tree.")
  var wreck=ram(old,46.)
  assert(wreck>=90. and g.forest.downed.has(g.forest.tag(old)),str(wreck))
  var young:Variant=find_tree(.2,1.3)

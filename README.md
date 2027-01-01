@@ -25,6 +25,8 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 
 Both sticks work together. Movement follows the camera and keeps the aircraft heading until you turn or fire at a locked target. The altitude display shows metres above ground and the selected height adjustment. Releasing the stick holds that adjustment as terrain changes. The climb setting defaults to 8 m/s. Touch sticks have 112 pixels of travel and are soft near the middle, so a small slip of the thumb does very little. Terrain preview, rooftop clearance and sling clearance can override a descent. At speed the helicopter also rises over tree trunks, masts and low roofs in its path. Over thick forest it skims the treetops, and sinks between the trees only when you stop. Leaves between the camera and you fade out. Fast travel resets the adjustment.
 
+A full tank lasts about 7 minutes at full speed and 16 minutes in a hover. The game warns at 30%, 15% and 6% fuel and names the closest pad or camp. If the tank runs dry, the engine stops and the helicopter crashes and explodes. The hull also warns at 40% and 20%. The screen after a loss always says what caused it.
+
 To land, slow to a hover and hold altitude down. The helicopter settles on any pad, road, roof, beach or field that is flat enough and clear of trees. It will not land on water or with cargo on the hook. Once down, the rotor slows and no fuel is used. Pads still repair and refuel. Climb, or push the move stick fully, to take off.
 
 Bumps hurt. A slow touch costs 1 or 2 hull and pushes you away. At 12 m/s a wall or thick tree costs about 9 hull, at 20 m/s about 22, and above 37 m/s it is a wreck. Thin trees snap. Ramming an enemy aircraft damages both of you. Brushing through leaves is free.
@@ -315,6 +317,7 @@ godot --headless --fixed-fps 60 -s tools/beaches/check.gd
 godot --headless --fixed-fps 60 -s tools/models/check.gd
 godot --headless --fixed-fps 60 -s tools/life/check.gd
 godot --headless -s tools/flora/check.gd
+godot --headless --fixed-fps 60 -s tools/mayday/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk

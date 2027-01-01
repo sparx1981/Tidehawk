@@ -34,6 +34,7 @@ var townsfolk=preload("res://townsfolk.gd").new()
 var ambience=preload("res://ambience.gd").new()
 var arrivals=preload("res://arrivals.gd").new()
 var impacts=preload("res://impacts.gd").new()
+var mayday=preload("res://mayday.gd").new()
 var walker=preload("res://walker.gd").new()
 var rover=preload("res://rover.gd").new()
 var garage=preload("res://garage.gd").new()
@@ -1542,9 +1543,11 @@ func advance_flight(axis:Vector2,dt:float):
  speed=motion.horizontal(speed,axis,dt,frame.speed*pace,frame.thrust*pace)
  craft.position+=(speed+sky.push(speed.length()))*dt
  var bounds=WorldZones.FOOTPRINT
- craft.position.x=clampf(craft.position.x,bounds.position.x,bounds.end.x)
- craft.position.z=clampf(craft.position.z,bounds.position.y,bounds.end.y)
  var here=Vector2(craft.position.x,craft.position.z)
+ if not bounds.has_point(here): hostiles.say("EDGE OF THE MAP   /   TURN BACK",2.)
+ here=here.clamp(bounds.position,bounds.end)
+ craft.position.x=here.x
+ craft.position.z=here.y
  var velocity=Vector2(speed.x,speed.z)
  var clearance=4.85 if supply.carrying else 3.8
  clearance+=10.*smoothstep(8.,Motion.TOP_SPEED,velocity.length())
@@ -1754,6 +1757,7 @@ func flying() -> bool: return player==craft
 
 # All damage arrives here, to the helicopter, the vehicle or the pilot on foot.
 func harm(damage:float):
+ if mayday.falling: return
  damage*=preferences.toll()
  haptics.pulse(self,clampf(.25+damage*.05,.25,1.),.10+minf(.2,damage*.02))
  if walker.active: walker.wound(self,damage*walker.WOUND)
@@ -1807,6 +1811,15 @@ func save_checkpoint() -> Error:
  else: hangar.saved(self)
  return error
 
+# The aircraft has come down. The screen names the reason.
+func lose():
+ if supply.carrying or supply.hold>0.: supply.reset(world_zones.ironclad_supplied)
+ if harbor_launch.travelled>0.: harbor_launch.restore(world_zones.port_legs)
+ survey_handover_hold=0.
+ state="AIRCRAFT LOST"
+ hangar.reset_hover()
+ trial.reset()
+
 func mission(dt):
  if not flying():
   # On the ground the pilot picks things up and logs survey beacons.
@@ -1818,22 +1831,17 @@ func mission(dt):
   else: survey_hold=0.
   return
  port_moving=false
- var away=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
- var burn=.08+speed.length()*.0025 if sortie_complete and away else .23+speed.length()*.032
- if not impacts.landed: fuel-=dt*burn*preferences.thirst()
+ if mayday.falling: return
+ if not impacts.landed: fuel-=dt*mayday.burn(speed.length())*preferences.thirst()
  active_service=world_zones.service_pad_at(craft.position,stage) if speed.length()<3. else -1
  if active_service>=0:
   fuel=min(100.,fuel+dt*28.)
   hp=min(100.,hp+dt*22.)
   rockets=Armory.rockets(world_zones)
   defenses.service(self)
+ mayday.watch(self,dt)
  if hp<=0 or fuel<=0:
-  if supply.carrying or supply.hold>0.: supply.reset(world_zones.ironclad_supplied)
-  if harbor_launch.travelled>0.: harbor_launch.restore(world_zones.port_legs)
-  survey_handover_hold=0.
-  state="AIRCRAFT LOST"
-  hangar.reset_hover()
-  trial.reset()
+  mayday.begin(self,hp>0.)
   return
  hangar.advance(self,dt)
  salvage.advance(self,dt)
@@ -1968,6 +1976,7 @@ func _physics_process(dt):
   var previous=craft.position
   if walker.active: walker.advance(self,dt)
   elif rover.active: rover.advance(self,dt)
+  elif mayday.falling: mayday.fall(self,dt)
   else: controls(dt)
   if rover.placed and not rover.active and rover.water(): rover.sea.idle(rover,self,dt)
   combat(dt)
@@ -1977,8 +1986,9 @@ func _physics_process(dt):
   blaze.advance(self,dt)
   lamps.advance(self,dt)
   mission(dt)
-  if state=="" and flying(): trial.advance(self,previous,dt)
+  if state=="" and flying() and not mayday.falling: trial.advance(self,previous,dt)
   if world_zones.scan(player.position): save_checkpoint()
+ elif state=="AIRCRAFT LOST": mayday.smoulder(self,dt)
 
 func _process(dt):
  if benchmark:
@@ -2269,7 +2279,8 @@ func display():
   hud.draw_rect(Rect2(0,0,w,h),Color(.01,.04,.065,.25))
   hud.draw_rect(Rect2(0,h-217,w,217),dark)
   hud.draw_rect(Rect2(58,h-189,65,5),GOLD)
-  label(Vector2(58,h-147),"KESTREL SOUND   /   "+release_label(0),19,BLUE)
+  if state in ["AIRCRAFT LOST","PILOT DOWN"]: label(Vector2(58,h-145),hostiles.cause(),25,Color("ffb35c"))
+  else: label(Vector2(58,h-147),"KESTREL SOUND   /   "+release_label(0),19,BLUE)
   if state=="PAUSED":
    var service=hangar.button()
    hud.draw_rect(service,Color("12333e"))
@@ -2288,7 +2299,7 @@ func display():
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
-  if state in ["AIRCRAFT LOST","PILOT DOWN"]: prompt=("" if hp>0. and state=="AIRCRAFT LOST" else hostiles.cause())+"Continue from %s. Destroyed targets stay destroyed."%world_zones.pad_name(world_zones.nearest_pad(player.position,stage)) if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
+  if state in ["AIRCRAFT LOST","PILOT DOWN"]: prompt="Continue from %s. Destroyed targets stay destroyed."%world_zones.pad_name(world_zones.nearest_pad(player.position,stage)) if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
   elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Clear hostile sites to open their pads, or follow the gold marker."
   elif state=="SURVEY DELIVERED": prompt="%d survey sites logged. %d Kestrel crews home."%[world_zones.surveyed,stage]
   elif survey_handover_ready(): prompt="Return to Tidehawk Atoll to hand over the mainland survey."
@@ -2589,6 +2600,7 @@ func respawn():
 func place_at(rank:int):
  walker.board(self)
  impacts.reset()
+ mayday.reset(self)
  craft.position=world_zones.pad_point(rank)+Vector3.UP*5.
  if rank>=WorldZones.FIRST_SURVEY:
   craft.position.y=atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))+5.

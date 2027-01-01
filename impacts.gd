@@ -236,6 +236,7 @@ func hurt(g,damage:float,what:String,into:float):
  g.hostiles.crashed=what
  g.hit=maxf(g.hit,.13 if damage<6. else .32)
  g.hp-=damage*Armory.plating(g.world_zones)
+ if damage>=3. and g.hp>0.: g.hostiles.say("YOU HIT %s   /   HULL %d%%"%[what.to_upper(),ceili(g.hp)],2.5)
  say(g,thud,lerpf(-15.,-3.,clampf(into/24.,0.,1.)))
  g.haptics.pulse(g,clampf(.3+into*.04,.3,1.),.2)
  var at:Vector3=g.craft.position-g.speed.normalized()*1.2

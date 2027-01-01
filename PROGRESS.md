@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+- Version 0.75 (76) fixes flights that ended without a reason. Near the starting islands and the Heron Coast, the tank used to last only 63 to 74 seconds at full speed. Then the screen said "Aircraft lost" and nothing else.
+- Fuel use is now the same everywhere. A full tank lasts about 7 minutes at full speed and 16 in a hover.
+- `mayday.gd` warns at 30, 15 and 6 percent fuel, and at 40 and 20 percent hull. Each warning names the closest open pad with its distance and direction. The last one counts down the seconds.
+- An empty tank stops the engine. The helicopter spins down, crashes and explodes, and leaves a burning wreck. An aircraft that is shot down falls the same way.
+- The lost screen always names the cause. Bumps say what was hit and how much hull is left. The edge of the map asks the pilot to turn back.
+- In 42 test flights of 45 seconds at full speed over the whole map, none ended or lost any hull.
+- All twenty-five test suites pass on desktop. Nobody has tried this on a phone yet.
+- Next: buildings and bases with wear and rust, then damage to trees and buildings and bigger fires, then every land and sea vehicle to drive.
+
+## Previous milestones
+
 - Version 0.74 (75) rebuilds all plants and the ground, with seven landscapes that look clearly different.
 - 466,730 trees and boulders are planted once by `tools/flora/plant.gd` and stored in `flora/grove.dat`. The models come from free Poly Haven scans. Rainforest has up to several hundred trees in each 120 m block, and a check makes sure no forest has holes.
 - Trees no longer change model as you move. Leaf cards fold together with distance, then the tree fades into a picture of itself taken from 16 sides and 3 heights.
@@ -12,9 +23,6 @@
 - The game starts about 1.4 seconds faster on the test computer, because the heights of the starting islands are stored in `land/shelf.f32`.
 - The earlier plant files stay in the project but are left out of the app.
 - All twenty-four test suites pass on desktop. Nobody has tried the new forests on a phone yet.
-- Next: buildings and bases, then every land and sea vehicle to drive, then a new phone test app.
-
-## Previous milestones
 
 - Version 0.73 (74) brings the islands to life with animals, people, traffic and sound.
 - `creatures.gd` shapes thirteen kinds of animal in code: gulls, parrots, egrets, black kites, bats, goats, cows, deer, monkeys, dolphins, turtles, fish and crabs. `flock.gdshader` beats wings and tails for whole flocks in one draw call. `beast.gdshader` walks, gallops and grazes.

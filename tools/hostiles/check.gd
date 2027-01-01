@@ -858,6 +858,7 @@ func camps():
   g.craft.position=site.center+Vector3(9.,8.,4.)
   g.hp=0.
   g.mission(STEP)
+  go_down()
   assert(g.state=="AIRCRAFT LOST" and z.nearest_pad(g.craft.position,3)==z.CAMP+rank)
   g.respawn()
   assert(g.state=="" and h.flat(g.craft.position,camp)<.1 and g.hp==100.)
@@ -915,6 +916,7 @@ func liberation():
   g.craft.position=center+Vector3(-12.,6.,8.)
   g.hp=0.
   g.mission(STEP)
+  go_down()
   assert(g.state=="AIRCRAFT LOST" and z.nearest_pad(g.craft.position,3)==rank)
   var confirm=InputEventKey.new()
   confirm.pressed=true
@@ -1047,3 +1049,9 @@ func cost():
    spent+=Time.get_ticks_usec()-t
   worst=maxf(worst,spent/600000.)
  print("PASS garrison update cost, worst site average %.2f ms per tick"%worst)
+
+func go_down():
+ assert(g.state=="" and g.mayday.falling)
+ for i in 400:
+  if g.state!="": return
+  g.mayday.fall(g,.05)

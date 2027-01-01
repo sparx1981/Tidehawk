@@ -31,8 +31,7 @@ const LAND=Vector2(-150.,-3130.)   # Middle of all land, with room below for the
 # Where territory names have room, by territory.
 const TITLES=[Vector2(2.,44.),Vector2(12.,-45.),Vector2(-160.,62.),Vector2(-232.,-150.),Vector2(-700.,-4550.),Vector2(3250.,-1330.)]
 # Straight flight at a normal pace. The coast is a short, slow hop. The frontier is a cruise.
-const BURN_NEAR=.050
-const BURN_FAR=.0052
+const BURN=.0058            # Fuel used for each metre at a usual pace.
 const THREATS=[["siege","heavy tanks"],["tank","tanks"],["sam","guided missiles"],["gunship","attack gunships"],
  ["bunker","bunkers"],["flak","flak guns"],["hangar","attack aircraft"],["boat","patrol boats"],["spotter","mortar spotters"],
  ["technical","gun trucks"],["tower","snipers"],["elite","special forces"],["rocketeer","rocket troops"],["scout","scout helicopters"],
@@ -465,11 +464,7 @@ func zone_of(p:Vector2) -> int:
    best=rank
  return best
 
-func fuel_to(from:Vector2,to:Vector2) -> float:
- var near=0
- for i in 40:
-  if FullWorld.contains_detail(from.lerp(to,(i+.5)/40.)): near+=1
- return from.distance_to(to)*lerpf(BURN_FAR,BURN_NEAR,near/40.)
+func fuel_to(from:Vector2,to:Vector2) -> float: return from.distance_to(to)*BURN
 
 func comma(value:int) -> String:
  var s=str(value)

@@ -322,9 +322,13 @@ func simulate():
  game.mission(2)
  assert(game.state=="CREW RECOVERED" and game.rockets==8)
  game.craft.position=Vector3.ZERO
+ game.state=""
  game.hp=0
  game.mission(.05)
+ go_down(game)
  assert(game.state=="AIRCRAFT LOST")
+ game.mayday.reset(game)
+ game.impacts.reset()
  var fx=game.atmosphere
  assert(fx.plumes.size()==6)
  game.craft.position=Vector3(0,5,0)
@@ -699,8 +703,12 @@ func simulate():
  assert(cargo.sway.length()<=cargo.MAX_SWAY+.001)
  game.hp=0.
  game.mission(.016)
+ go_down(game)
  assert(game.state=="AIRCRAFT LOST" and not cargo.carrying and cargo.crate.position==cargo.pickup)
+ game.mayday.reset(game)
+ game.impacts.reset()
  game.hp=100.
+ game.craft.position=cargo.pickup+Vector3.UP*4.
  game.state=""
  game.speed=Vector3.ZERO
  game.mission(2.)
@@ -973,3 +981,10 @@ func free_site(game,rank:int):
  game.world_zones.liberated[rank]=true
  assert(game.world_zones.pad_unlocked(rank,3))
  game.save_checkpoint()
+
+# A lost aircraft falls and explodes before the screen appears.
+func go_down(game):
+ assert(game.state=="" and game.mayday.falling)
+ for i in 400:
+  if game.state!="": return
+  game.mayday.fall(game,.05)

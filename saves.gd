@@ -67,7 +67,7 @@ func actions(g) -> Array:
 
 # Saving waits until nobody is shooting at you.
 func busy(g) -> String:
- if g.state!="TIDEHAWK" and (g.hostiles.engaged() or not g.shots.is_empty() or not g.weapons.missiles.is_empty()): return "You cannot save during a fight."
+ if g.state!="TIDEHAWK" and (g.mayday.falling or g.hostiles.engaged() or not g.shots.is_empty() or not g.weapons.missiles.is_empty()): return "You cannot save during a fight."
  if not kept(0) and g.state=="TIDEHAWK": return "Nothing to save yet."
  return ""
 

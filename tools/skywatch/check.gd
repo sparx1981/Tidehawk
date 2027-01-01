@@ -115,7 +115,7 @@ func chase(action:String) -> float:
 func rockets():
  var still=chase("none")
  assert(still>=20. and h.last_by=="skywatch",str(still))
- assert(h.cause()=="Shot down by a homing rocket. ")
+ assert(h.cause()=="Shot down by a homing rocket.")
  assert(chase("flares")==0.)
  print("PASS an ignored rocket costs %d hull, and flares lead it away. Diving: %d. Leaving: %d"%[still,chase("low"),chase("leave")])
  # One rocket at a time, with a rest between them.
