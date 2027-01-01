@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.71",
+      "build": 72,
+      "changes": [
+        "Sandy beaches. Sixteen bays now have soft sand, shallow water, low dunes, palms and driftwood, from your home island to the far coast.",
+        "Surf rolls up the beaches and grows stronger with the weather.",
+        "Beaches are open and level enough to land on, walk along or drive over. The world map shows them."
+      ]
+    },
+    {
       "version": "0.70",
       "build": 71,
       "changes": [

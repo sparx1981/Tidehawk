@@ -180,7 +180,7 @@ func clear_site(g,p:Vector2) -> bool:
  if Rect2(1050,-3356,194,164).has_point(p): return false
  if p.distance_squared_to(g.citadel.center)<170.*170.: return false
  if p.distance_squared_to(g.FullWorld.PORT)<120.*120.: return false
- if g.roof_at(p,4.).size.y>0.: return false
+ if g.roof_at(p,4.).size.y>0. or g.full_world.beaches.sand(p)>.12: return false
  var k=Vector2i((p/4.).floor())
  for z in range(k.y-2,k.y+3):
   for x in range(k.x-2,k.x+3):

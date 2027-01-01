@@ -17,6 +17,7 @@ const CITADEL=Vector2(4320.,-3070.)
 const Pass=preload("res://pass_district.gd")
 var district=Pass.new()
 var network=preload("res://island_network.gd").new()
+var beaches=preload("res://beaches.gd").new()
 var routes=[]
 var erosion:PackedFloat32Array
 const FRONTIER_ROADS=[
@@ -45,15 +46,19 @@ func prepare():
  routes=FRONTIER_ROADS+network.routes
  elevations=FileAccess.get_file_as_bytes("res://island.f32").to_float32_array()
  erosion=FileAccess.get_file_as_bytes("res://erosion.f32").to_float32_array()
+ for row in 41:
+  for col in 41:
+   var k=(row+Pass.GRID.y)*SIZE.x+col+Pass.GRID.x
+   elevations[k]=district.field.get_pixelv(Vector2i(col,row)*4).r
+ add_child(beaches)
+ beaches.setup()
+ beaches.carve(self)
  var water=PackedByteArray()
  water.resize(elevations.size())
  for row in SIZE.y:
   for col in SIZE.x:
    var i=row*SIZE.x+col
-   var uv=Vector2i(col,row)-Pass.GRID
-   var y=district.field.get_pixelv(uv*4).r if Rect2i(0,0,41,41).has_point(uv) else elevations[i]
-   elevations[i]=y
-   water[i]=roundi(clampf((y+8.)*.1,0.,1.)*255.)
+   water[i]=roundi(clampf((elevations[i]+8.)*.1,0.,1.)*255.)
  depths=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_R8,water)
  surface=Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_RF,elevations.to_byte_array())
 
@@ -107,7 +112,18 @@ func pass_roof(p:Vector2) -> float:
 func height_at(p:Vector2) -> float:
  if Rect2(district.origin,Vector2.ONE*798.).has_point(p):
   return sample_height(district.field,(p-district.origin)/Pass.STEP)
- return sample_height(surface,(p-ORIGIN)/CELL)
+ var grid=(p-ORIGIN)/CELL
+ var cell=Vector2i(grid.floor())
+ if beaches.cells.has(cell): return beaches.height(self,p,cell)
+ return sample_height(surface,grid)
+
+# The same, from the numbers the image is made of.
+func grid_height(grid:Vector2) -> float:
+ var i=Vector2i(grid.floor()).clamp(Vector2i.ZERO,SIZE-Vector2i(2,2))
+ var uv=grid-Vector2(i)
+ var k=i.y*SIZE.x+i.x
+ if uv.x>=uv.y: return elevations[k]+uv.x*(elevations[k+1]-elevations[k])+uv.y*(elevations[k+SIZE.x+1]-elevations[k+1])
+ return elevations[k]+uv.y*(elevations[k+SIZE.x]-elevations[k])+uv.x*(elevations[k+SIZE.x+1]-elevations[k+SIZE.x])
 
 static func sample_height(image:Image,coord:Vector2) -> float:
  var sample=coord.clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2))+Vector2.ONE*.999)
@@ -131,6 +147,12 @@ func blend_detail(p:Vector2,detail:float) -> float:
   detail=maxf(detail,lerpf(-6.,3.,bridge))
  return lerpf(height_at(p),detail,smoothstep(0.,24.,edge))
 
+# Squares of a tile that finer ground replaces.
+func coverings(key:Vector2i) -> Array[Rect2i]:
+ var list:Array[Rect2i]=[DETAIL_CELLS]
+ for square in beaches.covers: if square.intersects(Rect2i(key*TILE,Vector2i.ONE*TILE)): list.append(square)
+ return list
+
 func refresh(point:Vector3,budget:int=2):
  var grid=(Vector2(point.x,point.z)-ORIGIN)/(CELL*TILE)
  var focus=Vector2i(grid.floor())
@@ -153,7 +175,7 @@ func refresh(point:Vector3,budget:int=2):
      if not Rect2i(16,8,2,2).has_point(key): pending.append(key)
  for i in mini(budget,pending.size()):
   var key=pending.pop_front()
-  var mesh=Terrain.make_tile(terrain_material,elevations,SIZE,ORIGIN,key*TILE,TILE,CELL,DETAIL_CELLS)
+  var mesh=Terrain.make_tile(terrain_material,elevations,SIZE,ORIGIN,key*TILE,TILE,CELL,coverings(key))
   if mesh==null: continue
   add_child(mesh)
   tiles[key]=mesh

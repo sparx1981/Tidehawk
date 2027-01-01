@@ -247,6 +247,7 @@ func terrain():
    var y=height((col-origin.x)*Terrain.CELL,z)
    values[index]=y
  add_child(roads)
+ full_world.beaches.carve_detail(values,size,origin,Terrain.CELL)
  roads.grade(values)
  for i in values.size(): encoded[i]=roundi(clampf((values[i]+8.)*.1,0.,1.)*255.)
  elevation=Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,encoded)
@@ -258,11 +259,12 @@ func terrain():
  Scenery.maps(ground,"sand","coast_sand_02")
  Scenery.maps(ground,"grass","aerial_grass_rock")
  Scenery.maps(ground,"rock","coast_land_rocks_01")
- Terrain.build_meshes(self,ground,values,size,origin)
+ Terrain.build_meshes(self,ground,values,size,origin,full_world.beaches)
  full_world.terrain_material=FullWorld.Pass.basalt(ground)
  forest.bind_ground(full_world.terrain_material)
  full_world.refresh(HOME,25)
  full_world.district.add_landscape(full_world.terrain_material)
+ full_world.beaches.build(full_world,full_world.terrain_material)
  var stone=Scenery.pbr("coast_land_rocks_01")
  stone.uv1_triplanar=true
  stone.uv1_world_triplanar=true
@@ -381,6 +383,8 @@ func terrain():
  add_child(hostiles)
  hostiles.build(self)
  salvage.build(self)
+ full_world.beaches.dress(self)
+ full_world.beaches.litter(self,stone,shapes)
  Terrain.build_mangroves(self,terrain_surface,origin,contact,forest)
  ground.set_shader_parameter("contact",ImageTexture.create_from_image(contact.mask))
  ground.set_shader_parameter("contact_origin",contact.ORIGIN)

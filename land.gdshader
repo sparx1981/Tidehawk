@@ -48,6 +48,10 @@ void fragment(){
  vec2 g=p*.066;
  // Sand occupies low points when the surfaces meet. Apply one weight to
  // color, roughness, occlusion and normals so material boundaries agree.
+ // Beaches carry sand up to their dunes, whatever the height.
+ float beach=clamp(1.-COLOR.g/max(COLOR.r,.001),0.,1.);
+ beach=smoothstep(.22,.62,beach+(broad.a-.5)*.35+(fine.a-.5)*.22);
+ shore=mix(shore,min(shore,.60),beach);
  float turf=smoothstep(.72,1.06,shore);
  vec2 sand_dx=dFdx(s);
  vec2 sand_dy=dFdy(s);
@@ -62,7 +66,11 @@ void fragment(){
   // Squared scores preserve crests while keeping thin boundaries filtered.
   turf=grass_score*grass_score/(sand_score*sand_score+grass_score*grass_score);
  }
- vec3 base=mix(texture(sand_color,s).rgb*vec3(1.35,1.27,1.15),texture(grass_color,g).rgb*vec3(.45,.64,.54),turf);
+ // Dry sand on a beach is paler, with wind ripples across it.
+ float ripples=sin(dot(p,vec2(.83,.56))*5.2+broad.a*9.+fine.a*3.)*beach*(1.-smoothstep(30.,90.,length(CAMERA_POSITION_WORLD-world)));
+ vec3 sandy=texture(sand_color,s).rgb*vec3(1.35,1.27,1.15);
+ sandy=mix(sandy,sqrt(sandy)*vec3(.98,.86,.64),beach*.72)*(1.+.05*ripples);
+ vec3 base=mix(sandy,texture(grass_color,g).rgb*vec3(.45,.64,.54),turf);
  vec2 properties=mix(texture(sand_orm,s).rg,texture(grass_orm,g).rg,turf);
  vec2 surface_normal=mix(texture(sand_normal,s).rg,texture(grass_normal,g).rg,turf);
  vec3 ground_normal=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
@@ -70,7 +78,7 @@ void fragment(){
  float incline=length(ground_normal.xz)+.22*(fine.a-.5)+.10*(broad.a-.5);
  float outcrop=smoothstep(.31,.69,mix(broad.a,fine.a,.62));
  float loose_cover=mix(.42+.58*outcrop,1.,smoothstep(.43,.79,incline));
- float exposed=loose_cover*smoothstep(.19,.48,incline)*smoothstep(-2.2,-.35,world.y);
+ float exposed=loose_cover*smoothstep(.19,.48,incline)*smoothstep(-2.2,-.35,world.y)*(1.-beach);
  vec3 rock_uv=world*.38;
  vec3 rock_dx=dFdx(rock_uv);
  vec3 rock_dy=dFdy(rock_uv);

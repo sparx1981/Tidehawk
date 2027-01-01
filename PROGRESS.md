@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+- Version 0.71 (72) adds sandy beaches, from the phone feedback. Before, every shore was a brown rocky bank.
+- `beaches.gd` lists 16 bays: 13 on the mainland, two on the farm coast and one on the home island. Each is a smooth profile from the shallows over dry sand to low dunes, blended into the rocky coast at both ends.
+- Mainland bays replace the 20 m terrain squares with a 5 m patch. `height_at`, collision and the mesh read the same numbers. The detailed islands are reshaped in their own grid.
+- The ground shader takes the share of sand from the vertex colors, so sand can climb the dunes. Trees and grass keep off it, palms stand behind it, and rocks and driftwood lie along it.
+- Lines of surf roll up the shallow water and run out on the sand. They grow with the weather, like the waves.
+- The world map shows the beaches.
+- All twenty-two test suites pass on desktop. The new beach check covers slopes, joins, collision, trees, moorings, patrol lanes, pads and roads.
+- Next: new models for soldiers, parked vehicles and small items, then buildings and bases, then every land and sea vehicle to drive.
+
+## Previous milestones
+
 - Version 0.70 (71) rebuilds every road junction, from the phone feedback.
 - Before, roads simply lay across each other. Up to six met in one town centre, side roads ran beside the road they joined, and five helipads had a road over them.
 - `tools/roads/plan.py` now cleans up the baked paths. Each of the 16 towns has one four-way crossing and every long road arrives along a street. Side roads meet the main road close to square, and never run beside it. Roads pass the helipads and short drives lead to them.
@@ -10,9 +21,6 @@
 - Vehicles and boots now rest on the road surface everywhere. Before, they sank about 30 cm into most of it, and only raised stretches counted as ROAD.
 - Convoys cut the corner in towns instead of turning on the spot. The world map draws the finished curves.
 - All twenty-one test suites pass on desktop. The road check now walks every junction: spacing, angles, level joins, no overlaps and no buildings on the road. The valley flight test works again after the change of flight speed.
-- Next: sandy beaches, better models and more vehicles to drive, from the same feedback.
-
-## Previous milestones
 
 - Version 0.69 (70) answers the first phone feedback: calmer flying, a proper icon and a sea that follows the weather.
 - `flight_motion.gd` eases speed instead of stepping it. Top speed is 42 m/s instead of 64, full speed takes 3.3 s instead of 2, and turning starts and ends softly at 1.7 rad/s instead of 2.2. Turning to a target while firing tops out at 5.5 rad/s instead of 9. The aircraft leans with its acceleration.

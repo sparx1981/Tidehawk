@@ -52,15 +52,21 @@ static func height_at(p:Vector2,noise:FastNoiseLite,coast:float) -> float:
  if p.y < -24.: return maxf(upland,wetland_height(p,noise,coast))
  return upland
 
-static func build_meshes(parent:Node3D,material:Material,values:PackedFloat32Array,size:Vector2i,origin:Vector2i):
+static func build_meshes(parent:Node3D,material:Material,values:PackedFloat32Array,size:Vector2i,origin:Vector2i,beaches):
  # Chunk bounds let the camera cull distant land. Gradients use the full
  # height grid so duplicated vertices at tile edges share the same normal.
  for start_z in range(0,size.y-1,TILE):
   for start_x in range(0,size.x-1,TILE):
-   var tile=make_tile(material,values,size,-Vector2(origin)*CELL,Vector2i(start_x,start_z),TILE,CELL)
+   var area=Rect2(Vector2(Vector2i(start_x,start_z)-origin)*CELL,Vector2.ONE*TILE*CELL)
+   var sandy=beaches.bays.any(func(b): return b.box.intersects(area))
+   var tile=make_tile(material,values,size,-Vector2(origin)*CELL,Vector2i(start_x,start_z),TILE,CELL,[],beaches.sand if sandy else Callable())
    parent.add_child(tile)
 
-static func make_tile(material:Material,values:PackedFloat32Array,size:Vector2i,world_origin:Vector2,start:Vector2i,segments:int,cell:float,covered:Rect2i=Rect2i()) -> MeshInstance3D:
+static func hidden(covered:Array[Rect2i],cell:Vector2i) -> bool:
+ for square in covered: if square.has_point(cell): return true
+ return false
+
+static func make_tile(material:Material,values:PackedFloat32Array,size:Vector2i,world_origin:Vector2,start:Vector2i,segments:int,cell:float,covered:Array[Rect2i]=[],sand:Callable=Callable()) -> MeshInstance3D:
  var start_x=start.x
  var start_z=start.y
  var cols=mini(size.x-start_x,segments+1)
@@ -98,8 +104,10 @@ static func make_tile(material:Material,values:PackedFloat32Array,size:Vector2i,
    tangents[t+3]=-1.
    var curvature=west+east+values[north+x]+values[south+x]-4.*height
    var ao=clampf(1.-curvature*.48,.42,1.)
-   colors[j]=Color(ao,ao,ao)
-   if row>0 and col>0 and not covered.has_point(Vector2i(x-1,z-1)):
+   # Less green than red marks loose sand. See land.gdshader.
+   var loose:float=sand.call(Vector2(vertices[j].x,vertices[j].z)) if sand.is_valid() else 0.
+   colors[j]=Color(ao,ao*(1.-loose),ao)
+   if row>0 and col>0 and not hidden(covered,Vector2i(x-1,z-1)):
     for corner in [j-cols-1,j-cols,j,j-cols-1,j,j-1]:
      indices[out_index]=corner
      out_index+=1

@@ -254,6 +254,9 @@ func fill(g,key:Vector2i,patch:Patch):
   for x in range(floori((corner.x-5.)/4.),floori((corner.x+SIDE+5.)/4.)+1):
    var k=Vector2i(x,z)
    if roads.has(k): marks.append_array(roads[k])
+ # Marram grass fades out over the sand of a beach.
+ var bay=null
+ for b in g.full_world.beaches.bays: if b.box.intersects(area): bay=b
  var burnt=[]
  for scar in scars:
   if area.grow(scar.z).has_point(Vector2(scar.x,scar.y)): burnt.append(scar)
@@ -301,6 +304,7 @@ func fill(g,key:Vector2i,patch:Patch):
   if y<.62: continue
   var slope=Vector2(lerpf(b-a,d-c,f.y),lerpf(c-a,d-b,f.x))/STEP
   if slope.length_squared()>.42: continue
+  if bay!=null and g.full_world.beaches.shape(bay,p,0.).y>.06+shade*.5: continue
   var blocked=false
   for mark in marks:
    var dx=p.x-mark.x

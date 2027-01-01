@@ -288,6 +288,19 @@ void fragment(){
   float swash=exp(-abs(coast.y-.12-.24*surf_crest)*4.1);
   foam+=broken*(.64*shallow*surf_energy+.17*swash*(.48+.52*surf_energy))*(1.-.9*shelter);
  }
+ // Lines of surf roll up the gentle shelf of a beach and run out on the sand.
+ float gentle=smoothstep(.17,.11,coast.x/max(coast.y,1.))*(1.-smoothstep(30.,44.,coast.y))*(1.-shelter);
+ if(gentle>.01){
+  float fathom=column*abs(normalize(world-CAMERA_POSITION_WORLD).y);
+  float warp=texture(wear,p*.017+vec2(t*.004,0.)).a;
+  float torn=texture(wear,p*.31-vec2(.02,.03)*t).a;
+  float roll=fract(fathom*1.9+t*.115+warp*1.7);
+  float lip=smoothstep(.52,.93,roll)*(1.-smoothstep(.965,1.,roll));
+  float depth_band=smoothstep(.02,.16,fathom)*(1.-smoothstep(.75,1.55,fathom*mix(1.25,.7,smoothstep(.4,2.6,sea))));
+  foam+=gentle*lip*depth_band*smoothstep(.30,.66,torn+.34*roll-.12)*mix(.45,.95,smoothstep(.3,2.,sea));
+  float run=.05+.035*sin(t*.72+warp*19.);
+  foam+=gentle*(1.-smoothstep(run*.4,run+.05,fathom))*smoothstep(.22,.6,torn+.18)*.62;
+ }
  // Wind tears white caps off the crests, in patches that drift downwind.
  float caps=smoothstep(1.05,2.6,sea)*(1.-.9*shelter)*smoothstep(.8,3.,coast.x);
  if(caps>.001){

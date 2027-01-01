@@ -17,6 +17,7 @@ var HOME=Color("7fd0ff")
 var held_fill=Color("c92c1c")
 var freed_fill=Color("1c7f6c")
 const UNSEEN=Color("8b9aa2")
+var sands=[]                 # Outlines of the sandy bays.
 const SAND=Color("e6d3a3")
 const BAR=76.              # Height of the top bar.
 const MAX_ZOOM=6.
@@ -923,6 +924,15 @@ func dashed_ring(g,p:Vector2,radius:float):
 func surface(g,area:Rect2,color:Color): g.hud.draw_rect(Rect2(screen(g,area.position),area.size*zoom),color)
 
 func draw_ground(g,view:Rect2):
+ if sands.is_empty(): for b in g.full_world.beaches.bays: sands.append([b.box,g.full_world.beaches.outline(b)])
+ for sand in sands:
+  var area:Rect2=sand[0]
+  if not Rect2(screen(g,area.position),area.size*zoom).intersects(view): continue
+  var ring=PackedVector2Array()
+  for p in sand[1]: ring.append(screen(g,p))
+  if zoom>.16: g.hud.draw_colored_polygon(ring,SAND)
+  # From afar a bay is a short bright line.
+  else: g.hud.draw_polyline(ring.slice(0,15),SAND,3.,true)
  for town in g.full_world.network.towns:
   var at=screen(g,town.center)
   if view.has_point(at) and zoom<1.: g.hud.draw_rect(Rect2(at-Vector2.ONE*3.,Vector2.ONE*6.),SAND)
