@@ -11,7 +11,7 @@ const NICK=.12              # Harm of one cannon round. A rocket does about six 
 const FALL=1.5              # Seconds a building takes to come down.
 const SPILLS=14             # Heaps of broken wall lying under holes.
 # Landmarks that may come down. The others carry a mission or belong to the home base.
-const FALLS=["barn","silo","shed","fieldhut","stilthut","lockhouse","lookout","ranger","gatehouse","boathouse"]
+const FALLS=["barn","silo","shed","fieldhut","stilthut","lockhouse","lookout","ranger","gatehouse","boathouse","fence","fence_b","fence_torn"]
 
 class Site:
  var node:MeshInstance3D
@@ -122,7 +122,10 @@ func blast(g,point:Vector3,radius:float,damage:float):
   if gap<reach and (not found.has(node) or gap<found[node][0]): found[node]=[gap,solids.into[id].affine_inverse()*near]
  for node in found:
   var site=site_of(g,node)
-  if site!=null: hurt(g,site,found[node][1],radius*.66*lerpf(1.,.55,found[node][0]/reach),damage*g.hostiles.force(found[node][0]/reach),found[node][0]<reach*.45)
+  if site==null: continue
+  var amount:float=damage*g.hostiles.force(found[node][0]/reach)
+  if found[node][0]>1.2 and str(node.get_meta("piece")).begins_with("fence"): amount*=.35
+  hurt(g,site,found[node][1],radius*.66*lerpf(1.,.55,found[node][0]/reach),amount,found[node][0]<reach*.45)
 
 # ---- Buildings ----
 
@@ -148,6 +151,10 @@ func site_of(g,node) -> Site:
   for id in solids.close_to(middle,maxf(site.box.size.x,site.box.size.z)*.45):
    if solids.owner[id]!=node and solids.base[id]>high-1.5 and solids.middle[id].y>high-1.: site.small=false
  site.tough=clampf(volume/30.,6.,40.) if site.small else maxf(30.,volume/28.)
+ if key.begins_with("fence"):
+  # Sheets on poles. One rocket opens a gap, and nothing rests on them.
+  site.small=true
+  site.tough=2.5
  sites[node]=site
  return site
 
@@ -277,7 +284,7 @@ func collapse(g,site:Site):
  site.heap.set_instance_shader_parameter("cladding",tone(site))
  site.heap.material_override=ashes()
  site.heap.hide()
- var size=Vector3(site.box.size.x/10.,clampf((site.box.size.x+site.box.size.z)*site.box.size.y/110.,.45,1.25),site.box.size.z/10.)
+ var size=Vector3(site.box.size.x/10.,clampf((site.box.size.x+site.box.size.z)*site.box.size.y/110.,.45,1.25),maxf(.14,site.box.size.z/10.))
  var tall:AABB=site.heap.mesh.get_aabb()
  g.impacts.solids.add(Transform3D(Basis(Vector3.UP,node.global_rotation.y),site.heap.position),AABB(Vector3(-4.2*size.x,-1.,-4.2*size.z),Vector3(8.4*size.x,1.+minf(.9,tall.end.y*.35)*size.y,8.4*size.z)),false,null)
  site.heap.set_meta("size",size)

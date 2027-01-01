@@ -79,7 +79,7 @@ const HEAVY=["flak","rpg","sam","cannon","pod"]
 # Attack aircraft mark a line on the ground, wait, then rake it end to end.
 const RUNS={"seaplane":{"speed":33.,"warn":1.35,"damage":3.,"height":5.5,"rest":7.,"from":-64.,"gap":.075},
  "jet":{"speed":56.,"warn":1.35,"damage":3.5,"height":7.,"rest":8.,"from":-90.,"gap":.05}}
-const TITLES={"rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a rocket soldier","gunner":"a heavy gunner",
+const TITLES={"charge":"your own charges","rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a rocket soldier","gunner":"a heavy gunner",
  "incendiary":"a firebomb","checkpoint":"checkpoint guards","tower":"a tower sniper","flak":"anti-air fire","depot":"a fuel depot blast",
  "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
  "elite":"special forces","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
@@ -136,6 +136,7 @@ class Unit:
  var steer=0.
  var wide=.73         # Middle of the front wheels, where they turn.
  var facing=0.
+ var beat=null        # Rounds, eyes and ears of a guard in a walled base. See missions.gd.
 
  func arm() -> String: return spec.arms[pick%spec.arms.size()] if spec.has("arms") else spec.arm
 
@@ -668,7 +669,10 @@ func command(g,site:Site,dt:float):
   if u.hp<=0: continue
   if u.kind in ["mast","comms"] and u.stall<=0. and not g.defenses.jamming(): radio=true
   if u.kind=="medic": medic=u
-  if not site.alert and not quiet and sees(g,u,cover): sound_alarm(g,site)
+  if not site.alert and not quiet and (sees(g,u,cover) if u.beat==null else g.missions.notices(g,site,u,cover,dt)): sound_alarm(g,site)
+ var yard=g.missions.yard_of(site.rank)
+ if yard: radio=yard.powered
+ elif radio and g.missions.dark(g,site.rank): radio=false
  if site.alert:
   site.calm=0. if distance<site.radius+22. and not quiet else site.calm+dt
   if site.calm>CALM_AFTER:
@@ -707,6 +711,7 @@ func command(g,site:Site,dt:float):
    if not held: # Nobody holds a roof after the site falls.
     u.hp=0
     u.down=.01
+  elif u.beat: g.missions.patrol(g,site,u,dt)
   elif u.spec.has("foot"): walk(g,site,u,dt,held)
   elif RUNS.has(u.kind): strafe(g,site,u,dt,quiet)
   elif u.spec.has("air"): soar(g,site,u,dt,held,quiet)
@@ -1164,7 +1169,7 @@ func launch(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,direction:Vector3):
  shot.damage=arm.damage
  shot.size=arm.get("size",1.)
  shot.turn=arm.get("turn",0.)
- if u.arm()=="sam" and not guiding(site): shot.turn*=BLIND
+ if u.arm()=="sam" and (not guiding(site) or g.missions.dark(g,site.rank)): shot.turn*=BLIND
  shot.turn*=Armory.frame(g.world_zones).lock
  shot.by=u.kind
  if shot.turn>0.:
@@ -1387,6 +1392,9 @@ func tend(site:Site,medic:Unit,_dt:float):
    medic.goal=u.node.position
 
 func reinforce(g,site:Site):
+ if g.missions.yard_of(site.rank):
+  g.missions.reinforce(g,site)
+  return
  var route={}
  for post in layouts[site.rank].posts:
   if post.track.size()>1 and (route.is_empty() or post.course<route.course): route=post
@@ -1434,6 +1442,7 @@ func advance(g,dt:float):
     if distance>SLEEP: retire(rank)
    elif distance<WAKE: raise(g,rank)
   raids.advance(g,dt)
+  g.missions.advance(g,dt)
   for site in sites.values(): command(g,site,dt)
   skywatch.advance(g,self,dt)
  fly(g,dt)
@@ -1621,7 +1630,11 @@ func draw_threat(g):
  g.hud.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),g.RED if site.alert else AMBER)
  var raid:bool=rank>=Raids.KEY
  g.label(box.position+Vector2(17,25),site.title.to_upper() if raid else "RANK %d   %s"%[rank,site.title.to_upper()],16)
- var line=raids.orders(g,rank) if raid else "TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
+ var base:bool=g.missions.yard_of(rank)!=null
+ var line=g.missions.orders(g,rank) if base else raids.orders(g,rank) if raid else "TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
  g.label(box.position+Vector2(17,50),line,16,g.GOLD)
+ if base and not (site.alert and site.call>0.):
+  var unseen:bool=g.missions.hidden(rank)
+  g.label(box.position+Vector2(202,50),"HIDDEN" if unseen else "SEEN",14,Color("62e08f") if unseen else Color("9fb0b5"))
  if site.alert and site.call>0.:
   g.label(box.position+Vector2(202,50),"RADIO %d s"%ceili(CALL_TIME-site.call),14,g.RED)

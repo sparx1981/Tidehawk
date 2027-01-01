@@ -145,6 +145,9 @@ func action(g) -> String:
  if g.state!="": return ""
  if g.rover.active: return "GET OUT" if g.rover.can_leave() else ""
  if not active: return "GET OUT" if g.impacts.landed else ""
+ var job:String=g.missions.action(g)
+ if job!="": return job
+ if not g.missions.hold.is_empty(): return ""
  if craft_gap(g,feet)<USE or near_rover(g) or not g.rides.offer(g,USE).is_empty(): return "GET IN"
  if flat(feet,g.craft.position)>CALL_FROM and not g.hostiles.engaged(): return "CALL HELICOPTER"
  return ""
@@ -163,6 +166,8 @@ func act(g):
   "GET IN":
    climb_in(g)
   "CALL HELICOPTER": summon(g)
+  "": pass
+  _: g.missions.act(g)
 
 # Into whatever is closest: the helicopter, the vehicle left here, or one that belongs to somebody else.
 func climb_in(g):
@@ -624,6 +629,7 @@ func fire(g,way:Vector3,target):
   met=g.demolition.stop(g,from,end,false)
   end=met.p
  say(g,"shot",-13.)
+ g.missions.hear(g,position,34.,.55)
  g.haptics.pulse(g,.22,.05)
  g.weapons.flash(tip,2.2,5.,.05)
  g.weapons.puff(tip+way*.1,way*2.+velocity,Color(6.,3.4,1.1,.85),.05,.07,.10)

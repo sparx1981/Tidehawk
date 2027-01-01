@@ -236,9 +236,11 @@ func read_checkpoint(path:String) -> Dictionary:
  var done={}
  var marked={}
  if version>=11:
-  done=read_ids(data.get("jobs"),Sidework.jobs())
-  marked=read_ids(data.get("spotted"),recorders()+Sidework.jobs())
+  done=read_ids(data.get("jobs"),Sidework.jobs()+Sidework.base_marks())
+  marked=read_ids(data.get("spotted"),recorders()+Sidework.jobs()+Sidework.bases())
   if done==null or marked==null or (not done.is_empty() and not completed): return {}
+  # Nobody stays hidden on a job that was never done.
+  for id in Sidework.bases(): if done.has(id+Sidework.HIDDEN) and not done.has(id): return {}
  var restored_destroyed={}
  for id in saved_destroyed:
   if not id is String: return {}

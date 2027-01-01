@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.79",
+      "build": 80,
+      "changes": [
+        "Nine small enemy bases with a job inside each: blow up the power, steal the plans or free two prisoners.",
+        "Sneak past guards, knock them out from behind, or shoot your way in. Staying unseen pays 300 credits extra.",
+        "Headquarters sends you jobs over the radio while you fly. Look for the teal signs on the map."
+      ]
+    },
+    {
       "version": "0.78",
       "build": 79,
       "changes": [

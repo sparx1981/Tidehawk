@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+- Version 0.79 (80) adds jobs inside nine small walled bases: three sabotage jobs, three thefts and three rescues. You walk or drive in, do the job and get out again.
+- Headquarters calls each job in over the radio with a short written message. A teal sign shows it on the radar and the map. Voices follow in the next version.
+- Guards walk rounds, look ahead and hear running, engines, shots and blasts. Arcs on the screen show who is looking. You can knock a guard out from behind.
+- Being seen raises the alarm but never ends the job. Three more soldiers come down the road, twice at most, until you cut the power. Staying unseen adds 300 CR to the 600 CR.
+- Blown up generators leave Heron Delta, Mistfall Gorge or Cloudspire Peak without reinforcements and with poor missile aim. Plans and prisoners mark hidden finds.
+- Freed prisoners follow you and climb into the helicopter or any vehicle. They cannot be hurt.
+- Rockets can bring down the fence panels. The ground inside the bases and the tracks to them are worn bare, and the trees around them were planted again.
+- `tools/missions/check.gd` is new and covers all of this.
+- All twenty-nine test suites pass on desktop. Nobody has tried this on a phone yet.
+- Next: radio voices and music.
+
+## Previous milestones
+
 - Version 0.78 (79) makes every land and sea vehicle in the world drivable. Walk up to one and press GET IN.
 - 67 parked pickups, farm trucks and freight trucks and 25 moored fishing boats are there to take. Stopped drivers and fishers lend theirs too. Parked ones return home after you leave the area.
 - Gunfire makes enemy crews run. Their gun trucks, army trucks, fuel tankers, tanks and boats stay behind, damaged but usable. Rockets still wreck them.
@@ -13,9 +26,6 @@
 - `tools/rides/check.gd` is new and covers all of this.
 - After the release, 95 files of the earlier plants were deleted with the owner's approval. Commit `ea862bd` still has them.
 - All twenty-eight test suites pass on desktop. Nobody has tried this on a phone yet.
-- Next: feedback from the phone, then radio voices and music.
-
-## Previous milestones
 
 - Version 0.77 (78) lets buildings and trees take damage. Rockets blow holes you can see the room through, break windows, leave soot and start fires. Bullets leave pits.
 - Sheds, barns, silos, huts and small houses come down after enough hits and leave a heap of rubble. Large blocks are gutted but stay up. People run out before a house falls.
@@ -43,7 +53,7 @@
 - All twenty-five test suites pass on desktop. Nobody has tried this on a phone yet.
 
 - Version 0.74 (75) rebuilds all plants and the ground, with seven landscapes that look clearly different.
-- 466,730 trees and boulders are planted once by `tools/flora/plant.gd` and stored in `flora/grove.dat`. The models come from free Poly Haven scans. Rainforest has up to several hundred trees in each 120 m block, and a check makes sure no forest has holes.
+- 466,596 trees and boulders are planted once by `tools/flora/plant.gd` and stored in `flora/grove.dat`. The models come from free Poly Haven scans. Rainforest has up to several hundred trees in each 120 m block, and a check makes sure no forest has holes.
 - Trees no longer change model as you move. Leaf cards fold together with distance, then the tree fades into a picture of itself taken from 16 sides and 3 heights.
 - The ground has its own grass, soil and rock in each landscape. Farmland has ploughed fields and crops in rows. The whole island stays in view to 5.8 km.
 - `arrivals.gd` shows the name of a landscape when you enter it.

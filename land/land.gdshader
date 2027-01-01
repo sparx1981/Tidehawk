@@ -26,6 +26,8 @@ uniform sampler2D swell : repeat_enable,filter_linear_mipmap;
 // Ground beyond the tiles around the player: a tile folds away once the fine one stands.
 uniform bool distant=false;
 uniform sampler2D standing : filter_nearest,repeat_disable;
+// The two walled bases closest to the player: middle, heading, and how far the road is.
+uniform vec4 yards[2];
 #include "res://coast.gdshaderinc"
 #include "res://land/fields.gdshaderinc"
 varying vec3 world;
@@ -45,13 +47,33 @@ vec4 skin(float layer,vec2 uv,vec2 dx,vec2 dy,float away){
  return mix(near,textureGrad(soil_color,vec3(uv.yx*.137+.31,layer),dx.yx*.137,dy.yx*.137),away*.85);
 }
 
+// Boots and tires wear the grass off inside a base and along its track.
+float trodden(vec2 p,float fine,float broad){
+ float worn=0.;
+ for(int i=0;i<2;i++){
+  vec2 q=p-yards[i].xy;
+  if(yards[i].w<=0. || dot(q,q)>9200.) continue;
+  float c=cos(yards[i].z);
+  float s=sin(yards[i].z);
+  q=vec2(q.x*c-q.y*s,q.x*s+q.y*c);
+  float edge=(fine-.5)*3.2+(broad-.5)*4.;
+  vec2 over=abs(q)-vec2(12.4,10.4);
+  float inside=1.-smoothstep(-2.6,2.2,max(over.x,over.y)+edge);
+  float along=clamp((q.y-10.)/max(yards[i].w-10.,1.),0.,1.);
+  float side=abs(q.x-mix(-2.,0.,along));
+  float lane=(1.-smoothstep(.45,1.1,abs(side-.9)+edge*.16))*step(9.,q.y)*step(q.y,yards[i].w);
+  worn=max(worn,max(inside*(.72+.5*(broad-.5)),lane*.8));
+ }
+ return worn;
+}
+
 struct Ground { vec3 color; vec2 slope; float rough; float deep; };
 
-Ground lay(int r,vec2 p,vec2 dx,vec2 dy,float away,float fine,float broad,float steep,vec4 crop){
+Ground lay(int r,vec2 p,vec2 dx,vec2 dy,float away,float fine,float broad,float steep,vec4 crop,float worn){
  vec4 kind=layers[r];
  vec4 turf=skin(kind.x,p/kind.z,dx/kind.z,dy/kind.z,away);
  vec4 soil=skin(kind.y,p/kind.w,dx/kind.w,dy/kind.w,away);
- float bare=(fine-.5)*.75+(broad-.5)*1.15+soils[r].a-.5+steep*(r==2?.35:.8)+(soil.a-turf.a)*.38;
+ float bare=(fine-.5)*.75+(broad-.5)*1.15+soils[r].a-.5+steep*(r==2?.35:.8)+(soil.a-turf.a)*.38+worn*1.15;
  float m=smoothstep(-.13,.13,bare);
  vec3 tone=mix(turf_fresh[r],turf_faded[r],smoothstep(.22,.78,broad*.6+fine*.4));
  // Fields of red earth with rows of crops.
@@ -111,9 +133,11 @@ void fragment(){
  if(shares[2]>.3 && incline<.22 && world.y>6.) crop=furrows(p,gap,fine.a)*vec4(smoothstep(.3,.62,shares[2])*(1.-smoothstep(.12,.2,incline)),1.,1.,1.);
  float steep=smoothstep(.16,.42,incline);
  float tone=mix(broad.a,wide.a,.35);
- Ground g=lay(first,p,dx,dy,away,fine.a,tone,steep,crop);
+ float worn=trodden(p,fine.a,broad.a);
+ crop.x*=1.-worn;
+ Ground g=lay(first,p,dx,dy,away,fine.a,tone,steep,crop,worn);
  if(mixing>.01){
-  Ground o=lay(second,p,dx,dy,away,fine.a,tone,steep,crop);
+  Ground o=lay(second,p,dx,dy,away,fine.a,tone,steep,crop,worn);
   g.color=mix(g.color,o.color,mixing);
   g.slope=mix(g.slope,o.slope,mixing);
   g.rough=mix(g.rough,o.rough,mixing);

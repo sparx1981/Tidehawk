@@ -42,7 +42,7 @@ const SYMBOLS=[["held","Held by enemies. The number is its danger rank"],["boss"
  ["goal","Your next goal"],["camp","Field camp. Repair and refuel"],["cache","Supply cache"],["run","Heron Run time trial"],
  ["pin","Your waypoint"],["craft","You"],["storm","Coastal squall. Poor visibility"],
  ["convoy","Enemy convoy. Points the way it travels"],["patrol","Enemy boat patrol"],
- ["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"],
+ ["job","Small base with a job inside. Go in on foot"],["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"],
  ["dock","Mooring for the patrol boat"]]
 # Each filter keeps one kind of symbol. You, your waypoint and your next goal stay.
 const LAYERS=["ALL","MISSIONS","THREATS","SAFE ZONES","COLLECT"]
@@ -327,8 +327,8 @@ func kept(g,item:Dictionary) -> bool:
  var state=status(g,item.rank) if item.kind=="site" else ""
  if item.kind=="site" and item.rank==next_goal(g) and has_goal(g): return true
  match layer:
-  1: return item.kind in ["run","roof"] or state in ["held","unseen"]
-  2: return state=="held" or item.kind in ["convoy","drop"]
+  1: return item.kind in ["run","roof","job"] or state in ["held","unseen"]
+  2: return state=="held" or item.kind in ["convoy","drop","job"]
   3: return state in ["home","freed"] or item.kind in ["camp","dock"]
  return item.kind in ["cache","recorder","drop"]
 
@@ -355,6 +355,9 @@ func every_symbol(g) -> Array:
  for f in g.salvage.open(g):
   var p=flat(f.point)
   if zoom>=(1.1 if near_south(p) else .0 if layer>0 else .13): found.append({"kind":"drop" if f.drop>=0 else "recorder","find":f,"p":p})
+ for y in g.missions.listed(g):
+  var p=flat(y.center)
+  if zoom>=(1.1 if near_south(p) else .0): found.append({"kind":"job","job":y,"p":p})
  var raids=g.hostiles.raids
  for i in raids.raids.size():
   if not raids.on_map(g,raids.raids[i]): continue
@@ -503,6 +506,7 @@ func facts(g) -> Dictionary:
  var rows=[route(g,cursor)]
  if selection>=0: return site_facts(g,selection,rows)
  if chase>=0: return raid_facts(g,chase,rows)
+ for y in g.missions.listed(g): if cursor.is_equal_approx(flat(y.center)): return job_facts(g,y,rows)
  var find=g.salvage.chosen(g)
  if find!=null: return find_facts(g,find,rows)
  var cache:int=g.hangar.selected_cache(g)
@@ -550,6 +554,13 @@ func raid_facts(g,index:int,rows:Array) -> Dictionary:
  rows.append([("" if boats else "Travels between %s. "%job.ends)+"Carries fuel, rockets and a clue to a find.",SOFT])
  return {"title":job.name,"chip":"BOAT PATROL" if boats else "ENEMY CONVOY","tone":HELD,"rows":rows}
 
+func job_facts(g,y,rows:Array) -> Dictionary:
+ rows.append(["%s for %d CR, and %d CR more if nobody sees you."%[g.missions.WORK[y.job.work],Zones.Sidework.BASE_PAY,Zones.Sidework.HIDDEN_PAY],g.GOLD])
+ rows.append(["Land or park out of sight and walk in. One fence panel is torn open.",Color.WHITE])
+ rows.append([{"power":"%s then gets no reinforcements, and its missiles track poorly."%Zones.NAMES[y.job.get("feeds",0)],"plans":"The plans mark two finds on your map.",
+  "prisoners":"They follow you out. Bring a vehicle or call the helicopter close by."}[y.job.work],SOFT])
+ return {"title":y.job.name,"chip":"JOB INSIDE   /   DANGER %d"%y.job.level,"tone":g.missions.TEAL,"rows":rows}
+
 func find_facts(g,find,rows:Array) -> Dictionary:
  if find.drop>=0:
   rows.append(["Hover below 9 m over the crate for %d CR, full fuel and full rockets."%Zones.Sidework.DROP_PAY,g.GOLD])
@@ -579,6 +590,7 @@ func site_facts(g,rank:int,rows:Array) -> Dictionary:
    for id in Zones.EMPLACEMENTS[rank-1]: if not z.destroyed.has(id): guns+=1
    rows.append(["Rescue the crew for 1,500 CR",g.GOLD])
    rows.append(["Guarded by %d anti-air gun%s."%[guns,"" if guns==1 else "s"] if guns>0 else "The guns are down. Winch the crew aboard.",Color.WHITE])
+ if state=="held" and g.missions.dark(g,rank): rows.append(["Its power is cut. No reinforcements come, and its missiles track poorly.",FREED])
  rows.append([task(g,rank),SOFT])
  if state=="freed" and z.collected_black_boxes.has(Zones.Sidework.recorder(Zones.NAMES[rank])): rows.append(["Last log:  "+Zones.Sidework.RECORDERS[rank].log,Color("ffd2a6")])
  return {"title":Zones.NAMES[rank],"chip":chip,"tone":tone,"rows":rows}
@@ -871,6 +883,7 @@ func symbol(g,kind:String,p:Vector2,text="",r=17.):
    g.hostiles.raids.chevron(g,p,Vector3.RIGHT,r*.78,HELD)
    ripple(g,p,r)
   "recorder","drop": g.salvage.symbol(g,p,kind=="drop",r/13.)
+  "job": g.missions.symbol(g,p,text if text!="" else "plans",r/15.)
   "craft": arrow(g,p,0.)
   "dock": g.rover.sea.mark(g,p,r/15.,FREED)
   "storm": g.hud.draw_rect(Rect2(p-Vector2.ONE*r*.7,Vector2.ONE*r*1.4),Color(.48,.73,.92,.55))
@@ -1012,6 +1025,10 @@ func draw_markers(g,view:Rect2):
    "recorder","drop":
     symbol(g,item.kind,at,"",15.)
     if zoom>=.30: name_tag(g,at,item.find.name if item.kind=="drop" else "Recorder",15,Color("ffd2a6"),15.)
+   "job":
+    if selection<0 and cursor.is_equal_approx(item.p): g.ring(at,23.+sin(clock*3.2)*1.5,g.GOLD)
+    symbol(g,"job",at,item.job.job.work,15.)
+    if zoom>=.30: name_tag(g,at,item.job.job.name,15,Color("b9f5ec"),17.)
    "convoy":
     var raid=g.hostiles.raids.raids[item.rank]
     if item.rank==chase: g.ring(at,24.+sin(clock*3.2)*1.5,g.GOLD)

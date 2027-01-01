@@ -12,6 +12,7 @@ const CARRIERS=["tower","checkpoint","bunker","flak","radar","deckgun"]
 const GLOWS=["tower","checkpoint","depot","hangar","bunker","radar","mast","flak"]
 const AMBER=Color("ffc27a")
 const PAD=Color("bfe6ff")
+const FLOOD=Color("ffdcae")
 
 class Beam:
  var unit
@@ -38,7 +39,7 @@ func _ready():
   lamp.visible=false
   lamp.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
   add_child(lamp)
-  pool.append({"light":lamp,"want":null,"glow":0.})
+  pool.append({"light":lamp,"want":null,"glow":0.,"power":1.})
  var cone=CylinderMesh.new()
  cone.top_radius=.10
  cone.bottom_radius=REACH*.8*tan(WIDE)
@@ -87,7 +88,7 @@ func advance(g,dt:float):
   post(g,dark)
  for lamp in pool:
   lamp.glow=move_toward(lamp.glow,dark if lamp.want!=null else 0.,dt*2.5)
-  lamp.light.light_energy=lamp.glow*3.4
+  lamp.light.light_energy=lamp.glow*3.4*lamp.power
   lamp.light.visible=lamp.glow>.02
  for beam in beams: sweep(g,beam,dark,dt)
 
@@ -102,6 +103,7 @@ func place(g,dark:float):
   for site in g.hostiles.sites.values():
    for u in site.units:
     if u.hp>0 and u.kind in GLOWS: spots.append([u.node.position+Vector3.UP*(u.aim+2.2),AMBER])
+  for p in g.missions.glows(g): spots.append([p,FLOOD,19.,3.])
  spots.sort_custom(func(a,b): return here.distance_squared_to(a[0])<here.distance_squared_to(b[0]))
  spots.resize(mini(POOL,spots.size()))
  for lamp in pool:
@@ -118,6 +120,8 @@ func place(g,dark:float):
   lamp.want=spot[0]
   lamp.light.position=spot[0]
   lamp.light.light_color=spot[1]
+  lamp.light.omni_range=spot[2] if spot.size()>2 else 10.
+  lamp.power=spot[3] if spot.size()>3 else 1.
 
 # The closest working posts carry searchlights, two at most in each garrison.
 func post(g,dark:float):

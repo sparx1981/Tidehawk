@@ -41,6 +41,23 @@ const DROPS=[
  {"id":"drop/lookout-road","name":"Lookout road","level":13,"road":[13,.50],"units":["checkpoint","technical","elite","elite","rocketeer"]}
 ]
 
+# Small walled bases, and the job inside each one. missions.gd runs them.
+# at is the middle, in world metres. feeds is the site that goes dark with the power. cars stand in the yard.
+const BASE_PAY=600
+const HIDDEN_PAY=300       # On top, when nobody saw the pilot.
+const BASES=[
+ {"id":"job/reed-yard","name":"Reed yard","work":"power","level":5,"at":[-196,-264],"feeds":8},
+ {"id":"job/kapok-yard","name":"Kapok yard","work":"prisoners","level":7,"at":[-89,-744]},
+ {"id":"job/milestone-yard","name":"Milestone yard","work":"plans","level":8,"at":[-429,-686]},
+ {"id":"job/fogline-yard","name":"Fogline yard","work":"power","level":9,"at":[-1580,-1315],"feeds":11},
+ {"id":"job/creeper-yard","name":"Creeper yard","work":"prisoners","level":10,"at":[-1971,-2737]},
+ {"id":"job/quarry-yard","name":"Quarry yard","work":"plans","level":11,"at":[325,-3028]},
+ {"id":"job/summit-yard","name":"Summit yard","work":"power","level":12,"at":[2348,-3776],"feeds":13},
+ {"id":"job/dockside-yard","name":"Dockside yard","work":"prisoners","level":13,"at":[3973,-2588]},
+ {"id":"job/signal-yard","name":"Signal yard","work":"plans","level":14,"at":[4185,-3070]}
+]
+const HIDDEN="/hidden"     # Added to a job's id when it was done unseen.
+
 # One wreck in every zone, by rank. Dustbowl's stands at the airstrip and
 # belongs to flight.gd. at is the offset from the pad. turn is the heading.
 const RECORDERS={
@@ -70,4 +87,14 @@ static func jobs() -> Array:
  for job in CONVOYS+DROPS: list.append(job.id)
  return list
 
-static func pay(id:String) -> int: return DROP_PAY if id.begins_with("drop/") else CONVOY_PAY
+static func bases() -> Array: return BASES.map(func(job): return job.id)
+
+# What the save may hold for the walled bases: each job, and whether it was done unseen.
+static func base_marks() -> Array:
+ var list=bases()
+ for id in bases(): list.append(id+HIDDEN)
+ return list
+
+static func pay(id:String) -> int:
+ if id.begins_with("job/"): return HIDDEN_PAY if id.ends_with(HIDDEN) else BASE_PAY
+ return DROP_PAY if id.begins_with("drop/") else CONVOY_PAY

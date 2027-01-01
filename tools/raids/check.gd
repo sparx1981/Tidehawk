@@ -150,7 +150,8 @@ func ambush():
  for u in load: if u.hp>0: h.struck(g,u,999,u.node.position,false)
  assert(z.jobs.has("convoy/farm-run") and z.credits(3)==credits+300)
  assert(h.crates.size()==3 and not r.on_map(g,raid))
- # The papers mark the closest find.
+ # The papers mark the closest find. Headquarters may have called about a base on the way.
+ for id in z.Sidework.bases(): z.spotted.erase(id)
  assert(z.spotted.size()==1)
  var tip=s.finds.filter(func(f): return z.spotted.has(f.id))[0]
  for f in s.finds: assert(h.flat(f.point,load[0].node.position)>=h.flat(tip.point,load[0].node.position)-40.)

@@ -50,6 +50,8 @@ var nature_db=0.
 var alarm_db=0.
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
+var missions=preload("res://missions.gd").new()
+var radio=preload("res://radio.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
 var survey_hold=0.
@@ -402,6 +404,7 @@ func terrain():
  trial.build(self)
  add_child(hostiles)
  hostiles.build(self)
+ missions.build(self)
  salvage.build(self)
  full_world.beaches.dress(self)
  full_world.beaches.litter(self,stone,shapes)
@@ -926,6 +929,7 @@ func _ready():
  add_child(townsfolk)
  townsfolk.build(self)
  weapons.bang.connect(townsfolk.startle)
+ weapons.bang.connect(func(point,reach): missions.hear(self,point,minf(reach*.8,45.),1.))
  add_child(rides)
  rides.build(self)
  add_child(ambience)
@@ -1699,6 +1703,7 @@ func restore_checkpoint():
  recorder.visible=not world_zones.collected_black_boxes.has(WorldZones.DUSTBOWL_RECORDER)
  hangar.restore(self)
  salvage.restore(self)
+ missions.reset(self)
  defenses.reset(self)
  trial.reset()
  hostiles.reset()
@@ -2319,6 +2324,7 @@ func display():
  if trial.index==0 and timer>=trial.until:
   hangar.flight_hud(self,radar)
   salvage.flight_hud(self,radar)
+  missions.flight_hud(self,radar)
  if flying(): trial.draw_hud(self,radar)
  hostiles.draw_hud(self,radar)
  arrivals.draw(self)
@@ -2495,6 +2501,7 @@ func respawn():
  rides.reset()
  restore_checkpoint()
  hostiles.reset()
+ missions.reset(self)
  blaze.reset()
  lamps.reset()
  for shot in shots: shot[0].queue_free()
