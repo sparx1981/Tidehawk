@@ -11,6 +11,7 @@
 - Bumpers now stop at the true ends of enemy trucks and tanks. Long ones could be driven into before.
 - The frigate, a boss ship, is the one vessel you cannot take. Aircraft are not included.
 - `tools/rides/check.gd` is new and covers all of this.
+- After the release, 95 files of the earlier plants were deleted with the owner's approval. Commit `ea862bd` still has them.
 - All twenty-eight test suites pass on desktop. Nobody has tried this on a phone yet.
 - Next: feedback from the phone, then radio voices and music.
 

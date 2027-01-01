@@ -15,7 +15,7 @@ godot --headless -s tools/flora/check.gd
 godot --headless -s tools/check_biomes.gd
 ```
 
-The files of the earlier plants (`flora/branch*`, `crown*`, `spray*`, `card*`, `palm_*`, `plant?_?.res`, `stand.gd`, `materials/botany`, `materials/basalt` and the tools for them) are kept in the project for reference. `export_presets.cfg` leaves them out of the app. The notes on them follow.
+The files of the earlier plants were deleted after build 79. Commit `ea862bd` still has them. The older tools in this folder (`bounds.py`, `cards.py`, `crowns.py`, `palm.gd` and `sprays.gd`) made those files and need them to run. The notes on them follow.
 
 # Island flight vegetation and horizon • build 45
 
