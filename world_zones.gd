@@ -101,7 +101,7 @@ static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionar
 func grade(id:String) -> int:
  return maxi(modules.get(id,0),int(id in Armory.gifts(run_best_ms,liberated)))
 
-func fitted(id:String) -> bool: return id in loadout[Armory.ITEMS[id].slot]
+func fitted(id:String) -> bool: return id in loadout[Armory.ITEMS[id].slot] or id==Armory.flying(self)
 
 func power(id:String) -> int: return grade(id) if fitted(id) else 0
 

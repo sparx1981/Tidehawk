@@ -56,7 +56,7 @@ func run():
     g.state="TIDEHAWK"
     g.world_zones.run_best_ms=12430
     g.hangar.opened=true
-    g.hangar.selected=2
+    g.hangar.show_item("high_ground")
    g.hud.queue_redraw()
    await RenderingServer.frame_post_draw
    await RenderingServer.frame_post_draw

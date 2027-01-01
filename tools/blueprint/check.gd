@@ -116,8 +116,8 @@ func run():
  g.craft.position=g.HOME+Vector3.UP*5.
  g.speed=Vector3.ZERO
  g.state="PAUSED"
- press(g,JOY_BUTTON_RIGHT_SHOULDER)
- press(g,JOY_BUTTON_RIGHT_SHOULDER)
+ press(g,JOY_BUTTON_RIGHT_SHOULDER) # Open on Aircraft, then pass Ammo.
+ for i in 2: press(g,JOY_BUTTON_RIGHT_SHOULDER)
  press(g,JOY_BUTTON_DPAD_DOWN)
  assert(h.item()=="high_ground")
  press(g,JOY_BUTTON_A)

@@ -1,5 +1,5 @@
 // Paint jobs. hull.gdshader and panel.gdshader share these patterns.
-// 0 factory green, 1 jungle digital, 2 desert, 3 city, 4 shark.
+// 0 factory green, 1 jungle digital, 2 desert, 3 city, 4 shark, 5 stealth black.
 uniform int livery=0;
 // Shark mouth: front z, lip height, length and overall size.
 uniform vec4 mouth=vec4(-2.50,-.36,1.30,1.);
@@ -37,6 +37,7 @@ vec3 livery_color(vec3 p){
   vec3 c=mix(vec3(.034,.038,.046),vec3(.105,.116,.132),step(.34,n));
   return mix(c,vec3(.27,.29,.31),step(.72,n));
  }
+ if(livery==5) return vec3(.026,.030,.035)*(.86+.28*blotch(q*.7));
  return mix(vec3(.38,.40,.40),vec3(.030,.052,.078),smoothstep(-.36,-.24,p.y+.05*sin(p.z*2.1)));
 }
 // Grin, teeth and eye on both cheeks.

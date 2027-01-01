@@ -82,6 +82,14 @@ Tap a site or any spot on the map, then tap **Set waypoint** to mark it. A purpl
 
 Open **HQ hangar** from the title or pause screen. Hover slowly over Tidehawk Atoll to buy or change parts. Credits come from rescues, targets, contracts and freed sites. Blueprints come from supply caches and commanders.
 
+The **Aircraft** page holds three helicopters. Select one to see it live, with bars that compare it to the one you fly. A white mark shows yours. Every part and paint job you own fits all three, and swapping is free.
+
+| Helicopter | Price | What it does |
+| --- | --- | --- |
+| Light scout | Yours from the start | Quick, turns fast and is the smallest target |
+| Heavy gunship | 4,000 CR | Takes 40% less damage, hits harder and carries 6 more rockets. Slower, turns less sharply and is easier to hit |
+| Stealth helicopter | 5,000 CR and a blueprint | Gets 40% closer before guards see it. Everyone aims worse, and radar weapons reach less far. Carries 2 fewer rockets |
+
 The strip at the bottom shows your loadout: one kind of ammo, two extras, one armor part and one defense. Fitting a part you own is free, and a full slot gives up the part fitted first. Each part has three levels. The first is cheap and the later ones cost more.
 
 | Part | Use |
@@ -92,7 +100,7 @@ The strip at the bottom shows your loadout: one kind of ammo, two extras, one ar
 | Fast cooling | The cannon fires faster |
 | High Ground | More cannon damage from 8 m above the target. Win Heron Run to unlock it |
 | Splash extender | Rockets damage a wider circle |
-| Rocket racks | Carry up to 14 rockets |
+| Rocket racks | Carry up to 6 more rockets |
 | Composite armor | Every hit does less damage |
 | Reactive armor | Each plate stops one missile, shell or blast completely. Pads and camps rebuild the plates |
 | Flares | Missiles chase the flares, and the glare makes gunners shoot wide for three seconds |

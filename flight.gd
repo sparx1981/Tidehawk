@@ -23,7 +23,8 @@ var world_zones=WorldZones.new()
 var trial=preload("res://blueprint_run.gd").new()
 var hangar=preload("res://hangar.gd").new()
 var defenses=preload("res://defenses.gd").new()
-var airframe=preload("res://airframe.gd").new()
+const Airframe=preload("res://airframe.gd")
+var airframe=Airframe.new()
 var hostiles=preload("res://hostiles.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
 var sortie_complete=false
@@ -63,8 +64,8 @@ const GOLD = Color("ffbc59")
 const BLUE = Color("75f9ed")
 const RED = Color("ff6549")
 const PIN = Color("eba3fb")
-const MAIN_ROTOR_SPEED = 24.
-const TAIL_ROTOR_SPEED = 32.
+const MAIN_ROTOR_SPEED = Airframe.MAIN
+const TAIL_ROTOR_SPEED = Airframe.FAN
 const ROTOR_SHUTTER_SECONDS = 1. / 42.
 enum CameraMode { TACTICAL, CHASE, NOSE }
 const CAMERA_NAMES=["TACTICAL","CHASE","NOSE"]
@@ -783,55 +784,56 @@ func aircraft():
  Scenery.maps(hull,"skin","green_metal_rust")
  var glass=shader(preload("res://glass.gdshader"))
  surfaces["183544"+str(false)]=glass
- Scenery.loft(craft,[
+ var body=Node3D.new()
+ craft.add_child(body)
+ Scenery.loft(body,[
   [-2.51,.02,.02,-.32],[-2.43,.32,.17,-.3],[-2.12,.59,.32,-.27],
   [-1.48,.76,.47,-.22],[-.68,.83,.57,-.15],[-.4,.84,.69,-.06],
   [.57,.8,.73,-.028],[1.29,.61,.58,.015],[1.94,.34,.35,.07],
   [2.46,.248,.23,.12],[4.83,.108,.134,.36],[5.22,.04,.068,.4]
  ],hull)
- Scenery.loft(craft,[
+ Scenery.loft(body,[
   [-2.32,.27,.091,-.095],[-2.09,.555,.272,.016],
   [-1.35,.738,.51,.18],[-.83,.756,.535,.22],[-.48,.71,.409,.24],[-.26,.33,.27,.23]
  ],glass)
  # Cockpit frames, avionics and sensor turret.
- part(craft,Vector3(0,.437,-1.774),Vector3(.054,.078,1.18),steel).rotation.x=-.57
- part(craft,Vector3(0,.737,-.99),Vector3(.088,.062,.68),steel).rotation.x=-.09
- part(craft,Vector3(0,-.53,-2.18),Vector3(.48,.42,.48),steel,1)
- part(craft,Vector3(0,-.51,-2.398),Vector3(.21,.19,.076),"183544",1)
- part(craft,Vector3(0,1.09,0),Vector3(.43,.14,.43),"84827a",2)
+ part(body,Vector3(0,.437,-1.774),Vector3(.054,.078,1.18),steel).rotation.x=-.57
+ part(body,Vector3(0,.737,-.99),Vector3(.088,.062,.68),steel).rotation.x=-.09
+ part(body,Vector3(0,-.53,-2.18),Vector3(.48,.42,.48),steel,1)
+ part(body,Vector3(0,-.51,-2.398),Vector3(.21,.19,.076),"183544",1)
+ part(body,Vector3(0,1.09,0),Vector3(.43,.14,.43),"84827a",2)
  for z in [3.55,3.75]:
-  part(craft,Vector3(0,.25,z),Vector3(.38,.39,.079),"e6c67b",2).rotation.x=PI/2
- part(craft,Vector3(0,.65,5.04),Vector3(.16,1.69,.64),olive).rotation.x=.37
- part(craft,Vector3(0,.32,4.13),Vector3(2.24,.11,.47),olive)
- part(craft,Vector3(0,1.46,5.35),Vector3(.16,.16,.23),"ff2816",1,true)
- part(craft,Vector3(0,.84,0),Vector3(.19,.78,.19),steel,2)
- part(craft,Vector3(0,-.61,-2.14),Vector3(.15,.15,1.42),steel)
+  part(body,Vector3(0,.25,z),Vector3(.38,.39,.079),"e6c67b",2).rotation.x=PI/2
+ part(body,Vector3(0,.65,5.04),Vector3(.16,1.69,.64),olive).rotation.x=.37
+ part(body,Vector3(0,.32,4.13),Vector3(2.24,.11,.47),olive)
+ part(body,Vector3(0,1.46,5.35),Vector3(.16,.16,.23),"ff2816",1,true)
+ part(body,Vector3(0,.84,0),Vector3(.19,.78,.19),steel,2)
+ part(body,Vector3(0,-.61,-2.14),Vector3(.15,.15,1.42),steel)
  for i in [-1,1]:
-  part(craft,Vector3(i*.687,.32,-1.38),Vector3(.052,.67,.064),steel).rotation.z=i*.44
-  part(craft,Vector3(i*.77,.08,-.01),Vector3(.135,.695,.92),olive)
-  part(craft,Vector3(i*.839,.19,-.013),Vector3(.021,.42,.706),"183544")
-  part(craft,Vector3(i*.862,-.083,.255),Vector3(.038,.04,.18),"b6b4a4")
+  part(body,Vector3(i*.687,.32,-1.38),Vector3(.052,.67,.064),steel).rotation.z=i*.44
+  part(body,Vector3(i*.77,.08,-.01),Vector3(.135,.695,.92),olive)
+  part(body,Vector3(i*.839,.19,-.013),Vector3(.021,.42,.706),"183544")
+  part(body,Vector3(i*.862,-.083,.255),Vector3(.038,.04,.18),"b6b4a4")
   for j in 6:
-   part(craft,Vector3(i*.6,.844,.36+j*.093),Vector3(.255,.03,.045),steel)
+   part(body,Vector3(i*.6,.844,.36+j*.093),Vector3(.255,.03,.045),steel)
    var angle=j*TAU/6.
-   part(craft,Vector3(i*1.86+cos(angle)*.137,-.31+sin(angle)*.137,-.866),Vector3(.087,.058,.087),"101413",2).rotation.x=PI/2
-  part(craft,Vector3(i*.61,.57,1.85),Vector3(.354,.052,.354),"101413",2).rotation.x=PI/2
-  part(craft,Vector3(i*.58,.56,.53),Vector3(.62,.61,2.33),olive,1)
-  part(craft,Vector3(i*.58,.57,1.49),Vector3(.42,.45,.7),steel,2).rotation.x=PI/2
-  part(craft,Vector3(i*1.25,-.1,.1),Vector3(2,.15,.84),olive)
-  part(craft,Vector3(i*1.86,-.31,0),Vector3(.47,1.71,.47),steel,2).rotation.x=PI/2
-  part(craft,Vector3(i*2.18,0,0),Vector3(.13,.12,.18),"ff3018" if i<0 else "31ffb6",1,true)
-  part(craft,Vector3(i*.58,.58,-.515),Vector3(.43,.23,.43),steel,2).rotation.x=PI/2
-  part(craft,Vector3(i*.71,-.69,-1.57),Vector3(.122,.117,.339),steel).rotation.x=.39
-  part(craft,Vector3(i*1.24,.006,.13),Vector3(.108,.031,.81),"e7c575")
-  part(craft,Vector3(i*.71,-.75,.01),Vector3(.13,.13,2.96),steel)
+   part(body,Vector3(i*1.86+cos(angle)*.137,-.31+sin(angle)*.137,-.866),Vector3(.087,.058,.087),"101413",2).rotation.x=PI/2
+  part(body,Vector3(i*.61,.57,1.85),Vector3(.354,.052,.354),"101413",2).rotation.x=PI/2
+  part(body,Vector3(i*.58,.56,.53),Vector3(.62,.61,2.33),olive,1)
+  part(body,Vector3(i*.58,.57,1.49),Vector3(.42,.45,.7),steel,2).rotation.x=PI/2
+  part(body,Vector3(i*1.25,-.1,.1),Vector3(2,.15,.84),olive)
+  part(body,Vector3(i*1.86,-.31,0),Vector3(.47,1.71,.47),steel,2).rotation.x=PI/2
+  part(body,Vector3(i*2.18,0,0),Vector3(.13,.12,.18),"ff3018" if i<0 else "31ffb6",1,true)
+  part(body,Vector3(i*.58,.58,-.515),Vector3(.43,.23,.43),steel,2).rotation.x=PI/2
+  part(body,Vector3(i*.71,-.69,-1.57),Vector3(.122,.117,.339),steel).rotation.x=.39
+  part(body,Vector3(i*1.24,.006,.13),Vector3(.108,.031,.81),"e7c575")
+  part(body,Vector3(i*.71,-.75,.01),Vector3(.13,.13,2.96),steel)
   for z in [-.8,.78]:
-   part(craft,Vector3(i*.61,-.51,z),Vector3(.1,.62,.11),steel).rotation.z=-i*.42
- airframe.fit(self,hull,paint)
- craft.add_child(rotor)
+   part(body,Vector3(i*.61,-.51,z),Vector3(.1,.62,.11),steel).rotation.z=-i*.42
+ body.add_child(rotor)
  rotor.position.y=1.23
  add_rotor_disk(rotor, 9.1, MAIN_ROTOR_SPEED, .079)
- craft.add_child(tail)
+ body.add_child(tail)
  tail.position=Vector3(.21,.89,5.12)
  add_rotor_disk(tail, 1.48, TAIL_ROTOR_SPEED, .13, true)
  part(tail,Vector3.ZERO,Vector3(.16,.085,.16),steel,2).rotation.z=PI/2.
@@ -839,8 +841,9 @@ func aircraft():
   var a=j*PI/2
   var v=Vector3.RIGHT.rotated(Vector3.UP,a)
   part(rotor,v*.29,Vector3(.54,.105,.132),"797974").rotation.y=a
+ airframe.adopt(self,body,hull,paint,rotor,tail)
 
-func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ratio:float, vertical:bool=false):
+func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ratio:float, vertical:bool=false, blades:int=4):
  var disk=MeshInstance3D.new()
  var plane=PlaneMesh.new()
  plane.size=Vector2.ONE
@@ -849,6 +852,7 @@ func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ra
  var material=shader(preload("res://blades.gdshader"))
  material.set_shader_parameter("shutter_angle", angular_speed * ROTOR_SHUTTER_SECONDS)
  material.set_shader_parameter("chord_ratio", chord_ratio)
+ material.set_shader_parameter("blades", float(blades))
  material.set_shader_parameter("sweep_direction", -1. if vertical else 1.)
  # Draw after the refractive water and before local mist.
  material.render_priority=1
@@ -1102,6 +1106,7 @@ func _input(e):
  if state in ["TIDEHAWK","PAUSED"] and not changelog_open:
   if (tap and hangar_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_H) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_SHOULDER):
    hangar.opened=true
+   hangar.settle(self)
    hud.queue_redraw()
    return
   var shortcut=e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_LEFT_SHOULDER
@@ -1421,7 +1426,8 @@ func flight_surface(p:Vector2) -> float:
  return maxf(roads.deck(p),maxf(ground,full_world.pass_roof(p)))
 
 func advance_flight(axis:Vector2,dt:float):
- speed=Motion.horizontal(speed,axis,dt)
+ var frame=Armory.frame(world_zones)
+ speed=Motion.horizontal(speed,axis,dt,frame.speed,frame.thrust)
  craft.position+=speed*dt
  var bounds=WorldZones.FOOTPRINT
  craft.position.x=clampf(craft.position.x,bounds.position.x,bounds.end.x)
@@ -1495,7 +1501,8 @@ func controls(dt):
  var tuning=preferences.values[2]
  var climb=right_stick.y*(1. if tuning[2] else -1.)
  altitude_trim=clampf(altitude_trim+climb*tuning[1]*dt,-1.2,60.)
- craft.rotation.y-=right_stick.x*dt*2.2*tuning[0]*.01
+ var agility:float=Armory.frame(world_zones).turn
+ craft.rotation.y-=right_stick.x*dt*2.2*tuning[0]*.01*agility
  var axis=view_axis(stick)
  # Only deliberate yaw and firing at a locked target may change heading.
  var dir=Vector3.ZERO
@@ -1529,7 +1536,7 @@ func controls(dt):
  if locked and shooting: dir=target.node.position-craft.position
  var yaw=atan2(-dir.x,-dir.z)
  if Vector2(dir.x,dir.z).length()>.08:
-  craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*9.)
+  craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*9.*agility)
  else: yaw=craft.rotation.y
  aim_point=target.node.position+Vector3.UP*hostiles.aim_height(target) if locked else free_aim()
  var aligned=absf(angle_difference(craft.rotation.y,yaw))<.26
@@ -1543,6 +1550,7 @@ func controls(dt):
   trigger_buffer=0.
   var round_power=cannon_power(target)
   var ammo=Armory.ammo(world_zones)
+  weapons.warhead=Armory.frame(world_zones).warhead
   weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0)
  trigger_buffer-=dt
  rocket_buffer-=dt
@@ -1564,7 +1572,7 @@ func combat(dt):
   var diff=craft.position-g.node.position
   g.node.rotation.y=atan2(-diff.x,-diff.z)
   g.delay-=dt
-  if diff.length()<20 and g.delay<=0 and not defenses.hidden(self) and not defenses.jamming():
+  if diff.length()<20.*Armory.frame(world_zones).lock and g.delay<=0 and not defenses.hidden(self) and not defenses.jamming():
    g.delay=randf_range(1.15,1.82)
    var start=g.node.to_global(Vector3(0,1.19,-2.06))
    var direction=start.direction_to(craft.position+speed*.19)
@@ -1581,7 +1589,7 @@ func combat(dt):
   shot[0].position+=shot[1]*dt
   shot[2]-=dt
   var closest=Geometry3D.get_closest_point_to_segment(craft.position,old,shot[0].position)
-  if closest.distance_to(craft.position)<1.45:
+  if closest.distance_to(craft.position)<Armory.frame(world_zones).size+.05:
    hit=.32
    harm(8.)
    weapons.burst(closest,false,false,true)
@@ -1811,7 +1819,7 @@ func populate_forest(budget=2):
  if forest.visible: forest.stream(self,cam.position,budget)
 
 func update_view(dt):
- airframe.paint(hangar.coat(self))
+ airframe.display(self,hangar.model(self),hangar.coat(self))
  trial.refresh(self)
  roads.history.tick(craft.position,dt)
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
@@ -1843,8 +1851,7 @@ func update_view(dt):
   recovery_cable.scale.y=cable.length()
  full_world.refresh(craft.position)
  engine.pitch_scale=.88+minf(speed.length(),34.)*.023
- rotor.rotation.y+=dt*MAIN_ROTOR_SPEED
- tail.rotation.x+=dt*TAIL_ROTOR_SPEED
+ airframe.animate(self,dt)
  update_camera(dt)
  populate_forest()
  weather.advance(dt if state=="" else 0.,craft.position,cam.position)
@@ -1894,7 +1901,7 @@ func update_camera(dt:float):
   focus=pose.origin+forward*(3.1+4.*cruise_scale)+Vector3.UP*.25
   offset=Vector3.UP*(5.4+3.*cruise_scale)-forward*(13.5+11.*cruise_scale)
  elif mode==CameraMode.NOSE:
-  var nose=pose*Vector3(0.,.22,-2.64)
+  var nose=pose*airframe.current().nose
   nose.y=maxf(nose.y,maxf(roof_at(Vector2(nose.x,nose.z)).end.y,height(nose.x,nose.z))+1.1)
   var forward=Vector3.FORWARD.rotated(Vector3.UP,heading)
   focus=nose+forward*22.-Vector3.UP*5.1

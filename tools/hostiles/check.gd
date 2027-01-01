@@ -395,6 +395,60 @@ func defenses():
  z.loadout=z.Armory.empty()
  h.advance(g,STEP)
  assert(site.alert)
+ # The stealth helicopter gets closer still, and its paint helps on top.
+ for check in [["stealth",.62,false],["stealth",.57,true],["heavy",.98,true]]:
+  site=ready_for(6)
+  guard=one(site,"rifleman")
+  for other in site.units.duplicate():
+   if other!=guard:
+    other.node.queue_free()
+    site.units.erase(other)
+  fit(check[0],1)
+  guard.node.position=site.center+Vector3.UP*12.
+  g.craft.position=guard.node.position+Vector3(guard.spec.sight*check[1],1.,0.)
+  h.advance(g,STEP)
+  assert(site.alert==check[2],check[0])
+ # Radar weapons reach it less far, and missiles turn after it more slowly.
+ var turns={}
+ for id in ["scout","stealth"]:
+  site=ready_for(12)
+  z.loadout=z.Armory.empty()
+  z.loadout.craft=[id]
+  var battery=one(site,"sam")
+  g.craft.position=battery.node.position+Vector3(0.,9.,12.)
+  h.rounds.clear()
+  h.launch(g,site,battery,h.ARMS.sam,battery.node.position+Vector3.UP*2.,Vector3.UP)
+  turns[id]=h.rounds[0].turn
+  # Hold the battery's trigger open just past the shorter reach.
+  for other in site.units.duplicate():
+   if other!=battery:
+    other.node.queue_free()
+    site.units.erase(other)
+  battery.node.position=site.center+Vector3.UP*14.
+  g.craft.position=battery.node.position+Vector3(h.ARMS.sam.reach*.8,4.,0.)
+  h.sound_alarm(g,site)
+  h.rounds.clear()
+  site.pulse=0.
+  var launched=false
+  for i in 240:
+   h.advance(g,STEP)
+   launched=launched or not h.rounds.is_empty()
+  assert(launched==(id=="scout"),id)
+ assert(is_equal_approx(turns.stealth,turns.scout*.6))
+ # A bigger aircraft catches rounds that pass the scout by.
+ for check in [["scout",false],["heavy",true]]:
+  site=ready_for(6)
+  z.loadout=z.Armory.empty()
+  z.loadout.craft=[check[0]]
+  g.craft.position=site.center+Vector3.UP*20.
+  g.hp=100.
+  h.rounds.clear()
+  h.launch(g,site,one(site,"rifleman"),h.ARMS.rifle,g.craft.position+Vector3(-2.,1.6,0.),Vector3.RIGHT)
+  for i in 30: h.fly(g,STEP)
+  assert((g.hp<100.)==check[1],check[0])
+ g.hp=100.
+ z.loadout=z.Armory.empty()
+ z.modules={}
  # The jammer silences anti-air, launchers, aircraft and radios. Rifles fire on.
  fit("jammer",3)
  d.reset(g)

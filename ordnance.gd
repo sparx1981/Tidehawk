@@ -186,9 +186,14 @@ func piece(parent,offset,size,code,glow=false,round_body=false):
  if round_body: obj.rotation.x=PI/2
  return obj
 
+# Where the aircraft in use carries its weapons. airframe.gd sets these.
+var gun=Vector3(0.,-.61,-2.84)
+var pod=Vector3(1.86,-.31,-.95)
+var warhead=6               # Damage of a direct rocket hit, set before firing.
+
 # power is the damage of one cannon round. Fractions carry over to later rounds.
 func launch(craft,destination,target,heavy,power=1.,ammo="",grade=0):
- var start=craft.to_global(Vector3(side*1.86,-.31,-.95) if heavy else Vector3(0,-.61,-2.84))
+ var start=craft.to_global(pod*Vector3(side,1.,1.) if heavy else gun)
  var dir=start.direction_to(destination)
  var body=Node3D.new()
  add_child(body)
@@ -217,7 +222,7 @@ func launch(craft,destination,target,heavy,power=1.,ammo="",grade=0):
  body.look_at(destination,Vector3.UP if absf(dir.y)<.98 else Vector3.FORWARD)
  muzzle(start,dir,heavy)
  sound("launch" if heavy else "cannon",-5. if heavy else -8.)
- var damage=6
+ var damage=warhead
  if not heavy:
   carry+=power
   damage=int(carry+.0001)

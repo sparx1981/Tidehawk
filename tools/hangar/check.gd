@@ -89,7 +89,7 @@ func run():
  print("PASS three cache locations, proximity, hover resets, failed save, chart input and one-time rewards")
  g.state="PAUSED"
  tap(g,h.button().get_center())
- tap(g,h.tab_rect(1).get_center())
+ tap(g,h.tab_rect(2).get_center())
  tap(g,h.row(g,0).get_center())
  tap(g,h.buy_rect(g).get_center())
  assert(h.opened and h.item()=="cooling" and not h.confirming and h.blocked(g,"cooling")=="HQ ONLY")
@@ -134,6 +134,7 @@ func run():
  print("PASS live cannon interval and reduced flak damage")
  loadouts(g,path)
  paint(g)
+ fleet(g)
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  data.credits=999999
  data.blueprints=999
@@ -245,7 +246,8 @@ func loadouts(g,path:String):
  assert(z.modules.high_ground==2 and z.credits(g.stage)==before-1200)
  # Level numbers reach the cannon, the rockets, the blast and the hull.
  z.modules={"cooling":3,"splash":3,"racks":3,"composite":3,"high_ground":2,"ap":2}
- z.loadout={"ammo":["ap"],"extra":["cooling","racks"],"armor":["composite"],"defense":[]}
+ z.loadout=A.empty()
+ z.loadout.merge({"ammo":["ap"],"extra":["cooling","racks"],"armor":["composite"]},true)
  assert(is_equal_approx(A.value(z,"cooling",.13),.06) and A.rockets(z)==14 and is_equal_approx(A.plating(z),.6))
  assert(is_equal_approx(A.cannon(z,"tank",true),2.1) and is_equal_approx(A.cannon(z,"rifleman",true),1.))
  z.loadout.extra=["splash","high_ground"]
@@ -284,14 +286,15 @@ func paint(g):
  g.state="PAUSED"
  h.opened=true
  var frame=g.airframe
- assert(not frame.trim.is_empty() and frame.trim.all(func(p): return p.material_override==frame.factory))
+ var skin=frame.current()
+ assert(not skin.trim.is_empty() and skin.trim.all(func(p): return p.material_override==skin.metal))
  pick(g,"jungle")
  g.update_view(.016)
- assert(frame.coat=="jungle" and A.paint(z)=="" and frame.hull.get_shader_parameter("livery")==1)
- assert(frame.trim.all(func(p): return p.material_override==frame.panels))
+ assert(frame.coat=="jungle" and A.paint(z)=="" and skin.hull.get_shader_parameter("livery")==1)
+ assert(skin.trim.all(func(p): return p.material_override==skin.panels))
  h.opened=false
  g.update_view(.016)
- assert(frame.coat=="" and frame.trim.all(func(p): return p.material_override==frame.factory))
+ assert(frame.coat=="" and skin.trim.all(func(p): return p.material_override==skin.metal))
  h.opened=true
  # Bought with credits, or given for a feat.
  var before=z.credits(g.stage)
@@ -328,6 +331,113 @@ func paint(g):
  z.liberated=kept[3]
  g.checkpoint_path=kept[4]
  print("PASS paint preview, purchase, feats, camouflage and saved colors")
+
+# Three helicopters: preview, purchase, how each one flies, and the save.
+func fleet(g):
+ var z=g.world_zones
+ var h=g.hangar
+ var A=z.Armory
+ var frame=g.airframe
+ var kept=[z.modules.duplicate(),z.loadout.duplicate(true),z.liberated.duplicate(),z.collected_caches.duplicate(),g.checkpoint_path]
+ g.checkpoint_path=""
+ z.modules={}
+ z.loadout=A.empty()
+ z.liberated.clear()
+ for rank in [5,6,7,9]: z.liberated[rank]=true
+ z.collected_caches.clear()
+ g.state="PAUSED"
+ g.craft.position=g.HOME+Vector3.UP*5.
+ g.speed=Vector3.ZERO
+ h.opened=true
+ h.tab=0
+ h.settle(g)
+ assert(h.item()=="scout" and z.fitted("scout") and A.flying(z)=="scout" and g.airframe.flown=="scout")
+ press(g,JOY_BUTTON_A) # Already flying it.
+ assert(z.loadout.craft.is_empty())
+ # Looking at a helicopter shows it. Leaving the page puts the old one back.
+ pick(g,"heavy")
+ g.update_view(.016)
+ assert(frame.flown=="heavy" and frame.current().root.visible and not frame.bodies.scout.root.visible)
+ assert(g.rotor==frame.current().rotor and g.rotor!=frame.bodies.scout.rotor and A.flying(z)=="scout")
+ h.turn_page(g,1)
+ g.update_view(.016)
+ assert(frame.flown=="scout" and frame.bodies.scout.root.visible and not frame.bodies.heavy.root.visible and g.rotor==frame.bodies.scout.rotor)
+ # The stealth helicopter also takes a blueprint.
+ pick(g,"stealth")
+ assert(z.blueprints()==0 and h.blocked(g,"stealth")=="NEEDS A BLUEPRINT")
+ var before=z.credits(g.stage)
+ assert(before>=4000)
+ pick(g,"heavy")
+ for i in 2: tap(g,h.buy_rect(g).get_center())
+ assert(z.loadout.craft==["heavy"] and z.credits(g.stage)==before-4000 and A.flying(z)=="heavy")
+ tap(g,h.fit_rect(g).get_center()) # There is no way to fly nothing.
+ assert(A.flying(z)=="heavy" and not z.fitted("scout"))
+ # Each one has its own hull, load, guns and mounts.
+ g.hp=100.
+ g.defenses.plates=0
+ g.harm(10.)
+ assert(is_equal_approx(g.hp,94.) and A.rockets(z)==14 and is_equal_approx(A.cannon(z,"truck",false),1.35))
+ h.opened=false
+ g.update_view(.016)
+ assert(g.weapons.pod==frame.current().pod and g.weapons.gun==frame.current().gun)
+ var tops={}
+ var climbs={}
+ for id in A.FRAMES:
+  z.loadout.craft=[id]
+  g.craft.position=Vector3(0.,60.,0.)
+  g.speed=Vector3.ZERO
+  for i in 30: g.advance_flight(Vector2.RIGHT,1./60.)
+  climbs[id]=g.speed.length()
+  for i in 270: g.advance_flight(Vector2.RIGHT,1./60.)
+  tops[id]=g.speed.length()
+ assert(is_equal_approx(tops.scout,64.) and is_equal_approx(tops.heavy,50.) and is_equal_approx(tops.stealth,64.))
+ assert(climbs.heavy<climbs.scout and climbs.scout<climbs.stealth)
+ g.speed=Vector3.ZERO
+ g.craft.position=g.HOME+Vector3.UP*5.
+ # The bays open to fire and close again.
+ z.loadout.craft=["stealth"]
+ g.update_view(.016)
+ assert(frame.current().doors.size()==2 and frame.bay==0.)
+ g.reload_time=.6
+ for i in 20: g.update_view(.016)
+ assert(frame.bay==1. and absf(frame.current().doors[0].rotation.z)>1.)
+ g.reload_time=0.
+ for i in 40: g.update_view(.016)
+ assert(frame.bay==0.)
+ # The choice is saved, and a save cannot claim an unbought helicopter.
+ z.loadout.craft=["heavy"]
+ var file="user://fleet-%d.json"%Time.get_ticks_usec()
+ assert(z.write_checkpoint(file,3,true)==OK)
+ var reader=g.WorldZones.new()
+ assert(not reader.read_checkpoint(file).is_empty() and A.flying(reader)=="heavy" and reader.modules=={"heavy":1})
+ var data=JSON.parse_string(FileAccess.get_file_as_string(file))
+ data.loadout.craft=["stealth"]
+ store_at(file,data)
+ assert(reader.read_checkpoint(file).is_empty() and A.flying(reader)=="heavy")
+ data.loadout.erase("craft") # Saves from before the fleet.
+ store_at(file,data)
+ assert(not reader.read_checkpoint(file).is_empty() and A.flying(reader)=="scout")
+ DirAccess.remove_absolute(file)
+ # Swapping back is free, and only happens at base.
+ h.opened=true
+ pick(g,"scout")
+ g.craft.position+=Vector3(90.,0.,0.)
+ press(g,JOY_BUTTON_A)
+ assert(A.flying(z)=="heavy")
+ g.craft.position=g.HOME+Vector3.UP*5.
+ before=z.credits(g.stage)
+ g.rockets=14
+ press(g,JOY_BUTTON_A)
+ assert(A.flying(z)=="scout" and z.credits(g.stage)==before and g.rockets==8)
+ h.opened=false
+ g.hp=100.
+ z.modules=kept[0]
+ z.loadout=kept[1]
+ z.liberated=kept[2]
+ z.collected_caches=kept[3]
+ g.checkpoint_path=kept[4]
+ g.update_view(.016)
+ print("PASS three helicopters, previews, purchase, handling, weapon bays and saved choice")
 
 # Prices stay inside what a full campaign pays, and every enemy has a weakness.
 func catalogue(g):

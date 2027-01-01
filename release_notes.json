@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.58",
+      "build": 59,
+      "changes": [
+        "Two new helicopters at the HQ hangar. The heavy gunship is tough and hits hard, but it is slower. The stealth helicopter is hard to spot and hard to hit.",
+        "The new Aircraft page shows each helicopter live, with bars that compare speed, armor, weapons and stealth.",
+        "All your parts and paint jobs fit every helicopter, and swapping at HQ is free."
+      ]
+    },
+    {
       "version": "0.57",
       "build": 58,
       "changes": [

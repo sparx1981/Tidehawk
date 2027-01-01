@@ -2,8 +2,8 @@ extends RefCounted
 
 # Everything the hangar sells and what it does. world_zones.gd stores which
 # levels are owned and fitted. Flight, weapons and garrisons read numbers here.
-const SLOTS={"ammo":1,"extra":2,"armor":1,"defense":1,"paint":1}
-const TABS=[["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"],["defense","DEFENSE"],["paint","PAINT"]]
+const SLOTS={"ammo":1,"extra":2,"armor":1,"defense":1,"paint":1,"craft":1}
+const TABS=[["craft","AIRCRAFT"],["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"],["defense","DEFENSE"],["paint","PAINT"]]
 # cost: credits for each level. blueprint: the first level also needs one.
 # value: the number each level gives. The caller supplies the unfitted number.
 const ITEMS={
@@ -55,8 +55,26 @@ const ITEMS={
   "levels":["Get 15% closer in the city and port"]},
  "shark":{"slot":"paint","name":"Shark mouth","cost":[600],"value":[4],
   "about":"Finish Heron Run in under 12 seconds to earn it, or buy it now.",
-  "levels":["Looks fierce. Hides nothing."]}
+  "levels":["Looks fierce. Hides nothing."]},
+ "scout":{"slot":"craft","name":"Light scout","cost":[0],"value":[0],
+  "about":"Your first helicopter. It is quick, turns fast and is the hardest to hit.",
+  "levels":["Small, quick and simple"]},
+ "heavy":{"slot":"craft","name":"Heavy gunship","cost":[4000],"value":[0],
+  "about":"A tank in the air. It hits harder and carries 6 more rockets, but it is slower and a bigger target.",
+  "levels":["Takes 40% less damage and hits harder"]},
+ "stealth":{"slot":"craft","name":"Stealth helicopter","cost":[5000],"blueprint":true,"value":[0],
+  "about":"Hard to spot, hard to aim at, and missiles follow it poorly. Its hidden bays hold 2 fewer rockets.",
+  "levels":["Get 40% closer before guards see you"]}
 }
+# How each helicopter flies. speed is in metres a second. hull multiplies
+# damage taken, seen the range guards spot from, and lock the reach of radar
+# weapons and how hard missiles turn. blur spoils aim. rating fills the hangar's bars.
+const FRAMES={
+ "scout":{"speed":64.,"thrust":1.,"turn":1.,"hull":1.,"gun":0.,"warhead":6,"rockets":0,"seen":1.,"lock":1.,"blur":0.,"size":1.4,"rating":[.9,.4,.45,.35]},
+ "heavy":{"speed":50.,"thrust":.68,"turn":.75,"hull":.6,"gun":.35,"warhead":9,"rockets":6,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"rating":[.6,.9,.95,.2]},
+ "stealth":{"speed":64.,"thrust":1.25,"turn":1.2,"hull":.85,"gun":0.,"warhead":6,"rockets":-2,"seen":.6,"lock":.6,"blur":.075,"size":1.5,"rating":[1.,.55,.4,.95]}
+}
+const RATINGS=["Speed","Armor","Weapons","Stealth"]
 const HIDES={"desert":[4,5,6,7],"jungle":[8,9,10,11,12,13],"city":[14,15]}
 const SPOTTED=.85           # Sight range against matching camouflage.
 const SHARK_MS=12000
@@ -103,14 +121,18 @@ static func ammo(z) -> String: return z.loadout.ammo[0] if not z.loadout.ammo.is
 
 static func defense(z) -> String: return z.loadout.defense[0] if not z.loadout.defense.is_empty() else ""
 
+static func flying(z) -> String: return z.loadout.craft[0] if not z.loadout.craft.is_empty() else "scout"
+
+static func frame(z) -> Dictionary: return FRAMES[flying(z)]
+
 static func paint(z) -> String: return z.loadout.paint[0] if not z.loadout.paint.is_empty() else ""
 
 # How much of its usual range a garrison can spot the aircraft from.
-static func stealth(z,rank:int) -> float: return SPOTTED if rank in HIDES.get(paint(z),[]) else 1.
+static func stealth(z,rank:int) -> float: return frame(z).seen*(SPOTTED if rank in HIDES.get(paint(z),[]) else 1.)
 
-# Everything given for a feat, without payment.
+# Everything given for a feat, without payment. The scout is always yours.
 static func gifts(best_ms:int,freed:Dictionary) -> Array:
- var list=[]
+ var list=["scout"]
  if best_ms>0: list.append("high_ground")
  if best_ms>0 and best_ms<SHARK_MS: list.append("shark")
  for id in ITEMS:
@@ -119,9 +141,9 @@ static func gifts(best_ms:int,freed:Dictionary) -> Array:
 
 static func plates(z) -> int: return value(z,"reactive",0)
 
-static func plating(z) -> float: return 1.-value(z,"composite",0.)
+static func plating(z) -> float: return (1.-value(z,"composite",0.))*frame(z).hull
 
-static func rockets(z) -> int: return value(z,"racks",ROCKETS)
+static func rockets(z) -> int: return value(z,"racks",ROCKETS)+frame(z).rockets
 
 static func blast(z) -> float: return value(z,"splash",BLAST)
 
@@ -133,7 +155,7 @@ static func cannon(z,kind:String,above:bool) -> float:
  var bonus=value(z,"high_ground",0.) if above else 0.
  var id=ammo(z)
  if id!="" and kind in WEAK[id]: bonus+=value(z,id,0.)
- return 1.+bonus*(.5 if kind in COMMANDERS else 1.)
+ return 1.+frame(z).gun+bonus*(.5 if kind in COMMANDERS else 1.)
 
 # The rounds that suit most of a garrison's targets, by their strength.
 static func best_rounds(posts:Array,kinds:Dictionary) -> String:

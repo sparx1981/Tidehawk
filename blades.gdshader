@@ -5,20 +5,20 @@ uniform vec3 to_sun;
 uniform float shutter_angle = .57;
 uniform float chord_ratio = .064;
 uniform float sweep_direction = 1.;
+uniform float blades = 4.;
 varying vec2 disk;
 varying vec3 rotor_axis;
-
-const float BLADE_SPACING = TAU / 4.;
 
 void vertex(){
  disk = VERTEX.xz * 2.;
  rotor_axis = normalize(MODEL_MATRIX[1].xyz);
 }
 
-// Integral of the four repeating blade intervals, including across the wrap.
+// Integral of the repeating blade intervals, including across the wrap.
 float blade_integral(float angle, float blade_width){
- float cycle = floor(angle / BLADE_SPACING);
- return cycle * blade_width + clamp(angle - cycle * BLADE_SPACING, 0., blade_width);
+ float spacing = TAU / blades;
+ float cycle = floor(angle / spacing);
+ return cycle * blade_width + clamp(angle - cycle * spacing, 0., blade_width);
 }
 
 void fragment(){

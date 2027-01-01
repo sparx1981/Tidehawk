@@ -1022,6 +1022,8 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
   return
  var arm=ARMS[u.arm()]
  var sharp=(site.rank-4)/11.
+ # Radar-aimed weapons pick up the stealth helicopter late.
+ var reach:float=arm.reach*(Armory.frame(g.world_zones).lock if u.arm() in ["flak","sam"] else 1.)
  var target:Vector3=g.craft.position
  var mount:Node3D=u.gun if u.gun else u.node
  var from:Vector3=mount.global_transform*u.spec.get("muzzle",Vector3(.13,.92,-.6))
@@ -1034,7 +1036,7 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
    shoot(g,site,u,arm,from,sharp)
    if u.burst==0: u.pick+=1
   return
- if u.clock>0. or site.pulse>0. or distance>arm.reach or not in_view(g,u): return
+ if u.clock>0. or site.pulse>0. or distance>reach or not in_view(g,u): return
  # A bunker covers only the ground its slit faces.
  if u.spec.has("arc") and (-u.node.basis.z).dot(u.node.position.direction_to(target).slide(Vector3.UP).normalized())<u.spec.arc: return
  # One trigger at a time keeps a crowded site readable and survivable.
@@ -1056,7 +1058,7 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  var flight=minf(from.distance_to(target)/arm.speed,.9)
  target+=g.speed*flight*lerpf(.30,.66,sharp)
  var direction=from.direction_to(target)
- var wobble=arm.spread*lerpf(1.35,.8,sharp)+(.17 if g.defenses.dazzling() else 0.)
+ var wobble=arm.spread*lerpf(1.35,.8,sharp)+(.17 if g.defenses.dazzling() else 0.)+Armory.frame(g.world_zones).blur
  var straight=direction
  for i in arm.get("pellets",1):
   direction=(straight+Vector3(random.randf_range(-1.,1.),random.randf_range(-1.,1.),random.randf_range(-1.,1.))*wobble).normalized()
@@ -1075,6 +1077,7 @@ func launch(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,direction:Vector3):
  shot.size=arm.get("size",1.)
  shot.turn=arm.get("turn",0.)
  if u.arm()=="sam" and not guiding(site): shot.turn*=BLIND
+ shot.turn*=Armory.frame(g.world_zones).lock
  shot.by=u.kind
  if shot.turn>0.:
   shot.node=kit.piece(self,"missile",from)
@@ -1091,6 +1094,7 @@ func orient(shot:Round):
 
 func fly(g,dt:float):
  var craft:Vector3=g.craft.position
+ var size:float=Armory.frame(g.world_zones).size
  for i in range(rounds.size()-1,-1,-1):
   var shot=rounds[i]
   var old=shot.p
@@ -1107,7 +1111,7 @@ func fly(g,dt:float):
   var near=Geometry3D.get_closest_point_to_segment(craft,old,shot.p)
   var spent=shot.life<=0.
   # A missile that took a flare passes the aircraft by.
-  if near.distance_to(craft)<1.4 and g.hp>0. and shot.lure==null:
+  if near.distance_to(craft)<size and g.hp>0. and shot.lure==null:
    g.hit=maxf(g.hit,.32 if shot.damage>=5. else .13)
    g.harm(shot.damage)
    last_by=shot.by

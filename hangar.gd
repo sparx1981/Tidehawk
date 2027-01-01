@@ -14,7 +14,7 @@ const TEAL=Color("5fe0bd")
 const SLOT_NAMES={"ammo":"AMMO","extra":"EXTRA","armor":"ARMOR","defense":"DEFENSE"}
 # Names that fit the strip at the bottom.
 const SHORT={"ap":"Piercing","emp":"EMP","cooling":"Cooling","splash":"Splash","racks":"Racks","composite":"Composite","reactive":"Reactive","smoke":"Smoke","jammer":"Jammer"}
-const RULES={"ammo":"one kind of ammo","extra":"two extras","armor":"one armor part","defense":"one defense","paint":"one paint job"}
+const RULES={"ammo":"one kind of ammo","extra":"two extras","armor":"one armor part","defense":"one defense","paint":"one paint job","craft":"one helicopter"}
 var crates=[]
 var hold=0.
 var target=-1
@@ -126,7 +126,8 @@ func blocked(g,id:String) -> String:
 # Swapping parts already owned is free, but only at base.
 func swap(g,id:String):
  var z=g.world_zones
- if z.grade(id)==0 or not at_base(g): return
+ var aircraft:bool=Armory.ITEMS[id].slot=="craft"
+ if z.grade(id)==0 or not at_base(g) or (aircraft and z.fitted(id)): return
  var before=z.loadout.duplicate(true)
  var out=""
  var fitting:bool=not z.fitted(id)
@@ -137,6 +138,9 @@ func swap(g,id:String):
   status="Could not save. Nothing changed."
   return
  g.rockets=mini(g.rockets,Armory.rockets(z))
+ if aircraft:
+  status="You now fly the %s."%name_of(id).to_lower()
+  return
  status=name_of(id)+(" fitted." if fitting else " removed.")
  if out!="": status+=" "+name_of(out)+" came off to make room."
 
@@ -161,7 +165,12 @@ func buy(g,id:String):
   status="Could not save. No credits spent."
   return
  status="%s level %d is yours."%[name_of(id),level] if level>1 else name_of(id)+" bought and fitted."
- if out!="": status+=" "+name_of(out)+" came off to make room."
+ if Armory.ITEMS[id].slot=="craft": status="The %s is yours. You fly it now."%name_of(id).to_lower()
+ elif out!="": status+=" "+name_of(out)+" came off to make room."
+
+# The helicopter to show: the one under review, or the one in use.
+func model(g) -> String:
+ return item() if opened and Armory.TABS[tab][0]=="craft" else Armory.flying(g.world_zones)
 
 # The paint to show: the one under review, or the one fitted.
 func coat(g) -> String:
@@ -201,7 +210,7 @@ const BAR=76.
 func sockets() -> Array:
  var list=[]
  for slot in Armory.SLOTS:
-  if slot=="paint": continue # The aircraft itself shows its paint.
+  if slot in ["paint","craft"]: continue # The live view shows these.
   for i in Armory.SLOTS[slot]: list.append([slot,i])
  return list
 
@@ -209,7 +218,7 @@ func sockets() -> Array:
 func view(g,craft:Vector3,dt:float) -> Array:
  sway+=dt
  var turn=.3*sin(sway*.35)
- var offset=Vector3(11.5,8.4,-16.4).rotated(Vector3.UP,turn)*maxf(1.,660./window(g).size.x)
+ var offset=Vector3(11.5,8.4,-16.4).rotated(Vector3.UP,turn)*maxf(1.,660./window(g).size.x)*(1. if g.airframe.flown=="scout" else 1.09)
  var tall=offset.length()*tan(deg_to_rad(g.cam.fov)*.5)
  var wide=tall*g.hud.size.x/g.hud.size.y
  var middle=window(g).get_center()/g.hud.size*2.-Vector2.ONE
@@ -220,9 +229,14 @@ func view(g,craft:Vector3,dt:float) -> Array:
 
 # ---- Input ----
 
-func turn_page(step:int):
+func turn_page(g,step:int):
  tab=posmod(tab+step,Armory.TABS.size())
+ settle(g)
+
+# Start each page on the part in use.
+func settle(g):
  selected=0
+ for i in items().size(): if g.world_zones.fitted(items()[i]): selected=i
  confirming=false
  status=""
 
@@ -236,7 +250,7 @@ func handle(g,e,tap):
   status=""
   return
  if key in [KEY_LEFT,KEY_RIGHT] or joy in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
-  turn_page(-1 if key==KEY_LEFT or joy in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_DPAD_LEFT] else 1)
+  turn_page(g,-1 if key==KEY_LEFT or joy in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_DPAD_LEFT] else 1)
   return
  if key in [KEY_UP,KEY_DOWN] or joy in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
   selected=posmod(selected+(-1 if key==KEY_UP or joy==JOY_BUTTON_DPAD_UP else 1),items().size())
@@ -252,7 +266,7 @@ func handle(g,e,tap):
   confirming=false
   swap(g,id)
  elif tap:
-  for i in Armory.TABS.size(): if tab_rect(i).has_point(at) and i!=tab: turn_page(i-tab)
+  for i in Armory.TABS.size(): if tab_rect(i).has_point(at) and i!=tab: turn_page(g,i-tab)
   for i in items().size():
    if row(g,i).has_point(at): show_item(items()[i])
   for i in sockets().size():
@@ -284,11 +298,12 @@ func draw(g):
  for i in items().size(): draw_row(g,items()[i],row(g,i),i==selected)
  a.write(g,Vector2(26.,611.),status if status!="" else hint(g),17,g.GOLD if status!="" else SOFT)
  for i in sockets().size(): draw_socket(g,sockets()[i],slot_rect(i))
- if Armory.TABS[tab][0]=="paint" and not z.fitted(item()): a.write(g,Vector2(window(g).get_center().x,BAR+34.),"PREVIEW",18,Color.WHITE,true,a.bold,6)
+ if Armory.TABS[tab][0] in ["paint","craft"] and not z.fitted(item()): a.write(g,Vector2(window(g).get_center().x,BAR+34.),"PREVIEW",18,Color.WHITE,true,a.bold,6)
  draw_card(g)
 
 func hint(g) -> String:
  if not at_base(g): return "Slow to a hover over Tidehawk Atoll to change parts."
+ if Armory.TABS[tab][0]=="craft": return "Every part and paint job you own fits every helicopter."
  return "You can fit %s at a time. Swapping is free."%RULES[Armory.TABS[tab][0]]
 
 func pips(g,id:String,p:Vector2,size:float):
@@ -309,7 +324,7 @@ func draw_row(g,id:String,box:Rect2,active:bool):
  a.write(g,box.position+Vector2(98.,38.),name_of(id),22,Color.WHITE if level>0 else Color("d3dee2"),false,a.bold)
  a.write(g,box.position+Vector2(98.,66.),Armory.ITEMS[id].levels[maxi(0,level-1)],16,SOFT)
  var side=box.end.x-196.
- var tag="FITTED" if fitted else ("OWNED" if level>0 else ("HERON RUN" if id=="high_ground" else a.comma(Armory.price(id,1))+" CR"))
+ var tag=("IN USE" if Armory.ITEMS[id].slot=="craft" else "FITTED") if fitted else ("OWNED" if level>0 else ("HERON RUN" if id=="high_ground" else a.comma(Armory.price(id,1))+" CR"))
  a.write(g,Vector2(side,box.position.y+37.),tag,17,TEAL if fitted else (Color.WHITE if level>0 else g.GOLD),false,a.bold)
  if level==0 and Armory.ITEMS[id].has("blueprint"): a.write(g,Vector2(side+a.width(tag,17,a.bold)+8.,box.position.y+37.),"+ 1 BP",15,g.BLUE,false,a.bold)
  if Armory.top(id)>1: pips(g,id,Vector2(side,box.position.y+53.),20.)
@@ -337,6 +352,7 @@ func draw_card(g):
  a.plate(g,box,GLASS,a.EDGE)
  a.write(g,box.position+Vector2(18.,36.),info.name,24,Color.WHITE,false,a.bold)
  var single:bool=Armory.top(id)==1
+ var aircraft:bool=info.slot=="craft"
  var state="Not owned" if level==0 else ("Owned" if single else "Level %d of %d"%[level,Armory.top(id)])
  a.write(g,Vector2(box.end.x-18.-a.width(state,16),box.position.y+34.),state,16,TEAL if level>0 else SOFT)
  var y=box.position.y+62.
@@ -344,7 +360,8 @@ func draw_card(g):
   a.write(g,Vector2(box.position.x+18.,y),line,16,Color("d8e4e8"))
   y+=21.
  y=box.position.y+118.
- for i in Armory.top(id):
+ if aircraft: ratings(g,id,Vector2(box.position.x+18.,box.position.y+110.))
+ for i in (0 if aircraft else Armory.top(id)):
   var now:bool=i==level-1
   var next:bool=i==level
   g.hud.draw_rect(Rect2(box.position.x+18.,y-14.,22.,18.),TEAL if i<level else Color(1.,1.,1.,.10))
@@ -355,13 +372,25 @@ func draw_card(g):
   a.write(g,Vector2(box.end.x-18.-a.width(cost,16),y),cost,16,g.GOLD if next else SOFT)
   y+=26.
  var home=at_base(g)
- if level>0:
-  a.button(g,fit_rect(g),"REMOVE" if z.fitted(id) else "FIT","A",Color("1d5564") if home else Color("22343c"),Color.WHITE if home else Color("7e9098"))
+ if level>0 and not (aircraft and z.fitted(id)):
+  a.button(g,fit_rect(g),"FLY THIS" if aircraft else ("REMOVE" if z.fitted(id) else "FIT"),"A",Color("1d5564") if home else Color("22343c"),Color.WHITE if home else Color("7e9098"))
  if single and level>0: return
  var why=blocked(g,id)
  var words="CONFIRM  %s CR"%a.comma(Armory.price(id,level+1)) if confirming else ("BUY" if level==0 else "BUY LEVEL %d"%(level+1))
  var ready=why==""
  a.button(g,buy_rect(g),words if ready else why,("A" if level==0 or confirming else "X") if ready else "",g.GOLD if ready else Color("22343c"),Color("14232a") if ready else Color("93a5ad"),18 if ready else 16)
+
+# Bars that compare this helicopter with the one in use, marked in white.
+func ratings(g,id:String,p:Vector2):
+ var mine:Array=Armory.frame(g.world_zones).rating
+ for i in Armory.RATINGS.size():
+  var y=p.y+i*23.
+  g.atlas.write(g,Vector2(p.x,y+5.),Armory.RATINGS[i],16,Color("d8e4e8"))
+  var bar=Rect2(p.x+90.,y-6.,402.,11.)
+  var value:float=Armory.FRAMES[id].rating[i]
+  g.hud.draw_rect(bar,Color(1.,1.,1.,.10))
+  g.hud.draw_rect(Rect2(bar.position,Vector2(bar.size.x*value,bar.size.y)),TEAL if value>=mine[i] else g.GOLD)
+  g.hud.draw_rect(Rect2(bar.position.x+bar.size.x*mine[i]-1.5,bar.position.y-3.,3.,17.),Color.WHITE)
 
 func fold(a,text:String,size:int,room:float) -> PackedStringArray:
  var lines=PackedStringArray([""])
@@ -433,6 +462,32 @@ func glyph(g,id:String,c:Vector2,s:float,hue:Color):
    for r in [14.,24.]:
     h.draw_arc(c+Vector2(0,-6)*s,r*s,-.75,.75,12,hue,3.5*s,true)
     h.draw_arc(c+Vector2(0,-6)*s,r*s,PI-.75,PI+.75,12,hue,3.5*s,true)
+  "scout","heavy","stealth":
+   # Seen from the side, nose to the right.
+   var body={"scout":[Vector2(-27,-4),Vector2(-4,-9),Vector2(11,-9),Vector2(24,2),Vector2(21,9),Vector2(0,10),Vector2(-9,3),Vector2(-27,0)],
+    "heavy":[Vector2(-28,-2),Vector2(-9,-9),Vector2(3,-10),Vector2(8,-4),Vector2(16,-4),Vector2(20,2),Vector2(27,4),Vector2(26,10),Vector2(-2,12),Vector2(-10,5),Vector2(-28,2)],
+    "stealth":[Vector2(-25,-3),Vector2(-8,-10),Vector2(8,-10),Vector2(28,5),Vector2(8,11),Vector2(-6,9),Vector2(-25,3)]}[id]
+   var shape=PackedVector2Array()
+   for p in body: shape.append(c+p*s)
+   h.draw_colored_polygon(shape,hue)
+   h.draw_line(c+Vector2(-24,-17)*s,c+Vector2(28,-17)*s,hue,2.5*s,true)
+   h.draw_line(c+Vector2(2,-17)*s,c+Vector2(2,-9)*s,hue,4.*s)
+   match id:
+    "scout":
+     h.draw_line(c+Vector2(-9,17)*s,c+Vector2(20,17)*s,hue,2.5*s,true)
+     for x in [-2,13]: h.draw_line(c+Vector2(x,9)*s,c+Vector2(x,17)*s,hue,2.5*s)
+     h.draw_line(c+Vector2(-27,-2)*s,c+Vector2(-31,-13)*s,hue,5.*s)
+    "heavy":
+     h.draw_line(c+Vector2(-27,0)*s,c+Vector2(-32,-14)*s,hue,6.*s)
+     h.draw_circle(c+Vector2(2,-21)*s,5.*s,hue)
+     h.draw_line(c+Vector2(-9,5)*s,c+Vector2(11,5)*s,INK,5.*s)
+     h.draw_line(c+Vector2(13,15)*s,c+Vector2(30,15)*s,hue,3.5*s)
+     h.draw_circle(c+Vector2(0,15)*s,4.5*s,hue)
+    "stealth":
+     h.draw_circle(c+Vector2(-27,-2)*s,8.*s,hue)
+     h.draw_circle(c+Vector2(-27,-2)*s,4.5*s,INK)
+     h.draw_line(c+Vector2(-34,-14)*s,c+Vector2(-22,-14)*s,hue,3.*s)
+     h.draw_line(c+Vector2(-29,-8)*s,c+Vector2(-29,-14)*s,hue,4.*s)
   "reactive":
    for j in 3: h.draw_rect(Rect2(c+Vector2(-24+j*17,-20+j*4)*s,Vector2(14,36)*s),hue,j==1,-1. if j==1 else 3.*s)
   _:
