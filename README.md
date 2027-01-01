@@ -23,7 +23,11 @@ Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each 
 | Cycle camera | View | Right stick click (R3) | V |
 | Pause | II | Start | Esc |
 
-Both sticks work together. Movement follows the camera and keeps the aircraft heading until you turn or fire at a locked target. The altitude display shows metres above ground and the selected height adjustment. Releasing the stick holds that adjustment as terrain changes. The climb setting defaults to 8 m/s. Terrain preview, rooftop clearance and sling clearance can override a descent. Fast travel resets the adjustment.
+Both sticks work together. Movement follows the camera and keeps the aircraft heading until you turn or fire at a locked target. The altitude display shows metres above ground and the selected height adjustment. Releasing the stick holds that adjustment as terrain changes. The climb setting defaults to 8 m/s. Terrain preview, rooftop clearance and sling clearance can override a descent. At speed the helicopter also rises over tree trunks, masts and low roofs in its path. Fast travel resets the adjustment.
+
+To land, slow to a hover and hold altitude down. The helicopter settles on any pad, road, roof, beach or field that is flat enough and clear of trees. It will not land on water or with cargo on the hook. Once down, the rotor slows and no fuel is used. Pads still repair and refuel. Climb, or push the move stick fully, to take off.
+
+Bumps hurt. A slow touch costs 1 or 2 hull and pushes you away. At 12 m/s a wall or thick tree costs about 9 hull, at 20 m/s about 22, and above 42 m/s it is a wreck. Thin trees snap. Ramming an enemy aircraft damages both of you. Brushing through leaves is free.
 
 A connected gamepad hides the flight touch overlay. Disconnect the last controller to restore it. Open **Settings** from the title or pause screen with touch, LB or F2. Select graphics, audio or controls using a tab or LB/RB, then use the arrows or D-pad. B or Escape returns to the menu. Changes save automatically on the device.
 

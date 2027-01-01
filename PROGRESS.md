@@ -2,14 +2,22 @@
 
 ## Current milestone
 
+- Version 0.64 (65) makes the helicopter collide with the world and lets it land.
+- `solids.gd` turns 1,991 static pieces of scenery into boxes and tubes in an 8 m grid: buildings, walls, silos, masts, parked vehicles, rails and bridge piers. It answers two questions: which way is out, and how high is the top here. Walking in first person will use it too.
+- `impacts.gd` handles bumps, falling trees, landing and take-off. Damage grows with closing speed: 1 or 2 hull for a touch, about 9 at 12 m/s, about 22 at 20 m/s, and a wreck above 42 m/s. Reactive plates do not absorb crashes. Thin trees snap. Crowns only rustle.
+- The terrain follower now also rises over trunks, masts and low roofs near the path once you move faster than 3 m/s. Full-speed runs through the coast woods lose no hull.
+- Hold altitude down at a hover to land on any flat ground, road, pad or roof. Water, steep ground, close trees and sling loads are refused with a reason. The rotor slows, the fuselage follows the slope, and fuel use stops.
+- The test pilot, which does not avoid scenery, lost 892 hull over 16 fights at six sites, against 900 in build 64. About 140 of that came from hitting scenery, all in the highlands.
+- All sixteen test suites pass on desktop. `tools/impacts/check.gd` is new. Collisions take 0.1 ms a step in the city on this desktop. Android play is untested.
+- Next: getting out of the helicopter and walking in first person with a rifle. After that come land vehicles, a patrol boat, and settings with save slots.
+
+## Previous milestones
+
 - Version 0.63 (64) adds rocket teams that lock on when you fly high near a held site, as in Far Cry.
 - `skywatch.gd` needs two things before a lock: at least 9 m of height added by the player, and 18 m above the ground or rooftops. Height added by the terrain follower never counts, so flying low over hills is always safe.
 - The warning lasts 3.4 seconds in clear daylight and longer at night, in bad weather or in the stealth helicopter. One rocket flies at a time. It turns well up high and poorly once you are low. An ignored rocket costs 22 hull.
 - The lock shows a closing ring, a progress bar, a red altitude reading and an arrow on the radar. The map card of a held site mentions the 18 m limit. The first lock explains the rule once per session.
 - All fifteen test suites pass on desktop. `tools/skywatch/check.gd` is new and covers the height rules, smoke, jamming, flares, leaving, timing and all 12 held sites. Android play is untested.
-- Next: collisions with trees, buildings and vehicles, and landing anywhere flat. After that come walking in first person, land vehicles, a patrol boat, and settings with save slots.
-
-## Previous milestones
 
 - Version 0.62 (63) puts rooms behind the windows of every town and city building.
 - The method follows PolyForm: the shader follows the eye through the glass to a wall, floor or ceiling of the room and looks up that point in a picture of the room. Two windows share each room. No geometry is added.

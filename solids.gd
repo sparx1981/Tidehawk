@@ -1,0 +1,137 @@
+extends RefCounted
+# Everything that stands still and can be bumped into, landed on or walked around.
+# Each static mesh becomes one turned box or upright cylinder in an 8 m grid.
+const CELL=8.
+const SMALL=.35          # Ignore lamps, decals and painted lines.
+const LARGE=62.          # Ignore terrain, sea and sky.
+var into:Array[Transform3D]=[]   # World to shape.
+var half:=PackedVector3Array()
+var middle:=PackedVector3Array()
+var spread:=PackedFloat32Array() # Reach from the middle, seen from above.
+var rise:=PackedFloat32Array()   # Top, in world height.
+var base:=PackedFloat32Array()
+var round_shape:=PackedByteArray()
+var cells={}
+var stamp:=PackedInt32Array()
+var turn=0
+
+func build(g):
+ var skip={}
+ for node in [g.craft,g.sea,g.cam,g.hostiles,g.weapons,g.atmosphere,g.weather,g.heat_haze,g.forest,g.meadow,g.roads,g.salvage,g.lamps,g.sky,g.blaze,g.harbor_launch,g.supply,g.recorder,g.mistfall_crew,g.recovery_cable]:
+  if node is Node: skip[node]=true
+ for list in [g.survivors,g.cloudspire_gates]:
+  for node in list: skip[node]=true
+ for gun in g.guns: skip[gun.node]=true
+ for node in g.get_children():
+  if node is MeshInstance3D and node.mesh is ArrayMesh: skip[node]=true   # Terrain tiles.
+ gather(g,skip)
+ for prop in g.roads.standing: add(prop[1],prop[0],false)
+ g.roads.standing.clear()
+ stamp.resize(into.size())
+
+func gather(node:Node,skip:Dictionary):
+ for child in node.get_children():
+  if skip.has(child): continue
+  if child is MeshInstance3D and child.mesh and child.is_visible_in_tree(): add(child.global_transform,child.mesh.get_aabb(),child.mesh is CylinderMesh)
+  gather(child,skip)
+
+func add(where:Transform3D,box:AABB,tube:bool) -> int:
+ var scale:Vector3=where.basis.get_scale().abs()
+ var size:Vector3=box.size*scale
+ if size.x>LARGE or size.z>LARGE or maxf(size.y,minf(size.x,size.z))<SMALL: return -1
+ var frame=where.basis.orthonormalized()
+ var center=where*box.get_center()
+ var h=size*.5
+ var id=into.size()
+ into.append(Transform3D(frame,center).affine_inverse())
+ half.append(h)
+ middle.append(center)
+ var extent=Vector3.ZERO
+ for i in 3: extent+=frame[i].abs()*h[i]
+ rise.append(center.y+extent.y)
+ base.append(center.y-extent.y)
+ spread.append(Vector2(extent.x,extent.z).length())
+ round_shape.append(1 if tube and frame.y.y>.98 else 0)
+ for z in range(floori((center.z-extent.z)/CELL),floori((center.z+extent.z)/CELL)+1):
+  for x in range(floori((center.x-extent.x)/CELL),floori((center.x+extent.x)/CELL)+1):
+   var key=Vector2i(x,z)
+   if not cells.has(key): cells[key]=PackedInt32Array()
+   cells[key].append(id)
+ return id
+
+# Shapes whose outline comes within reach of a point.
+func close_to(p:Vector3,reach:float) -> Array[int]:
+ var found:Array[int]=[]
+ turn+=1
+ for z in range(floori((p.z-reach)/CELL),floori((p.z+reach)/CELL)+1):
+  for x in range(floori((p.x-reach)/CELL),floori((p.x+reach)/CELL)+1):
+   var here=cells.get(Vector2i(x,z))
+   if here==null: continue
+   for id in here:
+    if stamp[id]==turn: continue
+    stamp[id]=turn
+    var m=middle[id]
+    var wide=reach+spread[id]
+    if (m.x-p.x)*(m.x-p.x)+(m.z-p.z)*(m.z-p.z)<wide*wide: found.append(id)
+ return found
+
+# Deepest overlap with a ball that is taller than it is wide. tall is added above and below.
+# Returns the way out as a vector, or zero.
+func push(p:Vector3,r:float,below:float,above:float) -> Vector3:
+ var best=Vector3.ZERO
+ for id in close_to(p,r):
+  if base[id]>p.y+above or rise[id]<p.y-below: continue
+  var local=into[id]*p
+  var h=half[id]
+  var out=Vector3.ZERO
+  if round_shape[id]:
+   var flat=Vector2(local.x,local.z)
+   var far=flat.length()
+   var gap=far-h.x
+   if gap>=r: continue
+   var way=flat/far if far>.001 else Vector2.RIGHT
+   out=Vector3(way.x,0.,way.y)*(r-gap)
+  else:
+   var near=local.clamp(-h,h)
+   var d=into[id].basis.inverse()*(local-near)
+   # Height slack counts as contact, so only the part seen from above separates.
+   d.y=signf(d.y)*maxf(0.,absf(d.y)-(below if d.y>0. else above))
+   var gap=d.length()
+   if gap>=r: continue
+   if gap>.001: out=d/gap*(r-gap)
+   else:
+    var x=h.x-absf(local.x)
+    var z=h.z-absf(local.z)
+    out=Vector3(signf(local.x),0.,0.)*(x+r) if x<z else Vector3(0.,0.,signf(local.z))*(z+r)
+    out=into[id].basis.inverse()*out
+  if out.length_squared()>best.length_squared(): best=out
+ return best
+
+# Highest top under a point, from a given height down. -INF when there is none.
+func top(x:float,z:float,from:float) -> float:
+ var high=-INF
+ var here=cells.get(Vector2i(floori(x/CELL),floori(z/CELL)))
+ if here==null: return high
+ for id in here:
+  if base[id]>from or rise[id]<=high: continue
+  var m=middle[id]
+  if absf(m.x-x)>spread[id] or absf(m.z-z)>spread[id]: continue
+  var start=into[id]*Vector3(x,from,z)
+  var down=into[id].basis*Vector3.DOWN
+  var h=half[id]
+  if round_shape[id]:
+   if Vector2(start.x,start.z).length()<h.x and rise[id]<=from: high=maxf(high,rise[id])
+   continue
+  var enter=-INF
+  var leave=INF
+  for i in 3:
+   if absf(down[i])<.0001:
+    if absf(start[i])>h[i]: enter=INF
+    continue
+   var a=(-h[i]-start[i])/down[i]
+   var b=(h[i]-start[i])/down[i]
+   enter=maxf(enter,minf(a,b))
+   leave=minf(leave,maxf(a,b))
+  # Starting inside a shape means standing in it, not on it.
+  if enter<leave and enter>=0. and enter<INF: high=maxf(high,from-enter)
+ return high

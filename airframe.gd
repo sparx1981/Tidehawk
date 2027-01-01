@@ -71,8 +71,8 @@ func display(g,id:String,paint:String):
 # Rotors turn, and the stealth helicopter opens its bays to fire.
 func animate(g,dt:float):
  var b=current()
- b.rotor.rotation.y+=dt*MAIN
- b.tail.rotation.x+=dt*FAN
+ b.rotor.rotation.y+=dt*MAIN*g.impacts.spin
+ b.tail.rotation.x+=dt*FAN*g.impacts.spin
  if b.doors.is_empty(): return
  var want=1. if g.reload_time>.12 or g.rocket_buffer>0. else 0.
  bay=move_toward(bay,want,dt*(9. if want>0. else 2.6))

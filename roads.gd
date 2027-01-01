@@ -115,6 +115,10 @@ func grade(values:PackedFloat32Array):
    var edge=(q-Vector2(1.56,7.48)).max(Vector2.ZERO).length()
    values[k]=lerpf(values[k],2.4,1.-smoothstep(0.,1.7,edge))
 
+# Parked vehicles, rails, signs and piers are solid. solids.gd takes the list.
+const STANDING=["Pickup","Freight","Bend","Bale","Rail","Pier"]
+var standing=[]
+
 func props(kind:String,p:Vector3,dir:Vector2,size:Vector3):
  var axis=Vector3(dir.x,0,dir.y)
  var basis=Basis(axis,Vector3.UP,axis.cross(Vector3.UP)).scaled_local(size)
@@ -128,6 +132,7 @@ func place(kind:String,p:Vector3,basis:Basis):
   var transforms:Array[Transform3D]=[]
   cluster[kind]=transforms
  cluster[kind].append(Transform3D(basis,p))
+ if kind in STANDING: standing.append([kit[kind].get_aabb(),Transform3D(basis,p)])
 
 func clear_lot(pos:Vector2,radius:float) -> bool:
  approach(pos,radius,-999)

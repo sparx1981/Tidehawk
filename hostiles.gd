@@ -167,6 +167,7 @@ var strikes=[]          # Marked circles waiting for mortar shells.
 var tracers:=MultiMesh.new()
 var random:=RandomNumberGenerator.new()
 var notice=""
+var crashed="a wall"
 var last_by=""          # What hit the aircraft last, for the loss screen.
 var notice_until=0.
 var clock=0.
@@ -1161,6 +1162,7 @@ func raider() -> Unit:
 
 func cause() -> String:
  if last_by=="fire": return "Burned by a fire on the ground. "
+ if last_by=="crash": return "You crashed into %s. "%crashed
  return "Shot down by %s. "%TITLES[last_by] if TITLES.has(last_by) else ""
 
 func incoming() -> int:

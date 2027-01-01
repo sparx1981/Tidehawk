@@ -18,6 +18,7 @@ var waves=preload("res://waves.gd").new()
 var wash_frame:=Vector4(0.,0.,3.45,0.)
 var wash_flow:=Vector2.ZERO
 var weather_wind:=Vector2.ZERO
+var spin=1.                 # Rotor speed, from impacts.gd.
 var night=0.                # Lamps lit, from heavens.gd.
 var wash_advection:=Vector2.ZERO
 var wash_lean:=Vector2.ZERO
@@ -129,6 +130,7 @@ func update_effects(dt,craft,velocity):
  wash_advection+=wash_flow*maxf(0.,dt)
  var center=here+wash_offset
  var previous=wash_frame
+ power*=spin
  wash_frame=Vector4(center.x,center.y,radius,power)
  var emission=power*smoothstep(.55,9.,v.length())
  sample_clock+=dt

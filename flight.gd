@@ -28,6 +28,7 @@ var airframe=Airframe.new()
 var sky=preload("res://heavens.gd").new()
 var lamps=preload("res://lamps.gd").new()
 var blaze=preload("res://blaze.gd").new()
+var impacts=preload("res://impacts.gd").new()
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
@@ -979,6 +980,8 @@ func _ready():
  if startup: await startup.stage(.80,"PREPARING VEGETATION AND WORLD DETAIL")
  forest.prepare()
  forest.scars=meadow.scars
+ add_child(impacts)
+ impacts.build(self)
  add_child(weapons)
  add_child(lamps)
  add_child(engine)
@@ -1276,7 +1279,7 @@ func update_cloudspire(dt:float):
  if linked<WorldZones.CLOUDSPIRE_RELAY_COUNT:
   if flat>11. or absf(delta.y)>9. or speed.length()<3.: return
  else:
-  if flat>7.5 or delta.y<1. or delta.y>9. or speed.length()>=3.:
+  if flat>7.5 or (delta.y<1. and not impacts.landed) or delta.y>9. or speed.length()>=3.:
    cloudspire_hold=0.
    return
   cloudspire_hold+=dt
@@ -1322,7 +1325,7 @@ func citadel_target() -> Vector3:
 
 func update_citadel(dt:float):
  var delta=craft.position-citadel_target()
- var altitude_ok=delta.y>=2.8 and delta.y<=8.4
+ var altitude_ok=(delta.y>=2.8 or impacts.landed) and delta.y<=8.4
  if Vector2(delta.x,delta.z).length()>5.6 or not altitude_ok or speed.length()>=2.6:
   citadel_hold=0.
   return
@@ -1341,7 +1344,7 @@ func survey_handover_ready() -> bool:
 
 func update_survey_handover(dt:float):
  var offset=craft.position-HOME
- if Vector2(offset.x,offset.z).length()>3.1 or offset.y<3.0 or offset.y>8.5 or speed.length()>=2.6:
+ if Vector2(offset.x,offset.z).length()>3.1 or (offset.y<3.0 and not impacts.landed) or offset.y>8.5 or speed.length()>=2.6:
   survey_handover_hold=0.
   return
  survey_handover_hold+=dt
@@ -1454,6 +1457,9 @@ func advance_flight(axis:Vector2,dt:float):
   var t=float(i)/count
   var surface=flight_surface(here+ahead*t)
   desired=maxf(desired,lerpf(surface+clearance,local,smoothstep(.44,1.,t)))
+ # Rise over trunks and masts at speed, and over anything solid right below.
+ desired=impacts.clear(self,craft.position,velocity,desired)
+ desired=maxf(desired,impacts.solids.top(craft.position.x,craft.position.z,craft.position.y+.4)+3.)
  craft.position.y=motion.follow(craft.position.y,desired,dt)
 
 func stick_center(i):
@@ -1507,13 +1513,14 @@ func controls(dt):
    TouchRole.ROCKET: missile=true
  var tuning=preferences.values[2]
  var climb=right_stick.y*(1. if tuning[2] else -1.)
- altitude_trim=clampf(altitude_trim+climb*tuning[1]*dt,-1.2,60.)
+ altitude_trim=0. if impacts.landed else clampf(altitude_trim+climb*tuning[1]*dt,-1.2,60.)
  var agility:float=Armory.frame(world_zones).turn
- craft.rotation.y-=right_stick.x*dt*2.2*tuning[0]*.01*agility
+ if not impacts.landed: craft.rotation.y-=right_stick.x*dt*2.2*tuning[0]*.01*agility
  var axis=view_axis(stick)
  # Only deliberate yaw and firing at a locked target may change heading.
  var dir=Vector3.ZERO
- advance_flight(axis,dt)
+ if not impacts.land(self,climb,axis,dt): advance_flight(axis,dt)
+ impacts.advance(self,dt)
  var target=null
  var distance=18.
  for g in guns+hostiles.marks(self):
@@ -1542,11 +1549,11 @@ func controls(dt):
  var shooting=trigger_buffer>0. or want_rocket
  if locked and shooting: dir=target.node.position-craft.position
  var yaw=atan2(-dir.x,-dir.z)
- if Vector2(dir.x,dir.z).length()>.08:
+ if Vector2(dir.x,dir.z).length()>.08 and not impacts.landed:
   craft.rotation.y=rotate_toward(craft.rotation.y,yaw,dt*9.*agility)
  else: yaw=craft.rotation.y
  aim_point=target.node.position+Vector3.UP*hostiles.aim_height(target) if locked else free_aim()
- var aligned=absf(angle_difference(craft.rotation.y,yaw))<.26
+ var aligned=impacts.landed or absf(angle_difference(craft.rotation.y,yaw))<.26
  var heavy=want_rocket and reload_time<=0
  if aligned and (heavy or (trigger_buffer>0. and cooldown<=0)):
   if heavy:
@@ -1561,9 +1568,12 @@ func controls(dt):
   weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0)
  trigger_buffer-=dt
  rocket_buffer-=dt
+ if impacts.landed:
+  impacts.pose(self,dt)
+  return
  var local= speed.rotated(Vector3.UP,-craft.rotation.y)
- craft.rotation.x=clampf(local.z*.014,-.27,.27)
- craft.rotation.z=clampf(-local.x*.021,-.36,.36)
+ craft.rotation.x=lerpf(clampf(local.z*.014,-.27,.27),craft.rotation.x,impacts.ease)
+ craft.rotation.z=lerpf(clampf(-local.x*.021,-.36,.36),craft.rotation.z,impacts.ease)
 
 # Damage of the next cannon round, from the fitted ammo and High Ground.
 func cannon_power(target) -> float:
@@ -1660,7 +1670,7 @@ func mission(dt):
  port_moving=false
  var away=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
  var burn=.12+speed.length()*.0025 if sortie_complete and away else .35+speed.length()*.032
- fuel-=dt*burn
+ if not impacts.landed: fuel-=dt*burn
  active_service=world_zones.service_pad_at(craft.position,stage) if speed.length()<3. else -1
  if active_service>=0:
   fuel=min(100.,fuel+dt*28.)
@@ -1761,7 +1771,7 @@ func update_recovery(dt:float):
 
 func update_mistfall_rescue(dt:float):
  var delta:Vector3=craft.position-mistfall_target()
- if Vector2(delta.x,delta.z).length()>5.1 or delta.y<1. or delta.y>9. or speed.length()>=3.:
+ if Vector2(delta.x,delta.z).length()>5.1 or (delta.y<1. and not impacts.landed) or delta.y>9. or speed.length()>=3.:
   mistfall_hold=0.
   return
  mistfall_hold+=dt
@@ -1865,7 +1875,7 @@ func update_view(dt):
   recovery_cable.quaternion=Quaternion(Vector3.UP,cable.normalized())
   recovery_cable.scale.y=cable.length()
  full_world.refresh(craft.position)
- engine.pitch_scale=.88+minf(speed.length(),34.)*.023
+ engine.pitch_scale=(.88+minf(speed.length(),34.)*.023)*lerpf(.62,1.,impacts.spin)
  airframe.animate(self,dt)
  update_camera(dt)
  populate_forest()
@@ -1873,9 +1883,10 @@ func update_view(dt):
  weather.advance(dt if state=="" else 0.,craft.position,cam.position)
  sky.advance(self,dt if state=="" else 0.)
  atmosphere.night=sky.lamps
+ atmosphere.spin=impacts.spin
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24+sky.gust*.6
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
- var strength=0. if state=="AIRCRAFT LOST" else 1.
+ var strength=0. if state=="AIRCRAFT LOST" else lerpf(.12,1.,impacts.spin)
  if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin)
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed)
  harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
@@ -2189,6 +2200,7 @@ func display():
  var agl=craft.position.y-atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))
  hud.draw_rect(Rect2(32,153,211,36),dark)
  label(Vector2(47,178),"AGL  %.1f m    %+.1f"%[agl,altitude_trim],17,RED if hostiles.skywatch.lock>0. else BLUE)
+ impacts.draw(self)
  if pad>=0:
   label(Vector2(47,214),"ROCKETS  %d"%rockets,17,GOLD)
   var id=defenses.fitted(self)
@@ -2310,6 +2322,7 @@ func respawn():
  state=""
 
 func place_at(rank:int):
+ impacts.reset()
  craft.position=world_zones.pad_point(rank)+Vector3.UP*5.
  if rank>=WorldZones.FIRST_SURVEY:
   craft.position.y=atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))+5.

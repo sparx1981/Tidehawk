@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.64",
+      "build": 65,
+      "changes": [
+        "Land on any flat ground, road, pad or roof: hover and hold altitude down",
+        "Trees, buildings, masts and aircraft are solid. Slow bumps cost a little hull and fast hits can wreck you",
+        "Thin trees snap, and the helicopter rises over trunks and low roofs at speed"
+      ]
+    },
+    {
       "version": "0.63",
       "build": 64,
       "changes": [
