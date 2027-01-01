@@ -56,6 +56,7 @@ func build_block(offset:Vector2,size:Vector2,levels:float,tint:Color,height_at:C
  var block:MeshInstance3D=part.call(self,Vector3(middle.x,(top+foundation)*.5,middle.y),Vector3(size.x,top-foundation,size.y),"969083")
  block.material_override=facade
  block.set_instance_shader_parameter("cladding",tint)
+ block.set_instance_shader_parameter("storeys",Vector2(ground,top))
  var roof=Vector3(middle.x,top+.31,middle.y)
  part.call(self,roof-Vector3.UP*.17,Vector3(size.x+.44,.34,size.y+.44),"89887d")
  buildings.append(AABB(Vector3(middle.x-size.x*.5-.22,foundation,middle.y-size.y*.5-.22),Vector3(size.x+.44,roof.y-foundation,size.y+.44)))

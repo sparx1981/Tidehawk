@@ -185,6 +185,7 @@ Connect USB or pair Bluetooth through Android first. Mappings depend on the Andr
 
 The game targets Godot's Mobile Vulkan renderer.
 
+- **Windows.** `citadel_facade.gdshader` sets each window back into the wall and finds where your line of sight lands in a room behind the glass, so the room shifts as you move. This adds no geometry. The 16 rooms in `materials/rooms.png` are built from plain shapes by `tools/rooms/render.gd`; run it again after changing a room. Glass reflects the sky, and about half the rooms are lit at night.
 - **Sky.** `heavens.gd` holds the clock, the light for each hour and the weather, and writes them to the shared values in `sky.gdshaderinc`. One shadowed light serves as the sun and then the moon, and swaps while it is dark. `lamps.gd` moves five shared lamps and three searchlights to the closest posts.
 - **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.

@@ -557,6 +557,7 @@ func build_frontier_scenery(stone:Material,shapes:Array,red_cargo:Material):
    WorldZones.CITADEL:
     site.add_child(citadel)
     var facade=shader(preload("res://citadel_facade.gdshader"))
+    facade.set_shader_parameter("rooms",preload("res://materials/rooms.png"))
     citadel.build(pad_center,height,part,facade)
     full_world.district.depot(height,part,facade,red_cargo)
     full_world.network.build(height,part,facade,red_cargo)

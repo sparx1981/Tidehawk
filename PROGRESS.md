@@ -2,6 +2,16 @@
 
 ## Current milestone
 
+- Version 0.62 (63) puts rooms behind the windows of every town and city building.
+- The method follows PolyForm: the shader follows the eye through the glass to a wall, floor or ceiling of the room and looks up that point in a picture of the room. Two windows share each room. No geometry is added.
+- The 16 rooms are original. `tools/rooms/render.gd` builds and draws offices, a meeting room, an operations room, a radio room, servers, bunks, an armory, a store, a lounge, a bedroom, a kitchen, a canteen, a workshop, a clinic and a hallway. PolyForm's own pictures were not used because they contain furniture models that need a credit in the app.
+- Windows are set back into the wall, with frames, sills, blinds and some street doors. Buildings have single windows, wide bands or tall glass. Glass reflects the sky and ripples a little. Floors now count up from the street.
+- At night about half the rooms are lit. Dark rooms show only screens and lamps. Distant buildings keep a soft glow.
+- Drawing time matches the old flat windows on the desktop software renderer, in three city views. All fourteen test suites pass on desktop. Android speed is unmeasured.
+- Next: rockets that lock on when you fly high near enemy areas. After that come collisions and landing, walking in first person, land vehicles, a patrol boat, and settings with save slots.
+
+## Previous milestones
+
 - Version 0.61 (62) adds a 24-minute day and night, moving clouds and changing weather.
 - `heavens.gd` blends 14 sets of light across the day. The original fixed afternoon is one of them, at 16:47, so that view is unchanged. New games start at 09:00 in fair weather.
 - The sky now has lit drifting clouds, cloud banks on the horizon, a sun, a moon and stars. Cloud shadows on the ground follow the same cover. Water, mist, smoke, rain and rotors all follow the hour.
@@ -9,9 +19,6 @@
 - Guards see 60% as far at night, and less in rain or fog. Garrisons use up to two searchlights each after dark, which raise the alarm. Storm wind moves the helicopter by up to 1.7 m/s.
 - City windows light up, pads and posts get lamps, and the landing light reaches further after dark. Saves move to version 12 and keep the hour and weather. Older saves start a fair morning.
 - All thirteen test suites pass on desktop. `tools/sky/check.gd` is new and covers the day, weather, wind, guards, searchlights, lamps and saves. Android speed is unmeasured.
-- Next: put rooms with depth and a glass effect behind building windows, lit at night. After that come rockets that lock on at height, collisions and landing, walking in first person, land vehicles, a patrol boat, and settings with save slots.
-
-## Previous milestones
 
 - Version 0.60 (61) makes the grass thicker and more varied, and makes rocket explosions and fire stronger. It is the first of nine builds from the latest request.
 - `flora/meadow.gd` now fills 49 cells with three detail levels. Each of the seven regions has its own clump shape, colors and height, with flowers, ferns, broad leaves, reeds, crop stalks or seed heads. A view holds 5,000 to 15,000 clumps, up from 500 to 4,700.

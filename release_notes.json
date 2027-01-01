@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.62",
+      "build": 63,
+      "changes": [
+        "Rooms with depth behind every building window, from offices to barracks",
+        "Glass that reflects the sky, with window frames, blinds and street doors",
+        "About half the rooms light up at night"
+      ]
+    },
+    {
       "version": "0.61",
       "build": 62,
       "changes": [
