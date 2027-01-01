@@ -1,23 +1,26 @@
 extends RefCounted
 
 const Zones=preload("res://world_zones.gd")
+# Supply caches in the field, and the workshop at Tidehawk Atoll.
 const HOLD=1.65
 const RANGE=20.
 const REACH=2.3
 const CEILING=8.
-const ROWS=["cooling","composite","high_ground"]
-const TITLES=["Fast cooling","Composite armor","High Ground"]
-const EFFECTS=["Cannon interval    0.13 s  →  0.09 s","Flak damage    8  →  6  per hit","2× cannon damage from 8 m above target"]
-const PANEL=Color("102f3a")
+const Armory=Zones.Armory
 const INK=Color("081e27")
-const MUTED=Color("afc7cc")
+const GLASS=Color(.024,.063,.086,.95)
+const SOFT=Color("a9bdc4")
+const TEAL=Color("5fe0bd")
+const SLOT_NAMES={"ammo":"AMMO","extra":"EXTRA","armor":"ARMOR"}
 var crates=[]
 var hold=0.
 var target=-1
 var opened=false
+var tab=0
 var selected=0
 var confirming=false
 var status=""
+var sway=0.
 var banner=""
 var until=0.
 var balance=0
@@ -94,127 +97,303 @@ func advance(g,dt:float):
 func at_base(g) -> bool:
  return g.world_zones.service_pad_at(g.craft.position,g.stage)==0 and g.speed.length()<3. and g.shots.is_empty() and g.weapons.missiles.is_empty()
 
+# ---- Workshop ----
+
+func items() -> Array: return Armory.in_slot(Armory.TABS[tab][0])
+
+func item() -> String: return items()[selected]
+
+func show_item(id:String):
+ for i in Armory.TABS.size(): if Armory.TABS[i][0]==Armory.ITEMS[id].slot: tab=i
+ selected=items().find(id)
+ confirming=false
+ status=""
+
+# Why the next level cannot be bought, or nothing when it can.
 func blocked(g,id:String) -> String:
  var z=g.world_zones
- if z.cannon_perk==id or (id=="composite" and z.installed.has(id)): return "INSTALLED"
- if id=="high_ground" and z.run_best_ms==0: return "WIN HERON RUN"
+ var level:int=z.grade(id)
+ if level==Armory.top(id): return "FULLY UPGRADED"
+ if id=="high_ground" and level==0: return "WIN HERON RUN"
  if not at_base(g): return "HQ ONLY"
- if id=="high_ground" or z.installed.has(id): return ""
- if id=="composite" and z.blueprints()<1: return "NEED BLUEPRINT"
- if z.credits(g.stage)<Zones.PRICES[id]: return "NEED CREDITS"
+ if level==0 and Armory.ITEMS[id].has("blueprint") and z.blueprints()<1: return "NEEDS A BLUEPRINT"
+ if z.credits(g.stage)<Armory.price(id,level+1): return "NEED %s CR"%g.atlas.comma(Armory.price(id,level+1)-z.credits(g.stage))
  return ""
 
-func activate(g):
- var id=ROWS[selected]
+# Swapping parts already owned is free, but only at base.
+func swap(g,id:String):
+ var z=g.world_zones
+ if z.grade(id)==0 or not at_base(g): return
+ var before=z.loadout.duplicate(true)
+ var out=""
+ var fitting:bool=not z.fitted(id)
+ if fitting: out=z.fit(id)
+ else: z.unfit(id)
+ if g.save_checkpoint()!=OK:
+  z.loadout=before
+  status="Could not save. Nothing changed."
+  return
+ g.rockets=mini(g.rockets,Armory.rockets(z))
+ status=name_of(id)+(" fitted." if fitting else " removed.")
+ if out!="": status+=" "+name_of(out)+" came off to make room."
+
+# The first press asks, the second buys. A new part is fitted at once.
+func buy(g,id:String):
  if blocked(g,id)!="":
   confirming=false
   return
  if not confirming:
   confirming=true
+  status=""
   return
  confirming=false
  var z=g.world_zones
- var prior=z.cannon_perk
- var buying=id!="high_ground" and not z.installed.has(id)
- if buying: z.installed[id]=true
- if id!="composite": z.cannon_perk=id
+ var before=[z.modules.duplicate(),z.loadout.duplicate(true)]
+ var level:int=z.grade(id)+1
+ z.modules[id]=level
+ var out:String=z.fit(id) if level==1 else ""
  if g.save_checkpoint()!=OK:
-  if buying: z.installed.erase(id)
-  z.cannon_perk=prior
-  status="Could not save. No resources spent."
- else:
-  status=TITLES[selected]+" installed."
+  z.modules=before[0]
+  z.loadout=before[1]
+  status="Could not save. No credits spent."
+  return
+ status="%s level %d is yours."%[name_of(id),level] if level>1 else name_of(id)+" bought and fitted."
+ if out!="": status+=" "+name_of(out)+" came off to make room."
 
-func button() -> Rect2:
- return Rect2(58,44,234,60)
+func name_of(id:String) -> String: return Armory.ITEMS[id].name
 
-func back(g) -> Rect2:
- return Rect2(g.hud.size.x*.5+320.,50.,190.,56.)
+# ---- Layout ----
 
-func row(g,i:int) -> Rect2:
- return Rect2(g.hud.size.x*.5-510.,214.+i*116.,1020.,104.)
+func button() -> Rect2: return Rect2(58,44,234,60)
+
+func back(g) -> Rect2: return Rect2(g.hud.size.x-194.,12.,170.,52.)
+
+func tab_rect(i:int) -> Rect2:
+ var wide=680./Armory.TABS.size()
+ return Rect2(24.+i*wide,88.,wide-6.,50.)
+
+func row(_g,i:int) -> Rect2: return Rect2(24.,150.+i*98.,674.,90.)
+
+func slot_rect(i:int) -> Rect2:
+ var count=sockets().size()
+ var wide=(674.+8.)/count
+ return Rect2(24.+i*wide,626.,wide-8.,78.)
+
+func card(g) -> Rect2: return Rect2(g.hud.size.x-552.,426.,528.,278.)
+
+func fit_rect(g) -> Rect2: return Rect2(card(g).position+Vector2(18.,202.),Vector2(236.,60.))
+
+func buy_rect(g) -> Rect2: return Rect2(card(g).position+Vector2(270.,202.),Vector2(240.,60.))
+
+# The open part of the screen, where the helicopter shows.
+func window(g) -> Rect2: return Rect2(722.,BAR,g.hud.size.x-722.,350.)
+
+const BAR=76.
+
+# Every place a part can go, as [slot, index in that slot].
+func sockets() -> Array:
+ var list=[]
+ for slot in Armory.SLOTS:
+  for i in Armory.SLOTS[slot]: list.append([slot,i])
+ return list
+
+# Camera place and aim that put the helicopter in the open part of the screen.
+func view(g,craft:Vector3,dt:float) -> Array:
+ sway+=dt
+ var turn=.3*sin(sway*.35)
+ var offset=Vector3(11.5,8.4,-16.4).rotated(Vector3.UP,turn)*maxf(1.,660./window(g).size.x)
+ var tall=offset.length()*tan(deg_to_rad(g.cam.fov)*.5)
+ var wide=tall*g.hud.size.x/g.hud.size.y
+ var middle=window(g).get_center()/g.hud.size*2.-Vector2.ONE
+ var ahead=-offset.normalized()
+ var right=ahead.cross(Vector3.UP).normalized()
+ var focus=craft-right*middle.x*wide+right.cross(ahead)*middle.y*tall
+ return [focus,offset]
+
+# ---- Input ----
+
+func turn_page(step:int):
+ tab=posmod(tab+step,Armory.TABS.size())
+ selected=0
+ confirming=false
+ status=""
 
 func handle(g,e,tap):
  var key=e.keycode if e is InputEventKey and e.pressed and not e.echo else 0
  var joy=e.button_index if e is InputEventJoypadButton and e.pressed else -1
- if key in [KEY_ESCAPE,KEY_H] or joy in [JOY_BUTTON_B,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_BACK] or (tap and back(g).has_point(e.position)):
+ var at:Vector2=e.position if tap else Vector2.INF
+ if key in [KEY_ESCAPE,KEY_H] or joy in [JOY_BUTTON_B,JOY_BUTTON_BACK] or back(g).has_point(at):
   if not confirming: opened=false
   confirming=false
   status=""
   return
+ if key in [KEY_LEFT,KEY_RIGHT] or joy in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+  turn_page(-1 if key==KEY_LEFT or joy in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_DPAD_LEFT] else 1)
+  return
  if key in [KEY_UP,KEY_DOWN] or joy in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
-  selected=posmod(selected+(-1 if key==KEY_UP or joy==JOY_BUTTON_DPAD_UP else 1),ROWS.size())
+  selected=posmod(selected+(-1 if key==KEY_UP or joy==JOY_BUTTON_DPAD_UP else 1),items().size())
   confirming=false
   status=""
- elif key==KEY_ENTER or joy==JOY_BUTTON_A:
-  activate(g)
+  return
+ var id=item()
+ if key==KEY_ENTER or joy==JOY_BUTTON_A:
+  if confirming or g.world_zones.grade(id)==0: buy(g,id)
+  else: swap(g,id)
+ elif key==KEY_U or joy==JOY_BUTTON_X or buy_rect(g).has_point(at): buy(g,id)
+ elif fit_rect(g).has_point(at):
+  confirming=false
+  swap(g,id)
  elif tap:
-  for i in ROWS.size():
-   if row(g,i).has_point(e.position):
-    if selected!=i: confirming=false
-    selected=i
-    status=""
-    activate(g)
-    return
+  for i in Armory.TABS.size(): if tab_rect(i).has_point(at) and i!=tab: turn_page(i-tab)
+  for i in items().size():
+   if row(g,i).has_point(at): show_item(items()[i])
+  for i in sockets().size():
+   if not slot_rect(i).has_point(at): continue
+   var socket=sockets()[i]
+   var held:Array=g.world_zones.loadout[socket[0]]
+   if socket[1]<held.size(): show_item(held[socket[1]])
+   else: show_item(Armory.in_slot(socket[0])[0])
+
+# ---- Drawing ----
 
 func draw(g):
  var h=g.hud
+ var a=g.atlas
  var z=g.world_zones
- var x=h.size.x*.5-510.
- h.draw_rect(Rect2(Vector2.ZERO,h.size),INK)
- g.label(Vector2(x,65),"TIDEHAWK ATOLL    /    AIRFRAME SERVICES",16,g.BLUE)
- g.label(Vector2(x,114),"HQ HANGAR",40)
- h.draw_rect(back(g),PANEL)
- g.label(back(g).get_center()+Vector2(0,6),"CANCEL  /  B" if confirming else "BACK  /  B",18,Color.WHITE,true)
- h.draw_rect(Rect2(x,133,1020,62),PANEL)
- for i in 3:
-  var value=[str(z.credits(g.stage)),str(z.blueprints()),"%d / %d"%[z.collected_caches.size(),crates.size()]][i]
-  var px=x+26+i*340
-  g.label(Vector2(px,171),["CREDITS","BLUEPRINTS","CACHES"][i],17,MUTED)
-  g.label(Vector2(px+153,174),value,27,g.GOLD if i==0 else g.BLUE)
- for i in ROWS.size():
-  var r=row(g,i)
-  var id=ROWS[i]
-  var lock=blocked(g,id)
-  var active=selected==i
-  var hue=g.GOLD if active else g.BLUE
-  h.draw_rect(r,Color("183f49") if active else PANEL)
-  if active: h.draw_rect(r,hue,false,2.)
-  var c=r.position+Vector2(62,52)
-  if i==0:
-   for j in 4:
-    var a=c+Vector2(-26+j*14,18)
-    h.draw_line(a,a+Vector2(11,-36),hue,7.,true)
-  elif i==2:
-   for step in [-6,11]:
-    var v=c+Vector2(0,step)
-    h.draw_polyline(PackedVector2Array([v+Vector2(-21,7),v+Vector2(0,-9),v+Vector2(21,7)]),hue,5.,true)
-  else:
-   var pts=PackedVector2Array()
-   for p in [Vector2(0,-26),Vector2(23,-17),Vector2(18,12),Vector2(0,28),Vector2(-18,12),Vector2(-23,-17),Vector2(0,-26)]: pts.append(c+p)
-   h.draw_polyline(pts,hue,4.,true)
-   h.draw_line(c+Vector2(0,-24),c+Vector2(0,25),hue,3.)
-  g.label(r.position+Vector2(118,43),TITLES[i],26)
-  g.label(r.position+Vector2(118,76),EFFECTS[i],18,MUTED)
-  if lock!="INSTALLED":
-   var cost="UNLOCKED"
-   if id=="high_ground": cost="HERON RUN" if z.run_best_ms==0 else "BEST  %.2f s"%(z.run_best_ms*.001)
-   elif not z.installed.has(id): cost=str(Zones.PRICES[id])+" CR"+("  +  1 BP" if i else "")
-   g.label(r.position+Vector2(563,59),cost,18,g.GOLD)
-  var action=Rect2(r.position+Vector2(772,23),Vector2(222,58))
-  h.draw_rect(action,INK)
-  var caption=lock if lock!="" else ("CONFIRM  /  A" if active and confirming else "INSTALL  /  A")
-  g.label(action.get_center()+Vector2(0,6),caption,17,g.BLUE if lock=="INSTALLED" else hue,true)
- var hint="Tap a module or use D-pad and A. Confirm to install."
- if not at_base(g): hint="Slow to a hover at Tidehawk Atoll after combat to install modules."
- if confirming:
-  var free=selected==2 or z.installed.has(ROWS[selected])
-  hint=("Equip "+TITLES[selected]+" for free?" if free else "Purchase "+TITLES[selected]+"?")+"   A to confirm, B to cancel."
- if status!="": hint=status
- g.label(Vector2(x,585),hint,19,g.GOLD)
- h.draw_line(Vector2(x,606),Vector2(x+1020,606),PANEL,2.)
- g.label(Vector2(x,636),"One cannon perk at a time. Switch free at HQ. Find the Heron Run on the regional map.",18,MUTED)
- g.label(Vector2(x,671),"Search the western farms and marsh for amber crates. Hover below 8 m for 350 CR and 1 blueprint.",18,g.BLUE)
+ h.draw_rect(Rect2(0.,0.,h.size.x,BAR),GLASS)
+ h.draw_rect(Rect2(0.,BAR-2.,h.size.x,2.),a.EDGE)
+ h.draw_rect(Rect2(0.,BAR,712.,h.size.y-BAR),GLASS)
+ a.write(g,Vector2(24.,48.),"HQ HANGAR",30,Color.WHITE,false,a.bold)
+ var x=246.
+ for pair in [["CREDITS",a.comma(z.credits(g.stage)),g.GOLD],["BLUEPRINTS",str(z.blueprints()),g.BLUE],["CACHES","%d / %d"%[z.collected_caches.size(),crates.size()],Color.WHITE]]:
+  a.write(g,Vector2(x,46.),pair[0],15,SOFT)
+  x+=a.width(pair[0],15)+10.
+  a.write(g,Vector2(x,48.),pair[1],25,pair[2],false,a.bold)
+  x+=a.width(pair[1],25,a.bold)+34.
+ a.button(g,back(g),"CANCEL" if confirming else "BACK","B",Color("123641"),Color.WHITE)
+ for i in Armory.TABS.size():
+  a.button(g,tab_rect(i),Armory.TABS[i][1],"",Color("1d5564") if i==tab else Color("0e2a34"),Color.WHITE if i==tab else SOFT)
+ for i in items().size(): draw_row(g,items()[i],row(g,i),i==selected)
+ a.write(g,Vector2(26.,611.),status if status!="" else hint(g),17,g.GOLD if status!="" else SOFT)
+ for i in sockets().size(): draw_socket(g,sockets()[i],slot_rect(i))
+ draw_card(g)
+
+func hint(g) -> String:
+ if not at_base(g): return "Slow to a hover over Tidehawk Atoll to change parts."
+ var rule="one kind of ammo" if tab==0 else ("two extras" if Armory.TABS[tab][0]=="extra" else "one part here")
+ return "You can fit %s at a time. Swapping is free."%rule
+
+func pips(g,id:String,p:Vector2,size:float):
+ var level:int=g.world_zones.grade(id)
+ for i in Armory.top(id):
+  var box=Rect2(p+Vector2(i*(size*2.2),0.),Vector2(size*1.8,size*.62))
+  g.hud.draw_rect(box,TEAL if i<level else Color(1.,1.,1.,.10))
+  if i>=level: g.hud.draw_rect(box,Color(1.,1.,1.,.28),false,1.)
+
+func draw_row(g,id:String,box:Rect2,active:bool):
+ var a=g.atlas
+ var z=g.world_zones
+ var level:int=z.grade(id)
+ var fitted:bool=z.fitted(id)
+ a.plate(g,box,Color(1.,.74,.35,.13) if active else Color(1.,1.,1.,.05),g.GOLD if active else Color(1.,1.,1.,.12))
+ if fitted: g.hud.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),TEAL)
+ glyph(g,id,box.position+Vector2(52.,45.),1.,g.GOLD if active else (TEAL if fitted else Color("8fc3cc")))
+ a.write(g,box.position+Vector2(98.,38.),name_of(id),22,Color.WHITE if level>0 else Color("d3dee2"),false,a.bold)
+ a.write(g,box.position+Vector2(98.,66.),Armory.ITEMS[id].levels[maxi(0,level-1)],16,SOFT)
+ var side=box.end.x-196.
+ var tag="FITTED" if fitted else ("OWNED" if level>0 else ("HERON RUN" if id=="high_ground" else a.comma(Armory.price(id,1))+" CR"))
+ a.write(g,Vector2(side,box.position.y+37.),tag,17,TEAL if fitted else (Color.WHITE if level>0 else g.GOLD),false,a.bold)
+ if level==0 and Armory.ITEMS[id].has("blueprint"): a.write(g,Vector2(side+a.width(tag,17,a.bold)+8.,box.position.y+37.),"+ 1 BP",15,g.BLUE,false,a.bold)
+ pips(g,id,Vector2(side,box.position.y+53.),20.)
+
+func draw_socket(g,socket:Array,box:Rect2):
+ var a=g.atlas
+ var held:Array=g.world_zones.loadout[socket[0]]
+ var id:String=held[socket[1]] if socket[1]<held.size() else ""
+ a.plate(g,box,Color(.37,.88,.74,.12) if id!="" else Color(1.,1.,1.,.04),Color(TEAL,.55) if id!="" else Color(1.,1.,1.,.18))
+ var many:bool=Armory.SLOTS[socket[0]]>1
+ a.write(g,box.position+Vector2(12.,24.),SLOT_NAMES[socket[0]]+(" %d"%(socket[1]+1) if many else ""),14,SOFT,false,a.bold)
+ if id!="": glyph(g,id,Vector2(box.end.x-26.,box.position.y+24.),.52,TEAL)
+ var text=name_of(id) if id!="" else ("Standard" if socket[0]=="ammo" else "Empty")
+ var size=17
+ while size>12 and a.width(text,size,a.bold)>box.size.x-22.: size-=1
+ a.write(g,box.position+Vector2(12.,58.),text,size,Color.WHITE if id!="" else Color("7e9098"),false,a.bold)
+
+func draw_card(g):
+ var a=g.atlas
+ var z=g.world_zones
+ var id=item()
+ var info=Armory.ITEMS[id]
+ var box=card(g)
+ var level:int=z.grade(id)
+ a.plate(g,box,GLASS,a.EDGE)
+ a.write(g,box.position+Vector2(18.,36.),info.name,24,Color.WHITE,false,a.bold)
+ var state="Not owned" if level==0 else "Level %d of %d"%[level,Armory.top(id)]
+ a.write(g,Vector2(box.end.x-18.-a.width(state,16),box.position.y+34.),state,16,TEAL if level>0 else SOFT)
+ var y=box.position.y+62.
+ for line in fold(a,info.about,16,box.size.x-36.):
+  a.write(g,Vector2(box.position.x+18.,y),line,16,Color("d8e4e8"))
+  y+=21.
+ y=box.position.y+118.
+ for i in Armory.top(id):
+  var now:bool=i==level-1
+  var next:bool=i==level
+  g.hud.draw_rect(Rect2(box.position.x+18.,y-14.,22.,18.),TEAL if i<level else Color(1.,1.,1.,.10))
+  a.write(g,Vector2(box.position.x+29.,y),str(i+1),14,INK if i<level else SOFT,true,a.bold)
+  a.write(g,Vector2(box.position.x+52.,y),info.levels[i],17,Color.WHITE if now else (g.GOLD if next else SOFT),false,a.bold if now else null)
+  var cost="" if i<level else (a.comma(info.cost[i])+" CR" if info.cost[i]>0 else "Heron Run")
+  if i==0 and level==0 and info.has("blueprint"): cost+="  +  1 blueprint"
+  a.write(g,Vector2(box.end.x-18.-a.width(cost,16),y),cost,16,g.GOLD if next else SOFT)
+  y+=26.
+ var home=at_base(g)
+ if level>0:
+  a.button(g,fit_rect(g),"REMOVE" if z.fitted(id) else "FIT","A",Color("1d5564") if home else Color("22343c"),Color.WHITE if home else Color("7e9098"))
+ var why=blocked(g,id)
+ var words="CONFIRM  %s CR"%a.comma(Armory.price(id,level+1)) if confirming else ("BUY" if level==0 else "BUY LEVEL %d"%(level+1))
+ var ready=why==""
+ a.button(g,buy_rect(g),words if ready else why,("A" if level==0 or confirming else "X") if ready else "",g.GOLD if ready else Color("22343c"),Color("14232a") if ready else Color("93a5ad"),18 if ready else 16)
+
+func fold(a,text:String,size:int,room:float) -> PackedStringArray:
+ var lines=PackedStringArray([""])
+ for word in text.split(" "):
+  var longer=(lines[-1]+" "+word).strip_edges()
+  if a.width(longer,size)>room: lines.append(word)
+  else: lines[-1]=longer
+ return lines
+
+# A small line drawing for each part.
+func glyph(g,id:String,c:Vector2,s:float,hue:Color):
+ var h=g.hud
+ match id:
+  "ap":
+   h.draw_colored_polygon(PackedVector2Array([c+Vector2(-26,-7)*s,c+Vector2(6,-7)*s,c+Vector2(27,0)*s,c+Vector2(6,7)*s,c+Vector2(-26,7)*s]),hue)
+   h.draw_line(c+Vector2(-15,-11)*s,c+Vector2(-15,11)*s,INK,4.*s)
+  "fire":
+   h.draw_colored_polygon(PackedVector2Array([c+Vector2(0,-28)*s,c+Vector2(9,-10)*s,c+Vector2(15,-15)*s,c+Vector2(18,6)*s,c+Vector2(10,22)*s,c+Vector2(-10,22)*s,c+Vector2(-18,6)*s,c+Vector2(-10,-6)*s]),hue)
+   h.draw_circle(c+Vector2(0,11)*s,7.*s,INK)
+  "emp":
+   h.draw_colored_polygon(PackedVector2Array([c+Vector2(5,-27)*s,c+Vector2(-15,3)*s,c+Vector2(-2,3)*s]),hue)
+   h.draw_colored_polygon(PackedVector2Array([c+Vector2(-5,27)*s,c+Vector2(15,-3)*s,c+Vector2(2,-3)*s]),hue)
+   h.draw_arc(c,28.*s,-.7,.7,12,hue,3.*s,true)
+   h.draw_arc(c,28.*s,PI-.7,PI+.7,12,hue,3.*s,true)
+  "cooling":
+   for j in 4: h.draw_line(c+Vector2(-26+j*14,18)*s,c+Vector2(-15+j*14,-18)*s,hue,7.*s,true)
+  "high_ground":
+   for step in [-6,11]: h.draw_polyline(PackedVector2Array([c+Vector2(-21,7+step)*s,c+Vector2(0,-9+step)*s,c+Vector2(21,7+step)*s]),hue,5.*s,true)
+  "splash":
+   h.draw_circle(c,7.*s,hue)
+   h.draw_arc(c,16.*s,0.,TAU,28,hue,3.*s,true)
+   for j in 8: h.draw_line(c+Vector2.from_angle(TAU*j/8.)*20.*s,c+Vector2.from_angle(TAU*j/8.)*28.*s,hue,3.5*s,true)
+  "racks":
+   for j in 3:
+    var p=c+Vector2(-17+j*17,0)*s
+    h.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-25)*s,p+Vector2(6,-13)*s,p+Vector2(6,17)*s,p+Vector2(-6,17)*s,p+Vector2(-6,-13)*s]),hue)
+    h.draw_line(p+Vector2(-9,21)*s,p+Vector2(9,21)*s,hue,4.*s)
+  _:
+   var points=PackedVector2Array()
+   for p in [Vector2(0,-26),Vector2(23,-17),Vector2(18,12),Vector2(0,28),Vector2(-18,12),Vector2(-23,-17),Vector2(0,-26)]: points.append(c+p*s)
+   h.draw_polyline(points,hue,4.*s,true)
+   h.draw_line(c+Vector2(0,-24)*s,c+Vector2(0,25)*s,hue,3.*s)
 
 func icon(g,p:Vector2,done=false):
  var color=Color("758788") if done else g.GOLD

@@ -2,15 +2,23 @@
 
 ## Current milestone
 
+- Version 0.55 (56) turns the hangar into a loadout: one kind of ammo, two extras and one armor part. Parts are bought once and swapped free of charge at HQ. Each has three levels, cheap first and dearer after. `armory.gd` lists every part with its prices, levels and effects, and `hangar.gd` draws the screen beside the live helicopter.
+- Armor-piercing, incendiary and EMP rounds each suit one group of targets, and every enemy belongs to exactly one group. Incendiary rounds set soft targets alight and flames jump to others within about 2.5 m. EMP rounds stall a machine after two to four hits, silence a radio and blind a radar while it lasts, then leave a gap before the next stall. The map card names the rounds that suit a held site it has details for.
+- The splash extender widens rocket blasts from 2.6 m to as much as 4.4 m. Rocket racks raise the load from 8 to as many as 14, including refills, retries and supply crates. Fast cooling and High Ground can now work together, so their bonuses and the ammo bonus add up instead of multiplying, and the three commanders take half of any bonus.
+- Saves move to version 10 with `modules` levels and a `loadout`. Build 55 saves keep both cannon perks and the composite armor at level 1, all fitted. Unknown parts, impossible levels, overfilled slots and unaffordable purchases are refused before anything loads.
+- `tools/hostiles/pilot.gd` takes a loadout. Two runs at each of four sites took 525 seconds in all with standard rounds, 465 with armor piercing, 483 with incendiary and 467 with EMP, each at level 1. Armor piercing, fast cooling, racks and composite armor at level 3 took 258 seconds, for about a quarter of the hull damage standard rounds cost.
+- Every level of every part costs 37,200 credits and one blueprint. A full campaign pays 75,250 credits and six blueprints, which leaves room for defenses, paint and new aircraft.
+- All ten test suites pass on desktop. The hangar, blueprint and hostiles suites now use loadouts. Android timing and touch play are unmeasured.
+- Next: add the defense button with flares, smoke and a radar jammer, and reactive armor.
+
+## Previous milestones
+
 - Version 0.54 (55) replaces the world, regional and district charts with one full-screen map that zooms from the whole island to a city street. `atlas.gd` holds the map, and about 500 lines of chart code left `flight.gd`.
 - `atlas.gdshader` colours the zone each site controls: red for held, green for freed and grey for not found. Territory borders are solid and site borders dashed. A tapped spot uses the same rule in script. Both agreed at all 19,833 land points sampled away from border lines in three rendered views.
 - The site card gives the reward, boss, enemy types, distance, direction and fuel. The fuel estimate assumes a straight flight. `tools/atlas/check.gd` compares it with the game's fuel rule on six routes at full speed and a third of it.
 - Next goal follows the flight display, then the lowest-ranked site still held. The place list and symbol key open as panels. Pinch zoom is new. The controller's Y button now selects the next goal, and R3 centers on the helicopter in every view.
 - The 3D view stops drawing behind the map. Matched views on software Vulkan at 1280 × 720 measured 112 draws for the whole island, 156 for the south and 85 for the city, against 347 in flight. Drawing the symbols took 0.8–1.0 ms of script time on desktop, or 2.1 ms with the place list open. They redraw 20 times a second when nothing moves.
 - All ten test suites pass on desktop, including the new map suite. `test.gd` and the hangar, blueprint and hostiles suites now use the one-map controls. Android timing and touch play are unmeasured. The map filter chips in world design section 13 are not built.
-- Next: add hangar upgrades, because credits and blueprints from the garrisons have little to buy.
-
-## Previous milestones
 
 - Version 0.53 (54) garrisons the Urban Stronghold, Port Sovereign and Citadel Core, so all twelve mainland sites are now held. Liberation pays 2,800 and 3,000 credits and one blueprint each. Heavy tanks pay 450, deck guns and flak mounts 200, the Warden 1,000 and the frigate 1,200.
 - The frigate sails a closed ring off the port. `strongholds.gd` mounts its four guns as separate posts, and `hostiles.gd` ignores hits on the hull until all four are gone. Destroyed guns stay destroyed after a retry. The port perimeter is centered between the pad and the harbor.

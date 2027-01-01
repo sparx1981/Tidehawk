@@ -26,6 +26,7 @@ func run():
  placement()
  perimeter()
  weapons_fire()
+ ammunition()
  radio_and_troops()
  fuel_and_supplies()
  air_and_water()
@@ -198,14 +199,110 @@ func weapons_fire():
   assert((g.hp==100.)==fast,"hull %s fast %s"%[g.hp,fast])
   if not fast:
    var plain=100.-g.hp
-   z.installed["composite"]=true
+   z.modules.composite=1
+   z.fit("composite")
    g.hp=100.
    h.shoot(g,site,soldier,arm,from,0.)
    for i in 170: h.fly(g,STEP)
    assert(is_equal_approx(100.-g.hp,plain*.75))
-   z.installed.clear()
+   z.modules.clear()
+   z.unfit("composite")
  g.speed=Vector3.ZERO
  print("PASS moving locks, settled ammunition count, splash, homing, evasion and composite plating")
+
+func fit(id:String,level:int):
+ z.modules={id:level}
+ z.loadout=z.Armory.empty()
+ z.fit(id)
+
+func ammunition():
+ # Every round lands for the damage counted against its target.
+ var site=ready_for(12)
+ var tank=one(site,"tank")
+ for check in [["",0,30],["ap",1,54],["ap",3,72],["emp",3,30]]:
+  z.modules.clear()
+  z.loadout=z.Armory.empty()
+  if check[0]!="": fit(check[0],check[1])
+  tank.hp=500
+  g.weapons.carry=0.
+  g.craft.position=tank.node.position+Vector3(5.,3.,5.)
+  for i in 30:
+   g.weapons.launch(g.craft,tank.node.position+Vector3.UP,tank,false,g.cannon_power(tank),z.Armory.ammo(z),check[1])
+   assert(tank.pending==g.weapons.missiles.back().damage)
+   g.resolve_impacts(.3)
+  assert(tank.pending==0 and 500-tank.hp==check[2],"%s %d"%[check[0],500-tank.hp])
+ # Fire keeps burning, spreads to soft targets close by and spares armor.
+ fit("fire",2)
+ site=ready_for(6)
+ var soldier=one(site,"rifleman")
+ var friend=one(site,"rocketeer")
+ for u in site.units.duplicate():
+  if u!=soldier and u!=friend:
+   u.node.queue_free()
+   site.units.erase(u)
+ soldier.hp=60
+ friend.hp=60
+ h.struck(g,soldier,1,soldier.node.position,false,"fire",2)
+ assert(is_equal_approx(soldier.burn,3.))
+ for i in 240:
+  friend.node.position=soldier.node.position+Vector3(1.2,0.,0.)
+  h.smolder(g,site,soldier,STEP) if soldier.burn>0. else null
+  if friend.burn>0.: h.smolder(g,site,friend,STEP)
+ assert(soldier.hp<=55 and friend.hp<60 and friend.hp>soldier.hp and soldier.burn<=0. and friend.burn<=0.,"%d %d"%[soldier.hp,friend.hp])
+ soldier.hp=1
+ h.coat(soldier,"fire",1)
+ soldier.flame=0.
+ h.smolder(g,site,soldier,STEP)
+ assert(soldier.hp==0 and soldier.down>0.)
+ # EMP rounds stall machines for a moment. Troops ignore them.
+ fit("emp",1)
+ site=ready_for(12)
+ var radar=one(site,"radar")
+ assert(h.guiding(site))
+ var foot=one(site,"elite")
+ for i in 8: h.coat(foot,"emp",1)
+ assert(foot.stall==0.)
+ for i in 3: h.coat(radar,"emp",1)
+ assert(radar.stall==0.)
+ h.coat(radar,"emp",1)
+ for other in all_of(site,["radar"]): if other!=radar: destroy(other,site)
+ assert(radar.stall>1. and not h.guiding(site))
+ for i in 10: h.coat(radar,"emp",1)
+ assert(radar.charge==0.)
+ tank=one(site,"tank")
+ for i in 4: h.coat(tank,"emp",1)
+ h.coat(tank,"fire",3)
+ assert(tank.burn==0.)
+ var parked:Vector3=tank.node.position
+ g.craft.position=tank.node.position+Vector3(0.,12.,14.)
+ for i in 60: h.advance(g,STEP)
+ assert(tank.stall>0. and tank.node.position.distance_to(parked)<.01)
+ for i in 90: h.advance(g,STEP)
+ assert(tank.stall<=0. and radar.stall<=0. and h.guiding(site))
+ # Island guns stall too, but not for good.
+ var gun=g.guns[0]
+ g.stage=0
+ gun.hp=60
+ gun.charge=0.
+ gun.delay=0.
+ for i in 4: g.weapons.missiles.append({"body":Node3D.new(),"start":gun.node.position,"end":gun.node.position,"target":gun,"damage":1,"age":1.,"duration":1.,"heavy":false,"ammo":"emp","grade":1,"trail":Color.WHITE})
+ for shot in g.weapons.missiles: g.add_child(shot.body)
+ gun.pending=4
+ g.resolve_impacts(.01)
+ assert(gun.hp==56 and is_equal_approx(gun.delay,1.2) and gun.charge==-1. and gun.pending==0)
+ gun.hp=0
+ # Rockets reach further and hit harder with the splash extender.
+ site=ready_for(6)
+ var crowd=one(site,"rifleman")
+ for level in [0,3]:
+  if level>0: fit("splash",level)
+  crowd.hp=40
+  var middle:Vector3=crowd.node.position+Vector3.UP*minf(crowd.aim,1.2)
+  h.blast(g,middle+Vector3(4.,0.,0.),z.Armory.blast(z),z.Armory.blast_damage(z))
+  assert(40-crowd.hp==(5 if level==3 else 0))
+ z.modules.clear()
+ z.loadout=z.Armory.empty()
+ print("PASS counted damage, burning, spreading fire, stalled machines and wider rocket blasts")
 
 func radio_and_troops():
  var site=ready_for(4)
@@ -558,7 +655,7 @@ func camps():
  # A commander's garrison is worth one blueprint, once.
  var site=ready_for(12)
  z.collected_caches.clear()
- z.installed.clear()
+ z.modules.clear()
  assert(z.blueprints()==0 and one(site,"juggernaut").spec.has("boss"))
  for u in site.units.duplicate():
   if u.core and u.hp>0: destroy(u,site)
@@ -638,7 +735,7 @@ func saves():
   for id in pair: z.destroyed[id]=true
  assert(z.write_checkpoint(fixture,3,true)==OK)
  var good=JSON.parse_string(FileAccess.get_file_as_string(fixture))
- assert(good.version==9.)
+ assert(good.version==10.)
  var reader=g.WorldZones.new()
  assert(reader.read_checkpoint(fixture).completed)
  assert(reader.liberated.keys()==[4] and reader.destroyed.has(first) and reader.discovered[4])
@@ -667,16 +764,51 @@ func saves():
  var old=good.duplicate(true)
  old.version=8
  old.erase("liberated")
+ old.installed=[]
+ old.cannon_perk=""
  old.destroyed=[]
  write(old)
  assert(reader.read_checkpoint(fixture).completed and reader.liberated.is_empty() and reader.contested(4))
  # Spending beyond the ledger is refused.
  var rich=good.duplicate(true)
  rich.rescued=3
- rich.installed=["cooling"]
- rich.cannon_perk="cooling"
+ rich.modules={"cooling":1}
+ rich.loadout={"extra":["cooling"]}
  write(rich)
+ assert(reader.read_checkpoint(fixture).completed and reader.power("cooling")==1 and reader.loadout.ammo.is_empty())
+ rich.modules={"ap":3,"fire":3,"emp":3,"cooling":3,"splash":3}
+ write(rich)
+ assert(reader.read_checkpoint(fixture).is_empty() and reader.modules=={"cooling":1})
+ # No blueprint has been earned here, so armor cannot be owned.
+ rich.modules={"composite":1}
+ rich.loadout={}
+ write(rich)
+ assert(reader.read_checkpoint(fixture).is_empty())
+ for bad in [{"laser":1},{"cooling":0},{"cooling":4},{"cooling":1.5},{"cooling":"1"},{"cooling":true},{"high_ground":2},["cooling"],null]:
+  var broken=good.duplicate(true)
+  broken.modules=bad
+  write(broken)
+  assert(reader.read_checkpoint(fixture).is_empty(),str(bad))
+ for bad in [{"extra":["cooling","cooling"]},{"extra":["racks"]},{"ammo":["cooling"]},{"extra":["high_ground"]},{"wings":[]},{"extra":"cooling"},{"extra":[1]},{"extra":["cooling","splash","racks"]},null]:
+  var broken=good.duplicate(true)
+  broken.modules={"cooling":1}
+  broken.loadout=bad
+  write(broken)
+  assert(reader.read_checkpoint(fixture).is_empty(),str(bad))
+ # Build 55 saves keep both perks, and both are fitted.
+ var past=good.duplicate(true)
+ past.version=9
+ past.erase("modules")
+ past.erase("loadout")
+ past.installed=["cooling"]
+ past.cannon_perk="high_ground"
+ past.run_best_ms=9000
+ write(past)
  assert(reader.read_checkpoint(fixture).completed)
+ assert(reader.modules=={"cooling":1} and reader.loadout=={"ammo":[],"extra":["cooling","high_ground"],"armor":[]})
+ past.run_best_ms=0
+ write(past)
+ assert(reader.read_checkpoint(fixture).is_empty())
  DirAccess.remove_absolute(fixture)
  # Restored wrecks stay down and are not live targets.
  ready_for(4)
@@ -686,7 +818,7 @@ func saves():
  h.advance(g,STEP)
  var site=h.sites[4]
  assert(all_of(site,["flak"]).size()==1 and h.remaining(4,g)==h.total(4)-1)
- print("PASS version 9 saves, build 50 upgrade, interrupted reward, tampering and restored wrecks")
+ print("PASS version 10 saves, build 50 and 55 upgrades, interrupted reward, tampering and restored wrecks")
 
 func cost():
  var worst=0.

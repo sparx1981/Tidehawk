@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.55",
+      "build": 56,
+      "changes": [
+        "The HQ hangar has a new screen. Pick a loadout of one ammo, two extras and one armor part, and swap them free at base.",
+        "New ammo: armor piercing for tanks, incendiary that sets troops and trucks alight, and EMP that stalls machines.",
+        "New extras: wider rocket blasts and racks that carry up to 14 rockets. Every part now has three levels.",
+        "The world map suggests the best rounds for each held site. Upgrades you already own carry over."
+      ]
+    },
+    {
       "version": "0.54",
       "build": 55,
       "changes": [

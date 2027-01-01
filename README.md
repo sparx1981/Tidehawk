@@ -77,6 +77,34 @@ Tap a site or any spot on the map, then tap **Set waypoint** to mark it. A purpl
 | Heron Run | Places, or its symbol | Left stick | T |
 | Symbol key | Symbols | Start | K |
 
+### Hangar
+
+Open **HQ hangar** from the title or pause screen. Hover slowly over Tidehawk Atoll to buy or change parts. Credits come from rescues, targets, contracts and freed sites. Blueprints come from supply caches and commanders.
+
+The strip at the bottom shows your loadout: one kind of ammo, two extras and one armor part. Fitting a part you own is free, and a full slot gives up the part fitted first. Each part has three levels. The first is cheap and the later ones cost more.
+
+| Part | Use |
+| --- | --- |
+| Armor piercing | Tanks, bunkers, gun trucks, boats and flak guns |
+| Incendiary | Troops, trucks, towers and fuel. They keep burning, and flames jump to targets close by |
+| EMP rounds | Aircraft, radar, radio masts and missile launchers. A few hits stall any machine for a moment |
+| Fast cooling | The cannon fires faster |
+| High Ground | More cannon damage from 8 m above the target. Win Heron Run to unlock it |
+| Splash extender | Rockets damage a wider circle |
+| Rocket racks | Carry up to 14 rockets |
+| Composite armor | Every hit does less damage. The first level needs a blueprint |
+
+The card on the world map names the best rounds for a held site once you have scouted it. Commanders take only half of any cannon bonus.
+
+| Hangar action | Touch | Controller | Keyboard |
+| --- | --- | --- | --- |
+| Open from the title or pause screen | HQ hangar | RB | H |
+| Change page | Tap a tab | LB / RB | Left / Right |
+| Select a part | Tap it | D-pad | Up / Down |
+| Fit or remove | Fit / Remove | A | Enter |
+| Buy, then confirm | Buy | A for a new part, X for a level | Enter, or U for a level |
+| Cancel or close | Cancel / Back | B | Esc |
+
 A gold sight marks the closest gun within 18 metres. When there is no lock, the white sight shows where a shot will land. Hold the cannon for continuous fire or tap the rocket button for one open-water shot. Against locked targets, hold the rocket button to keep firing while targets remain.
 
 The cannon has unlimited ammunition. One rocket or six cannon hits destroy a starter island gun. Damage applies on impact. The targeting system accounts for ammunition already in flight.

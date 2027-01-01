@@ -1,11 +1,13 @@
 extends SceneTree
 
 # Difficulty probe. A scripted pilot clears garrisons through the touch controls.
-# Pass site ranks, "seeds=N", and "casual" for slow, wide circles. Damage is totalled, not fatal, so each line
+# Pass site ranks, "seeds=N", "fit=ap:2,cooling:1" for hangar parts and their
+# levels, and "casual" for slow, wide circles. Damage is totalled, not fatal, so each line
 # gives the hull a sortie costs. Run headless.
 var g
 var turn=1.
 var pace=1.
+var parts={}
 
 func _initialize():
  call_deferred("run")
@@ -17,6 +19,8 @@ func run():
   if a.is_valid_int(): picked.append(int(a))
   elif a.begins_with("seeds="): seeds=int(a.trim_prefix("seeds="))
   elif a=="casual": pace=.42
+  elif a.begins_with("fit="):
+   for part in a.trim_prefix("fit=").split(","): parts[part.get_slice(":",0)]=int(part.get_slice(":",1))
  g=load("res://main.tscn").instantiate()
  g.checkpoint_path=""
  g.camera_settings_path=""
@@ -40,6 +44,10 @@ func attempt(rank:int,s:int):
  for gun in g.guns: gun.hp=0
  z.liberated.clear()
  z.destroyed.clear()
+ z.modules=parts.duplicate()
+ z.loadout=z.Armory.empty()
+ for id in parts: z.fit(id)
+ seed(40+s)
  for other in z.Strongholds.ZONES:
   if other!=rank: z.liberated[other]=true
  g.hostiles.reset()
@@ -53,7 +61,7 @@ func attempt(rank:int,s:int):
  g.altitude_trim=0.
  g.hp=100.
  g.fuel=100.
- g.rockets=8
+ g.rockets=z.Armory.rockets(z)
  var damage=0.
  var hits={}
  var fuel=0.
@@ -72,7 +80,7 @@ func attempt(rank:int,s:int):
   if damage>=100. and first_loss<0.: first_loss=ticks/60.
   fuel+=maxf(0.,old_fuel-g.fuel)
   rockets+=maxi(0,old_rockets-g.rockets)
-  if g.rockets==0 and ticks%1500==0: g.rockets=8
+  if g.rockets==0 and ticks%1500==0: g.rockets=z.Armory.rockets(z)
   g.state=""
   ticks+=1
  g.fingers.clear()

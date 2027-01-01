@@ -1,6 +1,7 @@
 extends Node3D
 
 # One draw batch for exhaust, fire, sparks, spray, and drifting debris.
+const Armory=preload("res://armory.gd")
 const LIMIT := 512
 const FLAME := Color(7.,1.72,.22,.89)
 const SPARK := Color(8.,4.,.75,1.)
@@ -23,6 +24,7 @@ var sound_bank={}
 var effects_db=0.
 var random:=RandomNumberGenerator.new()
 var side:=1
+var carry=0.
 var geometry={}
 var paints={}
 
@@ -183,7 +185,8 @@ func piece(parent,offset,size,code,glow=false,round_body=false):
  if round_body: obj.rotation.x=PI/2
  return obj
 
-func launch(craft,destination,target,heavy,high_ground=false):
+# power is the damage of one cannon round. Fractions carry over to later rounds.
+func launch(craft,destination,target,heavy,power=1.,ammo="",grade=0):
  var start=craft.to_global(Vector3(side*1.86,-.31,-.95) if heavy else Vector3(0,-.61,-2.84))
  var dir=start.direction_to(destination)
  var body=Node3D.new()
@@ -207,19 +210,23 @@ func launch(craft,destination,target,heavy,high_ground=false):
   motor.position.z=.55
   body.add_child(motor)
  else:
-  piece(body,Vector3.ZERO,Vector3(.064,.064,minf(1.9,length*.42)),"ffc559",true)
-  piece(body,Vector3(0,0,-.5),Vector3(.092,.092,.29),"fff5d9",true)
+  var tint=Armory.ITEMS[ammo].tint if ammo!="" else ["ffc559","fff5d9"]
+  piece(body,Vector3.ZERO,Vector3(.064,.064,minf(1.9,length*.42)),tint[0],true)
+  piece(body,Vector3(0,0,-.5),Vector3(.092,.092,.29),tint[1],true)
  body.look_at(destination,Vector3.UP if absf(dir.y)<.98 else Vector3.FORWARD)
  muzzle(start,dir,heavy)
  sound("launch" if heavy else "cannon",-5. if heavy else -8.)
- var damage=6 if heavy else 1
- # Compare stored world heights at the same Vector3 precision. Subtracting
- # rounded heights can otherwise miss the exact 8 m threshold.
- if high_ground and not heavy and target!=null and craft.position.y>=(target.node.position+Vector3.UP*8.).y:
-  damage=2
+ var damage=6
+ if not heavy:
+  carry+=power
+  damage=int(carry+.0001)
+  carry-=damage
  if target!=null: target.pending+=damage
  missiles.append({"body":body,"start":start,"end":destination,"target":target,"damage":damage,
-  "age":0.,"duration":maxf(.105,length/(25. if heavy else 76.)),"heavy":heavy})
+  "age":0.,"duration":maxf(.105,length/(25. if heavy else 76.)),"heavy":heavy,
+  "ammo":"" if heavy else ammo,"grade":grade,"trail":Color(4.,1.44,.32,.55) if ammo=="" else Color(tint_of(ammo)*3.4,.55)})
+
+func tint_of(ammo:String) -> Color: return Color(Armory.ITEMS[ammo].tint[0])
 
 func advance(dt):
  var impacts=[]
@@ -230,7 +237,7 @@ func advance(dt):
   var p=shot.start.lerp(shot.end,fraction)
   var old=shot.body.position
   if not shot.heavy and dt>0.:
-   puff(p,(p-old).normalized()*2.,Color(4.,1.44,.32,.55),.055,.11,.06,0.,.39)
+   puff(p,(p-old).normalized()*2.,shot.trail,.055,.11,.06,0.,.39)
   if shot.heavy:
    p.y+=sin(PI*t)*.42
    var delta=p-old

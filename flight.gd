@@ -100,6 +100,7 @@ var speed = Vector3.ZERO
 var fuel = 100.
 var hp = 100.
 var rockets = 8
+const Armory=preload("res://armory.gd")
 var stage = 0
 var winch = 0.
 var timer = 0.
@@ -335,7 +336,7 @@ func terrain():
     add_child(gun)
     gun.position=center+Vector3(4*i,1.45,-1)
     contact.stamp(gun.position,Vector2.ONE*.94,.65,.6)
-    guns.append({"node":gun,"id":WorldZones.EMPLACEMENTS[site][0 if i<0 else 1],"hp":6,"pending":0,"delay":randf(),"wreck":null})
+    guns.append({"node":gun,"id":WorldZones.EMPLACEMENTS[site][0 if i<0 else 1],"hp":6,"pending":0,"delay":randf(),"charge":0.,"wreck":null})
     part(gun,Vector3.ZERO,Vector3(2,.72,2),"312e29",2)
     part(gun,Vector3.UP*.64,Vector3(1.35,.88,1.65),"904532")
     part(gun,Vector3(0,.89,-1.12),Vector3(.21,.22,2),"302c29").rotation.x=.31
@@ -1344,10 +1345,15 @@ func resolve_impacts(dt):
    var water=shot.end.y<=.001
    if water: atmosphere.waves.splash(shot.end,.84 if shot.heavy else .23)
    weapons.burst(shot.end,shot.heavy,water,false)
-   hostiles.blast(self,shot.end,2.6 if shot.heavy else .9,shot.damage)
-  elif not g is Dictionary: hostiles.struck(self,g,shot.damage,shot.end,shot.heavy)
+   hostiles.blast(self,shot.end,Armory.blast(world_zones) if shot.heavy else .9,shot.damage+(Armory.blast_damage(world_zones)-3 if shot.heavy else 0))
+  elif not g is Dictionary: hostiles.struck(self,g,shot.damage,shot.end,shot.heavy,shot.ammo,shot.grade)
   elif g.hp>0:
    g.hp=maxi(0,g.hp-shot.damage)
+   if shot.ammo=="emp":
+    g.charge+=Armory.CHARGE[shot.grade-1]
+    if g.charge>=1.:
+     g.charge=-1.
+     g.delay=maxf(g.delay,Armory.STALL[shot.grade-1])
    weapons.burst(shot.end,g.hp==0,false,true)
    if g.hp==0:
     atmosphere.ignite(g.node.position)
@@ -1523,14 +1529,24 @@ func controls(dt):
    rockets-=1
    reload_time=.65
    rocket_buffer=0.
-  cooldown=.09 if not heavy and world_zones.cannon_perk=="cooling" else .13
+  cooldown=.13 if heavy else Armory.value(world_zones,"cooling",.13)
   trigger_buffer=0.
-  weapons.launch(craft,aim_point,target,heavy,world_zones.cannon_perk=="high_ground")
+  var round_power=cannon_power(target)
+  var ammo=Armory.ammo(world_zones)
+  weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0)
  trigger_buffer-=dt
  rocket_buffer-=dt
  var local= speed.rotated(Vector3.UP,-craft.rotation.y)
  craft.rotation.x=clampf(local.z*.014,-.27,.27)
  craft.rotation.z=clampf(-local.x*.021,-.36,.36)
+
+# Damage of the next cannon round, from the fitted ammo and High Ground.
+func cannon_power(target) -> float:
+ if target==null: return 1.
+ # Compare stored world heights at the same Vector3 precision. Subtracting
+ # rounded heights can otherwise miss the exact 8 m threshold.
+ var above=craft.position.y>=(target.node.position+Vector3.UP*Armory.HEIGHT).y
+ return Armory.cannon(world_zones,"flak" if target is Dictionary else target.kind,above)
 
 func combat(dt):
  for g in guns:
@@ -1557,7 +1573,7 @@ func combat(dt):
   var closest=Geometry3D.get_closest_point_to_segment(craft.position,old,shot[0].position)
   if closest.distance_to(craft.position)<1.45:
    hit=.32
-   hp-=6 if world_zones.installed.has("composite") else 8
+   hp-=8.*Armory.plating(world_zones)
    weapons.burst(closest,false,false,true)
    shot[2]=0
   if shot[2]<=0:
@@ -1615,7 +1631,7 @@ func mission(dt):
  if active_service>=0:
   fuel=min(100.,fuel+dt*28.)
   hp=min(100.,hp+dt*22.)
-  rockets=8
+  rockets=Armory.rockets(world_zones)
  if hp<=0 or fuel<=0:
   if supply.carrying or supply.hold>0.: supply.reset(world_zones.ironclad_supplied)
   if harbor_launch.travelled>0.: harbor_launch.restore(world_zones.port_legs)
@@ -1832,7 +1848,7 @@ func update_camera(dt:float):
  var pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
  var heading=pose.basis.get_euler().y
  var outside=not FullWorld.contains_detail(Vector2(pose.origin.x,pose.origin.z))
- var mode=CameraMode.TACTICAL if state=="TIDEHAWK" else camera_mode
+ var mode=CameraMode.TACTICAL if state=="TIDEHAWK" or hangar.opened else camera_mode
  var forward_view=mode!=CameraMode.TACTICAL
  mist_material.set_shader_parameter("forward_view",forward_view)
  cam.fov=[32.,52.,63.][mode]
@@ -1847,7 +1863,11 @@ func update_camera(dt:float):
  var cruise_scale=smoothstep(12.,Motion.TOP_SPEED,speed.length())
  var focus=pose.origin+speed.limit_length(26.)*.29-Vector3.UP*2.3
  var offset=Vector3(0.,24.,27.)*(1.+cruise_scale*.75)
- if state=="TIDEHAWK":
+ if hangar.opened:
+  var shot=hangar.view(self,pose.origin,dt)
+  focus=shot[0]
+  offset=shot[1]
+ elif state=="TIDEHAWK":
   focus=pose.origin
   offset=Vector3(7.,7.6,-10.)
  elif mode==CameraMode.CHASE:
@@ -1873,7 +1893,7 @@ func update_camera(dt:float):
    offset.y+=maxf(0.,clearance/fraction)
  cam.position=focus+offset
  cam.look_at(focus)
- if not forward_view and state!="TIDEHAWK":
+ if not forward_view and state!="TIDEHAWK" and not hangar.opened:
   var size=get_viewport().get_visible_rect().size
   var reach=tactical_water_reach(cam.transform,sea.position,cam.fov,size.aspect())
   view_depth=maxf(view_depth,reach.x)
@@ -2136,6 +2156,7 @@ func display():
   hud.draw_circle(p,54,dark)
   ring(p,54,[BLUE,GOLD][i])
   label(p+Vector2(0,7),["GUN","RKT  "+str(rockets)][i],19,Color.WHITE,true)
+  if i==0 and Armory.ammo(world_zones)!="": label(p+Vector2(0,29),Armory.ITEMS[Armory.ammo(world_zones)].tag,14,GOLD,true)
  var camera_button=camera_button_rect()
  hud.draw_rect(camera_button,dark)
  hud.draw_rect(camera_button,Color(.46,.98,.93,.6),false,1.5)
@@ -2226,7 +2247,7 @@ func respawn():
  weapons.missiles.clear()
  hp=100.
  fuel=100.
- rockets=8
+ rockets=Armory.rockets(world_zones)
  hit=0.
  winch=0.
  held_target=null

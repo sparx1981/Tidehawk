@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Strongholds=preload("res://strongholds.gd")
+const Armory=preload("res://armory.gd")
 
 const TERRITORIES = ["HQ Island", "Starter Island", "Western Agricultural",
  "Central Wetlands", "Eastern Highlands", "Urban Stronghold"]
@@ -73,18 +74,16 @@ func scan(point:Vector3) -> bool:
    changed=true
  return changed
 
-const SAVE_VERSION = 9
+const SAVE_VERSION = 10
 const CACHE_IDS = ["cane-store","barn-yard","marsh-depot"]
 const CACHE_NAMES = ["Cane Valley", "Red Barn Flats", "Marsh depot"]
 const CACHE_POINTS = [Vector2(-69,-39),Vector2(-114.6,5.4),Vector2(-198.8,-84)]
-const MODULES = ["cooling","composite"]
-const PRICES = {"cooling":600,"composite":1200}
 var found_caches := {}
 var collected_caches := {}
-# Purchased hardware is permanent. Only one cannon perk can be active.
-var installed := {}
+# Purchased levels are permanent. The loadout lists what is fitted in each slot.
+var modules := {}
+var loadout := Armory.empty()
 var run_best_ms := 0
-var cannon_perk := ""
 
 # Permanent achievements are the ledger. Reloading, repeat visits and retries
 # therefore never award a second payout, including on a legacy checkpoint.
@@ -98,18 +97,30 @@ static func earned(rescued:int,guns:Dictionary,boxes:Dictionary,caches:Dictionar
  if boxes.has(DUSTBOWL_RECORDER): total+=400
  return total+600*contracts.count(true)
 
-static func spent(mods:Dictionary) -> int:
- var total=0
- for id in mods: total+=PRICES[id]
- return total
+# The level owned. Winning Heron Run gives the first level of High Ground.
+func grade(id:String) -> int:
+ return maxi(modules.get(id,0),int(id=="high_ground" and run_best_ms>0))
+
+func fitted(id:String) -> bool: return id in loadout[Armory.ITEMS[id].slot]
+
+func power(id:String) -> int: return grade(id) if fitted(id) else 0
+
+# Fill the slot. A full slot gives up what was fitted first, which is returned.
+func fit(id:String) -> String:
+ var slot:Array=loadout[Armory.ITEMS[id].slot]
+ if id in slot: return ""
+ slot.append(id)
+ return slot.pop_front() if slot.size()>Armory.SLOTS[Armory.ITEMS[id].slot] else ""
+
+func unfit(id:String): loadout[Armory.ITEMS[id].slot].erase(id)
 
 func credits(rescued:int) -> int:
  var contracts=[mistfall_rescued,ironclad_supplied,cloudspire_links==CLOUDSPIRE_ONLINE,
   port_legs==PORT_LEG_COUNT,citadel_stops==CITADEL_COMPLETE,survey_delivered]
- return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts,liberated)-spent(installed)
+ return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts,liberated)-Armory.spent(modules)
 
 func blueprints() -> int:
- return collected_caches.size()+trophies(liberated)-int(installed.has("composite"))
+ return collected_caches.size()+trophies(liberated)-Armory.blueprints(modules)
 
 # Each commander's garrison yields one blueprint when it falls.
 static func trophies(freed:Dictionary) -> int:
@@ -136,6 +147,18 @@ static func read_ranks(value):
   ranks[int(rank)]=true
  return ranks
 
+# Older saves held one cannon perk. Both now fit, so nothing owned is left out.
+static func legacy_gear(data:Dictionary,mods:Dictionary,run_won:bool,version:int):
+ if version>=8:
+  var perk=data.get("cannon_perk")
+  if perk not in ["","cooling","high_ground"]: return null
+  if (perk=="cooling" and not mods.has("cooling")) or (perk=="high_ground" and not run_won): return null
+ var gear=Armory.empty()
+ if mods.has("cooling"): gear.extra.append("cooling")
+ if run_won: gear.extra.append("high_ground")
+ if mods.has("composite"): gear.armor.append("composite")
+ return gear
+
 static func waypoint_in_world(point:Vector2) -> bool:
  return point.is_finite() and point.x>=FOOTPRINT.position.x and point.x<=FOOTPRINT.end.x and point.y>=FOOTPRINT.position.y and point.y<=FOOTPRINT.end.y
 
@@ -151,7 +174,7 @@ func read_checkpoint(path:String) -> Dictionary:
  var data=JSON.parse_string(FileAccess.get_file_as_string(path))
  if not data is Dictionary: return {}
  var version=data.get("version")
- if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=8 and version!=SAVE_VERSION: return {}
+ if version!=1 and version!=2 and version!=3 and version!=4 and version!=5 and version!=6 and version!=7 and version!=8 and version!=9 and version!=SAVE_VERSION: return {}
  var rescued=data.get("rescued")
  var completed=data.get("completed")
  var known=data.get("discovered")
@@ -211,29 +234,32 @@ func read_checkpoint(path:String) -> Dictionary:
  var found={}
  var collected={}
  var mods={}
+ var gear=Armory.empty()
+ var best=0
+ if version>=8:
+  best=data.get("run_best_ms")
+  if not (best is float or best is int) or best!=floor(best) or best<0 or best>18000: return {}
  if version>=7:
   found=read_ids(data.get("found_caches"),CACHE_IDS)
   collected=read_ids(data.get("collected_caches"),CACHE_IDS)
-  mods=read_ids(data.get("installed"),MODULES)
-  if found==null or collected==null or mods==null: return {}
-  if not found.has_all(collected.keys()) or (mods.has("composite") and collected.size()+trophies(freed)==0): return {}
+  if version>=10:
+   mods=Armory.read_modules(data.get("modules"),best>0)
+   gear=Armory.read_loadout(data.get("loadout"),mods,best>0) if mods!=null else null
+  else:
+   mods=read_ids(data.get("installed"),["cooling","composite"])
+   if mods!=null:
+    for id in mods: mods[id]=1
+    gear=legacy_gear(data,mods,best>0,version)
+  if found==null or collected==null or mods==null or gear==null: return {}
+  if not found.has_all(collected.keys()) or Armory.blueprints(mods)>collected.size()+trophies(freed): return {}
   var contracts=[gorge_complete,cargo_complete,network==CLOUDSPIRE_ONLINE,
    harbor==PORT_LEG_COUNT,district==CITADEL_COMPLETE,delivery]
-  if spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts,freed): return {}
- var best=0
- var perk="cooling" if mods.has("cooling") else ""
- if version>=8:
-  best=data.get("run_best_ms")
-  perk=data.get("cannon_perk")
-  if not (best is float or best is int) or best!=floor(best) or best<0 or best>18000: return {}
-  if perk not in ["","cooling","high_ground"]: return {}
-  if perk=="cooling" and not mods.has("cooling"): return {}
-  if perk=="high_ground" and best==0: return {}
+  if Armory.spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts,freed): return {}
  run_best_ms=int(best)
- cannon_perk=perk
  found_caches=found
  collected_caches=collected
- installed=mods
+ modules=mods
+ loadout=gear
  collected_black_boxes=restored_boxes
  destroyed=restored_destroyed
  liberated=freed
@@ -262,8 +288,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
  if file==null: return FileAccess.get_open_error()
  file.store_string(JSON.stringify({"version":SAVE_VERSION,"rescued":rescued,
   "found_caches":found_caches.keys(),"collected_caches":collected_caches.keys(),
-  "run_best_ms":run_best_ms,"cannon_perk":cannon_perk,
-  "installed":installed.keys(),"credits":credits(rescued),"blueprints":blueprints(),
+  "run_best_ms":run_best_ms,"modules":modules,"loadout":loadout,"credits":credits(rescued),"blueprints":blueprints(),
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
   "liberated":liberated.keys(),
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,

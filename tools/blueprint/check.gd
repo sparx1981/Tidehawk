@@ -38,7 +38,7 @@ func run():
   "found_caches":[],"collected_caches":[],"installed":["cooling"]}
  store_at(path,old)
  g.restore_checkpoint()
- assert(z.credits(g.stage)==1400 and z.cannon_perk=="cooling" and z.run_best_ms==0)
+ assert(z.credits(g.stage)==1400 and z.loadout.extra==["cooling"] and z.modules=={"cooling":1} and z.run_best_ms==0)
  assert(h.blocked(g,"high_ground")=="WIN HERON RUN")
  g.atlas.open(g)
  var focus_key=InputEventKey.new()
@@ -103,7 +103,7 @@ func run():
   if z.run_best_ms>0: break
  print("Time ms ",z.run_best_ms," reached ",reached," last ",g.craft.position," ",t.notice)
  assert(z.run_best_ms>0 and z.run_best_ms<18000 and reached==7 and t.index==0)
- assert(z.cannon_perk=="cooling" and h.blocked(g,"high_ground")=="HQ ONLY")
+ assert(z.loadout.extra==["cooling"] and z.grade("high_ground")==1 and h.blocked(g,"high_ground")=="HQ ONLY")
  assert(z.waypoint==t.start())
  var best=z.run_best_ms
  t.elapsed=17.
@@ -117,17 +117,18 @@ func run():
  g.speed=Vector3.ZERO
  g.state="PAUSED"
  press(g,JOY_BUTTON_RIGHT_SHOULDER)
- press(g,JOY_BUTTON_DPAD_UP)
- assert(h.selected==2)
- for i in 2: press(g,JOY_BUTTON_A)
- assert(z.cannon_perk=="high_ground")
- for i in 2: tap(g,h.row(g,0).get_center())
- assert(z.cannon_perk=="cooling" and z.credits(g.stage)==1400)
- for i in 2: tap(g,h.row(g,2).get_center())
+ press(g,JOY_BUTTON_RIGHT_SHOULDER)
+ press(g,JOY_BUTTON_DPAD_DOWN)
+ assert(h.item()=="high_ground")
+ press(g,JOY_BUTTON_A)
+ assert(z.loadout.extra==["cooling","high_ground"])
+ tap(g,h.row(g,0).get_center())
+ tap(g,h.fit_rect(g).get_center())
+ assert(z.loadout.extra==["high_ground"] and z.credits(g.stage)==1400)
  press(g,JOY_BUTTON_B)
- z.cannon_perk=""
+ z.loadout.extra=[]
  g.restore_checkpoint()
- assert(z.cannon_perk=="high_ground" and z.run_best_ms==5000)
+ assert(z.loadout.extra==["high_ground"] and z.modules=={"cooling":1} and z.run_best_ms==5000)
  var invalid=JSON.parse_string(FileAccess.get_file_as_string(path))
  invalid.run_best_ms=0
  store_at(path,invalid)
@@ -137,7 +138,7 @@ func run():
  for check in [[7.999,false,1],[8.,false,2],[8.001,false,2],[9.,true,6]]:
   g.craft.position=target.node.position+Vector3(0,check[0],7.)
   var pending=target.pending
-  g.weapons.launch(g.craft,target.node.position,target,check[1],z.cannon_perk=="high_ground")
+  g.weapons.launch(g.craft,target.node.position,target,check[1],g.cannon_power(target))
   print("Height delta %.9f, damage %d, pending %d"%[g.craft.position.y-target.node.position.y,g.weapons.missiles.back().damage,target.pending])
   assert(g.weapons.missiles.back().damage==check[2] and target.pending==pending+check[2])
  g.weapons.advance(2.)

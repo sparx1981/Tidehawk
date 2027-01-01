@@ -1,0 +1,126 @@
+extends RefCounted
+
+# Everything the hangar sells and what it does. world_zones.gd stores which
+# levels are owned and fitted. Flight, weapons and garrisons read numbers here.
+const SLOTS={"ammo":1,"extra":2,"armor":1}
+const TABS=[["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"]]
+# cost: credits for each level. blueprint: the first level also needs one.
+# value: the number each level gives. The caller supplies the unfitted number.
+const ITEMS={
+ "ap":{"slot":"ammo","name":"Armor piercing","tag":"AP","cost":[500,1400,2800],"value":[.8,1.1,1.4],
+  "about":"Best against tanks, bunkers, gun trucks, boats and flak guns.",
+  "levels":["+80% damage to armor","+110% damage to armor","+140% damage to armor"],"tint":["cfe4ff","ffffff"]},
+ "fire":{"slot":"ammo","name":"Incendiary","tag":"FIRE","cost":[500,1400,2800],"value":[.5,.75,1.],
+  "about":"Best against troops, trucks, towers and fuel. They catch fire, and flames spread.",
+  "levels":["+50% damage, burns for 2 s","+75% damage, burns for 3 s","+100% damage, burns for 4 s"],"tint":["ff4210","ffb35c"]},
+ "emp":{"slot":"ammo","name":"EMP rounds","tag":"EMP","cost":[800,1600,3200],"value":[.8,1.1,1.4],
+  "about":"Best against aircraft, radar, radio masts and missile launchers. Stalls any machine.",
+  "levels":["+80% damage, stalls for 1.2 s","+110% damage, stalls for 1.8 s","+140% damage, stalls for 2.4 s"],"tint":["1c86ff","8fe4ff"]},
+ "cooling":{"slot":"extra","name":"Fast cooling","cost":[600,1200,2400],"value":[.09,.075,.06],
+  "about":"The cannon fires faster.",
+  "levels":["10 rounds a second, up from 7.5","12 rounds a second","15 rounds a second"]},
+ "high_ground":{"slot":"extra","name":"High Ground","cost":[0,1200,2400],"value":[1.,1.2,1.4],
+  "about":"The cannon hits harder from 8 m above the target. Win Heron Run to unlock it.",
+  "levels":["+100% damage from above","+120% damage from above","+140% damage from above"]},
+ "splash":{"slot":"extra","name":"Splash extender","cost":[600,1200,2400],"value":[3.4,3.9,4.4],
+  "about":"Rockets damage everything in a wider circle.",
+  "levels":["3.4 m blast, up from 2.6 m","3.9 m blast","4.4 m blast, and it hits harder"]},
+ "racks":{"slot":"extra","name":"Rocket racks","cost":[600,1200,2400],"value":[10,12,14],
+  "about":"Carry more rockets between refills.",
+  "levels":["10 rockets, up from 8","12 rockets","14 rockets"]},
+ "composite":{"slot":"armor","name":"Composite armor","cost":[1200,1800,3000],"blueprint":true,"value":[.25,.32,.4],
+  "about":"Every hit does less damage to your hull.",
+  "levels":["25% less damage","32% less damage","40% less damage"]}
+}
+# Each kind of target is weak to one kind of round.
+const WEAK={
+ "ap":["checkpoint","flak","technical","boat","bunker","tank","juggernaut","siege","frigate","deckgun","ciws"],
+ "fire":["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","medic","elite","berserker","spotter",
+  "tower","depot","truck","tanker","hangar"],
+ "emp":["mast","radar","sam","scout","seaplane","gunship","jet","warden"]
+}
+const COMMANDERS=["juggernaut","frigate","warden"]
+const BURN=[2.,3.,4.]
+const STALL=[1.2,1.8,2.4]
+const CHARGE=[.25,.34,.5]   # EMP charge per hit. A full charge stalls the target.
+const ROCKETS=8
+const BLAST=2.6
+const HEIGHT=8.             # High Ground works from this far above the target.
+
+static func in_slot(slot:String) -> Array:
+ return ITEMS.keys().filter(func(id): return ITEMS[id].slot==slot)
+
+static func price(id:String,level:int) -> int: return ITEMS[id].cost[level-1]
+
+static func top(id:String) -> int: return ITEMS[id].cost.size()
+
+static func spent(modules:Dictionary) -> int:
+ var total=0
+ for id in modules:
+  for level in range(1,modules[id]+1): total+=price(id,level)
+ return total
+
+static func blueprints(modules:Dictionary) -> int:
+ var total=0
+ for id in modules: total+=int(ITEMS[id].has("blueprint"))
+ return total
+
+# The number a fitted module gives, or the plain one without it.
+static func value(z,id:String,plain):
+ var level:int=z.power(id)
+ return ITEMS[id].value[level-1] if level>0 else plain
+
+static func ammo(z) -> String: return z.loadout.ammo[0] if not z.loadout.ammo.is_empty() else ""
+
+static func plating(z) -> float: return 1.-value(z,"composite",0.)
+
+static func rockets(z) -> int: return value(z,"racks",ROCKETS)
+
+static func blast(z) -> float: return value(z,"splash",BLAST)
+
+static func blast_damage(z) -> int: return [3,4,4,5][z.power("splash")]
+
+# Bonuses add rather than multiply, so no pairing runs away. Commanders shrug
+# off half of every bonus.
+static func cannon(z,kind:String,above:bool) -> float:
+ var bonus=value(z,"high_ground",0.) if above else 0.
+ var id=ammo(z)
+ if id!="" and kind in WEAK[id]: bonus+=value(z,id,0.)
+ return 1.+bonus*(.5 if kind in COMMANDERS else 1.)
+
+# The rounds that suit most of a garrison's targets, by their strength.
+static func best_rounds(posts:Array,kinds:Dictionary) -> String:
+ var sums={}
+ for post in posts:
+  for id in WEAK:
+   if post[0] in WEAK[id]: sums[id]=sums.get(id,0)+kinds[post[0]].hp
+ var best="ap"
+ for id in sums: if sums[id]>sums.get(best,0): best=id
+ return best
+
+# Saved levels, or null when the data is not one this game could write.
+static func read_modules(data,run_won:bool):
+ if not data is Dictionary: return null
+ var modules={}
+ for id in data:
+  var level=data[id]
+  if not ITEMS.has(id) or not (level is float or level is int) or level!=floor(level) or level<1 or level>top(id): return null
+  if id=="high_ground" and not run_won: return null
+  modules[id]=int(level)
+ return modules
+
+static func empty() -> Dictionary:
+ var fitted={}
+ for slot in SLOTS: fitted[slot]=[]
+ return fitted
+
+static func read_loadout(data,modules:Dictionary,run_won:bool):
+ if not data is Dictionary: return null
+ var fitted=empty()
+ for slot in data:
+  if not SLOTS.has(slot) or not data[slot] is Array or data[slot].size()>SLOTS[slot]: return null
+  for id in data[slot]:
+   if not id is String or not ITEMS.has(id) or ITEMS[id].slot!=slot or id in fitted[slot]: return null
+   if not modules.has(id) and not (id=="high_ground" and run_won): return null
+   fitted[slot].append(id)
+ return fitted

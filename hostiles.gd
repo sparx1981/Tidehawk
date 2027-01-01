@@ -2,6 +2,7 @@ extends Node3D
 
 const Strongholds=preload("res://strongholds.gd")
 const Kit=preload("res://hostile_kit.gd")
+const Armory=preload("res://armory.gd")
 const WAKE=125.          # Build a garrison this far beyond its perimeter.
 const SLEEP=185.
 const IDLE=50.          # Beyond this a calm garrison updates ten times a second.
@@ -114,6 +115,11 @@ class Unit:
  var loop=false       # Sails a closed ring instead of turning back.
  var host:Unit        # The ship that carries this gun, at home as its seat.
  var pick=0           # Which of several weapons fires next.
+ var burn=0.          # Seconds left alight, from incendiary rounds.
+ var flame=0.
+ var stall=0.         # Seconds left stalled, from EMP rounds.
+ var charge=0.
+ var ready=0.         # When EMP rounds may charge it again.
 
  func arm() -> String: return spec.arms[pick%spec.arms.size()] if spec.has("arms") else spec.arm
 
@@ -470,6 +476,7 @@ func reset():
  strikes.clear()
  tracers.visible_instance_count=0
  notice=""
+ notice_until=0.
  last_by=""
 
 func retire(rank:int):
@@ -619,7 +626,7 @@ func command(g,site:Site,dt:float):
  var medic:Unit=null
  for u in site.units:
   if u.hp<=0: continue
-  if u.kind in ["mast","comms"]: radio=true
+  if u.kind in ["mast","comms"] and u.stall<=0.: radio=true
   if u.kind=="medic": medic=u
   if not site.alert and not quiet and sees(g,u): sound_alarm(g,site)
  if site.alert:
@@ -643,10 +650,14 @@ func command(g,site:Site,dt:float):
  site.pulse-=dt
  for u in site.units.duplicate():
   if u.host: ride(u)
+  if u.burn>0. and u.hp>0: smolder(g,site,u,dt)
   if u.hp<=0:
    if u.spec.has("sea"): sink(g,site,u,dt)
    elif u.spec.has("air"): crash(g,site,u,dt)
    else: fade(site,u,medic,dt)
+   continue
+  if u.stall>0. and u.mode==0:
+   idle(g,u,dt)
    continue
   if u.track.size()>1:
    drive(site,u,dt*(1.35 if site.alert else 1.))
@@ -667,6 +678,57 @@ func living(site:Site,kind:String) -> bool:
  for u in site.units:
   if u.kind==kind and u.hp>0: return true
  return false
+
+# A stalled radar guides nothing until it restarts.
+func guiding(site:Site) -> bool:
+ for u in site.units:
+  if u.kind=="radar" and u.hp>0 and u.stall<=0.: return true
+ return false
+
+# Incendiary rounds set soft targets alight. EMP rounds stall machines.
+func coat(u:Unit,ammo:String,grade:int):
+ if ammo=="fire" and u.kind in Armory.WEAK.fire: u.burn=maxf(u.burn,Armory.BURN[grade-1])
+ if ammo!="emp" or u.spec.has("foot") or clock<u.ready: return
+ u.charge+=Armory.CHARGE[grade-1]
+ if u.charge<1.: return
+ u.charge=0.
+ # Commanders restart in half the time, and nothing can be held still for good.
+ var boss:bool=u.spec.has("boss")
+ u.stall=Armory.STALL[grade-1]*(.5 if boss else 1.)
+ u.ready=clock+u.stall+(3. if boss else 1.)
+
+func smolder(g,site:Site,u:Unit,dt:float):
+ u.burn-=dt
+ u.flame-=dt
+ if random.randf()<dt*16.:
+  var wide:float=clampf(u.spec.r*.6,.35,1.2)
+  var p=u.node.position+Vector3(random.randf_range(-wide,wide),minf(u.aim,1.4)*random.randf_range(.6,1.3),random.randf_range(-wide,wide))
+  g.weapons.puff(p,Vector3.UP*random.randf_range(1.6,3.),Color(6.5,random.randf_range(1.3,2.6),.2,.95),.42,.5,.1)
+  if random.randf()<.3: g.weapons.puff(p+Vector3.UP*.6,Vector3.UP*2.2,Color(.10,.09,.08,.5),1.,.4,1.1)
+ if u.flame>0.: return
+ u.flame=.5
+ # Flames reach soft targets close by, and each jump burns for less time.
+ for other in site.units:
+  if other==u or other.hp<=0 or other.burn>0. or u.burn<.8 or not other.kind in Armory.WEAK.fire: continue
+  if other.node.position.distance_to(u.node.position)<2.2+other.spec.r: other.burn=u.burn-.7
+ if guarded(site,u): return
+ u.hp-=1
+ if u.hp==0: fell(g,site,u)
+
+# A stalled machine stops where it is. Aircraft wallow.
+func idle(g,u:Unit,dt:float):
+ u.stall-=dt
+ u.flame-=dt
+ if u.spec.has("air"):
+  u.velocity*=maxf(0.,1.-dt*2.4)
+  u.node.position+=u.velocity*dt
+  u.node.rotation.z=sin(clock*7.)*.16
+ if u.flame>0. or not u.node.visible: return
+ u.flame=.07
+ var spark=Vector3(random.randf_range(-1.,1.),random.randf_range(.2,1.),random.randf_range(-1.,1.)).normalized()
+ var p=u.node.position+Vector3.UP*u.aim*.6+spark*u.spec.r*random.randf_range(.5,1.)
+ g.weapons.puff(p,spark*random.randf_range(4.,8.),Color(1.,4.2,7.5,1.),.20,.13,0.,0.,.10)
+ if random.randf()<.35: g.weapons.puff(p,Vector3.ZERO,Color(.6,2.6,5.,.55),.14,.7,.3)
 
 func airborne(site:Site) -> bool:
  for u in site.units:
@@ -849,7 +911,7 @@ func shell(g,dt:float):
    var q=p+Vector3(cos(i*1.57+.5),random.randf_range(-.2,.2),sin(i*1.57+.5))*(1.4+.5*i)
    g.weapons.burst(q,i==0,false,i<2)
   if flat(g.craft.position,p)<BARRAGE.radius and absf(g.craft.position.y-p.y)<9. and g.hp>0.:
-   g.hp-=BARRAGE.damage*(.75 if g.world_zones.installed.has("composite") else 1.)
+   g.hp-=BARRAGE.damage*Armory.plating(g.world_zones)
    g.hit=maxf(g.hit,.32)
    last_by="spotter"
 
@@ -1005,7 +1067,7 @@ func launch(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,direction:Vector3):
  shot.damage=arm.damage
  shot.size=arm.get("size",1.)
  shot.turn=arm.get("turn",0.)
- if u.arm()=="sam" and not living(site,"radar"): shot.turn*=BLIND
+ if u.arm()=="sam" and not guiding(site): shot.turn*=BLIND
  shot.by=u.kind
  if shot.turn>0.:
   shot.node=kit.piece(self,"missile",from)
@@ -1021,7 +1083,7 @@ func orient(shot:Round):
  shot.node.scale=big
 
 func fly(g,dt:float):
- var plating=.75 if g.world_zones.installed.has("composite") else 1.
+ var plating=Armory.plating(g.world_zones)
  var craft:Vector3=g.craft.position
  for i in range(rounds.size()-1,-1,-1):
   var shot=rounds[i]
@@ -1080,7 +1142,7 @@ func incoming() -> int:
  return count
 
 # Direct hits arrive from ordnance.gd with the target it locked.
-func struck(g,u:Unit,damage:int,point:Vector3,heavy:bool):
+func struck(g,u:Unit,damage:int,point:Vector3,heavy:bool,ammo="",grade=0):
  var site=owner_of(u)
  if site==null or guarded(site,u): return # Asleep since the round was fired, or shielded.
  sound_alarm(g,site)
@@ -1088,7 +1150,8 @@ func struck(g,u:Unit,damage:int,point:Vector3,heavy:bool):
   u.hp=maxi(0,u.hp-damage)
   g.weapons.burst(point,u.hp==0 and not u.spec.has("foot"),false,not u.spec.has("foot"))
   if u.hp==0: fell(g,site,u)
- if heavy: blast(g,point,2.6,3,u)
+  else: coat(u,ammo,grade)
+ if heavy: blast(g,point,Armory.blast(g.world_zones),Armory.blast_damage(g.world_zones),u)
 
 # Rockets and burning fuel damage everything nearby, friendly or not.
 func blast(g,point:Vector3,radius:float,damage:int,spare:Unit=null):
@@ -1162,6 +1225,7 @@ func fade(site:Site,u:Unit,medic:Unit,dt:float):
  u.down-=dt
  if medic and u.down<DOWN_TIME-3.5 and flat(medic.node.position,u.node.position)<1.6:
   u.hp=1
+  u.burn=0.
   u.down=0.
   u.node.rotation.x=0.
   u.goal=u.node.position
@@ -1212,7 +1276,7 @@ func gather(g,dt:float):
   var d:Vector3=g.craft.position-crate.node.position
   if Vector2(d.x,d.z).length()<3.6 and d.y<12.:
    g.fuel=minf(100.,g.fuel+35.)
-   g.rockets=mini(8,g.rockets+4)
+   g.rockets=mini(Armory.rockets(g.world_zones),g.rockets+4)
    say("FIELD SUPPLIES   /   +35 FUEL   +4 ROCKETS",3.)
    crate.life=0.
   if crate.life<=0.:
@@ -1260,6 +1324,10 @@ func draw_hud(g,radar:Vector2):
    var wide=42. if u.core else 24.
    hud.draw_rect(Rect2(p.x-wide*.5-1.,p.y-1.,wide+2.,6.),Color(0.,0.,0.,.5))
    hud.draw_rect(Rect2(p.x-wide*.5,p.y,wide*float(u.hp)/u.full,4.),g.RED)
+   if u.stall>0. or u.burn>0.:
+    var c=p+Vector2(wide*.5+17.,1.)
+    hud.draw_circle(c,13.,INK)
+    g.hangar.glyph(g,"emp" if u.stall>0. else "fire",c,.36,Color("5fd8ff") if u.stall>0. else AMBER)
  for crate in crates:
   var above=crate.node.position+Vector3.UP*1.8
   if g.cam.is_position_behind(above) or crate.node.position.distance_to(g.craft.position)>30.: continue
