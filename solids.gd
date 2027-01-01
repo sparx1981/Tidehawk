@@ -135,3 +135,46 @@ func top(x:float,z:float,from:float) -> float:
   # Starting inside a shape means standing in it, not on it.
   if enter<leave and enter>=0. and enter<INF: high=maxf(high,from-enter)
  return high
+
+# How far a straight line gets before something solid, from 0 to 1. Shapes it starts inside do not count.
+func cast(from:Vector3,to:Vector3) -> float:
+ var best=1.
+ var span=to-from
+ var steps=ceili(Vector2(span.x,span.z).length()/2.)
+ turn+=1
+ for i in steps+1:
+  var p=from+span*(float(i)/maxf(1.,steps))
+  var here=cells.get(Vector2i(floori(p.x/CELL),floori(p.z/CELL)))
+  if here==null: continue
+  for id in here:
+   if stamp[id]==turn: continue
+   stamp[id]=turn
+   if maxf(from.y,to.y)<base[id] or minf(from.y,to.y)>rise[id]: continue
+   var a=into[id]*from
+   var d=into[id].basis*span
+   var h=half[id]
+   var enter=0.
+   var leave=best
+   var axes=[0,1,2]
+   if round_shape[id]:
+    axes=[1]
+    var c=a.x*a.x+a.z*a.z-h.x*h.x
+    var q=d.x*d.x+d.z*d.z
+    var b=a.x*d.x+a.z*d.z
+    if q<.0001:
+     if c>0.: continue
+    else:
+     var root=b*b-q*c
+     if root<0.: continue
+     enter=maxf(enter,(-b-sqrt(root))/q)
+     leave=minf(leave,(-b+sqrt(root))/q)
+   for k in axes:
+    if absf(d[k])<.0001:
+     if absf(a[k])>h[k]: leave=-1.
+     continue
+    var low=(-h[k]-a[k])/d[k]
+    var high=(h[k]-a[k])/d[k]
+    enter=maxf(enter,minf(low,high))
+    leave=minf(leave,maxf(low,high))
+   if enter<leave and enter>0.: best=enter
+ return best

@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+- Version 0.65 (66) lets the pilot get out and walk in first person with a rifle.
+- `walker.gd` holds the pilot: getting in and out, walking, running, jumping, swimming, falling, the rifle, health, touch controls and the on-foot display. Everything that looks for the player now reads `g.player`, which is the helicopter or the pilot.
+- Solid scenery, trunks, vehicles and the parked helicopter block the pilot. `solids.gd` gained straight-line tests, so the same shapes stop rounds and hide the pilot from enemy troops.
+- The rifle is hitscan: two rounds for a rifleman, 24 for a gun truck, 150 for a tank. Enemy rounds hurt the pilot about twice as much as the hull. Missile launchers cannot lock on to a person.
+- A plain simulated fighter that walks straight in went down 3 times in 18 tries of 100 seconds, and took out few targets before the rifle was strengthened. Sites are still meant to be cleared from the air.
+- If the helicopter is more than 25 m away and no enemy is firing, it can be called over to flat ground nearby.
+- All seventeen test suites pass on desktop. `tools/walker/check.gd` is new, and `tools/walker/assault.gd` measures fights on foot. Touch aiming is untested on a real phone.
+- Next: land vehicles at service pads, based on the large vehicles in Paper Rally. After that come a patrol boat, and settings with save slots.
+
+## Previous milestones
+
 - Version 0.64 (65) makes the helicopter collide with the world and lets it land.
 - `solids.gd` turns 1,991 static pieces of scenery into boxes and tubes in an 8 m grid: buildings, walls, silos, masts, parked vehicles, rails and bridge piers. It answers two questions: which way is out, and how high is the top here. Walking in first person will use it too.
 - `impacts.gd` handles bumps, falling trees, landing and take-off. Damage grows with closing speed: 1 or 2 hull for a touch, about 9 at 12 m/s, about 22 at 20 m/s, and a wreck above 42 m/s. Reactive plates do not absorb crashes. Thin trees snap. Crowns only rustle.
@@ -9,9 +20,6 @@
 - Hold altitude down at a hover to land on any flat ground, road, pad or roof. Water, steep ground, close trees and sling loads are refused with a reason. The rotor slows, the fuselage follows the slope, and fuel use stops.
 - The test pilot, which does not avoid scenery, lost 892 hull over 16 fights at six sites, against 900 in build 64. About 140 of that came from hitting scenery, all in the highlands.
 - All sixteen test suites pass on desktop. `tools/impacts/check.gd` is new. Collisions take 0.1 ms a step in the city on this desktop. Android play is untested.
-- Next: getting out of the helicopter and walking in first person with a rifle. After that come land vehicles, a patrol boat, and settings with save slots.
-
-## Previous milestones
 
 - Version 0.63 (64) adds rocket teams that lock on when you fly high near a held site, as in Far Cry.
 - `skywatch.gd` needs two things before a lock: at least 9 m of height added by the player, and 18 m above the ground or rooftops. Height added by the terrain follower never counts, so flying low over hills is always safe.

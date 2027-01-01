@@ -135,7 +135,7 @@ func tip(g,from:Vector3) -> String:
 
 func advance(g,dt:float):
  if not g.sortie_complete: return
- var here=Vector2(g.craft.position.x,g.craft.position.z)
+ var here=Vector2(g.player.position.x,g.player.position.z)
  var near=false
  for f in finds:
   var distance=here.distance_to(Vector2(f.point.x,f.point.z))
@@ -152,11 +152,11 @@ func advance(g,dt:float):
   near=true
   if target!=f: hold=0.
   target=f
-  var altitude:float=g.craft.position.y-maxf(0.,g.atmosphere.ground_at(here))
-  if g.speed.length()>=3. or altitude>CEILING or altitude<0.:
+  var altitude:float=g.player.position.y-maxf(0.,g.atmosphere.ground_at(here))
+  if (g.speed.length()>=3. and not g.walker.active) or altitude>CEILING or altitude<-1.:
    hold=0.
    break
-  hold+=dt
+  hold+=dt*(2.5 if g.walker.active else 1.)
   if hold>=HOLD: collect(g,f)
   break
  if not near: reset_hover()
@@ -214,7 +214,7 @@ func symbol(g,p:Vector2,crate:bool,s:float):
 
 func flight_hud(g,radar:Vector2):
  if not g.sortie_complete: return
- var here=Vector2(g.craft.position.x,g.craft.position.z)
+ var here=Vector2(g.player.position.x,g.player.position.z)
  for f in finds:
   var offset=Vector2(f.point.x,f.point.z)-here
   if offset.length()>f.signal_range or taken(g,f): continue

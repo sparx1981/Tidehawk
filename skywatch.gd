@@ -45,22 +45,22 @@ func reset():
  over=""
 
 static func above(g) -> float:
- return g.craft.position.y-g.flight_surface(Vector2(g.craft.position.x,g.craft.position.z))
+ return g.player.position.y-g.flight_surface(Vector2(g.player.position.x,g.player.position.z))
 
 static func high(g) -> bool: return g.altitude_trim>=CHOSEN and above(g)>=HIGH
 
 # The closest team with a clear line to the aircraft.
 func team(g,h):
  over=""
- if g.hp<=0. or g.trial.index>0 or not high(g): return null
+ if g.hp<=0. or g.walker.active or g.trial.index>0 or not high(g): return null
  var best=null
  var short=INF
  for site in h.sites.values():
   if site.rank>=h.Raids.KEY or not h.contested(site.rank,g): continue
-  if h.flat(g.craft.position,site.center)>site.radius+REACH: continue
+  if h.flat(g.player.position,site.center)>site.radius+REACH: continue
   for u in site.units:
    if u.hp<=0 or u.stall>0. or not u.kind in TEAMS or g.defenses.blinds(g,u): continue
-   var gap=u.node.position.distance_to(g.craft.position)*(.5 if u.kind in ["rocketeer","sam"] else 1.)
+   var gap=u.node.position.distance_to(g.player.position)*(.5 if u.kind in ["rocketeer","sam"] else 1.)
    if gap>=short or not h.in_view(g,u): continue
    short=gap
    best=u
@@ -99,7 +99,7 @@ func fire(g,h):
  var mount:Vector3=from.node.position+Vector3.UP*maxf(1.4,from.aim+.9)
  var shot=h.Round.new()
  shot.p=mount
- shot.v=mount.direction_to(g.craft.position)*ROCKET.speed
+ shot.v=mount.direction_to(g.player.position)*ROCKET.speed
  shot.life=ROCKET.life
  shot.damage=ROCKET.damage
  shot.turn=ROCKET.turn*Armory.frame(g.world_zones).lock
@@ -118,8 +118,8 @@ func draw(g,h,radar:Vector2):
  if lock<=.02: return
  var hud=g.hud
  var hot=Color("ffcf5e").lerp(Color("ff4a32"),lock)
- if not g.cam.is_position_behind(g.craft.position):
-  var p:Vector2=g.cam.unproject_position(g.craft.position)
+ if not g.cam.is_position_behind(g.player.position):
+  var p:Vector2=g.cam.unproject_position(g.player.position)
   var r=lerpf(150.,74.,smoothstep(0.,1.,lock))
   var turn=(1.-lock)*1.1
   for i in 4:
@@ -128,7 +128,7 @@ func draw(g,h,radar:Vector2):
    hud.draw_arc(p,r,a-.28,a+.28,14,hot,4.,true)
   hud.draw_arc(p,r+13.,-PI*.5,-PI*.5+TAU*lock,48,Color(hot,.85),3.,true)
  if from!=null and is_instance_valid(from.node):
-  var gap:Vector3=from.node.position-g.craft.position
+  var gap:Vector3=from.node.position-g.player.position
   var way=Vector2(gap.x,gap.z).normalized()
   var tip=radar+way*78.
   var side=way.orthogonal()*8.

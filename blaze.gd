@@ -60,7 +60,7 @@ func detonate(g,point:Vector3,radius:float,damage:int,spare=null,by="blast"):
 
 # Damage and a push fall away from the blast. Rounds that burst well below do nothing.
 func shove(g,point:Vector3,radius:float,damage:int,by:String):
- var gap:Vector3=g.craft.position-point
+ var gap:Vector3=g.player.position-point
  var reach=radius+1.6
  var near=gap.length()
  if near>=reach or g.state!="": return
@@ -143,7 +143,7 @@ func advance(g,dt:float):
    fire.hop=random.randf_range(1.2,2.2)
    spread(g,fire)
   if fire.light: fire.light.light_energy=strength*(5.+1.5*sin(fire.age*17.+fire.p.x))
-  if g.craft.position.distance_squared_to(fire.p)<95.*95.: flames(g,fire,strength,dt)
+  if g.player.position.distance_squared_to(fire.p)<95.*95.: flames(g,fire,strength,dt)
   if due: g.hostiles.singe(fire.p,fire.size*.95)
   scorch_aircraft(g,fire,strength,dt)
 
@@ -162,7 +162,7 @@ func flames(g,fire:Fire,strength:float,dt:float):
   g.weapons.puff(fire.p+Vector3.UP*(.9+fire.size*.6),Vector3(.75,2.1,-.42),Color(.085,.078,.072,.50),random.randf_range(1.5,2.4),.55,1.9*sqrt(fire.size))
 
 func scorch_aircraft(g,fire:Fire,strength:float,dt:float):
- var gap:Vector3=g.craft.position-fire.p
+ var gap:Vector3=g.player.position-fire.p
  if gap.y>CEILING or gap.y<-1. or g.state!="": return
  var flat=Vector2(gap.x,gap.z).length()
  var reach=fire.size+1.5

@@ -62,7 +62,7 @@ func saved(g):
 
 func advance(g,dt:float):
  var z=g.world_zones
- var p=Vector2(g.craft.position.x,g.craft.position.z)
+ var p=Vector2(g.player.position.x,g.player.position.z)
  for i in crates.size():
   var id=Zones.CACHE_IDS[i]
   if z.collected_caches.has(id): continue
@@ -77,11 +77,11 @@ func advance(g,dt:float):
   if distance>REACH: continue
   if target!=i: hold=0.
   target=i
-  var altitude=g.craft.position.y-g.atmosphere.ground_at(p)
-  if g.speed.length()>=3. or altitude>CEILING or altitude<0.:
+  var altitude=g.player.position.y-g.atmosphere.ground_at(p)
+  if (g.speed.length()>=3. and not g.walker.active) or altitude>CEILING or altitude<-1.:
    hold=0.
    return
-  hold+=dt
+  hold+=dt*(2.5 if g.walker.active else 1.)
   if hold<HOLD: return
   var pin=z.waypoint
   if pin is Vector2 and pin.is_equal_approx(q): z.waypoint=null
@@ -506,7 +506,7 @@ func icon(g,p:Vector2,done=false):
  g.hud.draw_rect(Rect2(p-Vector2(2,6),Vector2(4,12)),INK)
 
 func flight_hud(g,radar:Vector2):
- var p=Vector2(g.craft.position.x,g.craft.position.z)
+ var p=Vector2(g.player.position.x,g.player.position.z)
  for i in crates.size():
   if not crates[i].visible or not g.world_zones.found_caches.has(Zones.CACHE_IDS[i]): continue
   var offset=Zones.CACHE_POINTS[i]-p

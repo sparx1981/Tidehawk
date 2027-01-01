@@ -29,6 +29,10 @@ var sky=preload("res://heavens.gd").new()
 var lamps=preload("res://lamps.gd").new()
 var blaze=preload("res://blaze.gd").new()
 var impacts=preload("res://impacts.gd").new()
+var walker=preload("res://walker.gd").new()
+var player:Node3D               # The helicopter, or the pilot on foot.
+var sights=false                # AIM is switched on by touch.
+var engine_db=-17.
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
@@ -982,6 +986,9 @@ func _ready():
  forest.scars=meadow.scars
  add_child(impacts)
  impacts.build(self)
+ player=craft
+ add_child(walker)
+ walker.build(self)
  add_child(weapons)
  add_child(lamps)
  add_child(engine)
@@ -1152,6 +1159,7 @@ func _input(e):
  if state=="WORLD MAP":
   atlas.handle(self,e,tap,map_key or close_map)
   return
+ if state=="" and walker.handle(self,e,tap): return
  if state=="" and pad>=0 and (e is InputEventScreenTouch or e is InputEventScreenDrag): return
  if state=="" and (map_key or (tap and e.position.distance_to(Vector2(hud.size.x-190,105))<78.)):
   atlas.open(self)
@@ -1376,11 +1384,13 @@ func resolve_impacts(dt):
      g.delay=maxf(g.delay,Armory.STALL[shot.grade-1])
    weapons.burst(shot.end,g.hp==0,false,true)
    if shot.heavy: blaze.detonate(self,shot.end,Armory.blast(world_zones),Armory.blast_damage(world_zones))
-   if g.hp==0:
-    atmosphere.ignite(g.node.position)
-    show_emplacement_wreck(g)
-    world_zones.destroyed[g.id]=true
-    save_checkpoint()
+   if g.hp==0: emplacement_down(g)
+
+func emplacement_down(g:Dictionary):
+ atmosphere.ignite(g.node.position)
+ show_emplacement_wreck(g)
+ world_zones.destroyed[g.id]=true
+ save_checkpoint()
 
 func sight_pixel() -> Vector2:
  return get_viewport().get_visible_rect().size*Vector2(.5,.43 if camera_mode==CameraMode.CHASE else .5)
@@ -1586,13 +1596,14 @@ func cannon_power(target) -> float:
 func combat(dt):
  for g in guns:
   if g.hp<=0: continue
-  var diff=craft.position-g.node.position
+  var diff=player.position-g.node.position
   g.node.rotation.y=atan2(-diff.x,-diff.z)
   g.delay-=dt
   if diff.length()<20.*Armory.frame(world_zones).lock and g.delay<=0 and not defenses.hidden(self) and not defenses.jamming():
    g.delay=randf_range(1.15,1.82)
    var start=g.node.to_global(Vector3(0,1.19,-2.06))
-   var direction=start.direction_to(craft.position+speed*.19)
+   if walker.active and walker.covered(self,start,player.position): continue
+   var direction=start.direction_to(player.position+speed*.19)
    weapons.muzzle(start,direction,false,true)
    var b=Node3D.new()
    add_child(b)
@@ -1605,19 +1616,26 @@ func combat(dt):
   var old=shot[0].position
   shot[0].position+=shot[1]*dt
   shot[2]-=dt
-  var closest=Geometry3D.get_closest_point_to_segment(craft.position,old,shot[0].position)
-  if closest.distance_to(craft.position)<Armory.frame(world_zones).size+.05:
+  var closest=Geometry3D.get_closest_point_to_segment(player.position,old,shot[0].position)
+  if closest.distance_to(player.position)<girth()+.05:
    hit=.32
    harm(8.)
-   weapons.burst(closest,false,false,true)
+   if walker.active: walker.sting(self,-shot[1],false)
+   else: weapons.burst(closest,false,false,true)
    shot[2]=0
   if shot[2]<=0:
    shot[0].queue_free()
    shots.erase(shot)
 
-# All damage to the hull arrives here.
+# How close a round must pass to hit.
+func girth() -> float: return .48 if walker.active else Armory.frame(world_zones).size
+
+func facing() -> float: return walker.yaw if walker.active else craft.rotation.y
+
+# All damage arrives here, to the hull or to the pilot on foot.
 func harm(damage:float):
- if not defenses.absorbs(self,damage): hp-=damage*Armory.plating(world_zones)
+ if walker.active: walker.wound(self,damage*walker.WOUND)
+ elif not defenses.absorbs(self,damage): hp-=damage*Armory.plating(world_zones)
 
 func near(p):
  return Vector2(craft.position.x-p.x,craft.position.z-p.z).length()<3.35
@@ -1667,6 +1685,13 @@ func save_checkpoint() -> Error:
  return error
 
 func mission(dt):
+ if walker.active:
+  # On foot the pilot only looks for things to pick up.
+  port_moving=false
+  active_service=-1
+  hangar.advance(self,dt)
+  salvage.advance(self,dt)
+  return
  port_moving=false
  var away=not FullWorld.contains_detail(Vector2(craft.position.x,craft.position.z))
  var burn=.12+speed.length()*.0025 if sortie_complete and away else .35+speed.length()*.032
@@ -1813,15 +1838,16 @@ func _physics_process(dt):
   weapons.update_particles(dt)
   resolve_impacts(dt)
   var previous=craft.position
-  controls(dt)
+  if walker.active: walker.advance(self,dt)
+  else: controls(dt)
   combat(dt)
   hostiles.advance(self,dt)
   defenses.advance(self,dt)
   blaze.advance(self,dt)
   lamps.advance(self,dt)
   mission(dt)
-  if state=="": trial.advance(self,previous,dt)
-  if world_zones.scan(craft.position): save_checkpoint()
+  if state=="" and not walker.active: trial.advance(self,previous,dt)
+  if world_zones.scan(player.position): save_checkpoint()
 
 func _process(dt):
  if benchmark:
@@ -1846,7 +1872,7 @@ func populate_forest(budget=2):
 func update_view(dt):
  airframe.display(self,hangar.model(self),hangar.coat(self))
  trial.refresh(self)
- roads.history.tick(craft.position,dt)
+ roads.history.tick(player.position,dt)
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
  hq_operations_lamp.material_override=material(hq_light,true)
  var linked=world_zones.cloudspire_links
@@ -1874,23 +1900,25 @@ func update_view(dt):
   recovery_cable.position=hook+cable*.5
   recovery_cable.quaternion=Quaternion(Vector3.UP,cable.normalized())
   recovery_cable.scale.y=cable.length()
- full_world.refresh(craft.position)
+ full_world.refresh(player.position)
+ engine.volume_db=engine_db+linear_to_db(maxf(.0001,minf(1.,impacts.spin/.22)/(1.+(maxf(0.,walker.flat(player.position,craft.position)-2.)*.12 if walker.active else 0.))))
  engine.pitch_scale=(.88+minf(speed.length(),34.)*.023)*lerpf(.62,1.,impacts.spin)
  airframe.animate(self,dt)
+ walker.view(self,dt)
  update_camera(dt)
  populate_forest()
  weather.steady=sky.rain if state!="TIDEHAWK" else 0.
- weather.advance(dt if state=="" else 0.,craft.position,cam.position)
+ weather.advance(dt if state=="" else 0.,player.position,cam.position)
  sky.advance(self,dt if state=="" else 0.)
  atmosphere.night=sky.lamps
  atmosphere.spin=impacts.spin
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24+sky.gust*.6
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
- var strength=0. if state=="AIRCRAFT LOST" else lerpf(.12,1.,impacts.spin)
- if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,air_pose.origin)
- atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed)
+ var strength=0. if state=="AIRCRAFT LOST" else impacts.spin
+ if state!="GROVE TEST": vegetation(air_pose*rotor.position,strength,player.position if walker.active else air_pose.origin)
+ atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,Vector3.ZERO if walker.active else speed)
  harbor_launch.update_water(sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
- heat_haze.update_effects(cam,craft,speed,atmosphere.plumes,atmosphere.elapsed)
+ heat_haze.update_effects(cam,craft,Vector3.ZERO if walker.active else speed,atmosphere.plumes,atmosphere.elapsed)
  leaves.set_shader_parameter("wash_frame",atmosphere.wash_frame)
  leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
  leaves.set_shader_parameter("wash_lean",atmosphere.wash_lean)
@@ -1899,13 +1927,15 @@ func update_view(dt):
  if state!="WORLD MAP" or atlas.due(self,dt): hud.queue_redraw()
 
 func update_camera(dt:float):
- var pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
+ var body=player if not hangar.opened and state!="TIDEHAWK" else craft
+ var afoot:bool=walker.active and body==walker
+ var pose=body.get_global_transform_interpolated() if is_physics_processing() else body.global_transform
  var heading=pose.basis.get_euler().y
  var outside=not FullWorld.contains_detail(Vector2(pose.origin.x,pose.origin.z))
- var mode=CameraMode.TACTICAL if state=="TIDEHAWK" or hangar.opened else camera_mode
+ var mode=CameraMode.NOSE if afoot else (CameraMode.TACTICAL if state=="TIDEHAWK" or hangar.opened else camera_mode)
  var forward_view=mode!=CameraMode.TACTICAL
  mist_material.set_shader_parameter("forward_view",forward_view)
- cam.fov=[32.,52.,63.][mode]
+ cam.fov=[32.,52.,63.][mode] if not afoot else lerpf(66.,44.,smoothstep(0.,1.,walker.aim))
  var view_depth=780. if outside or forward_view else 140.
  reflected.fov=cam.fov
  var mirror_depth=420. if outside or forward_view else 140.
@@ -1924,6 +1954,10 @@ func update_camera(dt:float):
  elif state=="TIDEHAWK":
   focus=pose.origin
   offset=Vector3(7.,7.6,-10.)
+ elif afoot:
+  var eye:Vector3=walker.eye(pose.origin)
+  focus=eye+walker.gaze()*20.
+  offset=eye-focus
  elif mode==CameraMode.CHASE:
   camera_heading=lerp_angle(camera_heading,heading,1.-exp(-dt*8.))
   var forward=Vector3.FORWARD.rotated(Vector3.UP,camera_heading)
@@ -2063,7 +2097,7 @@ func display():
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
-  if state=="AIRCRAFT LOST": prompt=("" if hp>0. else hostiles.cause())+"Continue from %s. Destroyed targets stay destroyed."%world_zones.pad_name(world_zones.nearest_pad(craft.position,stage)) if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
+  if state in ["AIRCRAFT LOST","PILOT DOWN"]: prompt=("" if hp>0. and state=="AIRCRAFT LOST" else hostiles.cause())+"Continue from %s. Destroyed targets stay destroyed."%world_zones.pad_name(world_zones.nearest_pad(craft.position,stage)) if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
   elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Clear hostile sites to open their pads, or follow the gold marker."
   elif state=="SURVEY DELIVERED": prompt="%d survey sites logged. %d Kestrel crews home."%[world_zones.surveyed,stage]
   elif survey_handover_ready(): prompt="Return to Tidehawk Atoll to hand over the mainland survey."
@@ -2073,16 +2107,17 @@ func display():
   hud.draw_rect(button,GOLD)
   hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED"] else "RETRY    /    A",HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
   return
- if hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit))
+ if walker.active: walker.draw_pain(self)
+ elif hit>0: hud.draw_rect(Rect2(0,0,w,h),Color(1,.07,.01,hit))
  hud.draw_rect(Rect2(32,24,314,86),dark)
  for i in 2:
-  var amount=[hp,fuel][i]
+  var amount=([walker.health,100.*walker.loaded/walker.MAGAZINE] if walker.active else [hp,fuel])[i]
   var c=RED if amount<25 else [BLUE,GOLD][i]
-  label(Vector2(49,58+i*34),["HULL","FUEL"][i],17,c)
+  label(Vector2(49,58+i*34),(["HEALTH","AMMO"] if walker.active else ["HULL","FUEL"])[i],17 if not walker.active else 15,c)
   hud.draw_rect(Rect2(117,46+i*34,158,9),Color("45585b"))
   hud.draw_rect(Rect2(117,46+i*34,1.58*amount,9),c)
-  label(Vector2(286,58+i*34),str(ceili(amount)),16)
- for i in Armory.plates(world_zones):
+  label(Vector2(286,58+i*34),str(walker.loaded if walker.active and i==1 else maxi(0,ceili(amount))),16)
+ for i in Armory.plates(world_zones) if not walker.active else 0:
   # Reactive plates sit along the top of the hull bar.
   hud.draw_rect(Rect2(117.+i*40.,37.,34.,5.),Color("5fe0bd") if i<defenses.plates else Color("45585b"))
  var outlook:String=sky.label(weather.intensity)
@@ -2108,7 +2143,7 @@ func display():
  elif scanning: task="SCAN ROOFTOP" if world_zones.citadel_stops<WorldZones.CITADEL_ROOF_COUNT else "SUBMIT SURVEY"
  elif surveying: task="SURVEY BEACON"
  elif handing_over: task="DELIVER SURVEY"
- var objective="%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((craft.position-goal()).length())]
+ var objective="%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((player.position-goal()).length())]
  var title_width=ThemeDB.fallback_font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
  var title_size=mini(24,floori(maxf(220.,w-720.)*24./maxf(1.,title_width)))
  label(Vector2(mid.x,50),objective,title_size,GOLD,true)
@@ -2134,6 +2169,7 @@ func display():
   status="HOVER OVER "+CitadelDistrict.ROOF_NAMES[next].to_upper()+"   /   %d OF %d"%[next+1,WorldZones.CITADEL_ROOF_COUNT] if next<WorldZones.CITADEL_ROOF_COUNT else "HOVER OVER THE CIVIC PAD"
  elif citadel_notice>0.: status="CITADEL SURVEY COMPLETE"
  elif handing_over: status="HOVER OVER THE HQ PAD TO HAND OVER THE SURVEY"
+ if walker.active: status="ON FOOT"
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
  if supplying: hold=supply.hold*1.65/supply.required_time()
@@ -2151,7 +2187,7 @@ func display():
  for rank in WorldZones.POSITIONS.size():
   if rank!=goal_rank() and not world_zones.discovered[rank]: continue
   var destination:Vector3=goal() if rank==goal_rank() else WorldZones.POSITIONS[rank]
-  var relative=destination-craft.position
+  var relative=destination-player.position
   var blip=Vector2(relative.x,relative.z)*1.65
   if rank!=goal_rank() and blip.length()>65.: continue
   var loc=radar+blip.limit_length(65.)
@@ -2160,15 +2196,18 @@ func display():
  if trial.index==0 and timer>=trial.until:
   hangar.flight_hud(self,radar)
   salvage.flight_hud(self,radar)
- trial.draw_hud(self,radar)
+ if not walker.active: trial.draw_hud(self,radar)
  hostiles.draw_hud(self,radar)
  if world_zones.waypoint!=null:
-  var relative:Vector2=world_zones.waypoint-Vector2(craft.position.x,craft.position.z)
+  var relative:Vector2=world_zones.waypoint-Vector2(player.position.x,player.position.z)
   var pin_offset=(relative*1.65).limit_length(64.)
   draw_waypoint_pin(radar+pin_offset,6.)
   label(radar+Vector2(0,124),"WAYPOINT  "+distance_text(relative.length()),15,PIN,true)
  hud.draw_circle(radar,4,BLUE)
- var heading=Vector3.FORWARD.rotated(Vector3.UP,craft.rotation.y)
+ if walker.active:
+  var parked=(Vector2(craft.position.x-player.position.x,craft.position.z-player.position.z)*1.65).limit_length(65.)
+  walker.emblem(self,radar+parked,.7)
+ var heading=Vector3.FORWARD.rotated(Vector3.UP,facing())
  hud.draw_line(radar,radar+Vector2(heading.x,heading.z)*11.,BLUE,2.,true)
  if pad<0: label(Vector2(w-65,63),"II",30,Color.WHITE,true)
  var dest=guide_position(goal()+Vector3.UP*1.6,Rect2(55.,154.,w-110.,h-224.))
@@ -2183,11 +2222,14 @@ func display():
    hud_pin.y=dest.y-35. if dest.y>189. else dest.y+35.
   draw_waypoint_pin(hud_pin,11.)
  for g in guns:
-  if g.hp>0 and craft.position.distance_to(g.node.position)<18:
+  if g.hp>0 and player.position.distance_to(g.node.position)<18:
    var marker:Vector3=g.node.position+Vector3.UP*2
    if not cam.is_position_behind(marker):
     var pos=cam.unproject_position(marker)
     hud.draw_rect(Rect2(pos.x-21,pos.y,g.hp*7,5),RED)
+ if walker.active:
+  walker.draw(self)
+  return
  var fixed_sight=not locked and camera_mode!=CameraMode.TACTICAL
  if fixed_sight or not cam.is_position_behind(aim_point):
   var sight=sight_pixel() if fixed_sight else cam.unproject_position(aim_point)
@@ -2202,6 +2244,7 @@ func display():
  label(Vector2(47,178),"AGL  %.1f m    %+.1f"%[agl,altitude_trim],17,RED if hostiles.skywatch.lock>0. else BLUE)
  impacts.draw(self)
  if pad>=0:
+  if impacts.landed: label(Vector2(mid.x,hud.size.y-78.),"Y   GET OUT",19,BLUE,true)
   label(Vector2(47,214),"ROCKETS  %d"%rockets,17,GOLD)
   var id=defenses.fitted(self)
   if id!="": label(Vector2(176,214),"X   %s"%Armory.ITEMS[id].tag if defenses.wait<=0. else "%s  %d s"%[Armory.ITEMS[id].tag,ceili(defenses.wait)],17,Color("5fe0bd") if defenses.wait<=0. else Color("c3ced2"))
@@ -2222,6 +2265,7 @@ func display():
   label(p+Vector2(0,7),["GUN","RKT  "+str(rockets)][i],19,Color.WHITE,true)
   if i==0 and Armory.ammo(world_zones)!="": label(p+Vector2(0,29),Armory.ITEMS[Armory.ammo(world_zones)].tag,14,GOLD,true)
  if defenses.fitted(self)!="": defenses.draw(self,weapon_center(TouchRole.DEFENSE))
+ if impacts.landed: walker.tag(self,walker.button(self),"E","GET OUT")
  var camera_button=camera_button_rect()
  hud.draw_rect(camera_button,dark)
  hud.draw_rect(camera_button,Color(.46,.98,.93,.6),false,1.5)
@@ -2272,6 +2316,7 @@ func display_changelog():
 
 # The map and the actual jump share the same guard, including tap and gamepad.
 func travel_blocker(rank:int) -> String:
+ if walker.active: return "Get back in your helicopter to travel."
  if mistfall_carrying: return "Deliver the Mistfall crew before travelling."
  if supply.carrying: return "Deliver the Ironclad supplies before travelling."
  if rank<0: return "Select a service pad to travel."
@@ -2322,6 +2367,7 @@ func respawn():
  state=""
 
 func place_at(rank:int):
+ walker.board(self)
  impacts.reset()
  craft.position=world_zones.pad_point(rank)+Vector3.UP*5.
  if rank>=WorldZones.FIRST_SURVEY:

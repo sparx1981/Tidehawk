@@ -29,6 +29,20 @@ To land, slow to a hover and hold altitude down. The helicopter settles on any p
 
 Bumps hurt. A slow touch costs 1 or 2 hull and pushes you away. At 12 m/s a wall or thick tree costs about 9 hull, at 20 m/s about 22, and above 42 m/s it is a wreck. Thin trees snap. Ramming an enemy aircraft damages both of you. Brushing through leaves is free.
 
+Once landed, press **GET OUT** (E on a keyboard, Y on a controller) to walk in first person. You carry a short rifle with 30 rounds a magazine and no limit on magazines.
+
+| On foot | Touch | Controller | Keyboard and mouse |
+| --- | --- | --- | --- |
+| Walk, and run with a full push | Left stick | Left stick | WASD or arrows, Shift runs |
+| Look | Drag the right side | Right stick | Mouse |
+| Fire | FIRE, and drag it to turn | RT or RB | Left button or Ctrl |
+| Aim | AIM switches on and off | Hold LT | Hold the right button |
+| Jump | JUMP | A | Space |
+| Reload | Automatic when empty | X | R |
+| Get in, get out, call the helicopter | Teal button | Y | E |
+
+Two rounds stop a rifleman. Trucks and guns take far more, and tanks shrug most of it off, so clear big sites from the air. Troops notice you much later on foot, above all when you stand still and hold fire. Walls, trees, hills and the parked helicopter stop their rounds. Red edges and a wedge show who is shooting. Health returns after five quiet seconds. Supply caches, flight recorders and smuggler crates can be picked up on foot. You can swim. A fall of more than about four metres hurts. If you are more than 25 m away and nobody is firing, call the helicopter and it lands close by. If you go down, you continue from the nearest open pad.
+
 A connected gamepad hides the flight touch overlay. Disconnect the last controller to restore it. Open **Settings** from the title or pause screen with touch, LB or F2. Select graphics, audio or controls using a tab or LB/RB, then use the arrows or D-pad. B or Escape returns to the menu. Changes save automatically on the device.
 
 **Tactical** gives the original overhead view. **Chase** follows behind the helicopter as it turns, and **Nose** looks out from the front of the aircraft. Your chosen view is saved. Radar stays north-up and shows the helicopter's heading.

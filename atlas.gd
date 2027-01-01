@@ -155,7 +155,7 @@ func open(g):
  gliding=false
  var pad:int=g.world_zones.service_pad_at(g.craft.position,g.stage)
  select(g,pad%Zones.CAMP if pad>=0 else next_goal(g))
- var here=flat(g.craft.position)
+ var here=flat(g.player.position)
  zoom=1.9 if FullWorld.contains_detail(here) else .16
  focus=framed(g,here)
  bound(g)
@@ -266,7 +266,7 @@ func step_zoom(g,direction:int):
  gliding=true
 
 func find_craft(g):
- var here=flat(g.craft.position)
+ var here=flat(g.player.position)
  glide(g,here,maxf(zoom,1.9) if FullWorld.contains_detail(here) else clampf(zoom,.16,1.2))
 
 # Bring a selected point out from under the bar, the card or the screen edge.
@@ -453,7 +453,7 @@ func comma(value:int) -> String:
 # ---- Card ----
 
 func route(g,p:Vector2) -> Array:
- var here=flat(g.craft.position)
+ var here=flat(g.player.position)
  var d=here.distance_to(p)
  if d<9.: return ["You are here.",FREED]
  var way=COMPASS[posmod(roundi((p-here).angle()/(TAU/8.))+2,8)]
@@ -952,7 +952,7 @@ func draw_markers(g,view:Rect2):
  for item in items:
   if item.kind=="site": labels.append(Rect2(screen(g,item.p)-Vector2.ONE*19.,Vector2.ONE*38.))
  if g.world_zones.waypoint!=null:
-  dashes(g,screen(g,flat(g.craft.position)),screen(g,g.world_zones.waypoint),g.PIN)
+  dashes(g,screen(g,flat(g.player.position)),screen(g,g.world_zones.waypoint),g.PIN)
  if zoom>=NEAR: g.trial.draw_chart(g)
  for item in items:
   var at=screen(g,item.p)
@@ -990,11 +990,11 @@ func draw_markers(g,view:Rect2):
    var axis=Vector2.from_angle(way*PI*.5)
    g.hud.draw_line(at+axis*11.,at+axis*24.,Color(.01,.03,.045,.8),6.,true)
    g.hud.draw_line(at+axis*12.,at+axis*23.,g.GOLD,2.6,true)
- var here=screen(g,flat(g.craft.position))
+ var here=screen(g,flat(g.player.position))
  if room.has_point(here):
   var beat=fmod(clock*.7,1.)
   g.hud.draw_arc(here,16.+beat*22.,0.,TAU,40,Color(1.,1.,1.,.55*(1.-beat)),2.,true)
-  arrow(g,here,-g.craft.rotation.y)
+  arrow(g,here,-g.facing())
 
 func dashes(g,from:Vector2,to:Vector2,color:Color):
  var span=from.distance_to(to)

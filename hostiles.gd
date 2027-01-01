@@ -168,6 +168,7 @@ var tracers:=MultiMesh.new()
 var random:=RandomNumberGenerator.new()
 var notice=""
 var crashed="a wall"
+var grounded=false         # The last loss was on foot.
 var last_by=""          # What hit the aircraft last, for the loss screen.
 var notice_until=0.
 var clock=0.
@@ -439,7 +440,7 @@ func awake(rank:int) -> Site: return sites.get(rank)
 # The hostile perimeter around the aircraft, or -1 in open airspace.
 func zone_at(g,margin=6.) -> int:
  for rank in sites:
-  if contested(rank,g) and flat(g.craft.position,sites[rank].center)<sites[rank].radius+margin: return rank
+  if contested(rank,g) and flat(g.player.position,sites[rank].center)<sites[rank].radius+margin: return rank
  return -1
 
 static func flat(a:Vector3,b:Vector3) -> float: return Vector2(a.x-b.x,a.z-b.z).length()
@@ -628,7 +629,7 @@ func show_pad(g,rank:int):
 
 func command(g,site:Site,dt:float):
  var held=contested(site.rank,g)
- var distance=flat(g.craft.position,site.center)
+ var distance=flat(g.player.position,site.center)
  if not site.alert and distance>site.radius+IDLE:
   site.rest+=dt
   if site.rest<.1: return
@@ -755,7 +756,7 @@ func float_boat(g,u:Unit,dt:float):
  u.node.position.y=sin(beat)*.06
  u.node.rotation.z=sin(beat*.77)*.045
  u.down-=dt
- if u.down>0. or u.node.position.distance_squared_to(g.craft.position)>2200.: return
+ if u.down>0. or u.node.position.distance_squared_to(g.player.position)>2200.: return
  u.down=.11
  var long:float=u.spec.get("stern",2.7)
  var stern=u.node.position+u.node.basis.z*long
@@ -765,7 +766,7 @@ func float_boat(g,u:Unit,dt:float):
 # A scout circles its site, then orbits the aircraft once the alarm is up.
 func soar(g,site:Site,u:Unit,dt:float,held:bool,quiet:bool):
  var p=u.node.position
- var craft:Vector3=g.craft.position
+ var craft:Vector3=g.player.position
  var hunting=site.alert and not quiet and flat(craft,site.center)<site.radius+34.
  var want:Vector3
  var top=8.
@@ -817,12 +818,12 @@ func strafe(g,site:Site,u:Unit,dt:float,quiet:bool):
    u.mode=1
    u.clock=run.warn
    u.ahead=Vector3.FORWARD.rotated(Vector3.UP,random.randf()*TAU)
-   u.goal=g.craft.position+g.speed*.35
+   u.goal=g.player.position+g.speed*.35
    var top=0.
    for i in range(-30,31):
     var q:Vector3=u.goal+u.ahead*i*2.6
     top=maxf(top,g.flight_surface(Vector2(q.x,q.z)))
-   u.home.y=maxf(top+4.,g.craft.position.y+run.height)
+   u.home.y=maxf(top+4.,g.player.position.y+run.height)
    g.weapons.sound("launch",-20.)
   1:
    u.clock-=dt
@@ -909,11 +910,11 @@ func crash(g,site:Site,u:Unit,dt:float):
 func observe(g,site:Site,u:Unit,dt:float,quiet:bool):
  u.clock-=dt
  if quiet or not site.alert: return
- var d:Vector3=g.craft.position-u.node.position
+ var d:Vector3=g.player.position-u.node.position
  u.node.rotation.y=rotate_toward(u.node.rotation.y,atan2(-d.x,-d.z),dt*4.)
  if u.clock>0. or not strikes.is_empty() or d.length()>BARRAGE.reach or not in_view(g,u): return
  u.clock=BARRAGE.rest*random.randf_range(.85,1.2)
- strikes.append({"point":g.craft.position+g.speed*.55,"clock":BARRAGE.warn})
+ strikes.append({"point":g.player.position+g.speed*.55,"clock":BARRAGE.warn})
  g.weapons.sound("launch",-19.)
 
 func shell(g,dt:float):
@@ -925,7 +926,7 @@ func shell(g,dt:float):
   for i in 4:
    var q=p+Vector3(cos(i*1.57+.5),random.randf_range(-.2,.2),sin(i*1.57+.5))*(1.4+.5*i)
    g.weapons.burst(q,i==0,false,i<2)
-  if flat(g.craft.position,p)<BARRAGE.radius and absf(g.craft.position.y-p.y)<9. and g.hp>0.:
+  if flat(g.player.position,p)<BARRAGE.radius and absf(g.player.position.y-p.y)<9. and g.hp>0.:
    g.harm(BARRAGE.damage)
    g.hit=maxf(g.hit,.32)
    last_by="spotter"
@@ -935,7 +936,7 @@ func sight_floor(g,p:Vector3) -> float:
  return maxf(g.height(p.x,p.z),maxf(g.roof_at(q).end.y,g.roads.deck(q)))
 
 func sees(g,u:Unit,cover=1.) -> bool:
- return u.spec.sight>0. and u.node.position.distance_to(g.craft.position)<u.spec.sight*cover and in_view(g,u)
+ return u.spec.sight>0. and u.node.position.distance_to(g.player.position)<u.spec.sight*cover*g.walker.noticed() and in_view(g,u)
 
 func sound_alarm(g,site:Site):
  if site.alert: return
@@ -948,13 +949,13 @@ func sound_alarm(g,site:Site):
 func in_view(g,u:Unit) -> bool:
  if g.defenses.hidden(g): return false
  var eye=u.node.position+Vector3.UP*maxf(1.,u.aim)
- var target:Vector3=g.craft.position
+ var target:Vector3=g.player.position
  for i in range(1,6):
   var p=eye.lerp(target,i/6.)
   if g.height(p.x,p.z)>p.y+.2: return false
   var roof:AABB=g.roof_at(Vector2(p.x,p.z))
   if roof.size.y>0. and roof.end.y>p.y+.2: return false
- return true
+ return not g.walker.active or not g.walker.covered(g,eye,target)
 
 # Traffic keeps to its own side, waits behind slower vehicles and slows to turn.
 func drive(site:Site,u:Unit,dt:float):
@@ -989,7 +990,7 @@ func walk(g,site:Site,u:Unit,dt:float,held:bool):
   u.along-=dt
   if u.along<=0.:
    u.along=.5
-   var under=Vector3(g.craft.position.x,p.y,g.craft.position.z)
+   var under=Vector3(g.player.position.x,p.y,g.player.position.z)
    if flat(under,site.center)<site.radius and flat(under,p)>4. and standable(g,site,p.move_toward(under,6.),p): u.goal=p.move_toward(under,6.)
  var to=u.goal-p
  to.y=0.
@@ -1033,11 +1034,12 @@ func fight(g,site:Site,u:Unit,dt:float,quiet:bool):
   u.burst=0
   u.clock=maxf(u.clock,.4)
   return
+ if g.walker.active and u.arm()=="sam": return # It needs an engine to track.
  var arm=ARMS[u.arm()]
  var sharp=(site.level-4)/11.
  # Radar-aimed weapons pick up the stealth helicopter late.
  var reach:float=arm.reach*(Armory.frame(g.world_zones).lock if u.arm() in ["flak","sam"] else 1.)
- var target:Vector3=g.craft.position
+ var target:Vector3=g.player.position
  var mount:Node3D=u.gun if u.gun else u.node
  var from:Vector3=mount.global_transform*u.spec.get("muzzle",Vector3(.13,.92,-.6))
  var distance=from.distance_to(target)
@@ -1067,7 +1069,7 @@ func aim_at(u:Unit,mount:Node3D,target:Vector3,dt:float):
  elif u.spec.has("foot"): u.node.rotation.y=rotate_toward(u.node.rotation.y,yaw,dt*6.)
 
 func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
- var target:Vector3=g.craft.position
+ var target:Vector3=g.player.position
  var flight=minf(from.distance_to(target)/arm.speed,.9)
  target+=g.speed*flight*lerpf(.30,.66,sharp)
  var direction=from.direction_to(target)
@@ -1106,8 +1108,9 @@ func orient(shot:Round):
  shot.node.scale=big
 
 func fly(g,dt:float):
- var craft:Vector3=g.craft.position
- var size:float=Armory.frame(g.world_zones).size
+ var craft:Vector3=g.player.position
+ var size:float=g.girth()
+ var afoot:bool=g.walker.active
  for i in range(rounds.size()-1,-1,-1):
   var shot=rounds[i]
   var old=shot.p
@@ -1128,7 +1131,8 @@ func fly(g,dt:float):
    g.hit=maxf(g.hit,.32 if shot.damage>=5. else .13)
    g.harm(shot.damage)
    last_by=shot.by
-   g.weapons.burst(near,shot.turn>0.,false,true)
+   if afoot: g.walker.sting(g,-shot.v,shot.turn>0.)
+   else: g.weapons.burst(near,shot.turn>0.,false,true)
    spent=true
   elif shot.turn>0.:
    shot.trail-=dt
@@ -1140,6 +1144,11 @@ func fly(g,dt:float):
    if shot.p.y<maxf(0.,sight_floor(g,shot.p)): spent=true
    if spent: g.weapons.burst(shot.p,false,false,true)
    else: orient(shot)
+  elif afoot and not spent and shot.p.distance_squared_to(craft)<900.:
+   # Ground, walls and trunks stop rounds aimed at the pilot.
+   if shot.p.y<sight_floor(g,shot.p) or g.walker.covered(g,old,shot.p):
+    spent=true
+    g.weapons.puff(old,-shot.v*.06+Vector3.UP,Color(.55,.5,.42,.5),.35,.08,.5,2.)
   if spent:
    if shot.node: shot.node.queue_free()
    rounds[i]=rounds.back()
@@ -1161,9 +1170,10 @@ func raider() -> Unit:
  return null
 
 func cause() -> String:
+ if last_by=="fall": return "You fell too far. "
  if last_by=="fire": return "Burned by a fire on the ground. "
  if last_by=="crash": return "You crashed into %s. "%crashed
- return "Shot down by %s. "%TITLES[last_by] if TITLES.has(last_by) else ""
+ return ("Hit by %s. " if grounded else "Shot down by %s. ")%TITLES[last_by] if TITLES.has(last_by) else ""
 
 func incoming() -> int:
  var count=0
@@ -1317,7 +1327,7 @@ func gather(g,dt:float):
  for crate in crates.duplicate():
   crate.life-=dt
   crate.node.rotation.y+=dt*.8
-  var d:Vector3=g.craft.position-crate.node.position
+  var d:Vector3=g.player.position-crate.node.position
   if Vector2(d.x,d.z).length()<3.6 and d.y<12.:
    g.fuel=minf(100.,g.fuel+35.)
    g.rockets=mini(Armory.rockets(g.world_zones),g.rockets+4)
@@ -1331,7 +1341,7 @@ func advance(g,dt:float):
  clock+=dt
  if g.sortie_complete:
   for rank in layouts:
-   var distance=flat(g.craft.position,layouts[rank].center)-layouts[rank].radius
+   var distance=flat(g.player.position,layouts[rank].center)-layouts[rank].radius
    if sites.has(rank):
     if distance>SLEEP: retire(rank)
    elif distance<WAKE: raise(g,rank)
@@ -1355,7 +1365,7 @@ func weight(target) -> float:
 func draw_hud(g,radar:Vector2):
  var hud=g.hud
  for u in marks(g):
-  var offset:Vector3=u.node.position-g.craft.position
+  var offset:Vector3=u.node.position-g.player.position
   var blip=Vector2(offset.x,offset.z)*1.65
   if blip.length()<65.:
    if u.core: hud.draw_rect(Rect2(radar+blip-Vector2.ONE*2.5,Vector2.ONE*5.),g.RED)
@@ -1379,7 +1389,7 @@ func draw_hud(g,radar:Vector2):
     g.hangar.glyph(g,"emp" if u.stall>0. else "fire",c,.36,Color("5fd8ff") if u.stall>0. else AMBER)
  for crate in crates:
   var above=crate.node.position+Vector3.UP*1.8
-  if g.cam.is_position_behind(above) or crate.node.position.distance_to(g.craft.position)>30.: continue
+  if g.cam.is_position_behind(above) or crate.node.position.distance_to(g.player.position)>30.: continue
   var p=g.cam.unproject_position(above)
   g.ring(p,9.,Color("7df0a0"))
  raids.draw_radar(g,radar)
@@ -1438,8 +1448,8 @@ func draw_boss(g):
 # Point to the nearest repair when the hull or tank runs low.
 func draw_refuge(g,radar:Vector2):
  if not g.sortie_complete or g.active_service>=0 or (g.hp>=45. and g.fuel>=22.): return
- var id=g.world_zones.nearest_pad(g.craft.position,g.stage)
- var to:Vector3=g.world_zones.pad_point(id)-g.craft.position
+ var id=g.world_zones.nearest_pad(g.player.position,g.stage)
+ var to:Vector3=g.world_zones.pad_point(id)-g.player.position
  var way=Vector2(to.x,to.z).normalized()
  var tip=radar+way*68.
  var teal=Color("5fe0bd")
@@ -1453,9 +1463,9 @@ func way_out(g) -> Vector3:
  var plane=raider()
  if plane:
   var across:Vector3=plane.ahead.cross(Vector3.UP)
-  return across*(1. if across.dot(g.craft.position-plane.goal)>=0. else -1.)
+  return across*(1. if across.dot(g.player.position-plane.goal)>=0. else -1.)
  for strike in strikes:
-  var away:Vector3=(g.craft.position-strike.point).slide(Vector3.UP)
+  var away:Vector3=(g.player.position-strike.point).slide(Vector3.UP)
   if away.length()<BARRAGE.radius+1.5: return away.normalized() if away.length()>.3 else -g.cam.global_basis.z.slide(Vector3.UP).normalized()
  return Vector3.ZERO
 

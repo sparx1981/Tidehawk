@@ -94,7 +94,7 @@ func advance(g,dt:float):
 # Each lamp keeps its place while it is still among the closest.
 func place(g,dark:float):
  var spots=[]
- var here:Vector3=g.craft.position
+ var here:Vector3=g.player.position
  if dark>.05:
   for rank in g.WorldZones.POSITIONS.size():
    var p:Vector3=g.world_zones.pad_point(rank)
@@ -127,7 +127,7 @@ func post(g,dark:float):
    if site.rank>=g.hostiles.Raids.KEY or not g.hostiles.contested(site.rank,g): continue
    var ready=site.units.filter(func(u): return u.hp>0 and u.stall<=0. and u.kind in CARRIERS)
    ready.sort_custom(func(a,b): return CARRIERS.find(a.kind)<CARRIERS.find(b.kind))
-   for u in ready.slice(0,2): posts.append([u,site,g.craft.position.distance_squared_to(u.node.position)])
+   for u in ready.slice(0,2): posts.append([u,site,g.player.position.distance_squared_to(u.node.position)])
   posts.sort_custom(func(a,b): return a[2]<b[2])
   posts.resize(mini(BEAMS,posts.size()))
  for beam in beams:
@@ -146,7 +146,7 @@ func sweep(g,beam:Beam,dark:float,dt:float):
  beam.light.visible=beam.unit!=null and is_instance_valid(beam.unit.node) and beam.unit.hp>0
  if not beam.light.visible: return
  var from:Vector3=beam.unit.node.position+Vector3.UP*(beam.unit.aim+.9)
- var gap:Vector3=g.craft.position-from
+ var gap:Vector3=g.player.position-from
  var away=Vector2(gap.x,gap.z).length()
  var bearing=atan2(-gap.x,-gap.z)
  var held:bool=g.hostiles.contested(beam.site.rank,g)

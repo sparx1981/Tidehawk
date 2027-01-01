@@ -145,12 +145,12 @@ func jamming() -> bool: return kind=="jammer" and left>0.
 # Inside a live cloud nothing can aim at the aircraft.
 func hidden(g) -> bool:
  if kind!="smoke" or left<=0.: return false
- var d:Vector3=g.craft.position-cloud
+ var d:Vector3=g.player.position-cloud
  return Vector2(d.x,d.z).length()<RADIUS and absf(d.y)<RADIUS*.8
 
 # Anti-air guns, missile launchers and aircraft aim by radar.
 func blinds(g,u) -> bool:
- return jamming() and (u.arm() in ["flak","sam"] or u.spec.has("air") or u.kind in ["radar","mast","comms"]) and u.node.position.distance_to(g.craft.position)<REACH
+ return jamming() and (u.arm() in ["flak","sam"] or u.spec.has("air") or u.kind in ["radar","mast","comms"]) and u.node.position.distance_to(g.player.position)<REACH
 
 # Reactive plates stop missiles, shells and blasts whole, one plate each.
 func absorbs(g,damage:float) -> bool:

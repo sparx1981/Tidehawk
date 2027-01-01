@@ -156,7 +156,7 @@ func advance(g,dt:float):
   var site=h.sites.get(raid.key)
   if site:
    trail(site,raid)
-   if h.flat(g.craft.position,site.center)>SLEEP: h.retire(raid.key)
+   if h.flat(g.player.position,site.center)>SLEEP: h.retire(raid.key)
    continue
   if raid.wait>0.:
    raid.wait-=dt
@@ -168,9 +168,9 @@ func advance(g,dt:float):
    raid.way=-raid.way
    raid.at=clampf(raid.at,0.,raid.length)
   locate(raid)
-  if h.flat(g.craft.position,raid.point)<WAKE: muster(g,raid)
+  if h.flat(g.player.position,raid.point)<WAKE: muster(g,raid)
  for drop in drops:
-  var distance:float=h.flat(g.craft.position,drop.point)
+  var distance:float=h.flat(g.player.position,drop.point)
   if h.sites.has(drop.key):
    if distance>SLEEP: h.retire(drop.key)
   elif distance<WAKE and not g.world_zones.jobs.has(drop.job.id): guard(g,drop)
@@ -287,6 +287,6 @@ func chevron(g,p:Vector2,ahead:Vector3,r:float,color:Color):
 func draw_radar(g,radar:Vector2):
  for raid in raids:
   if not on_map(g,raid): continue
-  var offset=Vector2(raid.point.x-g.craft.position.x,raid.point.z-g.craft.position.z)
+  var offset=Vector2(raid.point.x-g.player.position.x,raid.point.z-g.player.position.z)
   if offset.length()<46. or offset.length()>320.: continue
   chevron(g,radar+offset.normalized()*67.,raid.ahead,8.,g.RED)

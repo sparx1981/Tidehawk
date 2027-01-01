@@ -37,7 +37,8 @@ func apply(g):
  g.environment.glow_enabled=bool(values[0][2])
  AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.0001,values[1][0]*.01)))
  AudioServer.set_bus_mute(0,values[1][0]==0)
- g.engine.volume_db=-17.+linear_to_db(maxf(.0001,values[1][1]*.01))
+ g.engine_db=-17.+linear_to_db(maxf(.0001,values[1][1]*.01))
+ g.engine.volume_db=g.engine_db
  g.weapons.effects_db=linear_to_db(maxf(.0001,values[1][2]*.01))
 
 func adjust(g,direction):

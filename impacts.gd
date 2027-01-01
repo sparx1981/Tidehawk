@@ -134,6 +134,9 @@ func standing(g) -> Array:
 
 func height(u) -> float: return 7.6 if u.kind=="mast" else 5.6
 
+# The engine winds down once the pilot has left.
+func rest(dt:float): spin=move_toward(spin,0.,dt*.16)
+
 # ---- Contact ----
 
 func advance(g,dt:float):
