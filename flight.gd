@@ -118,6 +118,9 @@ var camera_heading=0.
 var camera_settings_path="user://flight-view.cfg"
 var reflected = Camera3D.new()
 var mirror = SubViewport.new()
+const BRIGHT=1<<8         # Seen by the camera only.
+const DIM=1<<9            # Seen by the mirror in the water only.
+var dim:=DirectionalLight3D.new()
 var hud = Control.new()
 var touch = Control.new()      # Sticks and buttons, which fade on their own.
 var noise = FastNoiseLite.new()
@@ -172,6 +175,7 @@ var hit = 0.
 var pad = -1
 var preferences=preload("res://flight_settings.gd").new()
 const Saves=preload("res://saves.gd")
+const Tuner=preload("res://tuner.gd")
 var saves=Saves.new()
 var haptics=preload("res://haptics.gd").new()
 var sun:DirectionalLight3D
@@ -180,6 +184,8 @@ var right_stick=Vector2.ZERO
 var altitude_trim=0.
 enum TouchRole {MOVE,LOOK,GUN,ROCKET,DEFENSE,LEFT,RIGHT,GAS,BRAKE}
 const THROW=112.          # Thumb travel of a touch stick, from the centre to full.
+const HOVER=3.8           # Lowest flight above whatever lies below.
+const CEILING=150.        # Highest flight above whatever lies below.
 
 func material(code,light=false):
  var key = str(code)+str(light)
@@ -293,6 +299,8 @@ func terrain():
  terrain_surface=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RF,values.to_byte_array())
  terrain_surface.convert(Image.FORMAT_RH)
  var ground=Soil.material(preload("res://land/land.gdshader"),full_world)
+ # The ground goes on last, so what plants and buildings hide of it costs nothing.
+ ground.render_priority=roads.LAST+1
  ground.set_shader_parameter("wear",WEAR)
  ground.set_shader_parameter("swell",preload("res://swell.png"))
  forest.bind_ground(ground)
@@ -805,8 +813,14 @@ func lighting():
  add_child(mirror)
  mirror.add_child(reflected)
  reflected.fov=cam.fov
- reflected.cull_mask=1|4    # 4: trees as seen in the water.
- cam.cull_mask&=~4
+ reflected.cull_mask=1|4|DIM    # 4: trees as seen in the water.
+ cam.cull_mask&=~(4|DIM)
+ # The water gets a sun of its own without shadow maps, which nobody can see in the waves.
+ sun.layers=BRIGHT
+ dim.layers=DIM
+ dim.shadow_enabled=false
+ dim.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+ add_child(dim)
  reflected.far=140
  sea.mesh=PlaneMesh.new()
  sea.mesh.size=Vector2(168,168)
@@ -922,8 +936,12 @@ func _ready():
  touch.mouse_filter=Control.MOUSE_FILTER_IGNORE
  touch.draw.connect(draw_touch)
  atlas.setup(self)
+ demolition.learn(self)
  preferences.restore(self)
  trim_view(self)
+ if startup and DisplayServer.get_name()!="headless" and (preferences.fresh or Tuner.wanted):
+  await startup.stage(.94,"CHOOSING THE BEST GRAPHICS FOR THIS PHONE")
+  await Tuner.new().run(self)
  # The Android back button closes a screen or pauses. It only quits from the title.
  get_tree().quit_on_go_back=false
  var capturing=OS.has_feature("editor") and "--capture" in OS.get_cmdline_user_args()
@@ -1003,6 +1021,12 @@ func start_benchmark():
  if begun(): save_checkpoint()
  benchmark=preload("res://benchmark.gd").new()
  benchmark.begin(self)
+
+# Start again, and look for the best graphics settings while the game loads.
+func start_tuning():
+ if begun(): save_checkpoint()
+ Tuner.wanted=true
+ saves.restart.call(self)
 
 func _notification(what):
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -1432,11 +1456,11 @@ func advance_flight(axis:Vector2,dt:float):
  craft.position.x=here.x
  craft.position.z=here.y
  var velocity=Vector2(speed.x,speed.z)
- var clearance=4.85 if supply.carrying else 3.8
+ var clearance=4.85 if supply.carrying else HOVER
  clearance+=10.*smoothstep(8.,Motion.TOP_SPEED,velocity.length())
  # Hold the chosen extra height without compromising terrain or sling clearance.
- clearance+=maxf(0.,altitude_trim)
- var desired=maxf(5.+altitude_trim,flight_surface(here)+clearance)
+ clearance=minf(clearance+maxf(0.,altitude_trim),CEILING)
+ var desired=maxf(minf(5.+altitude_trim,CEILING),flight_surface(here)+clearance)
  # Progressive preview. A peak fades in at the far edge of the corridor.
  var ahead=velocity*1.4
  var count=clampi(ceili(ahead.length()/2.),1,45)
@@ -1449,6 +1473,10 @@ func advance_flight(axis:Vector2,dt:float):
  desired=impacts.clear(self,craft.position,velocity,desired)
  desired=maxf(desired,impacts.solids.top(craft.position.x,craft.position.z,craft.position.y+.4)+3.)
  craft.position.y=motion.follow(craft.position.y,desired,dt)
+
+# The height the pilot adds. High up, where the ground is no longer close, it changes faster.
+static func raised(trim:float,change:float) -> float:
+ return clampf(trim+change*(1.+.9*smoothstep(25.,70.,trim)),-1.2,CEILING-HOVER)
 
 # A floating stick is centred where the thumb landed.
 func stick_center(i):
@@ -1516,7 +1544,7 @@ func controls(dt):
    TouchRole.GUN: cannon=true
    TouchRole.ROCKET: missile=true
  var climb=Motion.soft(right_stick.y,preferences.share("dead"))*(1. if preferences.on("vertical") else -1.)
- altitude_trim=0. if impacts.landed else clampf(altitude_trim+climb*preferences.of("climb")*dt,-1.2,60.)
+ altitude_trim=0. if impacts.landed else raised(altitude_trim,climb*preferences.of("climb")*dt)
  var agility:float=Armory.frame(world_zones).turn
  if impacts.landed: motion.turning=0.
  else: craft.rotation.y-=motion.turn(Motion.soft(right_stick.x,preferences.share("dead"))*Motion.TURN*preferences.share("turn")*agility,dt)
@@ -1885,6 +1913,7 @@ func _physics_process(dt):
   reload_time-=dt
   weapons.update_particles(dt)
   resolve_impacts(dt)
+  if benchmark: benchmark.lap("shots and smoke")
   var previous=craft.position
   if walker.active: walker.advance(self,dt)
   elif rover.active: rover.advance(self,dt)
@@ -1894,15 +1923,19 @@ func _physics_process(dt):
   if rover.placed and not rover.active and rover.water(): rover.sea.idle(rover,self,dt)
   rover.mines.advance(self,dt)
   gunners.advance(self,dt)
+  if benchmark: benchmark.lap("flying and driving")
   combat(dt)
   hostiles.advance(self,dt)
   signals.advance(self,dt)
-  rides.advance(self,dt)
-  dents.advance(dt)
   arrivals.advance(self,dt)
   defenses.advance(self,dt)
+  if benchmark: benchmark.lap("enemies")
+  rides.advance(self,dt)
+  dents.advance(dt)
+  if benchmark: benchmark.lap("parked vehicles")
   blaze.advance(self,dt)
   lamps.advance(self,dt)
+  if benchmark: benchmark.lap("fire and lamps")
   if benchmark:
    benchmark.shut()
    return
@@ -1977,7 +2010,9 @@ func update_view(dt):
   recovery_cable.position=hook+cable*.5
   recovery_cable.quaternion=Quaternion(Vector3.UP,cable.normalized())
   recovery_cable.scale.y=cable.length()
+ if benchmark: benchmark.lap("markers")
  full_world.refresh(player.position)
+ if benchmark: benchmark.lap("ground")
  engine.volume_db=engine_db+linear_to_db(maxf(.0001,minf(1.,impacts.spin/.22)/(1.+(maxf(0.,walker.flat(player.position,craft.position)-2.)*.12 if not flying() else 0.))))
  engine.pitch_scale=(.88+minf(speed.length(),34.)*.023)*lerpf(.62,1.,impacts.spin)
  airframe.animate(self,dt)
@@ -1990,21 +2025,28 @@ func update_view(dt):
  optics.view(self,dt)
  droplets.view(self,dt)
  closeup.view(cam,dt)
+ if benchmark: benchmark.lap("camera and aircraft")
  populate_forest()
+ if benchmark: benchmark.lap("plants")
  weather.steady=sky.rain if state!="TIDEHAWK" else 0.
  weather.advance(dt if state=="" else 0.,player.position,cam.position)
  sky.advance(self,dt if state=="" else 0.)
  radiance.advance(self,dt)
  atmosphere.night=sky.lamps
+ if benchmark: benchmark.lap("weather and light")
  if state in ["","TIDEHAWK"]: wildlife.advance(self,dt,player.position if state=="" else cam.position)
+ if benchmark: benchmark.lap("animals")
  if state=="": townsfolk.advance(self,dt)
+ if benchmark: benchmark.lap("people and cars")
  graffiti.advance(self,dt)
  ambience.advance(self,dt)
  atmosphere.spin=impacts.spin
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24+sky.gust*.6
  var air_pose=craft.get_global_transform_interpolated() if is_physics_processing() else craft.global_transform
  var strength=0. if state=="AIRCRAFT LOST" else impacts.spin
+ if benchmark: benchmark.lap("sounds and posters")
  vegetation(air_pose*rotor.position,strength,air_pose.origin if flying() else player.position)
+ if benchmark: benchmark.lap("plants")
  atmosphere.update_effects(0. if state in ["PAUSED","WORLD MAP"] else dt,craft,speed if flying() else Vector3.ZERO,null if flying() else player.position)
  harbor_launch.update_water(self,sea_material,atmosphere.elapsed,dt if state in ["","AIRCRAFT LOST"] else 0.,port_moving)
  heat_haze.visible=not preferences.calm() and preferences.on("effects")
@@ -2013,6 +2055,7 @@ func update_view(dt):
  leaves.set_shader_parameter("wash_flow",atmosphere.wash_flow)
  leaves.set_shader_parameter("wash_lean",atmosphere.wash_lean)
  leaves.set_shader_parameter("wash_time",atmosphere.elapsed)
+ if benchmark: benchmark.lap("water and air")
  atlas.refresh(self,dt)
  if state!="WORLD MAP" or atlas.due(self,dt): hud.queue_redraw()
  var playing:bool=state=="" and not (hangar.opened or garage.opened or benchmark!=null)
@@ -2023,21 +2066,51 @@ func update_view(dt):
   touch.queue_redraw()
 
 # Reflections cost a second view of the world, so they rest when no water is near.
+const WATER_COLUMNS=12
+const WATER_REACH=420.
 var water_near=true
-var water_clock=0.
+var mirrored=1.           # How strong the mirror shows in the water.
+var water_column=0
+var water_shift=Vector2(.5,.5)
+var water_found=false
+var water_misses=0        # Searches since the camera last saw water.
 func reflect():
- var on=preferences.on("water") and water_near
+ var on:bool=preferences.on("water") and (water_near or mirrored>0.)
  mirror.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if on else SubViewport.UPDATE_DISABLED
- sea_material.set_shader_parameter("mirrored",1. if on else 0.)
+ sea_material.set_shader_parameter("mirrored",mirrored if on else 0.)
 
-func look_for_water(p:Vector3,dt:float):
- water_clock-=dt
- if water_clock>0.: return
- water_clock=.4
- var wet:bool=full_world.water_within(Vector2(p.x,p.z),460.)
- if wet!=water_near:
-  water_near=wet
-  reflect()
+# The mirror draws the coast a second time, so it only runs while the camera really sees water.
+# One column of sight lines each frame finds out, and the reflection fades in and out.
+func look_for_water(view:Transform3D,fov:float,dt:float):
+ var aspect:float=hud.size.aspect()
+ var high=tan(deg_to_rad(fov)*.5)
+ var across=(water_column+water_shift.x)/WATER_COLUMNS*2.-1.
+ for row in 8:
+  if water_found: break
+  var ray=-view.basis.z+view.basis.x*(across*high*aspect)+view.basis.y*(((row+water_shift.y)/8.*2.-1.)*high)
+  if ray.y>-.002 or view.origin.y<=0.: continue
+  var far=view.origin.y/-ray.y
+  if far*ray.length()>WATER_REACH: continue
+  var end=view.origin+ray*far
+  if height(end.x,end.z)>.3: continue
+  water_found=true
+  for share in [.97,.9,.78,.6,.35]:
+   var p=view.origin+ray*far*share
+   if height(p.x,p.z)>p.y:
+    water_found=false
+    break
+ water_column+=1
+ if water_found or water_column>=WATER_COLUMNS:
+  water_misses=0 if water_found else water_misses+1
+  water_found=false
+  water_column=0
+  water_shift=Vector2(randf(),randf())
+ var wet=water_misses<3
+ var goal=1. if wet else 0.
+ if wet==water_near and mirrored==goal: return
+ water_near=wet
+ mirrored=move_toward(mirrored,goal,dt*2.2)
+ reflect()
 
 func update_camera(dt:float):
  var body=player if not hangar.opened and state!="TIDEHAWK" else craft
@@ -2110,7 +2183,7 @@ func update_camera(dt:float):
   # tide.gdshader maps the edge to 26 + outer_span metres.
   spread=maxf(spread,reach.y-26.)
  cam.far=view_depth
- look_for_water(cam.position,dt)
+ look_for_water(cam.transform,cam.fov,dt)
  reflected.far=mirror_depth
  sea_material.set_shader_parameter("outer_span",spread)
  var open_sea=5000. if view_depth>1000. else 0.
@@ -2121,6 +2194,11 @@ func update_camera(dt:float):
  var across_water=Vector3(1.,-1.,1.)
  reflected.position=cam.position*across_water
  reflected.look_at(focus*across_water)
+ if mirrored>0.:
+  dim.transform=sun.transform
+  dim.light_color=sun.light_color
+  dim.light_energy=sun.light_energy
+  dim.visible=sun.visible
 
 # Tactical view has no roll. Intersect both screen edges with a plane
 # below the wave troughs. The ray parameter measures camera depth, while
@@ -2443,7 +2521,7 @@ func display():
     hud.draw_line(sight+axis*8,sight+axis*15,c,2.,true)
  var agl=craft.position.y-atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))
  hud.draw_rect(Rect2(32,153,211,36),dark)
- label(Vector2(47,178),"AGL  %.1f m    %+.1f"%[agl,altitude_trim],17,RED if hostiles.skywatch.lock>0. else BLUE)
+ label(Vector2(47,178),"AGL  %.1f m    %s"%[agl,"%+.1f"%altitude_trim if altitude_trim<CEILING-HOVER else "TOP"],17,RED if hostiles.skywatch.lock>0. else BLUE)
  impacts.draw(self)
  if pad>=0:
   if impacts.landed: label(Vector2(mid.x,hud.size.y-78.),"Y   GET OUT"+("      D-PAD UP   VEHICLES" if garage.pad_id(self)>=0 else ""),19,BLUE,true)

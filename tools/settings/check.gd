@@ -67,7 +67,7 @@ func menu():
      assert(not option.has("notes") or option.notes.size()==option.choices.size(),option.id)
     else: assert(p.track(g,j).size.x>150. and not p.arrow(g,j,-1).intersects(p.track(g,j)) and not p.arrow(g,j,1).intersects(p.track(g,j)))
     assert(option.has("notes") or option.has("help"),option.id)
-   assert(not p.test_rect(g).intersects(p.reset_rect(g)))
+   assert(not p.test_rect(g).intersects(p.reset_rect(g)) and not p.tune_rect(g).intersects(p.test_rect(g)) and p.panel(g).encloses(p.tune_rect(g)))
  g.hud.size=Vector2(1280.,720.)
  assert(ids.size()==p.values.size()+2)
  g.state="TIDEHAWK"
@@ -111,7 +111,10 @@ func menu():
  press(JOY_BUTTON_RIGHT_SHOULDER)
  press(JOY_BUTTON_DPAD_DOWN)
  press(JOY_BUTTON_DPAD_LEFT)
- assert(p.tab==1 and p.row==1 and p.of("scale")==95 and p.quality()==4)
+ # The render scale and the frame rate belong to the phone, so they do not make a custom mix.
+ assert(p.tab==1 and p.row==1 and p.of("scale")==95 and p.quality()==2)
+ p.put(g,"bloom",0)
+ assert(p.quality()==4)
  press(JOY_BUTTON_DPAD_UP)
  press(JOY_BUTTON_DPAD_LEFT)
  assert(p.quality()==2)
@@ -189,7 +192,8 @@ func graphics():
   p.put(g,"quality",i)
   assert(p.quality()==i)
   counts.append(turf.call())
-  assert(Engine.max_fps==[30,60,60,120][i])
+  assert(Engine.max_fps==[30,60,60,60][i])
+  assert(p.of("scale")==p.crisp(i,p.lines(g)))
  assert(counts[0]<counts[1]*.6 and counts[1]<counts[2]*.8 and counts[2]==full and counts[3]>full,str(counts))
  assert(view.msaa_3d==Viewport.MSAA_4X and view.screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED and g.sun.directional_shadow_max_distance>219. and g.occlusion.visible)
  p.put(g,"quality",0)
@@ -497,6 +501,88 @@ func vibration():
  g.hit=0.
  print("PASS vibration for phone and controller, light and off")
 
+# Made-up phones: lines of the screen, and milliseconds at HIGH and 100% that stay and that grow with the picture.
+func phones():
+ var Tuner=load("res://tuner.gd")
+ var last=9
+ for phone in [[1440.,1.,8.,2],[1440.,2.,24.,2],[1080.,3.,14.,1],[1080.,5.,40.,0],[1080.,20.,90.,0]]:
+  var t=Tuner.new()
+  t.tall=phone[0]
+  var asked=[]
+  var time=func(level,scale):
+   asked.append([level,scale])
+   return (phone[1]+phone[2]*pow(scale*.01,2.))*[.3,.55,1.][level]
+  var found:Dictionary=await t.pick(time)
+  assert(found.level==phone[3] and found.level<=last and asked.size()<=6,str(phone,found))
+  last=found.level
+  # It holds the speed wherever anything can, with a picture that is neither coarse nor finer than the eye.
+  if phone[2]<50.: assert(time.call(found.level,found.scale)<=t.AIM+.01,str(phone,found))
+  var lines:float=found.scale*.01*phone[0]
+  assert(found.scale>=60 and found.scale%5==0 and lines>=minf(t.SHARP[found.level],phone[0])-1. and lines<1120.,str(phone,found))
+ assert(p.crisp(3,1440.)==85 and p.crisp(2,1440.)==75 and p.crisp(2,1080.)==100 and p.crisp(3,720.)==100)
+ # What was found is kept, and a reset goes back to it.
+ var path=folder+"phone.cfg"
+ p.path=path
+ p.restore(g)
+ assert(p.fresh and p.advised.is_empty())
+ p.accept(g,1,65,true)
+ assert(p.quality()==1 and p.of("scale")==65 and p.of("fps")==1)
+ p.put(g,"quality",3)
+ p.put(g,"scale",90)
+ p.restore(g)
+ assert(not p.fresh and p.quality()==3 and p.of("scale")==90 and p.advised.level==1)
+ p.tab=1
+ p.reset_tab(g)
+ assert(p.quality()==1 and p.of("scale")==65)
+ p.path=""
+ p.values=p.defaults()
+ p.advised={}
+ p.fresh=false
+ p.apply(g)
+ print("PASS settings for five made-up phones, kept and found again after a reset")
+
+# Privacy, credits and licenses. The store needs the same privacy text inside the game and online.
+func privacy():
+ var about=p.about
+ g.state="PAUSED"
+ p.opened=true
+ p.select_tab(p.TABS.size()-1)
+ tap(p.test_rect(g).get_center())
+ assert(about.opened and about.page==0)
+ about.laid(g)
+ assert(about.longest==0.)
+ var online=FileAccess.get_file_as_string("res://PRIVACY.md")
+ for text in about.PRIVACY: assert(text in online,text)
+ # Nothing in the game can reach the network, as the text says.
+ for path in DirAccess.get_files_at("res://"):
+  if not path.ends_with(".gd"): continue
+  var code=FileAccess.get_file_as_string("res://"+path)
+  for word in ["HTTPRequest","HTTPClient","WebSocket","StreamPeerTCP","shell_open"]: assert(not word in code,path)
+ tap(about.tab(g,1).get_center())
+ assert(about.page==1 and "Poly Haven" in str(about.words()) and "MakeHuman" in str(about.words()))
+ tap(about.tab(g,2).get_center())
+ var all=str(about.words())
+ for word in ["Kevin Ngo","Permission is hereby granted","FreeType","Jolt"]: assert(word in all,word)
+ about.laid(g)
+ assert(about.longest>1000.)
+ var middle:Vector2=about.view(g).get_center()
+ tap(middle)
+ var e=InputEventScreenDrag.new()
+ e.position=middle
+ e.relative=Vector2(0.,-300.)
+ g._input(e)
+ tap(middle,0,false)
+ assert(about.scroll==300.)
+ about.move(1e9)
+ assert(about.scroll==about.longest)
+ press(JOY_BUTTON_LEFT_SHOULDER)
+ assert(about.page==1 and about.scroll==0.)
+ press(JOY_BUTTON_B)
+ assert(not about.opened and p.opened)
+ p.close(g)
+ fresh()
+ print("PASS privacy, credits and licenses open from the settings, and the privacy text is the one online")
+
 func put_game(rescued:int,done:bool,freed:Array):
  g.stage=rescued
  g.sortie_complete=done
@@ -654,7 +740,15 @@ func menus():
  assert(not p.testable(g))
  tap(p.test_rect(g).get_center())
  assert(g.benchmark==null)
+ tap(p.tune_rect(g).get_center())
+ var calls=[0]
+ g.saves.restart=func(_g): calls[0]+=1
+ assert(not g.Tuner.wanted)
  g.state="TIDEHAWK"
+ tap(p.tune_rect(g).get_center())
+ assert(g.Tuner.wanted and calls[0]==1 and not p.opened)
+ g.Tuner.wanted=false
+ p.opened=true
  tap(p.test_rect(g).get_center())
  assert(g.benchmark!=null and not p.opened)
  print("PASS pause and title buttons, the back button and the performance test")
@@ -676,6 +770,7 @@ func run():
  menu()
  files()
  graphics()
+ privacy()
  sound()
  colors()
  g.stage=3
@@ -687,6 +782,7 @@ func run():
  cameras()
  touching()
  vibration()
+ await phones()
  await slots()
  menus()
  for name in DirAccess.get_files_at("user://"): if name.begins_with(folder.get_file()): DirAccess.remove_absolute("user://"+name)

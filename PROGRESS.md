@@ -2,6 +2,20 @@
 
 ## Current milestone
 
+- Version 0.89 (90) is about speed. It also raises the helicopter's ceiling to 150 m, brings the world map up to date and prepares the game for a closed test on Google Play.
+- The largest brake was in the game's own code. It read plant data back from the graphics chip several times per frame, and each time the whole game waited. That is gone, in the forests, the meadows, the gorge and the collapsing buildings.
+- Parked cars, moored boats, animals and calm water now take turns instead of all being worked out in every step. Ground that nothing collides with no longer builds a collision shape while you fly.
+- The graphics chip skips ground that trees and houses hide, draws the mirror picture only when water is in view, and measures mist only where mist can be.
+- At the very first start the game measures the phone for a few seconds and picks the best level for a steady 60. Nothing changes by itself after that. FIND BEST FOR THIS PHONE in the Graphics tab measures again. The quality levels now limit the lines of the 3D picture, because a 1440-line phone screen is finer than the eye can see.
+- The performance test compares every option with the full picture just before and after, so a phone that warms up no longer spoils the list of savings. The report lists the time of each part of the code.
+- The helicopter climbs to 150 m above whatever lies below, faster the higher it is.
+- The world map shows the four regions with their rulers and progress, 16 towns, 13 villages, stalls, landmarks and the garage of a getaway. Places has a page for the sites, one for the missions of each region and one for towns.
+- New pages for privacy, credits and licenses in the settings. Vibration works on phones now: the app had never asked for that permission.
+- All 49 test suites pass. Nobody has tried this version on a phone yet.
+- Next: the closed test on Google Play, voices and music by ElevenLabs, buttons you can move and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.88 (89) adds lifelike faces up close, real depth on roads, stony ground and walls, and swimming with your arms in view.
 - Walk up to someone, or look through a scope, and they have pores, wrinkles, wet eyes, lashes, real brows, beards and hair. Light goes soft and red as it passes through the skin. Everybody whose face shows has such a head, about 70 people. Faces stay still, as chosen.
 - The finer heads show for the nearest two to four people only, by quality level, and are read in the background. Caps and straw hats are smoother, hair sits under hats, and the portraits of the commanders are new.
@@ -9,9 +23,6 @@
 - A breaststroke at normal speed, a front crawl while running and gentle treading when still, with splashes, rings and drops on the view. Guns cannot be used in the water.
 - Graphics settings have two new rows: Surface depth and Faces up close. The performance test measures the first.
 - All 49 test suites pass. Nobody has tried this version on a phone yet.
-- Next: voices and music by ElevenLabs, buttons you can move, a credits screen and small things to hang in the cockpit.
-
-## Previous milestones
 
 - Version 0.87 (88) adds nine large missions, a full performance test, new road surfaces, see-through car windows, spinning rotors on the title and a clearer main menu.
 - Empty stretches of the map now hold something: a missile silo in the hills, a lost temple and a gold mine in the rainforest, a beach hotel, an oil platform, a prison island, and a cargo ship that never stops sailing.

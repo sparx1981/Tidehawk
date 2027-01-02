@@ -9,6 +9,7 @@ const Terrain=preload("res://mainland.gd")
 const Radio=preload("res://radio.gd")
 const FullWorld=preload("res://world_scale.gd")
 const Citadel=preload("res://citadel_district.gd")
+const Gazetteer=preload("res://gazetteer.gd")
 const INK=Color(.024,.063,.086,.93)
 const EDGE=Color(.31,.45,.51,.55)
 const SOFT=Color("a9bdc4")
@@ -22,15 +23,16 @@ var sands=[]                 # Outlines of the sandy bays.
 const SAND=Color("e6d3a3")
 const BAR=76.              # Height of the top bar.
 const MAX_ZOOM=6.
-const ROWS=33.              # Height of a row in the symbol key.
+const ROWS=32.              # Height of a row in the symbol key.
 const NEAR=.45             # From this zoom up, the southern sites are apart.
 const TOUCH=27.            # Finger reach around a symbol.
 const DASHES=30
 const DASH_STEPS=5
 const SOUTH=Vector2(-90.,-62.)
-const LAND=Vector2(-150.,-3130.)   # Middle of all land, with room below for the southern symbol.
-# Where territory names have room, by territory.
-const TITLES=[Vector2(2.,44.),Vector2(12.,-45.),Vector2(-160.,62.),Vector2(-232.,-150.),Vector2(-700.,-4550.),Vector2(3250.,-1330.)]
+const LAND=Vector2(-150.,-3000.)   # Middle of all there is, from the cargo ship to the oil platform.
+# Where names have room: the territories of the southern island, and the regions of the story.
+const TITLES=[Vector2(2.,44.),Vector2(12.,-45.),Vector2(-160.,62.),Vector2(-232.,-150.)]
+const REGIONS=[Vector2(1500.,-1480.),Vector2(-2900.,-3180.),Vector2(-650.,-4900.),Vector2(2850.,-4850.)]
 # Straight flight at a normal pace. The coast is a short, slow hop. The frontier is a cruise.
 const BURN=.0058            # Fuel used for each metre at a usual pace.
 const THREATS=[["siege","heavy tanks"],["tank","tanks"],["sam","guided missiles"],["gunship","attack gunships"],
@@ -45,7 +47,9 @@ const SYMBOLS=[["held","Held by enemies. The number is its danger rank"],["boss"
  ["convoy","Enemy convoy. Points the way it travels"],["patrol","Enemy boat patrol"],
  ["job","Small base with a job inside. Go in on foot"],["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"],
  ["dock","Mooring for the patrol boat"],["works","Power station. Destroy its transformers"],["board","Enemy poster. Shoot it down"],
- ["op","Mission. Tap it to read more, then press TRACK"],["chief","Commander. Beat them to free the region"],["post","Your checkpoint. Repair and fast travel"]]
+ ["op","Mission. Tap it to read more, then press TRACK"],["chief","Commander. Beat them to free the region"],["post","Your checkpoint. Repair and fast travel"],
+ ["hide","Hide a stolen vehicle here"],["past","Mission you finished"],["town","Town, with cars to take"],["village","Village"],
+ ["stall","Food stall, farm, shrine or forest hut"],["sight","Landmark"]]
 # Each filter keeps one kind of symbol. You, your waypoint and your next goal stay.
 const LAYERS=["ALL","MISSIONS","THREATS","SAFE ZONES","COLLECT"]
 
@@ -57,6 +61,8 @@ var glide_focus:=Vector2.ZERO
 var glide_zoom=.1
 var gliding=false
 var panel=""               # "", "places" or "symbols".
+var page=0                # Of the places: sites, the four regions, towns.
+var book=Gazetteer.new()
 var layer=0               # Chosen filter.
 var chase=-1              # The convoy the cursor follows, or -1.
 var squeezed=false        # A trigger counts once per pull.
@@ -80,6 +86,7 @@ var drawn=[]
 var bold:=FontVariation.new()
 var spaced:=FontVariation.new()
 var labels:Array[Rect2]=[]
+var marks:Array[Rect2]=[]  # Symbols that names keep clear of where they can.
 
 func setup(g):
  bold.base_font=ThemeDB.fallback_font
@@ -119,6 +126,8 @@ func setup(g):
   for i in count:
    var p=band*count+i
    if i%DASH_STEPS<DASH_STEPS-1: dash_index.append_array([p,p+count,p+1,p+count,p+count+1,p+1])
+
+ book.setup(g)
 
 # Called when the marker colors change.
 func repaint():
@@ -249,7 +258,7 @@ func site_point(rank:int) -> Vector2: return Vector2(Zones.POSITIONS[rank].x,Zon
 func flat(p:Vector3) -> Vector2: return Vector2(p.x,p.z)
 
 # The closest view that still fits all land between the bar and the card.
-func whole(g) -> float: return minf(g.hud.size.x/Zones.FOOTPRINT.size.x,(g.hud.size.y-BAR-card_space()-20.)/6900.)
+func whole(g) -> float: return minf(g.hud.size.x/Zones.FOOTPRINT.size.x,(g.hud.size.y-BAR-card_space()-20.)/7250.)
 
 # Center a point in the space between the bar and the card.
 func framed(g,p:Vector2,scale=0.) -> Vector2:
@@ -336,13 +345,13 @@ func kept(g,item:Dictionary) -> bool:
  var state=status(g,item.rank) if item.kind=="site" else ""
  if item.kind=="site" and item.rank==next_goal(g) and has_goal(g): return true
  match layer:
-  1: return item.kind in ["run","roof","job","works","board"] or state in ["held","unseen"] or item.kind=="op" and not item.own
+  1: return item.kind in ["run","roof","job","works","board","hide","past"] or state in ["held","unseen"] or item.kind=="op" and not item.own
   2: return state=="held" or item.kind in ["convoy","drop","job","works"] or item.kind=="op" and not item.own
   3: return state in ["home","freed"] or item.kind in ["camp","dock"] or item.kind=="op" and item.own
  return item.kind in ["cache","recorder","drop"]
 
 func every_symbol(g) -> Array:
- var found=[]
+ var found=book.listed(g,zoom)
  if zoom<NEAR: found.append({"kind":"south","p":SOUTH})
  for rank in Zones.POSITIONS.size():
   if rank>=Zones.FIRST_HIGHLAND or zoom>=NEAR: found.append({"kind":"site","rank":rank,"p":site_point(rank)})
@@ -385,7 +394,8 @@ func nearest(g,at:Vector2) -> Dictionary:
  var best={}
  var span=TOUCH
  for item in symbols(g):
-  var d=screen(g,item.p).distance_to(at)-(13. if item.kind=="south" else 0.)
+  # Small places give way to everything there is to do.
+  var d=screen(g,item.p).distance_to(at)-(13. if item.kind=="south" else 0.)+(9. if item.kind in Gazetteer.MINOR else 0.)
   if d<span:
    span=d
    best=item
@@ -524,6 +534,8 @@ func facts(g) -> Dictionary:
  if op!=null: return g.operations.facts(g,op,rows)
  var find=g.salvage.chosen(g)
  if find!=null: return find_facts(g,find,rows)
+ var spot=book.chosen(g,cursor)
+ if spot!=null: return book.facts(g,spot,rows)
  var cache:int=g.hangar.selected_cache(g)
  if cache>=0:
   var got=z.collected_caches.has(Zones.CACHE_IDS[cache])
@@ -655,6 +667,12 @@ func symbols_button(g) -> Rect2: return Rect2(g.hud.size.x-326.,12.,162.,52.)
 
 func goal_button(g) -> Rect2: return Rect2(g.hud.size.x-522.,12.,186.,52.)
 
+# With the whole island in view: how far each region is, beside the map.
+func region_rect(i:int) -> Rect2: return Rect2(24.,BAR+68.+i*50.,236.,44.)
+
+# Only where the screen is wide enough to leave room beside the island.
+func overview(g) -> bool: return panel=="" and g.sortie_complete and zoom<whole(g)*1.3 and region_rect(0).end.x<screen(g,Zones.FOOTPRINT.position).x+30.
+
 func layer_rect(i:int) -> Rect2:
  var x=24.
  for n in i: x+=width(LAYERS[n],15,bold)+38.
@@ -708,6 +726,9 @@ func handle(g,event:InputEvent,down:bool,shut:bool):
   panel=""
   visit(g,next_goal(g))
   return
+ if panel=="places" and (key in [KEY_Q,KEY_E] or button in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]):
+  page=posmod(page+(-1 if key==KEY_Q or button==JOY_BUTTON_LEFT_SHOULDER else 1),Gazetteer.PAGES.size())
+  return
  if panel!="":
   if down: tap_panel(g,at)
   if event is InputEventScreenTouch or event is InputEventScreenDrag: return
@@ -722,6 +743,11 @@ func handle(g,event:InputEvent,down:bool,shut:bool):
   for i in LAYERS.size():
    if layer_rect(i).grow(3.).has_point(at):
     layer=i
+    return
+ if down and overview(g):
+  for i in REGIONS.size():
+   if region_rect(i).grow(3.).has_point(at):
+    glide(g,REGIONS[i],.27)
     return
  if key==KEY_T:
   g.trial.focus(g)
@@ -785,7 +811,15 @@ func drag(g,event:InputEventScreenDrag):
 
 func tap_panel(g,at:Vector2):
  if panel=="symbols" and symbols_panel(g).has_point(at): return
+ if panel=="places":
+  for i in Gazetteer.PAGES.size():
+   if book.page_rect(g,i).has_point(at):
+    page=i
+    return
  if panel=="places" and drawer().has_point(at):
+  if page>0:
+   if book.tap(g,page,at): panel=""
+   return
   for row in places():
    if not row.has("rect") or not row.rect.has_point(at): continue
    if row.has("rank"): visit(g,row.rank)
@@ -908,6 +942,7 @@ func symbol(g,kind:String,p:Vector2,text="",r=17.):
   "post": g.operations.symbol(g,p,"post",r/16.,FREED)
   "craft": arrow(g,p,0.)
   "dock": g.rover.sea.mark(g,p,r/15.,FREED)
+  "town","village","stall","sight","hide","past": book.symbol(g,kind,p,r/12.)
   "storm": g.hud.draw_rect(Rect2(p-Vector2.ONE*r*.7,Vector2.ONE*r*1.4),Color(.48,.73,.92,.55))
 
 func star(p:Vector2,r:float) -> PackedVector2Array:
@@ -925,6 +960,7 @@ func arrow(g,p:Vector2,yaw:float):
 
 func draw(g):
  labels.clear()
+ marks.clear()
  var view=Rect2(Vector2.ZERO,g.hud.size)
  draw_ground(g,view)
  draw_edge(g,view)
@@ -940,11 +976,24 @@ func draw(g):
     var box=layer_rect(i)
     plate(g,box,Color("1d5564") if i==layer else INK,g.GOLD if i==layer else EDGE)
     write(g,box.get_center()+Vector2(0.,5.5),LAYERS[i],15,Color.WHITE if i==layer else SOFT,true,bold)
+   if overview(g): draw_regions(g)
    for i in 3:
     var box=side_button(g,i)
     plate(g,box,INK,EDGE)
     if i<2: write(g,box.get_center()+Vector2(0.,11.),"+" if i==0 else "−",32,Color.WHITE,true,bold)
     else: arrow(g,box.get_center()+Vector2(0.,1.),0.)
+
+func draw_regions(g):
+ for i in REGIONS.size():
+  var region:Dictionary=Gazetteer.Story.REGIONS[i]
+  var free:bool=g.world_zones.jobs.has(region.boss)
+  var all=book.missions(i)
+  var box=region_rect(i)
+  plate(g,box,INK,EDGE)
+  g.hud.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),FREED if free else Color(Gazetteer.Story.LEADERS[region.boss].tone))
+  write(g,box.position+Vector2(18.,28.),region.name.trim_prefix("The "),17,Color("b5f2e2") if free else Color.WHITE,false,bold)
+  var words="%d / %d"%[all.filter(func(o): return g.world_zones.jobs.has(o.id)).size(),all.size()]
+  write(g,Vector2(box.end.x-12.-width(words,15),box.position.y+28.),words,15,FREED if free else SOFT)
 
 # A dashed ring as one shape. The engine scales the points.
 func dashed_ring(g,p:Vector2,radius:float):
@@ -988,9 +1037,6 @@ func draw_ground(g,view:Rect2):
   if zoom>.16: g.hud.draw_colored_polygon(ring,SAND)
   # From afar a bay is a short bright line.
   else: g.hud.draw_polyline(ring.slice(0,15),SAND,3.,true)
- for town in g.full_world.network.towns:
-  var at=screen(g,town.center)
-  if view.has_point(at) and zoom<1.: g.hud.draw_rect(Rect2(at-Vector2.ONE*3.,Vector2.ONE*6.),SAND)
  if zoom>=.55:
   var area=Rect2(g.citadel.center+Citadel.CHART_EXTENT.position,Citadel.CHART_EXTENT.size)
   var known:bool=status(g,Zones.CITADEL)!="unseen" or g.citadel_available()
@@ -1012,25 +1058,32 @@ func draw_city(g):
   surface(g,box,Color("c3c6b8"))
 
 func draw_titles(g,_view:Rect2):
- for territory in TITLES.size():
-  var far=territory>=4
-  if far and zoom>.42 or not far and zoom<1.: continue
-  var size=roundi(clampf(25.*pow(zoom/(.088 if far else 1.9),.35),20.,38.))
-  var text:String=Zones.TERRITORIES[territory].to_upper()
-  var at=screen(g,TITLES[territory])
-  write(g,at,text,size,Color(1.,.96,.86,.80),true,spaced,8)
-  var span=width(text,size,spaced)
-  labels.append(Rect2(at.x-span*.5,at.y-size,span,size*1.3))
+ if zoom>=1.:
+  for i in TITLES.size(): headline(g,Zones.TERRITORIES[i].to_upper(),TITLES[i],clampf(25.*pow(zoom/1.9,.35),20.,38.),Color(1.,.96,.86,.80))
+ if zoom>.42: return
+ for i in REGIONS.size():
+  var region:Dictionary=Gazetteer.Story.REGIONS[i]
+  # A region whose commander is gone shows it.
+  var free:bool=g.world_zones.jobs.has(region.boss)
+  headline(g,region.name.trim_prefix("The ").to_upper(),REGIONS[i],clampf(20.*pow(zoom/.088,.4),16.,34.),Color(Color(FREED).lerp(Color.WHITE,.45),.85) if free else Color(1.,.96,.86,.80))
 
-# Names try below, right, left and above their symbol, and give way to others.
-func name_tag(g,at:Vector2,text:String,size:int,color:Color,gap:float):
+func headline(g,text:String,p:Vector2,tall:float,color:Color):
+ var size=roundi(tall)
+ var at=screen(g,p)
+ write(g,at,text,size,color,true,spaced,8)
+ var span=width(text,size,spaced)
+ labels.append(Rect2(at.x-span*.5,at.y-size,span,size*1.3))
+
+# Names try below, right, left and above their symbol, and give way to others. Sites may cover smaller symbols.
+func name_tag(g,at:Vector2,text:String,size:int,color:Color,gap:float,must=false):
  var span=width(text,size,bold)
- for place in [Vector2(-span*.5,gap+size),Vector2(gap+4.,size*.36),Vector2(-span-gap-4.,size*.36),Vector2(-span*.5,-gap-8.)]:
-  var box=Rect2(at+place-Vector2(2.,size),Vector2(span+4.,size*1.3))
-  if labels.any(func(other): return other.intersects(box)): continue
-  labels.append(box)
-  write(g,at+place,text,size,color,false,bold,6)
-  return
+ for strict in ([true,false] if must else [true]):
+  for place in [Vector2(-span*.5,gap+size),Vector2(gap+4.,size*.36),Vector2(-span-gap-4.,size*.36),Vector2(-span*.5,-gap-8.)]:
+   var box=Rect2(at+place-Vector2(2.,size),Vector2(span+4.,size*1.3))
+   if labels.any(func(other): return other.intersects(box)) or strict and marks.any(func(other): return other.intersects(box) and not other.has_point(at)): continue
+   labels.append(box)
+   write(g,at+place,text,size,color,false,bold,6)
+   return
 
 # Two short waves under a boat patrol tell it from a road convoy.
 func ripple(g,p:Vector2,r:float):
@@ -1044,8 +1097,12 @@ func draw_markers(g,view:Rect2):
  var room=view.grow(60.)
  var goal=next_goal(g)
  var items=symbols(g)
+ var later=[]                # Names lie on top of every symbol.
  for item in items:
   if item.kind=="site": labels.append(Rect2(screen(g,item.p)-Vector2.ONE*19.,Vector2.ONE*38.))
+  elif room.has_point(screen(g,item.p)):
+   var half=12. if item.kind in ["op","convoy","job","hide","works"] else 7.
+   marks.append(Rect2(screen(g,item.p)-Vector2.ONE*half,Vector2.ONE*half*2.))
  if g.world_zones.waypoint!=null:
   dashes(g,screen(g,flat(g.player.position)),screen(g,g.world_zones.waypoint),g.PIN)
  if zoom>=NEAR: g.trial.draw_chart(g)
@@ -1053,6 +1110,9 @@ func draw_markers(g,view:Rect2):
   var at=screen(g,item.p)
   if not room.has_point(at): continue
   match item.kind:
+   "town","village","stall","sight","hide","past":
+    if selection<0 and cursor.is_equal_approx(item.p): g.ring(at,20.+sin(clock*3.2)*1.5,g.GOLD)
+    book.symbol(g,item.kind,at,clampf(.62+zoom*.6,.66,1.))
    "site":
     var rank:int=item.rank
     var state=status(g,rank)
@@ -1061,7 +1121,7 @@ func draw_markers(g,view:Rect2):
      g.ring(at,27.+sin(clock*3.2)*1.5,g.GOLD)
     symbol(g,"boss" if state=="held" and boss(g,rank)!="" else state,at,str(rank),15. if state=="freed" else 17.)
     if rank==goal and has_goal(g): symbol(g,"goal",at-Vector2(0.,(45. if state=="held" and boss(g,rank)!="" else 34.)+sin(clock*3.)*3.))
-    name_tag(g,at,Zones.NAMES[rank],17,{"home":HOME,"freed":Color("b5f2e2"),"held":Color("ffe1d9"),"unseen":Color("b9c5ca")}[state],21.)
+    later.append([at,Zones.NAMES[rank],17,{"home":HOME,"freed":Color("b5f2e2"),"held":Color("ffe1d9"),"unseen":Color("b9c5ca")}[state],21.,true])
    "south": draw_south(g,at,goal)
    "camp","dock": symbol(g,item.kind,at)
    "cache":
@@ -1071,15 +1131,15 @@ func draw_markers(g,view:Rect2):
    "roof": symbol(g,"roof",at,str(item.rank+1))
    "recorder","drop":
     symbol(g,item.kind,at,"",15.)
-    if zoom>=.30: name_tag(g,at,item.find.name if item.kind=="drop" else "Recorder",15,Color("ffd2a6"),15.)
+    if zoom>=.30: later.append([at,item.find.name if item.kind=="drop" else "Recorder",15,Color("ffd2a6"),15.])
    "job":
     if selection<0 and cursor.is_equal_approx(item.p): g.ring(at,23.+sin(clock*3.2)*1.5,g.GOLD)
     symbol(g,"job",at,item.job.job.work,15.)
-    if zoom>=.30: name_tag(g,at,item.job.job.name,15,Color("b9f5ec"),17.)
+    if zoom>=.30: later.append([at,item.job.job.name,15,Color("b9f5ec"),17.])
    "works","board":
     if selection<0 and cursor.is_equal_approx(item.p): g.ring(at,23.+sin(clock*3.2)*1.5,g.GOLD)
     symbol(g,item.kind,at,"",15. if item.kind=="works" else 12.)
-    if zoom>=(.30 if item.kind=="works" else .60): name_tag(g,at,item.item.job.name,15,Color("ffe9a8"),17.)
+    if zoom>=(.30 if item.kind=="works" else .60): later.append([at,item.item.job.name,15,Color("ffe9a8"),17.])
    "op":
     var op=item.op
     var on:bool=selection<0 and cursor.is_equal_approx(item.p)
@@ -1091,14 +1151,21 @@ func draw_markers(g,view:Rect2):
     if g.operations.tracked==op.o.id: symbol(g,"goal",at-Vector2(0.,34.+sin(clock*3.)*3.))
     var big:bool=op.o.kind=="boss"
     g.operations.symbol(g,at,op.o.kind,(1.15 if big else .88)*clampf(.72+zoom,.8,1.1),FREED if item.own else (Color(op.who.tone) if big else g.GOLD))
-    if zoom>=.30 or on or big and zoom>=.12: name_tag(g,at,op.who.name if big else op.o.name,16 if big else 15,Color("b5f2e2") if item.own else Color("fff0c8"),20.)
+    if zoom>=.30 or on or big and zoom>=.12: later.append([at,op.who.name if big else op.o.name,16 if big else 15,Color("b5f2e2") if item.own else Color("fff0c8"),20.])
    "convoy":
     var raid=g.hostiles.raids.raids[item.rank]
     if item.rank==chase: g.ring(at,24.+sin(clock*3.2)*1.5,g.GOLD)
     g.hostiles.raids.chevron(g,at,raid.ahead,13.,HELD)
     if raid.loop: ripple(g,at,17.)
-    if zoom>=.30 or item.rank==chase: name_tag(g,at,raid.job.name,15,Color("ffc4ba"),17.)
+    if zoom>=.30 or item.rank==chase: later.append([at,raid.job.name,15,Color("ffc4ba"),17.])
    "pin": symbol(g,"pin",at)
+ for tag in later: name_tag.callv([g]+tag)
+ # Names of small places come last, so they give way to the rest.
+ for item in items:
+  if not item.kind in Gazetteer.MINOR+["hide"]: continue
+  var at=screen(g,item.p)
+  if not view.has_point(at) or zoom<{"town":.15,"hide":.30,"sight":.30,"past":.60,"village":.60,"stall":1.4}[item.kind] and not (selection<0 and cursor.is_equal_approx(item.p)): continue
+  name_tag(g,at,item.name,16 if item.kind=="town" else 14,{"town":Color("f5e6c0"),"past":Color("b5f2e2"),"sight":Color("c9f5ec"),"hide":Color("fff0c8")}.get(item.kind,Color("ffdcb8")),13.)
  if selection<0 and chase<0:
   var at=screen(g,cursor)
   for way in 4:
@@ -1145,19 +1212,32 @@ func draw_bar(g):
  g.hud.draw_rect(Rect2(0.,BAR-2.,g.hud.size.x,2.),EDGE)
  button(g,places_button(g),"PLACES","",Color("1d5564") if panel=="places" else Color("123641"),Color.WHITE)
  var total=Zones.POSITIONS.size()-1
- var done=freed(g)
- write(g,Vector2(212.,35.),"%d / %d"%[done,total],24,Color.WHITE,false,bold)
- write(g,Vector2(212.+width("%d / %d"%[done,total],24,bold)+10.,35.),"SITES FREED",16,FREED)
- # One block per site, in rank order.
- var span=minf(330.,goal_button(g).position.x-240.)
- var now="%s  %s"%[g.sky.clock(),g.sky.label(0.)]
- write(g,Vector2(212.+span-width(now,16)-3.,35.),now,16,g.GOLD if g.sky.day>.2 else g.BLUE)
+ var right=goal_button(g).position.x-20.
+ # The time of day, and the weather under it.
+ var now:String=g.sky.clock()
+ write(g,Vector2(right-width(now,20,bold),34.),now,20,g.GOLD if g.sky.day>.2 else g.BLUE,false,bold)
+ var weather:String=g.sky.label(0.)
+ write(g,Vector2(right-width(weather,13),59.),weather,13,SOFT)
+ # One block per site, in rank order. Under it, the missions.
+ var from=384.
+ var span=minf(right-118.,from+420.)-from
+ tally(g,31.,freed(g),total,"SITES",FREED)
  for rank in range(1,total+1):
-  var box=Rect2(212.+(rank-1)*span/total,46.,span/total-3.,12.)
+  var box=Rect2(from+(rank-1)*span/total,20.,span/total-3.,12.)
   g.hud.draw_rect(box,{"freed":FREED,"held":HELD,"unseen":Color("44545c")}[status(g,rank)])
+ var won:int=book.won(g)
+ var all:int=Gazetteer.Story.OPS.size()
+ tally(g,59.,won,all,"MISSIONS",g.GOLD)
+ g.hud.draw_rect(Rect2(from,48.,span-3.,12.),Color("44545c"))
+ g.hud.draw_rect(Rect2(from,48.,(span-3.)*won/all,12.),g.GOLD)
  button(g,goal_button(g),"NEXT GOAL" if has_goal(g) else "ALL DONE","Y",Color("4a3b1c"),g.GOLD)
  button(g,symbols_button(g),"SYMBOLS","START",Color("1d5564") if panel=="symbols" else Color("123641"),Color.WHITE)
  button(g,close_button(g),"CLOSE","BACK",Color("123641"),Color.WHITE)
+
+func tally(g,y:float,done:int,all:int,what:String,tone:Color):
+ var words="%d / %d"%[done,all]
+ write(g,Vector2(208.,y),words,18,Color.WHITE,false,bold)
+ write(g,Vector2(208.+width(words,18,bold)+8.,y),what,14,tone)
 
 func draw_card(g):
  var key=[selection,cursor]
@@ -1215,6 +1295,18 @@ func draw_card(g):
 
 func draw_places(g):
  plate(g,drawer(),Color(INK,.98),EDGE)
+ for i in Gazetteer.PAGES.size():
+  var box:Rect2=book.page_rect(g,i)
+  plate(g,box,Color("1d5564") if i==page else Color(INK,.96),g.GOLD if i==page else EDGE)
+  var region=i-1
+  var two:bool=region>=0 and region<4
+  write(g,box.get_center()+Vector2(0.,-2. if two else 6.),Gazetteer.PAGES[i],17,Color.WHITE if i==page else SOFT,true,bold)
+  if two:
+   var all=book.missions(region)
+   write(g,box.get_center()+Vector2(0.,20.),"%d of %d done"%[all.filter(func(o): return g.world_zones.jobs.has(o.id)).size(),all.size()],14,FREED,true)
+ if page>0:
+  book.draw(g,page)
+  return
  for row in places():
   if row.has("head"):
    write(g,row.at,row.head,14,SOFT,false,spaced)

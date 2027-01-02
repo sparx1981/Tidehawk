@@ -22,7 +22,6 @@ func add_landscape(ground:Material):
  landscape.position=Vector3(origin.x,0.,origin.y)
  var terrain:MeshInstance3D=landscape.find_children("*","MeshInstance3D")[0]
  terrain.material_override=ground
- terrain.create_trimesh_collision()
 
 func depot(height_at:Callable,part:Callable,cargo:Material):
  # Service sheds face the switchback. Keep the ravine and bridge landings open.

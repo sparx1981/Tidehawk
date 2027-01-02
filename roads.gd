@@ -107,6 +107,7 @@ func grade(values:PackedFloat32Array):
 
 # Rails, signs and piers are solid. solids.gd takes the list.
 const STANDING=["Bend","Bale","Rail","Pier"]
+const LAST=20             # Roads are drawn after everything that stands on them, and the ground after the roads.
 var standing=[]
 var parking=preload("res://parking.gd").new()
 
@@ -138,6 +139,7 @@ func near_junction(p:Vector2) -> bool:
 
 func build(g):
  pavement.shader=preload("res://road.gdshader")
+ pavement.render_priority=LAST
  pavement.set_shader_parameter("macro_map",preload("res://materials/road/Macro.png"))
  pavement.set_shader_parameter("detail_map",preload("res://materials/road/Detail.png"))
  pavement.set_shader_parameter("grain",g.WEAR)

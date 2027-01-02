@@ -6,6 +6,8 @@ uniform vec3 highland_station;
 uniform bool forward_view=false;
 uniform vec3 veil=vec3(0.,10.,0.);      // Haze: density for each metre, and the height at which it thins out.
 uniform vec3 veil_tint=vec3(1.);
+uniform int steps=8;
+const float MIST_TOP=24.;               // Nothing is left of the mist above this height, except around the highland station.
 #include "res://coast.gdshaderinc"
 
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
@@ -27,8 +29,18 @@ void fragment(){
  float haze=0.;
  float light=0.;
  float jitter=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.00584))));
- for(int i=0;i<8;i++){
-  vec3 pos=CAMERA_POSITION_WORLD+direction*span*(1.-(float(i)+jitter)*.125);
+ // Only the part of the way that runs through mist counts. High up that is nothing, for most of the picture.
+ float near=0.;
+ if(distance(CAMERA_POSITION_WORLD.xz,highland_station.xz)>475.){
+  float gap=MIST_TOP-CAMERA_POSITION_WORLD.y;
+  if(gap<0.) near=direction.y<-.0001?gap/direction.y:span;
+  else if(direction.y>.0001) span=min(span,gap/direction.y);
+  near=min(near,span);
+ }
+ int count=near<span?steps:0;
+ float part=1./float(steps);
+ for(int i=0;i<count;i++){
+  vec3 pos=CAMERA_POSITION_WORLD+direction*mix(span,near,(float(i)+jitter)*part);
   vec2 air=pos.xz+vec2(pos.y*.8+TIME*.48,0.);
   float cloud=textureLod(wear,air*.017,2.).a;
   float density=exp(-abs(pos.y-2.)*.26)*(.15+.85*cloud);
@@ -53,7 +65,7 @@ void fragment(){
  }
  float scatter=.48+1.5*pow(max(dot(sky_sun.xyz,direction),0.),3.);
  vec3 mist_color=mix(vec3(.45,.59,.73),vec3(1.36,1.11,.80),light/max(.001,haze))*sky_light.rgb;
- float mist_opacity=1.-exp(-span*(haze*.00029+light*.00092*scatter));
+ float mist_opacity=1.-exp(-(span-near)*part*(haze*.00232+light*.00736*scatter));
  float rain_opacity=0.;
  if(sky_mood.x>.01 || (squall_field.z>.01 && distance(CAMERA_POSITION_WORLD.xz,squall_field.xy)<940.)){
   float rain_span=min(ray_length,415.);

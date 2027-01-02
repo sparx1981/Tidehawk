@@ -97,6 +97,12 @@ func shell(mesh:Mesh) -> TriangleMesh:
  if not shells.has(mesh): shells[mesh]=mesh.generate_triangle_mesh()
  return shells[mesh]
 
+# Learn every building while the game loads. Asking for the shape of a model later makes the
+# game wait for the graphics chip.
+func learn(g):
+ for node in g.impacts.solids.owner:
+  if node is MeshInstance3D and node.mesh!=null: shell(node.mesh)
+
 # One cannon or rifle round.
 func nick(g,met:Dictionary,way:Vector3,power=1.):
  if met.tree!=null:

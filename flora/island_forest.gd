@@ -34,6 +34,11 @@ var pending=[]
 var waiting=[]
 var growing=[]              # Squares that still need bushes (0) or grass (1).
 var turn=0
+# Planting a square takes several milliseconds, so it is spread over frames.
+const SHARE=1500            # Microseconds of a frame for planting.
+signal more
+var deadline=0              # When the work of this frame ends. 0 is never.
+var digging=null            # The square whose bushes or grass are on their way.
 var focus=Vector2i(-9999,-9999)
 var watched=Vector3.INF
 var searched=Vector2.INF
@@ -285,6 +290,9 @@ func undergrowth(g,key:Vector2i,kind:int) -> Array:
  var chance:float=Ecology.BUSHES[region][0] if kind==0 else Ecology.TUFTS[region]*[.35,.7,1.,1.][level]
  var n=int(SIDE/pitch)
  for j in n:
+  if deadline and Time.get_ticks_usec()>deadline:
+   await more
+   if digging!=key: return []
   for i in n:
    var roll=rng.randf()
    var p=corner+(Vector2(i,j)+Vector2(rng.randf(),rng.randf()))*SIDE/n
@@ -353,12 +361,17 @@ func write(node,items:Array,mesh:Mesh,margin:float):
   buffer[i+12]=c.r; buffer[i+13]=c.g; buffer[i+14]=c.b; buffer[i+15]=c.a
   i+=16
   box=box.expand(t.origin)
- var m:MultiMesh=node.multimesh
+ node.set_meta("places",buffer)
+ node.multimesh.custom_aabb=box.grow(margin)
+ fill(node.multimesh,mesh,buffer)
+
+# A batch that holds places must be emptied before its model changes. Otherwise the engine reads
+# the places back from the graphics chip, and the game stands still until the picture is done.
+static func fill(m:MultiMesh,mesh:Mesh,buffer:PackedFloat32Array):
  m.instance_count=0
  m.mesh=mesh
- m.instance_count=items.size()
+ m.instance_count=buffer.size()/16
  m.buffer=buffer
- m.custom_aabb=box.grow(margin)
 
 # Draw these plants of a square. The kinds in the list must be new to the square.
 func dress(key:Vector2i,items:Array):
@@ -424,7 +437,7 @@ func tier(square,eye:Vector3):
   var want=tier_at(d,start)
   if node.get_meta("tier")!=want:
    node.set_meta("tier",want)
-   node.multimesh.mesh=Garden.mesh(s,want)
+   fill(node.multimesh,Garden.mesh(s,want),node.get_meta("places"))
 
 # The trees of a square come first. Its bushes and its grass follow in later frames.
 func load_square(key:Vector2i):
@@ -436,7 +449,12 @@ func load_square(key:Vector2i):
 func grow(g,job:Vector3i):
  var key=Vector2i(job.x,job.y)
  if not sectors.has(key): return
- var items=undergrowth(g,key,job.z)
+ digging=key
+ var items=await undergrowth(g,key,job.z)
+ # The square may have gone out of reach, and even come back, in the meantime.
+ var lost=digging!=key
+ digging=null
+ if lost: return
  sectors[key].append_array(items)
  dress(key,items)
 
@@ -445,6 +463,7 @@ func drop_square(key:Vector2i):
   for s in near[key].nodes: retire(near[key].nodes[s])
   near.erase(key)
  sectors.erase(key)
+ if digging==key: digging=Vector2i(1<<20,0)
 
 func load_far():
  for n in mini(3,waiting.size()): load_block(waiting.pop_back())
@@ -537,10 +556,11 @@ func stream(g,eye:Vector3,budget:int):
     var key=home+Vector2i(x,z)
     if not blocks.has(key) and gap(key,BLOCK,flat)<=limit: waiting.append(key)
   waiting.sort_custom(func(a,b): return gap(a,BLOCK,flat)>gap(b,BLOCK,flat))
- # One small job in each frame keeps the flight smooth. After a jump, fill the view at once.
- var jobs=100000 if budget>50 else (budget+(pending.size()*2+growing.size()+waiting.size()/3)/14 if sectors.has(center) else 90)
- while jobs>0 and not (pending.is_empty() and growing.is_empty() and waiting.is_empty()):
-  jobs-=1
+ # A small share of each frame keeps the flight smooth. After a jump, fill the view at once.
+ var hurry=budget>50 or not sectors.has(center)
+ deadline=0 if hurry else Time.get_ticks_usec()+SHARE
+ if digging!=null: more.emit()
+ while digging==null and not (pending.is_empty() and growing.is_empty() and waiting.is_empty()) and (hurry or Time.get_ticks_usec()<deadline):
   turn+=1
   if not waiting.is_empty() and turn%3==0: load_far()
   elif not pending.is_empty(): load_square(pending.pop_back())
@@ -720,7 +740,9 @@ func settle(g,dt:float):
     var dye:Color=tree.dye*(1.-.90*tree.scorch)
     # The whole part of alpha counts the leaves that have burnt away.
     dye.a=tree.dye.a+floorf(tree.scorch*9.9)
-    tree.node.multimesh.set_instance_custom_data(0,dye)
+    var places:PackedFloat32Array=tree.node.get_meta("places")
+    places[12]=dye.r; places[13]=dye.g; places[14]=dye.b; places[15]=dye.a
+    tree.node.multimesh.buffer=places
   if tree.hold>0.:
    tree.hold-=dt
    continue

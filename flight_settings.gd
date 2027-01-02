@@ -2,6 +2,7 @@ extends RefCounted
 
 # Every option in one table. A row has either choices or a range. base is the default.
 const Startup=preload("res://startup.gd")
+const About=preload("res://about.gd")
 const TABS=["GAMEPLAY","GRAPHICS","LIGHT","AUDIO","CONTROLS","DISPLAY"]
 const OPTIONS=[
  [
@@ -35,9 +36,9 @@ const OPTIONS=[
    "For older phones, or to save battery.",
    "A balance of looks and speed.",
    "The full look at 60 frames per second.",
-   "For the newest phones. It uses the most battery.",
-   "Your own mix of the options below."],"tail":"Choosing one sets every option below, and those on the LIGHT tab."},
-  {"id":"scale","name":"Render scale","low":60,"high":100,"step":5,"unit":"%","base":100,"help":"Sharpness of the 3D world. Lower is faster. The display and menus stay sharp."},
+   "The most detail. Only the newest phones hold 60 frames per second with it, and it uses the most battery.",
+   "Your own mix of the options below."],"tail":"Choosing one sets every option below, and those on the LIGHT tab. The render scale follows your screen."},
+  {"id":"scale","name":"Render scale","low":60,"high":100,"step":5,"unit":"%","base":100,"help":"Sharpness of the 3D world. Lower is faster. On a very fine screen you cannot see more than about 75%. The display and menus stay sharp."},
   {"id":"fps","name":"Frame rate limit","choices":["30","60","90","120"],"base":1,"help":"The most frames drawn per second. 90 and 120 need a screen that supports them. 30 saves the most battery."},
   {"id":"smooth","name":"Smooth edges","choices":["OFF","FXAA","MSAA 2X","MSAA 4X"],"base":1,"help":"Softens jagged edges. FXAA is quick. MSAA is cleaner but slower."},
   {"id":"water","name":"Water reflections","choices":["OFF","LOW","HIGH"],"base":2,"help":"Mirrors the coast and sky in the water. Turning this off helps a lot on slower phones."},
@@ -99,12 +100,14 @@ const OPTIONS=[
   {"id":"calm","name":"Reduced motion","choices":["OFF","ON"],"base":0,"notes":[
    "The camera sways, bobs and pulls back, and the picture blurs with speed.",
    "No head bob, sway, speed zoom, motion blur, heat shimmer or lightning flashes."]}]]
-# What each quality level sets.
+# What each quality level sets. The render scale follows from the screen. See crisp().
 const PRESETS=[
- {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"relief":0,"faces":0,"effects":0,"bloom":0,"corners":0,"beams":0,"haze":0,"halos":0,"flare":0,"blur":0,"focus":0},
- {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"relief":1,"faces":1,"effects":1,"bloom":1,"corners":0,"beams":1,"haze":1,"halos":1,"flare":1,"blur":0,"focus":1},
- {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"relief":2,"faces":2,"effects":2,"bloom":1,"corners":1,"beams":2,"haze":1,"halos":1,"flare":1,"blur":1,"focus":2},
- {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"relief":2,"faces":2,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2,"focus":2}]
+ {"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"relief":0,"faces":0,"effects":0,"bloom":0,"corners":0,"beams":0,"haze":0,"halos":0,"flare":0,"blur":0,"focus":0},
+ {"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"relief":1,"faces":1,"effects":1,"bloom":1,"corners":0,"beams":1,"haze":1,"halos":1,"flare":1,"blur":0,"focus":1},
+ {"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"relief":2,"faces":2,"effects":2,"bloom":1,"corners":1,"beams":2,"haze":1,"halos":1,"flare":1,"blur":1,"focus":2},
+ {"fps":1,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"relief":2,"faces":2,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2,"focus":2}]
+# How many lines high the 3D picture is at most. A phone screen is so fine that more cannot be seen.
+const LINES=[620.,820.,1080.,1224.]
 # Shadow map size, reach in metres and filter.
 const SHADOWS=[[1024,50.,0],[1024,50.,0],[2048,90.,1],[2048,150.,2],[4096,220.,3]]
 const PALETTES=[
@@ -122,12 +125,15 @@ const SIDE=380.             # Width of the panel that explains a row.
 var values=defaults()
 var path="user://pilot.cfg"
 var opened=false
+var about=About.new()
 var tab=0
 var row=0
 var sure=false              # RESET was pressed once.
 var grab=-1                 # The finger on a slider.
 var save_failed=false
 var shaded=-1
+var fresh=false             # No settings on file: the first start on this phone.
+var advised={}              # The quality level and render scale that tuner.gd found for this phone.
 
 static func defaults() -> Dictionary:
  var all={}
@@ -161,8 +167,24 @@ func thirst() -> float: return [.6,1.,1.][values.difficulty]
 
 func quality() -> int:
  for i in PRESETS.size():
-  if PRESETS[i].keys().all(func(id): return values[id]==PRESETS[i][id]): return i
+  if PRESETS[i].keys().all(func(id): return id=="fps" or values[id]==PRESETS[i][id]): return i
  return PRESETS.size()
+
+# The render scale in percent that gives a level its number of lines on a screen this high.
+static func crisp(level:int,tall:float) -> int: return clampi(roundi(LINES[level]/maxf(tall,1.)*20.)*5,60,100)
+
+static func lines(g) -> float:
+ var screen:Vector2i=g.get_window().size
+ return minf(screen.x,screen.y)
+
+# What tuner.gd found out about this phone.
+func accept(g,level:int,scale:int,smooth:bool):
+ advised={"level":level,"scale":scale,"fps":1 if smooth or level>0 else 0}
+ values.merge(PRESETS[level],true)
+ values.scale=scale
+ values.fps=advised.fps
+ apply(g)
+ save()
 
 # The camera view belongs to the flight screen, which saves it too.
 func reading(g,id:String) -> int:
@@ -176,7 +198,10 @@ func reading(g,id:String) -> int:
 func restore(g):
  var cfg=ConfigFile.new()
  values=defaults()
+ advised={}
+ fresh=not path.is_empty() and not FileAccess.file_exists(path)
  if not path.is_empty() and cfg.load(path)==OK:
+  if cfg.has_section("phone"): advised={"level":clampi(int(cfg.get_value("phone","level",2)),0,3),"scale":fitting("scale",int(cfg.get_value("phone","scale",100))),"fps":clampi(int(cfg.get_value("phone","fps",1)),0,3)}
   var older=not cfg.has_section("options")
   for id in values:
    var from:Array=OLDER.get(id,["",""]) if older else ["options",id]
@@ -207,6 +232,7 @@ func save():
  if path.is_empty(): return
  var cfg=ConfigFile.new()
  for id in values: cfg.set_value("options",id,values[id])
+ for id in advised: cfg.set_value("phone",id,advised[id])
  save_failed=cfg.save(path)!=OK
 
 func put(g,id:String,value:int):
@@ -217,7 +243,9 @@ func put(g,id:String,value:int):
    g.set_camera(value)
    return
   "quality":
-   if value<PRESETS.size(): values.merge(PRESETS[value],true)
+   if value<PRESETS.size():
+    values.merge(PRESETS[value],true)
+    values.scale=crisp(value,lines(g))
   _: values[id]=value
  apply(g)
  if grab<0: save()
@@ -235,8 +263,16 @@ func adjust(g,direction:int,wrap=false):
 
 func reset_tab(g):
  # The quality level also sets the rows of the LIGHT tab.
- if OPTIONS[tab][0].id=="quality": values.merge(PRESETS[OPTIONS[tab][0].base],true)
+ var picture:bool=OPTIONS[tab][0].id=="quality"
+ if picture: values.merge(PRESETS[OPTIONS[tab][0].base],true)
  for option in OPTIONS[tab]: if values.has(option.id): values[option.id]=option.base
+ # Back to what suits this phone, where that is known.
+ if picture:
+  values.scale=crisp(OPTIONS[tab][0].base,lines(g))
+  if not advised.is_empty():
+   values.merge(PRESETS[advised.level],true)
+   values.scale=advised.scale
+   values.fps=advised.fps
  if tab==0: g.set_camera(find("camera").base)
  apply(g)
  save()
@@ -261,6 +297,7 @@ func apply(g):
  g.occlusion.visible=on("corners")
  g.occlusion.material_override.set_shader_parameter("taps",[6,7,12][values.corners])
  if g.radiance.beams!=values.beams: g.radiance.set_beams(values.beams)
+ g.mist_material.set_shader_parameter("steps",[4,5,6][values.beams])
  g.radiance.hazy=on("haze")
  g.radiance.glows=on("halos")
  g.radiance.flares=on("flare")
@@ -318,6 +355,11 @@ func test_rect(g) -> Rect2:
  box.position.y-=60.
  return box
 
+func tune_rect(g) -> Rect2:
+ var box=reset_rect(g)
+ box.position.y-=120.
+ return box
+
 # Where the choices or the slider of a row go.
 func field(g,i:int) -> Rect2:
  var box=line(g,i)
@@ -364,7 +406,12 @@ func press_reset(g):
 
 func testable(g) -> bool: return tab in [1,2] and g.state=="TIDEHAWK"
 
+func last_tab() -> bool: return tab==TABS.size()-1
+
 func handle(g,e,tap:bool):
+ if about.opened:
+  about.handle(g,e,tap)
+  return
  if e is InputEventScreenDrag:
   if e.index==grab: slide(g,row,e.position.x)
   return
@@ -391,6 +438,8 @@ func handle(g,e,tap:bool):
  elif key==KEY_ENTER or joy==JOY_BUTTON_A: adjust(g,1,true)
  elif keep: press_reset(g)
  elif testable(g) and (key==KEY_T or joy==JOY_BUTTON_Y): test(g)
+ elif testable(g) and (key==KEY_F or joy==JOY_BUTTON_START): tune(g)
+ elif last_tab() and (key==KEY_P or joy==JOY_BUTTON_Y): about.open()
  if not keep: sure=false
 
 func touched(g,e):
@@ -404,6 +453,12 @@ func touched(g,e):
   return
  if testable(g) and test_rect(g).has_point(at):
   test(g)
+  return
+ if testable(g) and tune_rect(g).has_point(at):
+  tune(g)
+  return
+ if last_tab() and test_rect(g).has_point(at):
+  about.open()
   return
  for i in TABS.size():
   if section(g,i).has_point(at):
@@ -431,9 +486,17 @@ func test(g):
  close(g)
  g.start_benchmark()
 
+# The game starts again and finds the best settings while the loading picture is up.
+func tune(g):
+ close(g)
+ g.start_tuning()
+
 # ---- Display ----
 
 func draw(g):
+ if about.opened:
+  about.draw(g)
+  return
  var h=g.hud
  var a=g.atlas
  var size:Vector2=h.size
@@ -449,7 +512,7 @@ func draw(g):
  for i in OPTIONS[tab].size(): draw_line(g,i)
  draw_side(g)
  # Under the last tab: who made it, and that it is all invented.
- if tab==TABS.size()-1:
+ if last_tab():
   var under=line(g,OPTIONS[tab].size()-1)
   a.write(g,Vector2(under.position.x+18.,under.end.y+28.),Startup.STUDIO,13,Color("c9b48a"),false,a.bold)
   paragraph(g,Startup.FICTION,Vector2(under.position.x+18.,under.end.y+34.),under.size.x-36.,13,Color("93a6ac"))
@@ -515,7 +578,10 @@ func draw_side(g):
    a.symbol(g,item[0],Vector2(x+18.,y),item[2],14.)
    a.write(g,Vector2(x+52.,y+6.),item[1],17)
    y+=42.
- if testable(g): a.button(g,test_rect(g),"PERFORMANCE TEST","Y",TILE,g.BLUE,17)
+ if testable(g):
+  a.button(g,tune_rect(g),"FIND BEST FOR THIS PHONE","START",TILE,g.GOLD,17)
+  a.button(g,test_rect(g),"PERFORMANCE TEST","Y",TILE,g.BLUE,17)
+ if last_tab(): a.button(g,test_rect(g),"PRIVACY AND CREDITS","Y",TILE,g.BLUE,17)
  a.button(g,reset_rect(g),"PRESS AGAIN TO RESET" if sure else "RESET THIS TAB","X",Color("5a2a22") if sure else TILE,Color.WHITE,17)
 
 func paragraph(g,text:String,at:Vector2,wide:float,size=18,color=Color("d3dfe2")) -> float:

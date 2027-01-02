@@ -82,6 +82,8 @@ class Ride extends RefCounted:
  var crushed=false        # Flat enough to drive over.
  var dents=Dents.State.new()
  var alight=false         # Burning, until it blows up.
+ var near=false           # Close enough to see it rock on the water.
+ var far=false
 
 # One of a crew that has had enough.
 class Runner:
@@ -96,6 +98,7 @@ var runners:Array[Runner]=[]
 var random=RandomNumberGenerator.new()
 var told=0
 var tick=0.
+var beat=0
 
 static func found(kind:String) -> bool: return SPECS.has(kind) or kind.begins_with("skiff")
 
@@ -541,21 +544,36 @@ func advance(g,dt:float):
  if sweep:
   tick=1.5
   tidy(g)
- for ride in rides.duplicate():
-  var close:bool=ride.node.position.distance_squared_to(g.cam.position)<32000.
-  ride.age+=dt
+ # Most of them only stand there. They take turns, a sixth of them in each step.
+ beat=(beat+1)%6
+ var all=rides.duplicate()
+ for i in all.size():
+  var ride=all[i]
+  var span=dt
+  if not ride.alight and not ride.dead and ride.glide==Vector3.ZERO and not (ride.hull<60. and ride.age<40.) and not (ride.near and wet(ride)):
+   if i%6!=beat: continue
+   ride.age+=dt*5.
+  elif ride.far:
+   if i%3!=beat%3: continue
+   span*=3.
+  var gap:float=ride.node.position.distance_squared_to(g.cam.position)
+  var close=gap<32000.
+  ride.near=close
+  # Boats some way off rock in every third step.
+  ride.far=gap>4900. and ride.glide==Vector3.ZERO
+  ride.age+=span
   if wet(ride):
-   if ride.dead: drown(g,ride,dt)
-   elif close or ride.glide!=Vector3.ZERO: rock(g,ride,dt)
-  elif ride.glide!=Vector3.ZERO: coast(g,ride,dt)
+   if ride.dead: drown(g,ride,span)
+   elif close or ride.glide!=Vector3.ZERO: rock(g,ride,span)
+  elif ride.glide!=Vector3.ZERO: coast(g,ride,span)
   # A shot-up engine smokes for a while. A burning one does not last.
   if ride.alight and not ride.dead:
-   ride.hull-=dt*BURN
+   ride.hull-=span*BURN
    if ride.hull<=0.:
     wreck(g,ride)
     continue
   if ride.hull<60. and not ride.dead and close and (ride.alight or ride.age<40.):
-   ride.puff-=dt
+   ride.puff-=span
    if ride.puff<=0.: ride.puff=g.dents.fume(g,engine(ride),ride.hull,ride.alight)
 
 func engine(ride:Ride) -> Vector3:

@@ -178,7 +178,6 @@ func build_ground(material:Material):
    if tile==null: continue
    tile.visibility_range_end=1900.
    ground_node.add_child(tile)
-   tile.create_trimesh_collision()
 
 # ---- Water ----
 

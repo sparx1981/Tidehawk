@@ -61,7 +61,10 @@ func run():
   assert(row.fps>0. and row.low<=row.fps+.1 and row.longest>=row.middle and row.game>0.,str(row))
  # Every option that could go lower was weighed.
  for t in Bench.TRIALS: assert(b.costs.has(t[0])==(b.lower(t[0])!=mine[t[0]]),t[0])
- assert("Port Sovereign" in b.report and "held back by" in b.report and b.report.count("\n")>22)
+ assert("Port Sovereign" in b.report and "held back by" in b.report and b.report.count("\n")>40)
+ # The report names the parts of the game's code, and they add up to no more than all of it.
+ assert("Game code by part" in b.report and "plants" in b.report)
+ for row in b.rows: assert(row.parts.size()>8 and row.steps>0.,str(row))
  for i in b.buttons().size():
   for k in i: assert(not b.button(g,i).intersects(b.button(g,k)))
  # Advice is used only when asked for.
@@ -96,6 +99,17 @@ func whole():
    phone.rows.append(r)
  # Fast everywhere: the next level up.
  fill.call(row(120.,2.,1.5,6.))
+ # A phone that gets warm, and one measurement that is far off, do not change what an option saves.
+ phone.order=[-1,0,1,2,-1,3,4,5,-1,6,7,8,-1]
+ var real=[6.,.5,4.,3.,2.,2.5,1.,0.,1.5]
+ phone.tries=[]
+ for i in phone.order.size():
+  var t:int=phone.order[i]
+  var chip:float=20.*(1.+.012*i)-(real[t] if t>=0 else 0.)+(14. if i==4 else 0.)
+  phone.tries.append([t,chip,7.,chip+1.])
+ phone.settle_costs()
+ for t in real.size(): assert(absf(phone.costs[Bench.TRIALS[t][0]]-real[t])<1.1 and phone.savings[Bench.TRIALS[t][0]][1]==0.,"%s %s"%[Bench.TRIALS[t][0],phone.costs])
+ assert(absf(phone.base-21.5)<2.)
  phone.costs={"shadows":1.}
  phone.base=6.
  phone.judge(p)

@@ -229,6 +229,5 @@ func refresh(point:Vector3,budget:int=2):
   if mesh==null: continue
   add_child(mesh)
   tiles[key]=mesh
-  mesh.create_trimesh_collision()
   changed=true
  if changed and standing_texture!=null: mark_standing()

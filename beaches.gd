@@ -128,7 +128,6 @@ func build(w,material:Material):
    for x in range(0,size.x-1,32):
     var tile=Terrain.make_tile(material,b.values,size,b.origin,Vector2i(x,z),32,w.CELL/FINE,[],sand)
     add_child(tile)
-    tile.create_trimesh_collision()
 
 # ---- The detailed islands: reshape their grid before it becomes a mesh ----
 

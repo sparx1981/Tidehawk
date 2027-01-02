@@ -27,10 +27,13 @@ const TIME=5.
 # What can be lowered, one step at a time, and how long it takes to settle.
 const TRIALS=[["scale","Render scale",.3],["shadows","Shadows",.4],["plants","Trees and plants",1.1],["grass","Grass",1.],["water","Water reflections",.4],
  ["relief","Surface depth",.3],["corners","Soft corner shade",.3],["beams","Sunbeams",.3],["bloom","Bloom",.3],["halos","Lamp glow",.3],["smooth","Smooth edges",.4]]
+const BASES=3             # After this many options the spot is measured as it is again. A warm phone drifts.
 enum {FLY,TRY,DONE}
 var step=FLY
 var scene=0
-var trial=-1              # -1 measures the spot as it is, before and after the options.
+var trial=-1              # -1 measures the spot as it is, before, between and after the options.
+var order=[]              # What is measured at the slowest spot, one after the other.
+var tries=[]              # What came out: [option or -1, chip, code] in milliseconds.
 var clock=0.              # Seconds into this scene, counted by the game's own steps.
 var started=0             # When measuring began. 0 while the scene settles.
 var since=0
@@ -39,9 +42,13 @@ var rows=[]
 var frames=[]             # Of the scene that is running: [milliseconds, game, drawing, graphics chip, seconds].
 var calls=0.
 var triangles=0.
-var costs={}              # Milliseconds that one step down saves at the slowest spot.
+var costs={}              # Milliseconds that one step down saves at the slowest spot, for the half that is late.
+var savings={}            # The same for both halves: [graphics chip, game code and drawing].
 var base=0.
-var tail=0.
+var bases=[0.,0.]         # The spot as it is, for both halves.
+var parts={}              # Microseconds for each part of the game's code, in the scene that is running.
+var steps=0               # Steps of the game in this scene. More than one per frame means it runs behind.
+var point=0
 var plan={}               # Options to change, with their new values.
 var notes=[]              # What was found, in plain words.
 var interrupted=false
@@ -93,6 +100,8 @@ func enter(g,n:int):
  triangles=0.
  rocket=0.
  var at:Vector2=s.at if s.has("at") else Vector2(g.townsfolk.places[s.town].at.x,g.townsfolk.places[s.town].at.z)
+ parts.clear()
+ steps=0
  path=along(g,at) if s.has("road") else []
  g.sky.reset(s.get("hour",10.),s.get("sky","clear"))
  g.camera_mode=g.CameraMode.NOSE if s.has("eye") else g.CameraMode.CHASE
@@ -162,6 +171,7 @@ func fly(g,dt:float):
  g.hp=100.
  g.fuel=100.
  g.hit=0.
+ if started!=0: steps+=1
  if step!=FLY: return
  if started!=0: clock+=dt
  pose(g,minf(clock,seconds()))
@@ -181,7 +191,16 @@ func fly(g,dt:float):
 # ---- Measuring ----
 
 # The game's own code between two marks belongs to this frame.
-func open(): mark=Time.get_ticks_usec()
+func open():
+ mark=Time.get_ticks_usec()
+ point=mark
+
+# One part of the code is done. What it took since the last one counts for it.
+func lap(part:String):
+ var now=Time.get_ticks_usec()
+ if started!=0: parts[part]=parts.get(part,0)+now-point
+ point=now
+
 func shut(): spent+=Time.get_ticks_usec()-mark
 
 func tick(g):
@@ -223,7 +242,8 @@ func land(g):
  var slow=slowest()
  scene=slow
  step=TRY
- trial=-1
+ arrange()
+ trial=order[0]
  enter(g,slow)
  clock=rows[slow].worst
  pose(g,clock)
@@ -256,8 +276,14 @@ func sum(name:String) -> Dictionary:
    spot=frames[i][4]+.25
  return {"name":name,"fps":1000.*count/total,"low":1000./(worst.reduce(func(a,b): return a+b,0.)/worst.size()),"longest":sorted[-1],"middle":middle,
   "stalls":all.filter(func(v): return v>50. and v>middle*2.5).size(),
-  "game":median(frames,1),"drawing":median(frames,2),"chip":median(frames,3),"worst":spot,
+  "game":median(frames,1),"drawing":median(frames,2),"chip":median(frames,3),"worst":spot,"steps":float(steps)/count,"parts":shares(count),
   "calls":roundi(calls/count),"triangles":roundi(triangles/count),"memory":roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.)}
+
+# The parts of the code that take longest, in milliseconds for each frame.
+func shares(count:int) -> Array:
+ var list=parts.keys().map(func(k): return [k,parts[k]*.001/count])
+ list.sort_custom(func(a,b): return a[1]>b[1])
+ return list
 
 func slowest() -> int:
  var found=0
@@ -274,36 +300,82 @@ func cause(row) -> String:
  if row.chip>.05 and row.chip>=code or row.chip<=.05 and row.middle>code*1.35+2.: return "Graphics chip"
  return "Game code" if row.game>=row.drawing else "Number of objects"
 
-# One option is measured at the slowest spot. Then the next goes down a step.
+# The options one by one, with the spot as it is before, between and after them.
+func arrange():
+ order=[-1]
+ for i in TRIALS.size():
+  if lower(TRIALS[i][0])==before[TRIALS[i][0]]: continue
+  order.append(i)
+  if order.size()%(BASES+1)==0: order.append(-1)
+ if order[-1]>=0: order.append(-1)
+ tries=[]
+
+# One measurement at the slowest spot is done. Then the next goes down a step.
 func weigh(g):
- var now:float=work(sum(""))
- if trial<0: base=now
- elif trial<TRIALS.size():
-  var id:String=TRIALS[trial][0]
-  costs[id]=maxf(0.,base-now)
- g.preferences.values=before.duplicate()
- trial+=1
- while trial<TRIALS.size() and lower(TRIALS[trial][0])==before[TRIALS[trial][0]]: trial+=1
- if trial>=TRIALS.size():
+ tries.append([trial,median(frames,3),median(frames,1)+median(frames,2),median(frames,0)])
+ if tries.size()>=order.size():
+  g.preferences.values=before.duplicate()
   g.preferences.apply(g)
+  settle_costs()
   finish(g)
   return
- var id:String=TRIALS[trial][0]
- g.preferences.values[id]=lower(id)
+ trial=order[tries.size()]
+ g.preferences.values=before.duplicate()
+ var id:String=TRIALS[trial][0] if trial>=0 else ""
+ if id!="": g.preferences.values[id]=lower(id)
  g.preferences.apply(g)
  Engine.max_fps=0
- if id in ["plants","grass"]:
-  g.forest.stream(g,g.cam.position,1000)
-  g.meadow.stream(g,g.craft.position,1000)
+ g.forest.stream(g,g.cam.position,1000)
+ g.meadow.stream(g,g.craft.position,1000)
  started=0
  since=Time.get_ticks_usec()
  frames.clear()
  calls=0.
  triangles=0.
 
+# One odd measurement of the spot as it is must not spoil the options around it.
+func steady(key:int):
+ var at=range(tries.size()).filter(func(i): return tries[i][0]<0)
+ if at.size()<3: return
+ var was=at.map(func(i): return tries[i][key])
+ for k in range(1,at.size()-1):
+  var three=was.slice(k-1,k+2)
+  three.sort()
+  tries[at[k]][key]=three[1]
+ # The first and the last have one neighbour. They may differ as much as the next two do, or by 6%.
+ for end in [[0,1,2],[-1,-2,-3]]:
+  var near:float=tries[at[end[1]]][key]
+  var room=maxf(absf(near-tries[at[end[2]]][key]),near*.06)
+  tries[at[end[0]]][key]=clampf(was[end[0]],near-room,near+room)
+
+# Every option is held against the two nearest measurements of the spot as it is.
+func settle_costs():
+ costs={}
+ savings={}
+ for key in [1,2,3]: steady(key)
+ for half in 2:
+  var list=tries.filter(func(t): return t[0]<0).map(func(t): return t[half+1])
+  list.sort()
+  bases[half]=list[list.size()/2]
+ # Phones that do not time their chip only give the whole frame.
+ var whole:bool=bases[0]<=.05
+ var late=0 if bases[0]>=bases[1] or whole else 1
+ base=bases[late] if not whole else median(tries.filter(func(t): return t[0]<0),3)
+ for i in tries.size():
+  if tries[i][0]<0: continue
+  var from=i-1
+  var to=i+1
+  while tries[from][0]>=0: from-=1
+  while tries[to][0]>=0: to+=1
+  var both=[]
+  for k in [1,2,3]: both.append(maxf(0.,lerpf(tries[from][k],tries[to][k],float(i-from)/(to-from))-tries[i][k]))
+  var id:String=TRIALS[tries[i][0]][0]
+  savings[id]=both.slice(0,2)
+  costs[id]=both[2] if whole else both[late]
+
 # One step down for an option. The same value means it cannot go lower.
 func lower(id:String) -> int:
- if id=="scale": return maxi(70,before.scale-15) if before.scale>70 else before.scale
+ if id=="scale": return maxi(60,before.scale-15)
  return maxi(0,before[id]-1)
 
 func goal() -> float:
@@ -346,7 +418,7 @@ func judge(preferences):
  if not ranked.is_empty():
   var words=ranked.slice(0,3).map(func(id): return "%s %.1f ms"%[title(id).to_lower(),costs[id]])
   notes.append("One step down there saves: %s."%", ".join(words))
- var need=work(slow)-target*.94
+ var need=maxf(work(slow),base)-target*.94
  for id in ranked:
   if need<=0. or plan.size()>=5: break
   plan[id]=lower(id)
@@ -382,8 +454,10 @@ func write(g) -> String:
  text+="Settings: "+", ".join(chosen)+"\n\n"
  text+="%-24s %6s %6s %8s %6s %6s %6s %7s %7s %6s  %s\n"%["place","fps","1% low","longest","game","draw","chip","calls","ktris","MB","held back by"]
  for r in rows: text+="%-24s %6.1f %6.1f %8.1f %6.1f %6.1f %6.1f %7d %7d %6d  %s%s\n"%[r.name,r.fps,r.low,r.longest,r.game,r.drawing,r.chip,r.calls,r.triangles/1000,r.memory,cause(r),", %d freezes"%r.stalls if r.stalls>0 else ""]
- text+="\nOne step down at the slowest spot (%s, %.1f ms of work):\n"%[rows[slowest()].name,base]
- for id in costs: text+="  %-20s %5.1f ms\n"%[title(id),costs[id]]
+ text+="\nGame code by part, in ms for each frame (and steps of the game for each frame):\n"
+ for r in rows: text+="  %-24s %4.1f  %s\n"%[r.name,r.steps,", ".join(r.parts.slice(0,5).map(func(p): return "%s %.1f"%[p[0],p[1]]))]
+ text+="\nOne step down at the slowest spot (%s). As it is: chip %.1f ms, code and drawing %.1f ms.\n"%[rows[slowest()].name,bases[0],bases[1]]
+ for id in costs: text+="  %-20s chip %5.1f   code %5.1f\n"%[title(id),savings[id][0],savings[id][1]]
  text+="\n"+"\n".join(notes)+"\n"
  if not plan.is_empty(): text+="Advice: "+", ".join(plan.keys().map(func(id): return title(id)+" to "+setting(p,id,plan[id])))+"\n"
  return text
@@ -440,7 +514,7 @@ func draw(g):
   var words="%d of %d     %s"%[part,SCENES.size(),plot().name] if step==FLY else "Slowest place: %s     Trying %s"%[plot().name,TRIALS[trial][1].to_lower()+" one step lower" if trial>=0 else "it as it is"]
   a.write(g,Vector2(30.,34.),"PERFORMANCE TEST",17,g.BLUE,false,a.bold)
   a.write(g,Vector2(30.,64.),words,22,Color.WHITE)
-  var done=(rows.size()+(0. if step==FLY else 1.+maxf(0.,trial)*.16))/(SCENES.size()+2.6)
+  var done=(rows.size()+(0. if step==FLY else 3.*tries.size()/maxi(1,order.size())))/(SCENES.size()+3.)
   h.draw_rect(Rect2(0,80,size.x,5),Color("17323b"))
   h.draw_rect(Rect2(0,80,size.x*clampf(done,0.,1.),5),g.GOLD)
   if step==FLY and frames.size()>12:

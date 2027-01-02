@@ -6,3 +6,5 @@
 *.aab
 .env
 __pycache__/
+*.p12
+/android/

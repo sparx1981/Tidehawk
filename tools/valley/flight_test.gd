@@ -14,7 +14,7 @@ func run():
  assert(Engine.physics_ticks_per_second==60)
  var m=game.Motion
  var pass_node=game.full_world.district
- assert(pass_node.landscape.find_children("*","CollisionShape3D").size()==1)
+ assert(pass_node.landscape.find_children("*","CollisionShape3D").is_empty())
  assert(pass_node.buildings.size()==9)
  for i in 161:
   for edge in [Vector2(i,0),Vector2(i,160),Vector2(0,i),Vector2(160,i)]:

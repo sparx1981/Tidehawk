@@ -332,7 +332,7 @@ func progress(g,region:int) -> String:
  var r:Dictionary=Story.REGIONS[region]
  var jobs:Dictionary=g.world_zones.jobs
  var who:Dictionary=Story.LEADERS[r.boss]
- if jobs.has(r.boss): return "%s is free of %s."%[r.name,who.name]
+ if jobs.has(r.boss): return "%s no longer rules %s."%[who.name,r.name.replace("The ","the ")]
  var left=Story.NEED-Story.points(region,jobs)
  if left<=0: return "%s has come out of hiding in %s."%[who.name,r.name]
  return "%s: %d more to draw %s out. A caught officer counts for two."%[r.name,left,who.name]

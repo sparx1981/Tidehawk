@@ -66,6 +66,8 @@ func run():
     if p.x>box.position.x and p.x<box.end.x and p.y>box.position.z and p.y<box.end.z: hits+=1
    if not b.fine: points+=1
  assert(hits==points)
+ # The game asks for the height instead of colliding. Here the drawn sand must lie at that height.
+ for tile in sea.get_children(): if tile is MeshInstance3D: tile.create_trimesh_collision()
  for i in 3: await physics_frame
  for b in sea.bays:
   if b.fine: continue

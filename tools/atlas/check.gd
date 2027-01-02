@@ -67,6 +67,7 @@ func run():
  card()
  fuel()
  goals()
+ guide()
  await paint()
  print("PASS world map checks")
  quit()
@@ -266,6 +267,103 @@ func card():
  assert(kinds.get("roof")=="North Observatory" or a.Citadel.ROOF_NAMES.has(kinds.get("roof")))
  assert(str(kinds.get("camp")).begins_with("Camp at "))
  print("PASS card text fits and tells rewards, bosses and enemies only once scouted")
+
+# Towns, villages, sights, garages and the whole story are on the map, and the lists lead to them.
+func guide():
+ var book=a.book
+ var ops=g.operations
+ var story=book.Story
+ z.jobs.clear()
+ a.open(g)
+ a.panel=""
+ a.layer=0
+ assert(book.TOWNS.size()==g.full_world.network.towns.size() and book.folk.size()==book.Hamlets.LIST.size())
+ var names={}
+ for name in book.TOWNS+book.folk.filter(func(f): return book.VILLAGES.has(f[0])).map(func(f): return f[2]): names[name]=true
+ assert(names.size()==book.TOWNS.size()+book.folk.filter(func(f): return book.VILLAGES.has(f[0])).size() and names.size()>28)
+ for f in book.folk: assert(book.KINDS.has(f[0]) and f[2]!="" and g.height(f[1].x,f[1].y)>0.)
+ # Every mission has a symbol before it is done and after. Only commanders in hiding do not.
+ var at=func(op): return a.every_symbol(g).filter(func(item): return item.get("op")==op)
+ a.zoom=1.
+ for op in ops.ops:
+  var found=at.call(op)
+  assert(found.size()==(1 if ops.open(g,op) else 0)+(1 if op.o.has("to") else 0),op.o.id)
+ for op in ops.ops: z.jobs[op.o.id]=true
+ for op in ops.ops:
+  var found=at.call(op)
+  assert(found.size()==1 and found[0].kind==("op" if op.o.kind in story.OURS else "past"),op.o.id)
+ assert(book.won(g)==story.OPS.size())
+ # Cards of all of them, and of every place. The symbol key explains each kind.
+ var key_of={"site":"held","south":"home","roof":"goal"}
+ var seen={}
+ for done in [true,false]:
+  if not done: z.jobs.clear()
+  for zoom in [.06,.35,1.,1.5]:
+   a.zoom=zoom
+   for item in a.every_symbol(g): seen[item.kind]=item
+   for item in book.listed(g,zoom):
+    a.selection=-1
+    a.chase=-1
+    a.cursor=item.p
+    var info=a.facts(g)
+    assert(info.title!="Open spot",item.name)
+    fits(info)
+    assert(a.width(item.name,16,a.bold)<220.)
+ for kind in seen: assert(a.SYMBOLS.any(func(s): return s[0]==key_of.get(kind,kind)),kind)
+ for kind in ["town","village","stall","sight","hide","past"]: assert(seen.has(kind),kind)
+ # The pages: nothing overlaps, each row can be tapped and leads to its place.
+ for i in book.PAGES.size():
+  var tab:Rect2=book.page_rect(g,i)
+  assert(tab.size.y>=48. and g.hud.get_rect().encloses(tab) and not tab.intersects(a.drawer()))
+  a.panel="places"
+  a.page=0
+  tap(tab.get_center())
+  assert(a.page==i and a.panel=="places")
+  if i==0: continue
+  var rows=book.rows(g,i)
+  assert(rows.size()==(16 if i==5 else book.missions(i-1).size()+1))
+  for k in rows.size():
+   var box:Rect2=rows[k].rect
+   assert(a.drawer().encloses(box) and box.size.y>=48.)
+   for j in k: assert(not box.intersects(rows[j].rect))
+   a.panel="places"
+   a.cursor=Vector2.ZERO
+   tap(box.get_center())
+   a.settle()
+   var p=book.target(g,rows[k])
+   if p==null:
+    assert(a.panel=="places" and rows[k].op.o.kind=="boss" and book.note(g,rows[k].op)[0]=="In hiding")
+    continue
+   assert(a.panel=="" and a.cursor.is_equal_approx(p) and g.hud.get_rect().has_point(a.screen(g,p)))
+   assert(a.facts(g).title==(book.TOWNS[rows[k].town] if rows[k].has("town") else rows[k].op.o.name))
+ a.panel="places"
+ a.page=0
+ press(JOY_BUTTON_RIGHT_SHOULDER)
+ assert(a.page==1)
+ press(JOY_BUTTON_LEFT_SHOULDER)
+ press(JOY_BUTTON_LEFT_SHOULDER)
+ assert(a.page==5)
+ a.panel=""
+ a.page=0
+ # Beside the whole island: one button for each region. A square screen has no room for them.
+ overview()
+ assert(a.overview(g)==(g.hud.size.x>g.hud.size.y*1.5))
+ g.hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+ g.hud.size=Vector2(1280.,720.)
+ overview()
+ assert(a.overview(g))
+ for i in 4:
+  overview()
+  var box:Rect2=a.region_rect(i)
+  for k in a.LAYERS.size(): assert(not box.intersects(a.layer_rect(k)))
+  assert(box.size.y>=44. and box.end.y<g.hud.size.y-230. and box.end.x<a.screen(g,z.FOOTPRINT.position).x+30.)
+  tap(box.get_center())
+  a.settle()
+  assert(not a.overview(g) and a.world(g,g.hud.size*.5).distance_to(a.REGIONS[i])<1200.)
+ g.hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ assert(208.+a.width("43 / 43",18,a.bold)+8.+a.width("MISSIONS",14)<380.)
+ z.jobs.clear()
+ print("PASS %d towns, %d villages and stalls, and all %d missions on the map and in the lists"%[book.TOWNS.size(),book.folk.size(),story.OPS.size()])
 
 func burned(from:Vector2,to:Vector2,pace:float) -> float:
  # Fly the line through the game's own fuel rule.

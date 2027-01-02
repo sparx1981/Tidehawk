@@ -322,7 +322,7 @@ func fit_shadows(g,above:float):
 
 func refit(g):
  var extra=maxf(0.,step)*24.
- var end=minf(reach+extra*.8,reach*1.8)
+ var end=minf(reach+extra*lerpf(.8,1.5,smoothstep(40.,110.,extra)),reach*2.6)
  g.sun.directional_shadow_max_distance=end
  var last=0.
  for i in 3:

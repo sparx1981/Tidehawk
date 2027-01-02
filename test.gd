@@ -221,8 +221,9 @@ func simulate():
  game.craft.rotation.y=0.
  var grid=game.atmosphere.waves
  grid.advance(.05,game.craft.position,0.)
- var center=grid.index(Vector3.ZERO)
+ # Calm water: the window only follows the helicopter once something stirs it.
  grid.splash(Vector3.ZERO,.8)
+ var center=grid.index(Vector3.ZERO)
  assert(grid.current[center]<-.7)
  grid.advance(.045,game.craft.position,0.)
  assert(grid.current[center+1]!=0.)

@@ -24,6 +24,9 @@ var surface: ImageTexture
 var material: ShaderMaterial
 var clock := 0.
 var partial := 0.
+# Nothing moves. The window then stays where it is until something stirs the water.
+var still := false
+var near := Vector3.ZERO
 
 func setup(ocean: ShaderMaterial, ground: Image, point: Vector3, origin: Vector2i):
  # Lookup by encoded elevation. The maximum coefficient stays below
@@ -96,8 +99,10 @@ func recenter(p: Vector3):
  map_coast()
 
 func splash(p: Vector3, strength: float):
+ if still: recenter(near)
  var center=index(p)
  if center<0 or wet[center]>=204: return
+ still=false
  # An impact displaces water from the center into the surrounding rim.
  var col:int=center%SIDE
  var row=floori(float(center)/SIDE)
@@ -132,6 +137,7 @@ func solve(center: int, power: float, radius: float=3.45, flow: Vector2=Vector2.
     right[y]=maxi(right[y],x)
  next_left.fill(SIDE)
  next_right.fill(-1)
+ var moving:=-1
  for y:int in range(1,SIDE-1):
   var start:int=y*SIDE
   # One-cell halo is sufficient for all nine stencil samples.
@@ -158,6 +164,8 @@ func solve(center: int, power: float, radius: float=3.45, flow: Vector2=Vector2.
    previous[i]=clampf(next,-.94,.94)
   next_left[y]=first
   next_right[y]=last
+  moving=maxi(moving,last)
+ still=moving<0
  var tmp=left
  left=next_left
  next_left=tmp
@@ -171,7 +179,12 @@ func solve(center: int, power: float, radius: float=3.45, flow: Vector2=Vector2.
 func advance(dt: float, point: Vector3, power: float, radius: float=3.45, flow: Vector2=Vector2.ZERO):
  if dt<=0.: return
  partial+=minf(dt,.125)
+ near=point
  if partial<STEP: return
+ if still and power<=.001:
+  clock+=partial
+  partial=0.
+  return
  recenter(point)
  while partial>=STEP:
   clock+=STEP

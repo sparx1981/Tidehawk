@@ -17,6 +17,34 @@ func press(g,button):
  g._input(e)
 
 # Nothing about the helicopter jumps: speed, pull, turning or aim.
+# The ceiling is 150 m above whatever lies below: open water, the highest peak and the roofs of the city.
+func height(g):
+ g.fingers.clear()
+ for spot in [Vector3(-700.,5.,500.),Vector3(g.cloudspire_station.x,0.,g.cloudspire_station.z),Vector3(g.citadel.center.x,0.,g.citadel.center.y)]:
+  g.speed=Vector3.ZERO
+  g.altitude_trim=0.
+  g.craft.position=Vector3(spot.x,maxf(0.,g.height(spot.x,spot.z))+30.,spot.z)
+  var steps=0
+  var up=InputEventScreenTouch.new()
+  up.index=4
+  up.position=g.stick_center(1)+Vector2(0.,-g.THROW)
+  up.pressed=true
+  g._input(up)
+  while g.altitude_trim<g.CEILING-g.HOVER-.01 and steps<1800:
+   g.controls(1./60.)
+   steps+=1
+  # The climb takes less than half of what it would at the pace near the ground.
+  assert(steps<60*13,str(steps))
+  up.pressed=false
+  g._input(up)
+  for i in 240: g.controls(1./60.)
+  var over:float=g.craft.position.y-maxf(0.,g.flight_surface(Vector2(g.craft.position.x,g.craft.position.z)))
+  assert(absf(over-150.)<.5,"%s %.2f"%[spot,over])
+ g.altitude_trim=0.
+ g.craft.position=Vector3(0.,5.,0.)
+ g.speed=Vector3.ZERO
+ print("PASS 150 m above water, the summit and the city, and no higher")
+
 func handling(g):
  var M=g.Motion
  const DT=1./60.
@@ -145,6 +173,7 @@ func run():
  g.controls(1./60.)
  assert(not g.cannon_held and g.craft.rotation.y>0.)
  print("PASS simultaneous tactical strafe, climb, hold, descend and yaw without firing")
+ height(g)
  g.sync_controllers([7])
  assert(g.pad==7 and g.fingers.is_empty() and g.right_stick==Vector2.ZERO)
  touch(g,0,left)

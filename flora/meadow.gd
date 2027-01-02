@@ -66,6 +66,12 @@ var kinds={}
 var ink:ShaderMaterial
 var scars=[]
 var shock=Vector4(0.,0.,0.,0.)
+# Filling a cell takes several milliseconds, so it is spread over frames.
+const SHARE=1300            # Microseconds of a frame for filling cells.
+signal more
+var deadline=0              # When the work of this frame ends. 0 is never.
+var filling=null            # The cell being filled.
+var job=0
 
 func reserve(points,radius):
  for p in points:
@@ -248,6 +254,9 @@ func level_ground(local:Vector2,side:int) -> bool:
  return grid[at]>6. and Vector2(grid[at+1]-grid[at],grid[at+side]-grid[at]).length()<.17*STEP
 
 func fill(g,key:Vector2i,patch:Patch):
+ job+=1
+ var mine=job
+ filling=key
  rng.seed=hash(key)
  var m=patch.turf.multimesh
  var extras=patch.plants.multimesh
@@ -296,6 +305,9 @@ func fill(g,key:Vector2i,patch:Patch):
  patch.charred=0
  var wanted=roundi(COUNT*cover)
  for i in wanted+EXTRA*2:
+  if deadline and i&15==0 and Time.get_ticks_usec()>deadline:
+   await more
+   if mine!=job: return
   var turf=i<wanted
   if not turf and extra>=EXTRA: break
   var local=Vector2(rng.randf(),rng.randf())*SIDE
@@ -382,6 +394,7 @@ func fill(g,key:Vector2i,patch:Patch):
  patch.count=n
  patch.extra=extra
  extras.mesh=kinds[choice[0]]
+ filling=null
  dress(key,patch)
 
 # Full blades close by, single-triangle blades further out, and fewer but
@@ -407,6 +420,9 @@ func retire(key:Vector2i):
  patch.plants.multimesh.visible_instance_count=0
  pool.append(patch)
  cells.erase(key)
+ if filling==key:
+  filling=null
+  job+=1
 
 func stream(g,focus:Vector3,budget=1):
  ink.set_shader_parameter("heart",Vector2(focus.x,focus.z))
@@ -422,7 +438,10 @@ func stream(g,focus:Vector3,budget=1):
     var k=center+Vector2i(i,j)
     if not cells.has(k): pending.append(k)
   pending.sort_custom(func(a,b): return a.distance_squared_to(center)>b.distance_squared_to(center))
- for i in mini(budget,pending.size()):
+ # A large budget fills the view at once, after a jump.
+ deadline=0 if budget>50 else Time.get_ticks_usec()+SHARE
+ if filling!=null: more.emit()
+ while filling==null and not pending.is_empty() and (deadline==0 or Time.get_ticks_usec()<deadline):
   var k=pending.pop_back()
   if not cells.has(k): cells[k]=pool.pop_back()
   fill(g,k,cells[k])

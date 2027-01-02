@@ -1166,7 +1166,7 @@ func campaign():
   g.radio.clear()
   ops.complete(g,boss,"","boss_done")
   for line in g.radio.queue: heard.append(line.channel)
-  assert(ops.progress(g,r).contains("is free of"))
+  assert(ops.progress(g,r).contains("no longer rules the"))
  for who in ["varga","renk","krow","architect","moreno"]: assert(who in heard,who)
  var last=ops.find(Story.LAST)
  assert(ops.open(g,last) and Story.beaten(z.jobs)==4)

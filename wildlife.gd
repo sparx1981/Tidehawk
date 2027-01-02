@@ -185,6 +185,7 @@ var batches={}
 var buffers={}
 var random=RandomNumberGenerator.new()
 var sweep=0.
+var odd=false
 var listen=0.
 var focus=Vector3(1e6,0.,1e6)
 var dark=false
@@ -539,8 +540,22 @@ func advance(g,dt:float,eye:Vector3):
   if n.left<=0.: noises.erase(n)
  hear(g)
  position=Vector3(roundf(eye.x),0.,roundf(eye.z))
- for f in flocks: fly(g,f,dt)
- for h in herds: roam(g,h,dt)
+ # What is far away moves in every other frame, by twice as much.
+ odd=not odd
+ for i in flocks.size():
+  var f=flocks[i]
+  var much=dt
+  if f.birds.size() and flat(f.birds[0].p,eye)>70.:
+   if (i&1==0)==odd: continue
+   much*=2.
+  fly(g,f,much)
+ for i in herds.size():
+  var h=herds[i]
+  var much=dt
+  if h.beasts.size() and flat(h.beasts[0].p,eye)>60.:
+   if (i&1==0)==odd: continue
+   much*=2.
+  roam(g,h,much)
  for o in pods: swim(g,o,dt)
  for s in shoals: school(g,s,dt)
  for c in crabs: scuttle(g,c,dt)

@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.89",
+      "build": 90,
+      "changes": [
+        "Much faster: the game no longer waits for the graphics chip several times per frame.",
+        "First start picks the best graphics for your phone. FIND BEST FOR THIS PHONE in the settings does it again.",
+        "Fly up to 150 m high. Vibration now works on phones.",
+        "World map with regions and their rulers, towns, villages, landmarks and a page of missions for each region."
+      ]
+    },
+    {
       "version": "0.88",
       "build": 89,
       "changes": [
