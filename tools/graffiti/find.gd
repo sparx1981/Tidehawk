@@ -6,16 +6,18 @@ const Graffiti=preload("res://graffiti.gd")
 # Which pictures of paint.py suit a place. Shop signs belong on country walls, cameras in the capital.
 const SETS={
  "pier":[15,5,9,0,4,10],
- "country":[11,1,12,2,7,9],
+ "country":[11,2,12,1,14,7,0,9],
  "capital":[13,3,5,1,6,13,14,7],
  "town":[3,0,8,1,6,14,10,5,2,7,4]}
+const TONE=[.5,.15,.83,.5,.12,.32,.5,.12,.27,.18,.28,.5,.25,.12,.83,.30] # How light the paint is. Half is paint with a ground of its own.
 const SMALL=[4,9,1]                       # These stay small: a tag, a count, a stencil.
 var g
 var list=[]
 var shells={}
 var parts={}
+var tones={}                              # The color of every face of a kind of house.
 var random=RandomNumberGenerator.new()
-var turns={}
+var used={}
 
 func _initialize(): call_deferred("go")
 
@@ -40,8 +42,8 @@ func go():
   for h in near:
    if got.size()>=(2 if n%2==0 else 1): break
    var spot=wall(h)
-   if spot.is_empty() or got.any(func(s): return Vector2(s[0]-spot[0],s[2]-spot[2]).length()<34.): continue
-   got.append(spot)
+   if spot.is_empty() or got.any(func(s): return Vector2(s[0]-spot[0].x,s[2]-spot[0].z).length()<34.): continue
+   got.append(entry.callv(spot))
   list.append_array(got)
  var walls=list.size()
  # Under the bridges, just above the water or the ground.
@@ -83,13 +85,17 @@ func gather(node:Node,into:Array):
 func put(p:Vector3,y:float,out:Vector3,size:float): list.append(entry(Vector3(p.x,y,p.z),out,size,"pier"))
 
 # The next picture of a set, so that no two neighbors share one. The last number is how wet the place is.
-func entry(p:Vector3,out:Vector3,size:float,kind="") -> Array:
+func entry(p:Vector3,out:Vector3,size:float,kind="",tone=.7) -> Array:
  var q=Vector2(p.x,p.z)
  var f=g.forest
  var land:int=f.biome(q,p.y,0.)
  if kind=="": kind="capital" if q.x>2600. and q.y< -2400. else ("town" if land==f.TOWN or q.y< -4000. else "country")
- turns[kind]=turns.get(kind,-1)+1
- var which:int=SETS[kind][turns[kind]%SETS[kind].size()]
+ # One that shows up on a wall of this color, and has been used least so far.
+ var which=-1
+ for it in SETS[kind]:
+  if TONE[it]!=.5 and (tone<.64 if TONE[it]<.5 else tone>.72): continue
+  if which<0 or used.get(it,0)<used.get(which,0): which=it
+ used[which]=used.get(which,0)+1
  if which in SMALL: size=minf(size,3.4)*.86
  var wet=1. if land in [f.RAINFOREST,f.DELTA] or kind=="pier" else (.55 if land in [f.RIDGE,f.COAST] else .15)
  return [snappedf(p.x,.01),snappedf(p.y,.01),snappedf(p.z,.01),snappedf(atan2(out.x,out.z),.001),snappedf(size,.01),which,wet]
@@ -102,6 +108,10 @@ func wall(node:MeshInstance3D) -> Array:
  if not shells.has(key):
   shells[key]=mesh.generate_triangle_mesh()
   parts[key]=Mason.shape(key).openings
+  tones[key]=[]
+  for k in mesh.get_surface_count():
+   var data=mesh.surface_get_arrays(k)
+   for i in range(0,data[Mesh.ARRAY_INDEX].size(),3): tones[key].append(data[Mesh.ARRAY_COLOR][data[Mesh.ARRAY_INDEX][i]].get_luminance())
  var box:=mesh.get_aabb()
  var into:Transform3D=node.global_transform.affine_inverse()
  var sides=[Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]
@@ -127,7 +137,11 @@ func wall(node:MeshInstance3D) -> Array:
       if g.impacts.solids.cast(Vector3(at.x,y,at.z)+side+way*.9,Vector3(at.x,y,at.z)+side+way*6.)<1.: open=false
       if absf(g.atmosphere.ground_at(Vector2(at.x+way.x+side.x,at.z+way.z+side.z))-level)>.5: open=false
      var low:float=(into*Vector3(at.x,level,at.z)).y
-     if open and low>-1.2 and low<.9 and probe(key,right*x,right,out,size,box,low+.45).size()>0: return entry(Vector3(at.x,y,at.z)+way*.035,way,size)
+     if open and low>-1.2 and low<.9 and probe(key,right*x,right,out,size,box,low+.45).size()>0: 
+      # The paint of the house lies over the color of its parts.
+      var coat=node.get_instance_shader_parameter("cladding")
+      var tone:float=found[1]*((coat if coat is Color else Color(coat.x,coat.y,coat.z)).get_luminance() if coat!=null else .57)
+      return [Vector3(at.x,y,at.z)+way*.035,way,size,"",tone]
     x+=.7
  return []
 
@@ -139,14 +153,17 @@ func probe(key:String,along:Vector3,right:Vector3,out:Vector3,size:float,box:AAB
   var off=absf(o.c.dot(right)-along.dot(right))
   if off<size*.5+o.hw+.05 and o.c.y-o.hh<low+size*.5 and o.c.y+o.hh>low: return []
  var hit=Vector3.ZERO
- for j in 5:
+ var tone=.7
+ # A strip above the picture counts as well: an awning there would hide it. Rows are close enough to meet the thin edge of one.
+ var rows=ceili((size*.5+.5)/.17)
+ for j in rows+1:
   for i in 7:
-   # The fifth row is a strip above the picture: an awning there would hide it.
-   var from=along+right*size*(i/6.-.5)+Vector3.UP*(low+(size*.5*j/3. if j<4 else size*.5+.35))+out*far
+   var from=along+right*size*(i/6.-.5)+Vector3.UP*(low+(size*.5+.5)*j/rows)+out*far
    var met=shells[key].intersect_segment(from,from-out*far*1.5)
    if met.is_empty() or met.normal.dot(out)<.98 and met.normal.dot(out)>-.98: return []
    var d=met.position.dot(out)
    if depth==INF: depth=d
    elif absf(d-depth)>.02: return []
    hit=met.position
- return [along+out*depth]
+   if j==1 and i==3: tone=tones[key][met.face_index]
+ return [along+out*depth,tone]
