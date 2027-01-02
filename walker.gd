@@ -150,13 +150,22 @@ func craft_gap(g,p:Vector3) -> float:
 # From the driver's seat to the ground beside the vehicle.
 func step_out(g):
  var v=g.rover
+ # Jetties and landing stages stand higher above the water than a step.
+ var high=1.55 if v.water() else 1.2
+ if v.water():
+  var up:Vector3=g.operations.ladder(g,v.base)
+  if up!=Vector3.INF:
+   v.leave()
+   feet=up
+   begin(g,v.look_yaw)
+   return
  for turn in [-PI*.5,PI*.5,PI,0.]:
   for reach in [.7,1.1,1.8]+([2.6,3.6] if v.water() else []):
    var way:Vector3=Vector3.FORWARD.rotated(Vector3.UP,v.yaw-turn)
    var half:float=v.shape.wide*.5 if absf(sin(turn))>.5 else v.shape.long*.5
    var q:Vector3=v.base+way*(half+reach)
-   var y=floor_at(g,q.x,q.z,v.base.y+.2)
-   if absf(y-v.base.y)>1.2 or y<-.6 or not room(g,Vector3(q.x,y,q.z)): continue
+   var y=floor_at(g,q.x,q.z,v.base.y+(1. if v.water() else .2))
+   if absf(y-v.base.y)>high or y<-.6 or not room(g,Vector3(q.x,y,q.z)): continue
    v.leave()
    feet=Vector3(q.x,y,q.z)
    begin(g,v.look_yaw)
@@ -687,7 +696,7 @@ func soft(foe) -> bool: return not foe is Dictionary and foe.spec.has("foot")
 # Dust or a splash where a round comes down.
 func land(g,from:Vector3,end:Vector3,way:Vector3,reach:float,dust:int):
  if from.distance_to(end)>reach*.99: return
- g.gunshot(end,13.)
+ g.gunshot(end,13.,position)
  if end.y<=.06 and g.height(end.x,end.z)<.02: g.atmosphere.waves.splash(Vector3(end.x,0.,end.z),.12)
  else: for i in dust: g.weapons.puff(end-way*.1,Vector3(random.randf_range(-1.,1.),random.randf_range(.5,2.),random.randf_range(-1.,1.)),Color(.55,.5,.42,.5),.4,.06,.5,3.)
 

@@ -70,6 +70,12 @@ class Car:
  var bold=0.              # Seconds to edge past a car that blocks the way.
  var threat:Vector3       # Where the last shot or blast was.
  var turned=0.            # Seconds until it may turn round again.
+ var driver:MeshInstance3D
+ var shock=0.             # Seconds that the driver sits still with both feet on the brake.
+ var flee=0.              # Seconds of driving for dear life.
+ var fled=0.              # How long this escape has lasted, for the swerves.
+ var swing=0.             # Metres beside the lane.
+ var dive=0.              # How far the nose dips under the brakes.
 
 # Cars take turns where roads meet.
 class Cross:
@@ -294,14 +300,13 @@ func stream(g):
 
 # ---- Every frame ----
 
-func startle(point:Vector3,reach:float):
+func startle(point:Vector3,reach:float,from=null):
  if flat(point,focus)>LOSE+60.: return
  for person in people:
   if person.doing!="inside" and person.aboard==null and flat(person.p,point)<reach*1.15: flee(person,point)
  for c in cars:
   if flat(c.p,point)<reach:
-   c.scared=5.
-   c.threat=point
+   scare(c,point if from==null else from)
  for b in boats:
   if flat(b.p,point)<reach:
    b.scared=7.
@@ -309,12 +314,29 @@ func startle(point:Vector3,reach:float):
  upset=maxf(upset,16.)
 
 # A gun goes off, or a round lands. The same gun is not heard again for a moment.
-func gunfire(point:Vector3,reach:float):
+func gunfire(point:Vector3,reach:float,from=null):
  for shot in heard:
   if point.distance_squared_to(shot[0])<36. and reach<=shot[1]: return
  if heard.size()>7: heard.pop_front()
  heard.append([point,reach,.3])
- startle(point,reach)
+ startle(point,reach,from)
+
+# Shot at from the front, a driver stamps on the brake and sits there. Shot at from behind, they race off.
+func scare(c:Car,from:Vector3):
+ var gap=(from-c.p).slide(Vector3.UP)
+ var ahead=gap.length()>1. and gap.normalized().dot(forward(c.yaw))>.1
+ c.scared=5.
+ c.threat=from
+ if ahead:
+  if c.shock<=0.:
+   if c.speed>5.: cry("skid",c.p)
+   c.shock=random.randf_range(3.4,5.2)
+  else: c.shock=maxf(c.shock,2.6)     # It goes on, so the head stays down.
+  c.flee=0.
+ else:
+  if c.flee<=0.: c.fled=random.randf()*3.
+  c.flee=random.randf_range(8.,11.)
+  c.shock=0.
 
 func advance(g,dt:float):
  var eye:Vector3=g.player.position
@@ -581,6 +603,8 @@ func step_down(g,c:Car,keep=false):
  cry("hello",person.p)
  if c.cross and c.cross.owner==c: c.cross.owner=null
  if not keep: c.node.queue_free()
+ elif c.driver: c.driver.queue_free()
+ c.driver=null
  cars.erase(c)
 
 # The first car on the way of a round, and where it goes in.
@@ -638,7 +662,7 @@ func arrive(g,near:float):
   c.node=MeshInstance3D.new()
   var kit=g.hostiles.kit
   c.node.mesh=kit.mesh(c.kind)
-  c.node.material_override=kit.steel
+  c.driver=kit.seat(c.node,c.kind,["driver_a","driver_b","driver_c","driver_d"].pick_random())
   kit.settle(c.node,cars.size()*3+2,.05,.9)
   c.node.lod_bias=kit.LESS
   add_child(c.node)
@@ -653,7 +677,7 @@ func road_point(g,c:Car,at:float) -> Vector3:
  var i=clampi(floori(at),0,line.size()-2)
  var t=clampf(at-i,0.,1.)
  var dir:Vector2=(line[i+1]-line[i]).normalized()*c.way
- var q:Vector2=line[i].lerp(line[i+1],t)+Vector2(-dir.y,dir.x)*c.lane
+ var q:Vector2=line[i].lerp(line[i+1],t)+Vector2(-dir.y,dir.x)*(c.lane+c.swing)
  return Vector3(q.x,lerpf(course[1][i],course[1][i+1],t),q.y)
 
 # Everything on the road that a driver has to mind: point and radius.
@@ -698,12 +722,23 @@ func roll(g,c:Car,dt:float,risks=[]):
  var want:float=(8.5 if c.kind=="freight" else 11.5)*(.8 if course[2]<2.8 else 1.)*(1.-.62*clampf(absf(bend)*1.7,0.,1.))
  c.scared=maxf(0.,c.scared-dt)
  c.turned=maxf(0.,c.turned-dt)
- if c.scared>0.:
-  # Shooting behind them: foot down. Ahead: turn round where there is room, or stop short.
+ var frozen=c.shock>0.
+ c.shock=maxf(0.,c.shock-dt)
+ c.flee=maxf(0.,c.flee-dt)
+ if c.shock>0.: want=0.
+ elif frozen:
+  # Out of the shock: round and away if there is room, or on past it as fast as they dare.
   var at=c.threat-c.p
-  if at.dot(f)<4.: want*=1.45
-  elif c.turned<=0. and at.length()<55. and room(g,c): about(c)
-  elif c.turned<=0. and at.length()<26. and absf(at.dot(f.cross(Vector3.UP)))<12.: want=0.
+  if c.turned<=0. and at.length()<120. and room(g,c): about(c)
+  c.flee=7.
+ var swerve=0.
+ if c.flee>0.:
+  c.fled+=dt
+  want*=1.75
+  # Swerves inside the lane, and wide round whatever is slower.
+  swerve=(-.30+.62*sin(c.fled*2.5))*clampf(c.speed/9.,0.,1.)*clampf(course[2]-2.,0.,1.)
+  if passing(c,f): swerve=-c.lane*1.9
+ c.swing=lerpf(c.swing,swerve,1.-exp(-dt*2.6))
  if c.done: want=0.
  # Brake for whatever is in the lane ahead.
  var side=f.cross(Vector3.UP)
@@ -715,7 +750,7 @@ func roll(g,c:Car,dt:float,risks=[]):
   var d:Vector3=o.p-c.p
   var along=d.dot(f)-nose-o.size.long*.4
   if d.dot(f)>0. and along<stop+2. and absf(d.dot(side))<(.8 if forward(o.yaw).dot(f)<-.5 else 1.75): want=minf(want,maxf(0.,(along-1.6)*.9))
- if give_way(c,f,dt): want=0.
+ if give_way(c,f,dt) and c.flee<=0.: want=0.
  for r in risks:
   var d:Vector3=r[0]-c.p
   if absf(d.y)>3.5: continue
@@ -724,7 +759,10 @@ func roll(g,c:Car,dt:float,risks=[]):
    want=minf(want,maxf(0.,(along-1.4)*.9))
    player=player or r[2]
  if dt<=0.: c.speed=want
- else: c.speed=move_toward(c.speed,want,dt*(3.2 if want>c.speed else 11.))
+ else:
+  var was=c.speed
+  c.speed=move_toward(c.speed,want,dt*((6.2 if c.flee>0. else 3.2) if want>c.speed else (15. if c.shock>0. else 11.)))
+  c.dive=lerpf(c.dive,clampf((c.speed-was)/dt*.0042,-.058,.03),1.-exp(-dt*9.))
  c.halted=c.halted+dt if c.speed<.3 and not c.done else 0.
  c.bold=5. if c.halted>6. else maxf(0.,c.bold-dt)
  c.honked-=dt
@@ -753,8 +791,22 @@ func roll(g,c:Car,dt:float,risks=[]):
  c.tilt=lerpf(c.tilt,tilt,k)
  c.lean=lerpf(c.lean,lean,k)
  c.p.y=lerpf(c.p.y,(front+back)*.5,1. if dt<=0. else 1.-exp(-dt*15.))
- c.node.transform=Transform3D(Basis.from_euler(Vector3(c.tilt,c.yaw,c.lean)),c.p)
+ c.node.transform=Transform3D(Basis.from_euler(Vector3(c.tilt+c.dive,c.yaw,c.lean)),c.p)
  c.node.set_instance_shader_parameter("motion",Vector4(c.steps,c.steer,c.size.get("front",c.size.track),0.))
+
+# A slower car ahead in this lane, and nobody coming the other way.
+func passing(c:Car,f:Vector3) -> bool:
+ var side=f.cross(Vector3.UP)
+ var slow=false
+ for o in cars:
+  if o==c: continue
+  var d:Vector3=o.p-c.p
+  var along=d.dot(f)
+  var across=absf(d.dot(side)+c.swing)
+  if forward(o.yaw).dot(f)>.5:
+   if along>-o.size.long and along<22. and across<2.2 and o.speed<c.speed+2.: slow=true
+  elif along>0. and along<60.: return false
+ return slow and c.cross==null
 
 # True while another car is on the crossroads ahead.
 func give_way(c:Car,f:Vector3,dt:float) -> bool:
@@ -852,6 +904,16 @@ func about(c:Car):
 
 func onward(c:Car):
  var options=leads.get(Vector2i(c.course,c.way),[])
+ # Somebody who runs takes the road that leads away.
+ if c.flee>0. and options.size()>1:
+  var courses:Array=get_parent().roads.courses
+  var away=Vector2(c.p.x-c.threat.x,c.p.z-c.threat.z).normalized()
+  var lead=func(o) -> float:
+   var line:PackedVector2Array=courses[o[0]][0]
+   return (line[clampi(o[1]+o[2]*6,0,line.size()-1)]-line[o[1]]).normalized().dot(away)
+  options=options.duplicate()
+  options.sort_custom(func(a,b): return lead.call(a)>lead.call(b))
+  options=options.slice(0,1)
  if options.is_empty():
   c.done=true
   return

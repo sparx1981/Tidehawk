@@ -14,6 +14,7 @@ var selected=0              # 0 is the current game. 1 to 3 are the slots.
 var choice=0                # Which button the D-pad is on.
 var asking=""               # The action that waits for a second press.
 var status=""
+var starting=false          # NEW GAME on the title asks first.
 var cards=[]
 var restart=func(g): g.get_tree().reload_current_scene.call_deferred()
 
@@ -58,7 +59,7 @@ func close(g):
 # Each button on the right: [action, words, why it is blocked].
 func actions(g) -> Array:
  if asking!="": return [[asking,{"save":"YES, REPLACE IT","load":"YES, LOAD IT","new":"YES, START AGAIN","delete":"YES, DELETE IT"}[asking],""],["no","CANCEL",""]]
- if selected==0: return [["go","BACK TO THE GAME" if g.state!="TIDEHAWK" else ("CONTINUE" if kept(0) else "START"),""],["new","NEW GAME","" if not cards[0].is_empty() else "This is a new game already."]]
+ if selected==0: return [["go","BACK TO THE GAME" if g.state!="TIDEHAWK" else ("RESUME" if kept(0) or g.airborne else "START"),""],["new","NEW GAME","" if not cards[0].is_empty() or g.airborne else "This is a new game already."]]
  var list=[["save","SAVE HERE",busy(g)]]
  if not cards[selected].is_empty():
   list.append(["load","LOAD","" if kept(selected) else "This save cannot be read."])
@@ -142,6 +143,60 @@ func leave(g):
  opened=false
  resume=true
  restart.call(g)
+
+# ---- New game, from the title ----
+
+func ask_new(g):
+ refresh(g)
+ starting=true
+ choice=0
+ status=""
+
+# Going on is first, so a hasty press loses nothing.
+func start_choices() -> Array: return [["keep","KEEP MY GAME"],["copy","SAVE A COPY FIRST"],["new","START NEW GAME"]]
+
+func start_box(g) -> Rect2: return Rect2((g.hud.size.x-880.)*.5,g.hud.size.y*.5-150.,880.,270.)
+
+func start_rect(g,i:int) -> Rect2:
+ var box=start_box(g)
+ return Rect2(box.position.x+28.+i*278.,box.end.y-86.,266.,58.)
+
+func decide(g,i:int):
+ starting=false
+ choice=0
+ match start_choices()[i][0]:
+  "copy":
+   open(g)
+   # The first slot without a game, ready to save to.
+   for slot in range(SLOTS,0,-1): if cards[slot].is_empty(): selected=slot
+   if selected==0: selected=1
+  "new": begin_again(g)
+
+func handle_starting(g,e,tap:bool):
+ if tap:
+  for i in start_choices().size():
+   if start_rect(g,i).has_point(e.position): return decide(g,i)
+  if not start_box(g).has_point(e.position): starting=false
+  return
+ var key=e.keycode if e is InputEventKey and e.pressed and not e.echo else KEY_NONE
+ var joy=e.button_index if e is InputEventJoypadButton and e.pressed else -1
+ if key==KEY_ESCAPE or joy in [JOY_BUTTON_B,JOY_BUTTON_BACK]: starting=false
+ elif key==KEY_ENTER or joy==JOY_BUTTON_A: decide(g,choice)
+ elif key==KEY_LEFT or joy==JOY_BUTTON_DPAD_LEFT: choice=posmod(choice-1,3)
+ elif key==KEY_RIGHT or joy==JOY_BUTTON_DPAD_RIGHT: choice=(choice+1)%3
+
+func draw_starting(g):
+ var art=g.title_art
+ var box=start_box(g)
+ g.hud.draw_rect(Rect2(Vector2.ZERO,g.hud.size),Color(.10,.05,.02,.55))
+ art.paper(g.hud,box)
+ art.caption(g.hud,box.position+Vector2(0.,58.),"START A NEW GAME?",32,box.size.x)
+ art.caption(g.hud,box.position+Vector2(0.,100.),"You begin again from the first mission. Your current game is replaced.",19,box.size.x)
+ art.caption(g.hud,box.position+Vector2(0.,130.),"Your three save slots stay as they are.",19,box.size.x)
+ var words=start_choices()
+ for i in words.size():
+  art.button(g.hud,start_rect(g,i),words[i][1],i==0)
+  if i==choice and g.pad>=0: g.hud.draw_rect(start_rect(g,i).grow(5.),Color("b5301f"),false,4.)
 
 # ---- Layout ----
 

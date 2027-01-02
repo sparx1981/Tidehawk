@@ -56,7 +56,7 @@ func stop(g,from:Vector3,to:Vector3,heavy:bool) -> Dictionary:
   var share=solids.cast(start,far)
   if share>=1.: break
   var p=start.lerp(far,share)
-  var node=solids.owner[solids.struck]
+  var node=solids.owner[solids.struck] if solids.struck>=0 else null
   var site=site_of(g,node)
   var out=-way
   if site!=null:

@@ -16,6 +16,7 @@ var owner:Array=[]               # The node a shape belongs to, or null.
 var struck=-1                    # What the last line of cast() met.
 var stamp:=PackedInt32Array()
 var turn=0
+var rafts:Array=[]               # Ships: shapes that move as one. Each has solids, at, back and reach.
 
 func build(g):
  var skip={}
@@ -36,6 +37,24 @@ func build(g):
  gather(g.full_world.gorge.places,skip)
  for prop in g.roads.standing: add(prop[1],prop[0],false)
  g.roads.standing.clear()
+
+# A group of shapes in the axes of something that sails. shift() moves it.
+class Raft:
+ var solids
+ var at:=Transform3D.IDENTITY
+ var back:=Transform3D.IDENTITY
+ var reach=0.
+
+func raft(reach:float) -> Raft:
+ var r=Raft.new()
+ r.solids=get_script().new()
+ r.reach=reach
+ rafts.append(r)
+ return r
+
+static func shift(r:Raft,at:Transform3D):
+ r.at=at
+ r.back=at.affine_inverse()
 
 func gather(node:Node,skip:Dictionary):
  for child in node.get_children():
@@ -104,6 +123,11 @@ func close_to(p:Vector3,reach:float) -> Array[int]:
 # Returns the way out as a vector, or zero.
 func push(p:Vector3,r:float,below:float,above:float) -> Vector3:
  var best=Vector3.ZERO
+ for other in rafts:
+  var q:Vector3=other.back*p
+  if Vector2(q.x,q.z).length()>other.reach+r: continue
+  var way:Vector3=other.at.basis*other.solids.push(q,r,below,above)
+  if way.length_squared()>best.length_squared(): best=way
  for id in close_to(p,r):
   if base[id]>p.y+above or rise[id]<p.y-below: continue
   var local=into[id]*p
@@ -135,6 +159,9 @@ func push(p:Vector3,r:float,below:float,above:float) -> Vector3:
 # Highest top under a point, from a given height down. -INF when there is none.
 func top(x:float,z:float,from:float) -> float:
  var high=-INF
+ for other in rafts:
+  var q:Vector3=other.back*Vector3(x,from,z)
+  if Vector2(q.x,q.z).length()<other.reach: high=maxf(high,other.solids.top(q.x,q.z,q.y)+other.at.origin.y)
  var here=cells.get(Vector2i(floori(x/CELL),floori(z/CELL)))
  if here==null: return high
  for id in here:
@@ -205,4 +232,10 @@ func cast(from:Vector3,to:Vector3) -> float:
    if enter<leave and enter>0.:
     best=enter
     struck=id
+ for other in rafts:
+  if other.at.origin.distance_to(from+span*.5)>other.reach+span.length()*.5: continue
+  var share:float=other.solids.cast(other.back*from,other.back*to)
+  if share>=best: continue
+  best=share
+  struck=-1
  return best

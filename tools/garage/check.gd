@@ -73,7 +73,7 @@ func models():
   for part in ["body","cradle","barrel","wheel"]:
    var mesh=v.kit.mesh(id,part)
    total+=mesh.surface_get_array_index_len(0)/3*(4 if part=="wheel" else 1)
-   assert(mesh.get_surface_count()==1)
+   assert(mesh.get_surface_count()==(2 if part=="body" else 1))   # The second one is glass.
   var box=v.kit.mesh(id,"body").get_aabb()
   assert(total<26000 and box.size.z<s.long+1.2 and box.size.x<s.wide+.6 and box.position.y>.05,id)
   assert(close(v.kit.mesh(id,"wheel").get_aabb().size.y,s.r*2.,.05),id)

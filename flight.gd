@@ -150,6 +150,7 @@ var timer = 0.
 var cooldown = 0.
 var reload_time = 0.
 var state = "TIDEHAWK"
+var airborne=false        # The pilot left this game for the title, and can come back to it.
 var release_history:Array=[]
 var changelog_open=false
 var changelog_page=0
@@ -996,22 +997,22 @@ var benchmark
 func start_benchmark():
  # The test rebuilds the world when it ends, so keep what is done so far.
  if begun(): save_checkpoint()
- benchmark=preload("res://grove_benchmark.gd").new()
+ benchmark=preload("res://benchmark.gd").new()
  benchmark.begin(self)
 
 func _notification(what):
  if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-  if benchmark and benchmark.phase<benchmark.LEVELS.size():
+  if benchmark and benchmark.running():
    benchmark.interrupted=true
    hud.queue_redraw()
   fingers.clear()
   atlas.touches.clear()
-  if state=="": state="PAUSED"
+  if state=="" and not benchmark: state="PAUSED"
   haptics.stop(self)
  elif what==NOTIFICATION_WM_GO_BACK_REQUEST: go_back()
 
 func go_back():
- if state=="TIDEHAWK" and not (hangar.opened or preferences.opened or saves.opened or changelog_open or benchmark):
+ if state=="TIDEHAWK" and not (hangar.opened or preferences.opened or saves.opened or saves.starting or changelog_open or benchmark):
   get_tree().quit()
   return
  var e=InputEventKey.new()
@@ -1059,14 +1060,21 @@ func _input(e):
   saves.handle(self,e,tap)
   hud.queue_redraw()
   return
+ if saves.starting:
+  saves.handle_starting(self,e,tap)
+  hud.queue_redraw()
+  return
  if state in ["TIDEHAWK","PAUSED"] and not changelog_open:
+  if state=="TIDEHAWK" and under_way() and ((tap and title_button(5).has_point(e.position)) or (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_N) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_B)):
+   saves.ask_new(self)
+   hud.queue_redraw()
+   return
   if (tap and saves_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_F5) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X):
    saves.open(self)
    hud.queue_redraw()
    return
   if state=="PAUSED" and ((tap and menu_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_BACKSPACE) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK)):
-   state="TIDEHAWK"
-   hud.queue_redraw()
+   to_menu()
    return
   if (tap and hangar_button_rect().has_point(e.position)) or (e is InputEventKey and e.pressed and e.keycode==KEY_H) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_SHOULDER):
    hangar.opened=true
@@ -1405,7 +1413,7 @@ func roof_at(p:Vector2,margin:float=0.) -> AABB:
 
 func flight_surface(p:Vector2) -> float:
  var ground=atmosphere.ground_at(p)
- ground=maxf(ground,roof_at(p,CitadelDistrict.ROTOR_MARGIN).end.y)
+ ground=maxf(ground,maxf(operations.top_at(p),roof_at(p,CitadelDistrict.ROTOR_MARGIN).end.y))
  return maxf(roads.deck(p),maxf(ground,full_world.pass_roof(p)))
 
 func advance_flight(axis:Vector2,dt:float):
@@ -1578,7 +1586,7 @@ func controls(dt):
    aim_point=met.p
   weapons.launch(craft,aim_point,target,heavy,round_power,ammo,world_zones.power(ammo) if ammo!="" else 0,met)
   gunshot(craft.position,70.)
-  gunshot(aim_point,22.)
+  gunshot(aim_point,22.,craft.position)
  trigger_buffer-=dt
  rocket_buffer-=dt
  if impacts.landed:
@@ -1590,8 +1598,9 @@ func controls(dt):
  craft.rotation.z=lerpf(clampf(-local.x*.007-lean.x*.010,-.36,.36),craft.rotation.z,impacts.ease)
 
 # Anybody peaceful within reach of a gun or of where its round lands gets away from it.
-func gunshot(point:Vector3,reach:float):
- townsfolk.gunfire(point,reach)
+# from is where the gun is, when the noise is that of a round that lands.
+func gunshot(point:Vector3,reach:float,from=null):
+ townsfolk.gunfire(point,reach,from)
  wildlife.startle(point,reach)
 
 # Damage of the next cannon round, from the fitted ammo and High Ground.
@@ -1862,6 +1871,9 @@ func update_survey(dt:float):
   save_checkpoint()
 
 func _physics_process(dt):
+ if benchmark:
+  if not benchmark.running(): return
+  benchmark.open()
  if state=="":
   timer+=dt
   cooldown-=dt
@@ -1873,6 +1885,7 @@ func _physics_process(dt):
   if walker.active: walker.advance(self,dt)
   elif rover.active: rover.advance(self,dt)
   elif mayday.falling: mayday.fall(self,dt)
+  elif benchmark: benchmark.fly(self,dt)
   else: controls(dt)
   if rover.placed and not rover.active and rover.water(): rover.sea.idle(rover,self,dt)
   rover.mines.advance(self,dt)
@@ -1886,6 +1899,9 @@ func _physics_process(dt):
   defenses.advance(self,dt)
   blaze.advance(self,dt)
   lamps.advance(self,dt)
+  if benchmark:
+   benchmark.shut()
+   return
   mission(dt)
   if state=="" and flying() and not mayday.falling: trial.advance(self,previous,dt)
   if world_zones.scan(player.position): save_checkpoint()
@@ -1896,6 +1912,10 @@ func _physics_process(dt):
 func _process(dt):
  if benchmark:
   benchmark.tick(self)
+  if not benchmark.running(): return
+  benchmark.open()
+  update_view(minf(dt,.066))
+  benchmark.shut()
   return
  dt=min(dt,.066)
  update_view(dt)
@@ -1913,7 +1933,7 @@ func vegetation(hub:Vector3,strength:float,focus:Vector3,budget=1):
 
 func populate_forest(budget=1):
  forest.stream(self,cam.position,budget)
- var seen=state=="" and camera_mode!=CameraMode.NOSE and not walker.active and not benchmark and cam.position.distance_squared_to(player.position)>9.
+ var seen=state=="" and camera_mode!=CameraMode.NOSE and not walker.active and cam.position.distance_squared_to(player.position)>9.
  forest.part(player.position,(6.5 if player==craft else 4.5) if seen else 0.)
 
 func update_view(dt):
@@ -2132,11 +2152,19 @@ func label(p,t,size=20,color=Color.WHITE,center=false):
 func ring(p,r,c):
  hud.draw_arc(p,r,0,TAU,64,c,2.5,true)
 
+# The row of buttons on the title, from left to right. Number 5, NEW GAME, stands beside RESUME.
+func title_row() -> Array: return [0,5,1,2,3,4] if under_way() else [0,1,2,3,4]
+
+func title_width(index:int) -> float:
+ return [206.,184.,172.,158.,186.,186.][index] if under_way() else [232.,192.,186.,184.,192.,0.][index]
+
 func title_button(index:int) -> Rect2:
- var widths=[232.,192.,186.,184.,192.]
- var left=(hud.size.x-1034.)*.5
- for previous in index: left+=widths[previous]+12.
- return Rect2(left,hud.size.y-91.,widths[index],53.)
+ var row=title_row()
+ var left=(hud.size.x-row.reduce(func(sum,i): return sum+title_width(i)+12.,-12.))*.5
+ for i in row:
+  if i==index: return Rect2(left,hud.size.y-91.,title_width(i),53.)
+  left+=title_width(i)+12.
+ return Rect2(-999.,-999.,0.,0.)
 
 func hangar_button_rect() -> Rect2:
  return title_button(1) if state=="TIDEHAWK" else hangar.button()
@@ -2152,14 +2180,29 @@ func menu_button_rect() -> Rect2: return Rect2(802.,44.,234.,60.)
 # A game on file can be continued.
 func begun() -> bool: return stage>0 or sortie_complete or not world_zones.destroyed.is_empty()
 
+# There is a game to go back to: on file, or still in the air behind the title.
+func under_way() -> bool: return begun() or airborne
+
+# From the pause screen to the title. The game waits there, and progress goes on file.
+func to_menu():
+ if begun() and not checkpoint_path.is_empty(): save_checkpoint()
+ airborne=true
+ state="TIDEHAWK"
+ hud.queue_redraw()
+
 func draw_title():
- title_art.backdrop(hud)
- var area=Rect2((hud.size.x-1090.)*.5,hud.size.y-114.,1090.,114.)
+ title_art.backdrop(hud,preferences.calm())
+ var words={0:"RESUME  /  A" if under_way() else "START  /  A",5:"NEW GAME  /  B",1:"HQ HANGAR  /  RB",2:"SETTINGS  /  LB",3:"SAVES  /  X",4:"CHANGELOG  /  Y"}
+ var row=title_row()
+ var left=title_button(row[0]).position.x-28.
+ var area=Rect2(left,hud.size.y-114.,hud.size.x-left*2.,114.)
  title_art.paper(hud,area)
- var captions=["CONTINUE  /  A" if begun() else "START  /  A","HQ HANGAR  /  RB","SETTINGS  /  LB","SAVES  /  X","CHANGELOG  /  Y"]
- for index in captions.size():
-  title_art.button(hud,title_button(index),captions[index],index==0)
- title_art.caption(hud,area.position+Vector2(0.,100.),release_label(0),16,area.size.x)
+ for index in row: title_art.button(hud,title_button(index),words[index],index==0)
+ var note=release_label(0)
+ if sortie_complete: note+="      /      YOUR GAME: %d OF %d SITES FREED"%[stage+world_zones.liberated.size(),world_zones.POSITIONS.size()-1]
+ elif stage>0: note+="      /      YOUR GAME: %d OF 3 CREWS HOME"%stage
+ title_art.caption(hud,area.position+Vector2(0.,100.),note,16,area.size.x)
+ if saves.starting: saves.draw_starting(self)
 
 func display():
  if benchmark:

@@ -10,35 +10,12 @@ shader_type spatial;
 instance uniform vec4 motion : instance_index(0)=vec4(0.,0.,.7,0.);
 // How worn it is, from 0 to 1, and where on the sheet it starts.
 instance uniform vec4 history : instance_index(1)=vec4(.22,.1,.4,0.);
-// What crashes and gunfire did to it. See dents.gd for the bits in x. y is soot from 0 to 1.
-instance uniform vec4 harm : instance_index(2)=vec4(0.);
-// How far the nose and the tail are pushed in, half the length and half the width.
-instance uniform vec4 crush : instance_index(3)=vec4(0.,0.,2.,.8);
-// Bullet marks on the left, the right, the nose and the tail, from 0 to 1.
-instance uniform vec4 marks : instance_index(4)=vec4(0.);
+#include "res://dents.gdshaderinc"
 varying float belt;
+varying float buckled;
 varying float upright;
 varying vec3 spot;      // In the body's own metres.
 varying vec3 turned_to; // Which way this part faces.
-varying float buckled;
-
-float lot(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-
-// Splinters: x is how far inside one a point lies, y and z two numbers of its own.
-vec3 splinter(vec2 p){
- vec2 id=floor(p);
- vec2 f=p-id;
- vec3 best=vec3(9.,0.,0.);
- float second=9.;
- for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){
-  vec2 o=vec2(float(x),float(y));
-  vec2 h=vec2(lot(id+o),lot(id+o+19.3));
-  float d=length(o+h*.92-f);
-  if(d<best.x){ second=best.x; best=vec3(d,h); }
-  else second=min(second,d);
- }
- return vec3(second-best.x,best.yz);
-}
 
 void vertex(){
  upright=1.-abs(NORMAL.y);
@@ -91,17 +68,10 @@ void vertex(){
   p.x+=mid;
   VERTEX=p+hub;
  }
- // Sheet metal folds in where it was hit. Points that touch stay together.
  if(crush.x+crush.y>.001 && (UV2.y<.01 || UV2.y>35.)){
-  float front=step(spot.z,0.);
-  float deep=front>.5 ? crush.x : crush.y;
-  float near=clamp((abs(spot.z)-crush.z*.42)/(crush.z*.58),0.,1.);
-  vec3 cell=floor(spot*vec3(3.1,4.,3.3)+.5);
-  float h=lot(cell.xy+cell.z*7.);
-  buckled=near*min(1.,deep*3.2);
-  VERTEX.z+=(front*2.-1.)*deep*near*(.55+.75*h);
-  VERTEX.y+=deep*near*(1.-near)*(1.1+h)*step(.55,spot.y);
-  VERTEX.x*=1.-deep*near*.22*h;
+  vec4 fold=folded(spot);
+  VERTEX+=fold.xyz-spot;
+  buckled=fold.w;
  }
 }
 

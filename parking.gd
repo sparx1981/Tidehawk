@@ -79,7 +79,6 @@ func leave(g,r,kind:String,q:Vector2,dir:Vector2) -> Parked:
  p.node=MeshInstance3D.new()
  var kit=g.hostiles.kit
  p.node.mesh=kit.mesh(kind)
- p.node.material_override=kit.steel
  p.node.visibility_range_end=430.
  p.node.lod_bias=kit.LESS
  add_child(p.node)

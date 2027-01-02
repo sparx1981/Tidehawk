@@ -104,6 +104,8 @@ class Captive:
  var stride=0.
  var stuck=0.
  var look=0.
+ var aimed=-1              # Which point of the way they head for, and how close they have been.
+ var near=INF
 
 var yards:Array[Yard]=[]
 var offered=-1
@@ -588,9 +590,10 @@ func carried() -> int:
 func vehicle(g) -> Dictionary:
  if g.walker.active: return {}
  if g.rover.active: return {"p":g.rover.base,"reach":g.rover.shape.long*.5+2.2,"still":g.rover.velocity.length()<2.5,"full":g.rover.spec.get("seats",2)==0}
- return {"p":g.craft.position,"reach":4.6,"still":g.speed.length()<2.5 and (g.impacts.landed or g.craft.position.y-g.atmosphere.ground_at(flat(g.craft.position))<4.)}
+ return {"p":g.craft.position,"reach":4.6,"still":g.speed.length()<2.5 and (g.impacts.landed or g.craft.position.y-maxf(g.operations.top_at(flat(g.craft.position)),g.atmosphere.ground_at(flat(g.craft.position)))<4.)}
 
-func follow(g,y:Yard,c:Captive,dt:float):
+# y keeps a trail, and c is one who walks along it: a captive, or a guest of a mission.
+func follow(g,y,c,dt:float):
  var w=g.walker
  if w.active and c.slot==0 and w.grounded and (y.trail.is_empty() or y.trail[-1].distance_to(w.feet)>.8): y.trail.append(w.feet)
  var p:Vector3=c.node.position
@@ -606,7 +609,9 @@ func follow(g,y:Yard,c:Captive,dt:float):
     if g.hostiles.clock>refused+9.:
      refused=g.hostiles.clock
      g.hostiles.say("ONLY ONE SEAT   /   FETCH A CAR OR THE HELICOPTER",3.5)
-   elif seat.still: board(g,y,c)
+   elif seat.still:
+    if y is Yard: board(g,y,c)
+    else: y.seated(g,c)
    else: pose(c,0.,dt)
    return
  elif apart(p,aim)<stop:
@@ -625,7 +630,19 @@ func follow(g,y:Yard,c:Captive,dt:float):
  var q=p+way.normalized()*minf(way.length(),pace*dt)
  q.y=w.floor_at(g,q.x,q.z,p.y)
  q+=g.impacts.solids.push(q+Vector3.UP*.56,.26,0.,.8).slide(Vector3.UP)
- c.stuck=c.stuck+dt if apart(p,q)<pace*dt*.25 else 0.
+ if q.y<-.6 and p.y>-.6:
+  # No further than the end of a jetty.
+  if not seat.is_empty() and apart(p,aim)<stop+4.2 and seat.still and not seat.get("full",false) and not y is Yard: y.seated(g,c)
+  else: pose(c,0.,dt)
+  return
+ # Stuck is who stands still, or gets no closer to the next point of the way.
+ var slow=apart(p,q)<pace*dt*.25
+ if c.at<y.trail.size():
+  if c.at!=c.aimed or apart(q,to)<c.near-.05:
+   c.aimed=c.at
+   c.near=apart(q,to)
+  else: slow=true
+ c.stuck=c.stuck+dt if slow else 0.
  if c.stuck>2.: # A bush or a corner never ends a rescue.
   c.stuck=0.
   q=Vector3(to.x,w.floor_at(g,to.x,to.z,maxf(p.y,to.y)),to.z)
@@ -633,7 +650,7 @@ func follow(g,y:Yard,c:Captive,dt:float):
  c.node.rotation.y=rotate_toward(c.node.rotation.y,atan2(-way.x,-way.z),dt*9.)
  pose(c,apart(p,q)/maxf(dt,.0001),dt)
 
-func pose(c:Captive,pace:float,dt:float):
+func pose(c,pace:float,dt:float):
  c.stride=move_toward(c.stride,Cast.stride_at(pace),dt*5.)
  c.steps=fposmod(c.steps+pace*dt*TAU/Cast.carry(Cast.card(c.node),c.stride,pace),TAU)
  Cast.step(c.node,c.steps,c.stride,0.,.5+.5*sin(c.look*3.))

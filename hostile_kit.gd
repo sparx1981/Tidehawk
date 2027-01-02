@@ -18,36 +18,55 @@ const PARTS=["technical","technical_gun","truck","tanker","flak","flak_gun","che
  "boat","boat_gun","seaplane","hangar","tank","tank_gun","sam","sam_gun",
  "bunker","radar","radar_gun","juggernaut","juggernaut_gun",
  "frigate","deckgun","deckgun_gun","ciws","ciws_gun","jet","camp","missile","crate","pad",
- "wreck_scout","wreck_plane","wreck_cargo","recorder","stash","raft","transformer"]
+ "wreck_scout","wreck_plane","wreck_cargo","recorder","stash","raft","transformer",
+ "vent","generator","crusher","conveyor","slipper"]
 const Mason=preload("res://walls/mason.gd")
 var meshes={}
 var paint:ShaderMaterial
-var charred:StandardMaterial3D
+var charred:ShaderMaterial
+var glass:ShaderMaterial
 
 func _init():
  paint=Mason.coats()[1]
  steel=ShaderMaterial.new()
  steel.shader=preload("res://machine.gdshader")
  steel.set_shader_parameter("wear",preload("res://wear.png"))
+ steel.set_shader_parameter("tyre_print",preload("res://materials/tyre.png"))
  steel.set_shader_parameter("age",preload("res://walls/age.webp"))
- charred=StandardMaterial3D.new()
- charred.albedo_color=Color("1f1c1a")
- charred.roughness=.96
+ glass=ShaderMaterial.new()
+ glass.shader=preload("res://pane.gdshader")
+ glass.set_shader_parameter("wear",preload("res://wear.png"))
+ charred=ShaderMaterial.new()
+ charred.shader=preload("res://charred.gdshader")
 
 func mesh(key:String) -> ArrayMesh:
  if not meshes.has(key): meshes[key]=shape(key).commit()
- return meshes[key]
+ return glaze(meshes[key],base(key))
+
+# A model with windows brings its own two materials, so nothing may be laid over it.
+func glaze(mesh:ArrayMesh,cover:Material) -> ArrayMesh:
+ if mesh.get_surface_count()==2 and mesh.surface_get_material(1)==null:
+  mesh.surface_set_material(0,cover)
+  mesh.surface_set_material(1,glass)
+ return mesh
+
+# Puts a cover over whatever model a node holds, and glass in its windows.
+func cover(node:MeshInstance3D,with:Material):
+ var glazed=node.mesh and node.mesh.get_surface_count()==2
+ if glazed: glaze(node.mesh,with)
+ node.material_override=null if glazed else with
 
 func shape(key:String) -> RefCounted:
  # Buildings know which scan covers each part. Wheels use that place for how they turn.
- var f=Forge.new() if coat(key)!=paint else Trim.new()
- call("make_"+key,f)
+ var f=Forge.new() if base(key)!=paint else Trim.new()
+ if key in Cabins.CREW: Cabins.crew(f,key)
+ else: call("make_"+key,f)
  return f
 
 static func catalogue() -> Dictionary:
  var kit=new()
- return {"name":"kit","keys":PARTS+PARKED,"shape":func(key): return kit.shape(key),
-  "sources":["res://forge.gd","res://motor_pool.gd","res://stores.gd","res://forts.gd","res://raiders.gd","res://walls/trim.gd","res://hostile_kit.gd"]}
+ return {"name":"kit","keys":PARTS+PARKED+Cabins.CREW,"shape":func(key): return kit.shape(key),
+  "sources":["res://forge.gd","res://cabins.gd","res://motor_pool.gd","res://stores.gd","res://forts.gd","res://raiders.gd","res://works.gd","res://walls/trim.gd","res://hostile_kit.gd"]}
 
 # Has every model ready now, not during a fight.
 func weld():
@@ -71,6 +90,7 @@ func piece(parent:Node3D,key:String,p=Vector3.ZERO) -> MeshInstance3D:
  parent.add_child(node)
  node.position=p
  settle(node,made*7)
+ if key in GLAZED: seat(node,key,"trooper" if key in ROLLING or key=="boat" else "pilot")
  made+=1
  return node
 
@@ -86,13 +106,37 @@ const Motors=preload("res://motor_pool.gd")
 const Stores=preload("res://stores.gd")
 const Forts=preload("res://forts.gd")
 const Raiders=preload("res://raiders.gd")
+const Works=preload("res://works.gd")
 const Trim=preload("res://walls/trim.gd")
-const ROLLING=["pickup","farmtruck","bluetruck","freight","technical","truck","tanker","tank","juggernaut"]
-const PARKED=["pickup","farmtruck","bluetruck","freight","cache","bale"]
+const ROLLING=["strongbox","pickup","farmtruck","bluetruck","freight","technical","truck","tanker","tank","juggernaut"]
+const Cabins=preload("res://cabins.gd")
+const PARKED=["strongbox","pickup","farmtruck","bluetruck","freight","cache","bale"]
 const TURRETS=["tank_gun","juggernaut_gun"]
 var steel:ShaderMaterial
 
-func coat(key:String) -> ShaderMaterial: return steel if key in ROLLING or key in TURRETS else paint
+const GLAZED=["strongbox","pickup","farmtruck","bluetruck","freight","technical","truck","tanker","boat","seaplane","jet"]
+# What to lay over a model: nothing if it has windows.
+func coat(key:String) -> ShaderMaterial: return null if key in GLAZED else base(key)
+
+func base(key:String) -> ShaderMaterial: return steel if key in ROLLING or key in TURRETS else paint
+
+# Whoever was at the wheel has gone.
+static func unseat(node:Node):
+ for person in node.find_children("helm*","MeshInstance3D",true,false): person.queue_free()
+
+# Puts somebody at the wheel. They are too small to see from far off.
+func seat(node:Node3D,key:String,who:String) -> MeshInstance3D:
+ var at:Array=Cabins.seat_of(key)
+ if at.is_empty(): return null
+ var person=MeshInstance3D.new()
+ person.mesh=mesh(who)
+ person.material_override=paint
+ person.name="helm"
+ person.visibility_range_end=110.
+ person.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ node.add_child(person)
+ person.transform=Transform3D(Basis.from_scale(Vector3.ONE*at[1]),at[0])
+ return person
 
 func make_pickup(f:Forge): Motors.pickup(f,"a9b08a","")
 func make_farmtruck(f:Forge): Motors.pickup(f,"8f3b2c","farm")
@@ -101,6 +145,7 @@ func make_freight(f:Forge): Motors.freight(f)
 func make_technical(f:Forge): Motors.pickup(f,"8a7650","gun")
 func make_technical_gun(f:Forge): Motors.heavy_gun(f)
 func make_truck(f:Forge): Motors.army_truck(f)
+func make_strongbox(f:Forge): Motors.strongbox(f)
 func make_tanker(f:Forge): Motors.tank_truck(f)
 func make_tank(f:Forge): Motors.tank(f,"5a5940",false)
 func make_tank_gun(f:Forge): Motors.turret(f,"5a5940",false)
@@ -132,6 +177,10 @@ func make_depot(f:Forge):
  Forts.depot(f)
 
 func make_transformer(f:Forge): Forts.transformer(f)
+func make_vent(f:Forge): Works.vent(f)
+func make_generator(f:Forge): Works.generator(f)
+func make_crusher(f:Forge): Works.crusher(f)
+func make_conveyor(f:Forge): Works.conveyor(f)
 
 func make_missile(f:Forge): Stores.missile(f)
 
@@ -145,6 +194,7 @@ func make_pad(f:Forge):
  Forts.pad(f)
 
 func make_boat(f:Forge): Raiders.boat(f)
+func make_slipper(f:Forge): Raiders.slipper(f)
 
 func make_boat_gun(f:Forge):
  make_technical_gun(f)

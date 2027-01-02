@@ -1,5 +1,8 @@
-// What the alpha of a vertex colour covers: 0 a lit lens, .25 glass, .5 cloth and rubber, 1 painted metal.
+// What the alpha of a vertex colour covers: 0 a lit lens, .25 glass, .5 cloth and rubber,
+// .6 the printed band of a tyre, 1 painted metal.
 uniform sampler2D wear : filter_linear_mipmap, repeat_enable;
+// The lettering round a tyre, half a turn of it. Its place comes in UV.
+uniform sampler2D tyre_print : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 
 // Softened edges, where paint rubs off.
 float turned(vec3 normal,vec3 view_point){
@@ -17,6 +20,11 @@ void paintwork(vec2 uv,vec4 ink,vec3 normal,vec3 view_point,out vec3 albedo,out 
  albedo=ink.rgb*mix(mix(.70,1.16,grime.g),1.,lamp);
  // Cloth is mottled and dull.
  albedo=mix(albedo,ink.rgb*mix(.62,1.22,smoothstep(.30,.70,fine.g*.65+grime.r*.35)),soft);
+ // Cream letters, rubbed and dusty like the tyre itself.
+ if(abs(ink.a-.6)<.03){
+  float letter=smoothstep(.30,.62,texture(tyre_print,uv).r);
+  albedo=mix(albedo,vec3(.70,.67,.58)*mix(.55,1.05,fine.g)*mix(.75,1.,grime.r),letter*mix(.80,.96,grime.g));
+ }
  // Where a softened edge turns, paint has rubbed down to lighter metal.
  float edge=turned(normal,view_point)*steel;
  float chipped=edge*smoothstep(.34,.62,fine.r*.6+grime.g*.4);

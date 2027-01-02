@@ -25,6 +25,7 @@ func run():
  print("length ",total," peak ",worst," local ",local_peak)
  junctions(g)
  standing(g)
+ surfaces(g)
  var crossing=0
  var patches=0
  var tested=0
@@ -49,13 +50,14 @@ func run():
       buried+=1
       print("buried junction ",p)
    continue
-  # SurfaceTool can reorder vertices while computing tangents. Follow
-  # the indices of the two carriageway quads, excluding buried skirts.
-  for i in range(0,ids.size(),24):
-   for edge in [[6,8],[12,14],[13,16],[7,8],[13,14]]:
+  # Every face of the carriageway, holes included, but not the buried skirts.
+  var lane=arrays[Mesh.ARRAY_TEX_UV]
+  for i in range(0,ids.size(),3):
+   if absf(lane[ids[i]].x)>1.01 or absf(lane[ids[i+1]].x)>1.01 or absf(lane[ids[i+2]].x)>1.01: continue
+   for edge in [[0,1],[1,2]]:
     var a=v[ids[i+edge[0]]]
     var b=v[ids[i+edge[1]]]
-    for fraction in [.25,.5,.75]:
+    for fraction in [.25,.75]:
      var p=a.lerp(b,fraction)
      var delta=g.height(p.x,p.z)-p.y
      tested+=1
@@ -65,7 +67,7 @@ func run():
       if buried<8: print("buried ",p," by ",delta)
  print("samples ",tested," buried ",buried," worst ",depth)
  assert(tested>400000 and buried==0)
- assert(roads.kit.size()==7)
+ assert(roads.kit.size()==8)
  assert(roads.parking.fleet.size()>40)
  print("patches ",patches," reserved ",crossing," panels ",roads.farms.panels," vehicles ",roads.parking.fleet.size())
  assert(patches>=60 and crossing>1000)
@@ -82,7 +84,8 @@ func run():
  assert(not history.head.visible and not history.brake.visible)
  print("PASS junctions, fence runs, pooled impacts, headlight and brake cutoff")
  assert(roads.deck(Vector2(-185,-200))>1.)
- assert(worst<.106 and local_peak<.086)
+ # Worn roads roll a little, on top of the steepest climb of .105.
+ assert(worst<.116 and local_peak<.086,str([worst,local_peak]))
  for mode in [g.CameraMode.CHASE,g.CameraMode.NOSE]:
   g.camera_mode=mode
   g.craft.rotation=Vector3(0,PI,0)
@@ -180,6 +183,7 @@ func junctions(g):
 # Wheels and feet stand on the road that is drawn, on junctions and bridges too.
 func standing(g):
  var n=0
+ var pits=0
  for node in g.roads.get_children():
   if not node is MeshInstance3D or not (node.layers&(1<<11)): continue
   for q in node.mesh.get_surface_count():
@@ -187,6 +191,7 @@ func standing(g):
    var v:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
    var uv:PackedVector2Array=a[Mesh.ARRAY_TEX_UV]
    var ids=a[Mesh.ARRAY_INDEX]
+   var marks:PackedByteArray=a[Mesh.ARRAY_CUSTOM1]
    var plain:bool=ids==null or ids.is_empty()
    for t in range(0,v.size() if plain else ids.size(),9):
     var i=[t,t+1,t+2] if plain else [ids[t],ids[t+1],ids[t+2]]
@@ -194,9 +199,11 @@ func standing(g):
     if absf(uv[i[0]].x)>1.01 or absf(uv[i[1]].x)>1.01 or absf(uv[i[2]].x)>1.01: continue
     var p:Vector3=(v[i[0]]+v[i[1]]+v[i[2]])/3.
     var stand=maxf(g.height(p.x,p.z),g.roads.deck(Vector2(p.x,p.z)))
-    assert(absf(p.y-stand)<.06,"%s stands at %.2f"%[p,stand])
+    var sunk=maxi(marks[i[0]*4+3],maxi(marks[i[1]*4+3],marks[i[2]*4+3]))
+    assert(absf(p.y-stand)<(.06 if sunk<4 else .085),"%s stands at %.2f"%[p,stand])
+    if sunk>120: pits+=1
     n+=1
- assert(n>30000,str(n))
+ assert(n>30000 and pits>500,str([n,pits]))
  # Nobody gets in under a solid bank, but one may pass under a bridge.
  var banks=0
  for c in g.roads.courses:
@@ -207,7 +214,70 @@ func standing(g):
    var low:float=g.roads.surface(p,ground+.5,ground)
    if absf(low-c[1][i])<.15: banks+=1
  assert(banks>5,str(banks))
- print("PASS wheels stand on the road that is drawn in ",n," places, and nobody drives in under ",banks," banks")
+ print("PASS wheels stand on the road that is drawn in ",n," places, ",pits," of them in holes, and nobody drives in under ",banks," banks")
+
+# Setts, earth and asphalt by place, the same on both sides of every junction, and holes
+# that a car feels and hears.
+func surfaces(g):
+ var w=g.roads.wear
+ var whole:float=w.counts[3]
+ assert(w.counts[0]>600 and w.counts[1]>300)
+ assert(w.counts[2]>whole*.08 and w.counts[2]<whole*.3,str(w.counts))
+ assert(w.counts[4]>whole*.06 and w.counts[4]<whole*.35,str(w.counts))
+ var deep:Array=[]
+ var mouths=0
+ for s in g.roads.joints.strips:
+  for q in s.pits:
+   assert(absf(q.off)+q.radius<=s.width+.01)
+   var i:int=clampi(s.along.bsearch(q.at),1,s.points.size()-1)
+   assert(not s.wet[i] and not s.filled(q.at))
+   if q.kind==0 and q.depth>.095 and q.radius>.75 and s.seal[i]>.9 and s.made[i].r<.01: deep.append([s,q,i])
+  for i in s.points.size():
+   if not s.large or not s.ways.any(func(m): return absf(m[0]-s.along[i])<.01): continue
+   mouths+=1
+   assert(s.made[i].is_equal_approx(w.kind(s.points[i],s.heights[i])) and s.slant[i]==0.)
+ assert(deep.size()>8 and mouths>100,str([deep.size(),mouths]))
+ # Quiet on good asphalt, loud on setts.
+ var loud=0.
+ var calm=1.
+ for s in g.roads.joints.strips:
+  if not s.large: continue
+  for i in range(4,s.points.size()-4,7):
+   if s.filled(s.along[i]) or s.wet[i]: continue
+   if s.made[i].r>.98: loud=maxf(loud,g.roads.rattle(s.points[i]))
+   elif s.made[i].r<.01 and s.made[i].g<.01 and s.seal[i]>.98: calm=minf(calm,g.roads.rattle(s.points[i]))
+ assert(loud>.9 and calm<.05,str([loud,calm]))
+ g.rover.dress("badger")
+ # Drive one wheel through a hole: the car dips, leans and can be heard.
+ var felt=0
+ for pick in deep.slice(0,6):
+  var s=pick[0]
+  var q=pick[1]
+  var dir:Vector2=s.way(q.at)
+  var side=Vector2(-dir.y,dir.x)
+  var middle:Vector2=s.at(q.at)
+  var line=s.facing(pick[2])*q.off
+  var r=g.rover
+  var wheel:float=r.shape.wide*.5-r.shape.tyre*.5
+  var centre=middle+line-line.normalized()*wheel
+  var from=centre-dir*7.
+  r.base=Vector3(from.x,g.roads.deck(from),from.y)
+  r.yaw=atan2(-dir.x,-dir.y)
+  r.up=Vector3.UP
+  r.grounded=true
+  r.velocity=Vector3(dir.x,0.,dir.y)*11.
+  r.paved=true
+  r.thump=0.
+  var least=1.
+  var most=0.
+  for step in 80:
+   r.base+=r.velocity*Vector3(1.,0.,1.)/60.
+   r.rest(g,1./60.)
+   least=minf(least,r.thump)
+   most=maxf(most,r.thump)
+  if most>.2: felt+=1
+ assert(felt>=4,str(felt))
+ print("PASS ",w.counts[0]," holes and ",w.counts[1]," dips, ",int(w.counts[2])," m of setts and ",int(w.counts[4])," m of earth in ",int(whole)," m of road, and ",felt," of 6 holes felt by a wheel")
 
 func near(j,p:Vector2) -> bool:
  for n in j.nodes: if n.pos.distance_to(p)<n.radius+9.: return true

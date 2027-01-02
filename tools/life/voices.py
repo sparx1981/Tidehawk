@@ -343,6 +343,35 @@ def crunch(rng, span=.7):
     return out * env(len(s), .001, .2)
 
 
+def skid(rng, span=1.15):
+    """Tyres that lock on a dry road: two rubber notes that bend and tear."""
+    s = t(span)
+    wob = .012 * np.sin(2 * np.pi * 23 * s) + .02 * np.cumsum(rng.standard_normal(len(s))) / np.sqrt(RATE)
+    fall = 1 - .16 * s / span
+    one = np.sin(2 * np.pi * np.cumsum(905 * fall * (1 + wob)) / RATE)
+    two = np.sin(2 * np.pi * np.cumsum(1210 * fall * (1 - wob)) / RATE + 1.1)
+    tear = band(rng.standard_normal(len(s)), 700, 3800)
+    out = .55 * np.tanh(1.8 * one) + .34 * np.tanh(1.6 * two) + .62 * tear * (.7 + .3 * np.sin(2 * np.pi * 61 * s))
+    return out * np.minimum(1., s * 16.) * np.exp(-np.maximum(0., s - .55) * 4.6) * env(len(s), .01, .3)
+
+
+def rattle(rng, span=1.8):
+    """Tyres on setts and stones, heard from the cab: a quick run of soft knocks over a low rumble. It loops."""
+    n = int(RATE * span)
+    out = np.zeros(n)
+    beats = int(span * 21)
+    for i in range(beats):
+        at = int((i + rng.uniform(-.28, .28)) / beats * n)
+        long = int(RATE * .07)
+        s = np.arange(long) / RATE
+        knock = np.sin(2 * np.pi * rng.uniform(74, 128) * s) * np.exp(-s * 62.) + .5 * np.sin(2 * np.pi * rng.uniform(210, 420) * s) * np.exp(-s * 120.)
+        out[(np.arange(long) + at) % n] += knock * rng.uniform(.5, 1.)
+    low = rng.standard_normal(n * 2)
+    low = band(low, 45, 420)
+    fade = np.linspace(0., 1., n)
+    return out + .42 * (low[:n] * np.sqrt(fade) + low[n:] * np.sqrt(1. - fade)) / low.std() * .6
+
+
 def flare(rng, span=2.6):
     """A signal pistol: a hollow pop, then a hiss that climbs away."""
     s = t(span)
@@ -359,5 +388,5 @@ if __name__ == "__main__":
         ("deer", deer, 10, .7), ("monkey", monkey, 11, .7), ("dolphin", dolphin, 12, .6), ("horn", horn, 13, .6), ("hello", hello, 14, .5),
         ("song_a", lambda r: songster(r, 0), 15, .6), ("song_b", lambda r: songster(r, 1), 16, .6), ("song_c", lambda r: songster(r, 2), 17, .6), ("song_d", lambda r: songster(r, 3), 18, .6),
         ("surf", surf, 19, .7), ("crickets", crickets, 20, .5), ("frogs", frogs, 22, .6), ("chorus", chorus, 23, .6), ("breeze", breeze, 24, .5), ("falls", falls, 25, .6), ("bell", bell, 26, .8), ("jaguar", jaguar, 27, .7), ("crocodile", crocodile, 28, .7),
-        ("glass_a", glass, 29, .7), ("glass_b", lambda r: glass(r, .7, 18), 30, .7), ("crunch", crunch, 31, .8), ("flare", flare, 32, .75)]:
+        ("glass_a", glass, 29, .7), ("glass_b", lambda r: glass(r, .7, 18), 30, .7), ("crunch", crunch, 31, .8), ("flare", flare, 32, .75), ("skid", skid, 33, .6), ("rattle", rattle, 34, .7)]:
         save(name, make(np.random.default_rng(seed)), peak)

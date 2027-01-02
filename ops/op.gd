@@ -6,6 +6,8 @@ const Camps=preload("res://camps.gd")
 const Outposts=preload("res://outposts.gd")
 const Landmarks=preload("res://landmarks.gd")
 const Roadside=preload("res://roadside.gd")
+const Sites=preload("res://sites.gd")
+const Offshore=preload("res://offshore.gd")
 const Cast=preload("res://cast.gd")
 const TEAL=Color("35d6c4")
 const AMBER=Color("ffcf5e")
@@ -22,6 +24,14 @@ class Guest:
  var stride=0.
  var clock=0.
  var stuck=0.
+ # For those who walk behind the pilot, as in missions.gd.
+ var slot=0
+ var at=0
+ var look=0.
+ var free=false
+ var aimed=-1              # Which point of the way they head for, and how close they have been.
+ var near=INF
+ var gate=Vector3.INF      # A doorway to go through first.
 
 var o:Dictionary
 var index=0
@@ -39,7 +49,12 @@ var lanes=[]
 var posts=[]
 var floods=[]
 var flags=[]
+var doors=[]
+var loose=[]               # Parts that move or come and go. Nobody bumps into them.
+var decks=[]               # Tops to fly over and land on: a Rect2 in the axes of this place, and the height.
+var stage=NAN              # The height of the floor here, where that is not the ground.
 var guests:Array[Guest]=[]
+var trail:=PackedVector3Array()    # Where the pilot walked, for those who follow.
 var step=0                 # How far along the mission is.
 var clock=0.
 var wait=0.                # Seconds before it may start again after it went wrong.
@@ -96,12 +111,18 @@ func find_road(g):
 
 func spot(g,x:float,z:float,up=0.) -> Vector3:
  var p=frame*Vector3(x,0.,z)
- return Vector3(p.x,g.height(p.x,p.z)+up,p.z)
+ return Vector3(p.x,(g.height(p.x,p.z) if is_nan(stage) else stage)+up,p.z)
+
+# A place at a given height, for floors above others.
+func at_height(x:float,y:float,z:float) -> Vector3: return frame*Vector3(x,0.,z)+Vector3.UP*y
+
+static func library(model:String):
+ for other in [Camps,Outposts,Roadside,Sites,Offshore]: if model in other.KEYS: return other
+ return Landmarks
 
 # Stands a model on the highest ground under it, so that no floor is buried.
 func put(g,model:String,x:float,z:float,yaw=0.,raised=0.,into=null) -> MeshInstance3D:
- var lib=Landmarks
- for other in [Camps,Outposts,Roadside]: if model in other.KEYS: lib=other
+ var lib=library(model)
  var p=spot(g,x,z)
  if raised>0.:
   for s in [Vector2(1,1),Vector2(1,-1),Vector2(-1,1),Vector2(-1,-1)]:
@@ -115,7 +136,7 @@ func put(g,model:String,x:float,z:float,yaw=0.,raised=0.,into=null) -> MeshInsta
  var box:AABB=Transform3D(Basis(Vector3.UP,turn+yaw),p)*node.mesh.get_aabb()
  solid.append(Rect2(box.position.x,box.position.z,box.size.x,box.size.z))
  if model=="floodlight": floods.append(node)
- if box.size.x>1.2: g.contact.stamp(p,Vector2(minf(box.size.x,9.),minf(box.size.z,9.))*.42,.8,.45)
+ if box.size.x>1.2 and is_nan(stage): g.contact.stamp(p,Vector2(minf(box.size.x,9.),minf(box.size.z,9.))*.42,.8,.45)
  return node
 
 # A building with room around it.
@@ -172,6 +193,77 @@ func hoist(own:bool):
   f.own=own
   f.node.mesh=Camps.mesh("flag_own" if own else "flag_foe")
 
+# A flat top. Aircraft stay above it. With ground it counts as land, for fire and for people.
+func deck(g,x:float,z:float,wide:float,deep:float,tall:float,ground=false):
+ var area=Rect2(x-wide*.5,z-deep*.5,wide,deep)
+ if ground: g.atmosphere.isles.append([frame.affine_inverse(),area,tall])
+ decks.append([area,tall])
+
+func top_at(p:Vector2) -> float:
+ var q=frame.affine_inverse()*Vector3(p.x,0.,p.y)
+ var high=-INF
+ for d in decks: if d[1]>high and d[0].has_point(Vector2(q.x,q.z)): high=d[1]
+ return high
+
+# Something that moves, in the axes of its own parent.
+func part(model:String,p:Vector3,yaw=0.,into=null) -> MeshInstance3D:
+ var node=library(model).piece(into if into else root,model,p,yaw)
+ loose.append(node)
+ return node
+
+# Lights a room. It costs nothing from afar.
+func bulb(p:Vector3,energy=1.6,reach_to=9.,tone=Color("ffe3b4")) -> OmniLight3D:
+ var light=OmniLight3D.new()
+ light.light_color=tone
+ light.light_energy=energy
+ light.omni_range=reach_to
+ light.shadow_enabled=false
+ light.distance_fade_enabled=true
+ light.distance_fade_begin=38.
+ light.distance_fade_length=14.
+ root.add_child(light)
+ light.position=p
+ return light
+
+# A door is solid while it is shut. away is how far it moves, and spin how far it turns.
+class Door:
+ var node:MeshInstance3D
+ var home:Transform3D
+ var away:Vector3
+ var spin:Vector3
+ var ids=[]
+ var share=0.              # 0 shut, 1 open.
+ var open=false
+
+func door(model:String,p:Vector3,yaw:float,away:Vector3,spin=Vector3.ZERO) -> Door:
+ var d=Door.new()
+ d.node=part(model,p,yaw)
+ d.home=d.node.transform
+ d.away=away
+ d.spin=spin
+ doors.append(d)
+ return d
+
+func set_door(g,d:Door,open:bool,at_once=false):
+ d.open=open
+ if at_once:
+  d.share=1. if open else 0.
+  swing(d)
+ if open:
+  for id in d.ids: if id>=0: g.impacts.solids.remove(id)
+  d.ids.clear()
+ elif d.ids.is_empty():
+  for box in d.node.mesh.get_meta("blocks"): d.ids.append(g.impacts.solids.add(root.global_transform*d.home,box,false))
+
+func swing(d:Door): d.node.transform=Transform3D(d.home.basis*Basis.from_euler(d.spin*d.share),d.home.origin+d.away*d.share)
+
+func move_doors(dt:float,pace=.5):
+ for d in doors:
+  var want=1. if d.open else 0.
+  if d.share==want: continue
+  d.share=move_toward(d.share,want,dt*pace)
+  swing(d)
+
 func guard(kind:String,x:float,z:float,more={}): posts.append({"kind":kind,"x":x,"z":z}.merged(more))
 
 func settle(g,post:Dictionary):
@@ -179,6 +271,7 @@ func settle(g,post:Dictionary):
  var p=spot(g,post.x,post.z)
  if spec.has("air"): p.y+=12.
  elif post.has("up"): p.y+=post.up
+ elif post.has("deck"): p.y=post.deck
  elif not post.has("fixed") and not spec.has("sea"):
   var middle=flat(center)
   var found:Vector3=g.hostiles.clear_spot(g,middle,flat(p)-middle,spec.r,solid,lanes,taken,spec.has("foot"),0.)
@@ -186,7 +279,7 @@ func settle(g,post:Dictionary):
   else: g.operations.unplaced.append("%s/%s"%[o.id,post.kind])
   taken.append(Vector3(p.x,spec.r,p.z))
  post.pos=p
- if not spec.has("foot") and not spec.has("air") and not spec.has("sea"):
+ if not spec.has("foot") and not spec.has("air") and not spec.has("sea") and not post.has("deck"):
   g.contact.stamp(p,Vector2.ONE*spec.r*.8,.5,.55)
   g.meadow.reserve([flat(p)],spec.r+.5)
 
@@ -211,8 +304,13 @@ func lane_of(g,course:int,i:int,back:float,ahead:float) -> PackedVector3Array:
 # Where a helicopter lands, at places with a pad.
 func pad(_g) -> Vector3: return center
 
+# Where somebody climbs up who comes alongside in a boat, or nothing.
+func ladder(_g,_p:Vector3) -> Vector3: return Vector3.INF
+
+func show(here:Vector3,far:float): root.visible=apart(here,center)<far
+
 # Parts nobody bumps into.
-func soft() -> Array: return flags.map(func(f): return f.node)
+func soft() -> Array: return flags.map(func(f): return f.node)+loose
 
 # ---- State ----
 
@@ -232,6 +330,7 @@ func dress(g):
  said.clear()
  for who in guests: who.node.queue_free()
  guests.clear()
+ trail.clear()
  g.operations.dismiss(self)
  prepare(g)
 
@@ -249,7 +348,8 @@ func hire(g,post:Dictionary):
  var s=site(g)
  var u=g.hostiles.recruit(g,s,post.kind,"",post.pos)
  u.core=post.get("core",true)
- u.perch=post.has("up")
+ u.perch=post.has("up") or post.has("deck") and not post.has("roam")
+ u.inside=post.has("inside")
  if post.has("track"):
   g.hostiles.follow(s,u,{"track":post.track,"course":o.get("road",[key])[0]+600,"lane":post.get("lane",1.5),"loop":post.get("loop",false)},post.get("at",.5))
   if post.has("pace"): u.pace=post.pace
@@ -359,11 +459,21 @@ func fetch(g,who:Guest,dt:float,call=34.) -> bool:
  var q=p+way*minf(d,pace*dt)
  q+=g.impacts.solids.push(q+Vector3.UP*.56,.26,0.,.8).slide(Vector3.UP)
  q.y=g.walker.floor_at(g,q.x,q.z,p.y)
+ if q.y<-.6 and p.y>-.6:
+  # Nobody jumps into deep water. From the end of a jetty they climb into a boat.
+  if not seat.is_empty() and d<stop+4.2:
+   who.aboard=true
+   who.node.hide()
+   g.walker.say(g,"step",-12.,.9)
+   return true
+  rest_pose(g,who,dt)
+  return false
  who.stuck=who.stuck+dt if apart(p,q)<pace*dt*.25 else 0.
  if who.stuck>1.5:
   who.stuck=0.
   q+=way.rotated(Vector3.UP,1.2)*.9
   q.y=g.walker.floor_at(g,q.x,q.z,p.y+.6)
+  if q.y<-.6: q=p
  who.node.position=q
  who.node.rotation.y=rotate_toward(who.node.rotation.y,atan2(-way.x,-way.z),dt*9.)
  gait(who,apart(p,q)/maxf(dt,.0001),dt)
@@ -381,6 +491,55 @@ func gait(who:Guest,pace:float,dt:float):
  who.stride=move_toward(who.stride,Cast.stride_at(pace),dt*5.)
  who.steps=fposmod(who.steps+pace*dt*TAU/Cast.carry(Cast.card(who.node),who.stride,pace),TAU)
  Cast.step(who.node,who.steps,who.stride,0.,.4)
+
+# Walks behind the pilot, through every door, and gets in where the pilot gets in.
+func escort(g,who:Guest,dt:float):
+ if who.aboard: return
+ if who.gate!=Vector3.INF:
+  if walk(g,who,who.gate,dt,2.6): who.gate=Vector3.INF
+  return
+ g.missions.follow(g,self,who,dt)
+
+# Called once a follower is in.
+func seated(_g,who:Guest):
+ who.aboard=true
+ who.node.hide()
+
+# Keeps the pilot's way as long as somebody may need it.
+func trace(g):
+ var w=g.walker
+ if not w.active or not w.grounded or not trail.is_empty() and trail[-1].distance_to(w.feet)<.8: return
+ if trail.size()>1500: return
+ trail.append(w.feet)
+
+func untie(who:Guest):
+ who.free=true
+ who.at=maxi(0,trail.size()-1)
+ who.slot=guests.filter(func(other): return other.free).size()-1
+
+# Runs along a few points and is gone at the last. True once that has happened.
+func flee(g,who:Guest,path:Array,dt:float,pace=4.8) -> bool:
+ if who.aboard: return true
+ var p:Vector3=who.node.position
+ while who.at<path.size() and apart(p,path[who.at])<.6: who.at+=1
+ if who.at>=path.size():
+  seated(g,who)
+  return true
+ walk(g,who,path[who.at],dt,pace)
+ return false
+
+# Straight to a point. True once there.
+func walk(g,who:Guest,to:Vector3,dt:float,pace:float) -> bool:
+ var p:Vector3=who.node.position
+ var way:Vector3=(to-p).slide(Vector3.UP)
+ if way.length()<.3: return true
+ way=way.normalized()
+ var q=p+way*pace*dt
+ q.y=g.walker.floor_at(g,q.x,q.z,p.y)
+ who.node.position=q
+ who.node.rotation.y=rotate_toward(who.node.rotation.y,atan2(-way.x,-way.z),dt*9.)
+ gait(who,pace,dt)
+ return false
 
 func aboard() -> int: return guests.filter(func(who): return who.aboard).size()
 

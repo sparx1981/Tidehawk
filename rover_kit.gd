@@ -3,6 +3,7 @@ extends RefCounted
 # off-roaders in Paper Rally, folded smaller to suit this world's people and roads.
 # Front is -Z and the tyres rest on y=0.
 const Kit=preload("res://hostile_kit.gd")
+const Cabins=preload("res://cabins.gd")
 const STEEL="2b2f2f"
 const BLACK="171918"
 const GLASS="1b2d36"
@@ -11,14 +12,18 @@ const GOLD="d9a441"
 const LAMP="ffe9bd"
 # long, wide: outside size. belt: top of the body sides. roof: top of the cab.
 # front, back: where the cab's base starts and ends. rake, lean: how far its top is set in.
+# sides, tail: windows, as far along and up as they reach. bench: where the back seat is.
 # axle: distance of each axle from the middle. mount: where the gun turns.
 const SHAPES={
  "badger":{"long":3.5,"wide":1.68,"sill":.40,"belt":1.07,"roof":1.66,"front":-.52,"back":1.60,"rake":.30,"lean":.07,
-  "axle":1.06,"r":.40,"tyre":.27,"paint":"56633f","dark":"3b452d","mount":Vector3(0.,1.67,.52),"tip":Vector3(0.,.36,-1.02)},
+  "axle":1.06,"r":.40,"tyre":.27,"paint":"56633f","dark":"3b452d","mount":Vector3(0.,1.67,.52),"tip":Vector3(0.,.36,-1.02),
+  "sides":[Rect2(.13,.12,.29,.74),Rect2(.47,.12,.23,.74),Rect2(.75,.12,.19,.74)],"tail":[Rect2(-.76,.16,1.52,.68)],"bench":1.02},
  "drover":{"long":4.0,"wide":1.86,"sill":.42,"belt":1.16,"roof":1.82,"front":-.66,"back":1.86,"rake":.22,"lean":.05,
-  "axle":1.24,"r":.43,"tyre":.30,"paint":"6a6c52","dark":"44473a","mount":Vector3(0.,1.84,.34),"tip":Vector3(0.,.20,-1.20)},
+  "axle":1.24,"r":.43,"tyre":.30,"paint":"6a6c52","dark":"44473a","mount":Vector3(0.,1.84,.34),"tip":Vector3(0.,.20,-1.20),
+  "sides":[Rect2(.10,.30,.24,.50),Rect2(.39,.30,.21,.50),Rect2(.66,.30,.24,.50)],"tail":[Rect2(-.72,.36,.52,.44),Rect2(.20,.36,.52,.44)],"bench":1.16},
  "mule":{"long":4.3,"wide":1.92,"sill":.56,"belt":1.20,"roof":1.86,"front":-.98,"back":.40,"rake":.36,"lean":.05,
-  "axle":1.36,"r":.50,"tyre":.34,"paint":"8d7a50","dark":"57492f","mount":Vector3(0.,1.02,1.26),"tip":Vector3(0.,.86,-1.28)}
+  "axle":1.36,"r":.50,"tyre":.34,"paint":"8d7a50","dark":"57492f","mount":Vector3(0.,1.02,1.26),"tip":Vector3(0.,.86,-1.28),
+  "sides":[Rect2(.20,.12,.46,.74),Rect2(.73,.12,.20,.74)],"tail":[Rect2(-.76,.20,1.52,.64)]}
 }
 var meshes={}
 
@@ -49,8 +54,6 @@ static func rear(s:Dictionary,u:float,v:float,out=.014) -> Vector3:
 
 static func flank(s:Dictionary,side:float,u:float,v:float,out=.014) -> Vector3:
  return Vector3(side*(cab_half(s,v)+out),lerpf(s.belt,s.roof,v),lerpf(lerpf(s.front,s.front+s.rake,v),lerpf(s.back,s.back-s.lean,v),u))
-
-static func pane(f,corners:Array,out:Vector3): f.face(corners,out)
 
 # ---- Shared bodywork ----
 
@@ -87,25 +90,29 @@ func shell(f,s:Dictionary):
   for z in [-a,a]: f.box(Vector3(side*(w*.5-s.tyre*.5-.03),s.sill-.02,z+gap+.04),Vector3(s.tyre,.30,.025),Vector3(.10,0.,0.))
   f.tint(s.dark)
 
-func cab(f,s:Dictionary):
+# Sheet metal round real windows, with seats and a dashboard to be seen through them.
+func cab(f,id:String,s:Dictionary):
+ for side in [-1.,1.]: Cabins.wall(f,func(u,v,out): return flank(s,side,u,v,out),0.,1.,s.sides,Vector3(side,0.,0.),s.paint)
+ Cabins.wall(f,func(u,v,out): return screen(s,u,v,out),-1.,1.,[Rect2(-.90,.10,.86,.78),Rect2(.04,.10,.86,.78)],Vector3(0.,.4,-1.),s.paint)
+ Cabins.wall(f,func(u,v,out): return rear(s,u,v,out),-1.,1.,s.tail,Vector3.BACK,s.paint)
  f.tint(s.paint)
- hull(f,[Vector2(s.front,s.belt-.01),Vector2(s.front+s.rake,s.roof),Vector2(s.back-s.lean,s.roof),Vector2(s.back,s.belt-.01)],s.wide*.86,s.wide*.75)
- f.tint(s.dark).box(Vector3(0.,s.roof+.012,(s.front+s.rake+s.back-s.lean)*.5),Vector3(s.wide*.77,.045,s.back-s.lean-s.front-s.rake+.05))
- # Two flat panes with a pillar between them.
- f.tint(GLASS)
  for side in [-1.,1.]:
-  pane(f,[screen(s,side*.05,.10),screen(s,side*.90,.10),screen(s,side*.88,.88),screen(s,side*.05,.88)],Vector3(0.,.4,-1.))
+  rod(f,screen(s,side*.985,0.,-.012),screen(s,side*.985,1.,-.012),.026,8)
+  rod(f,rear(s,side*.985,0.,-.012),rear(s,side*.985,1.,-.012),.026,8)
+ var front:float=s.front+s.rake
+ var back:float=s.back-s.lean
+ var half:float=s.wide*.375
+ f.tint(s.dark).box(Vector3(0.,s.roof+.012,(front+back)*.5),Vector3(s.wide*.77,.045,back-front+.05))
+ f.cloth(Cabins.LINER).face([Vector3(-half,s.roof-.012,front),Vector3(half,s.roof-.012,front),Vector3(half,s.roof-.012,back),Vector3(-half,s.roof-.012,back)],Vector3.DOWN)
+ half=s.wide*.43
+ f.cloth(Cabins.FLOOR).face([Vector3(-half,s.belt+.008,s.front),Vector3(half,s.belt+.008,s.front),Vector3(half,s.belt+.008,s.back),Vector3(-half,s.belt+.008,s.back)],Vector3.UP)
+ var seat:Array=Cabins.SEATS[id]
+ Cabins.fit(f,seat[0],seat[1],[seat[0].x,-seat[0].x],s.front+.05,half-.06)
+ if s.has("bench"):
+  f.cloth(Cabins.HIDE)
+  for x in [seat[0].x,-seat[0].x]: f.box(Vector3(x,s.belt+.15,s.bench+.2),Vector3(.5,.34,.11),Vector3(.14,0.,0.),Vector2(.9,1.),.03)
  f.tint(BLACK)
  for side in [-1.,1.]: rod(f,screen(s,side*.44,.03,.03),screen(s,side*.60,.58,.03),.011,5)
-
-func side_windows(f,s:Dictionary,spans:Array,low=.12,high=.86):
- for side in [-1.,1.]:
-  for span in spans:
-   var lean=.05 if span==spans[0] else 0.
-   f.tint(BLACK)
-   pane(f,[flank(s,side,span.x-.012,low-.05,.008),flank(s,side,span.y+.012,low-.05,.008),flank(s,side,span.y+.012,high+.05,.008),flank(s,side,span.x+lean-.012,high+.05,.008)],Vector3(side,0.,0.))
-   f.tint(GLASS)
-   pane(f,[flank(s,side,span.x,low),flank(s,side,span.y,low),flank(s,side,span.y,high),flank(s,side,span.x+lean,high)],Vector3(side,0.,0.))
 
 func face_kit(f,s:Dictionary,bars:int,lamp:float):
  var z:float=-s.long*.5
@@ -184,17 +191,14 @@ func chest(f,p:Vector3,size:Vector3,tone:String):
 func body(f,id:String,s:Dictionary):
  f.rigged=true              # Bumpers can come loose. See machine.gdshader.
  shell(f,s)
- cab(f,s)
+ cab(f,id,s)
  call(id,f,s)
 
 func badger(f,s:Dictionary):
- side_windows(f,s,[Vector2(.13,.42),Vector2(.47,.70),Vector2(.75,.94)])
  face_kit(f,s,7,.095)
  seams(f,s,[-.47,.28,.60])
  bonnet(f,s,4)
  var half:float=s.long*.5
- f.tint(GLASS)
- pane(f,[rear(s,-.78,.16),rear(s,.78,.16),rear(s,.72,.84),rear(s,-.72,.84)],Vector3(0.,0.,1.))
  # Hoop bar with a winch, then four covered lamps above the grille.
  f.joint=Vector2(half,40.+s.sill+.10)
  f.tint(BLACK).box(Vector3(0.,s.sill+.10,half+.07),Vector3(s.wide*.90,.14,.12))
@@ -243,8 +247,6 @@ func badger(f,s:Dictionary):
 # ---- Armored patrol wagon ----
 
 func drover(f,s:Dictionary):
- # Narrow slits behind bolted plates.
- side_windows(f,s,[Vector2(.10,.34),Vector2(.39,.60),Vector2(.66,.90)],.34,.76)
  face_kit(f,s,9,.088)
  seams(f,s,[-.60,.24,.94])
  bonnet(f,s,5)
@@ -286,8 +288,6 @@ func drover(f,s:Dictionary):
  f.joint=Vector2.ZERO
  # Back doors with a spare, a ladder and a jack.
  f.tint(s.dark).box(Vector3(0.,s.belt-.20,half+.008),Vector3(.016,.66,.02))
- f.tint(GLASS)
- for side in [-1.,1.]: pane(f,[rear(s,side*.20,.40),rear(s,side*.72,.40),rear(s,side*.70,.78),rear(s,side*.20,.78)],Vector3(0.,0.,1.))
  spare(f,Vector3(-.42,s.belt-.10,half+.13),Vector3.BACK,.38,.22,s)
  f.tint(BLACK)
  for x in [.34,.66]: rod(f,Vector3(x,s.sill+.18,half+.07),Vector3(x,s.roof+.06,half-.03),.016)
@@ -308,13 +308,10 @@ func drover(f,s:Dictionary):
 # ---- Fast supply truck ----
 
 func mule(f,s:Dictionary):
- side_windows(f,s,[Vector2(.20,.66),Vector2(.73,.93)])
  face_kit(f,s,8,.095)
  seams(f,s,[-.86,.16])
  bonnet(f,s,5)
  var half:float=s.long*.5
- f.tint(GLASS)
- pane(f,[rear(s,-.78,.20),rear(s,.78,.20),rear(s,.72,.84),rear(s,-.72,.84)],Vector3(0.,0.,1.))
  # Open bed: floor, ribbed sides and tailgate.
  var z0:float=s.back+.05
  f.tint(BLACK).box(Vector3(0.,s.belt+.012,(z0+half)*.5),Vector3(s.wide*.88,.02,half-z0))
@@ -426,10 +423,11 @@ func wheel(f,id:String,s:Dictionary):
  var r:float=s.r
  var t:float=s.tyre
  var flat=Vector3(0.,0.,PI*.5)
- f.tint("201f1e").tube(Vector3.ZERO,r*.955,r*.955,t*.76,flat,20)
+ f.cloth("201f1e").tube(Vector3.ZERO,r*.955,r*.955,t*.76,flat,20)
  for side in [-1.,1.]: f.tube(Vector3(side*t*.43,0.,0.),r*.95 if side<0. else r*.80,r*.80 if side<0. else r*.95,t*.14,Vector3(0.,0.,-PI*.5),20)
+ for side in [-1.,1.]: f.lettering(Vector3.ZERO,side,Vector2(r*.622,side*(t*.50+.002)),Vector2(r*.792,side*(t*.50+.002)),"201f1e")
  # Two staggered rows of tread blocks.
- f.tint("151514")
+ f.cloth("151514")
  var count=18 if id!="mule" else 20
  for i in count:
   for side in [-1.,1.]:

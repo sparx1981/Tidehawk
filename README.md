@@ -102,6 +102,8 @@ Every land and sea vehicle in the world can be taken, except the frigate. On foo
 | Heavy tank, Juggernaut | Late bases | 38 / 34 and 31 / 29 km/h | More armor and firepower, less speed |
 | Fishing boat | Moored off beaches, or with a fisher aboard | 41 km/h on water | Small and light |
 | Raider boat | Enemy rivers and coasts | 70 km/h on water | One gun at the bow |
+| Armored truck | A base in the hills, and then your garage | 68 / 47 km/h | Very tough. Breaks through roadblocks and drops mines |
+| Smugglers' boat | A harbor, and then your boathouse | 91 km/h on water | The fastest thing at sea. Drops mines |
 
 To get an enemy vehicle, beat it with gunfire. The crew runs and leaves it damaged but usable. Rockets wreck it. Drivers and fishers lend theirs when they have stopped. Unarmed vehicles have a **HORN** button in place of FIRE. Tanks flatten cars, and heavy trucks push lighter ones aside. A vehicle you leave stays there until you are far away.
 
@@ -121,12 +123,12 @@ Open **Settings** from the title or pause screen by touch, LB or F2. Tap a choic
 | Display | Display and touch button opacity, radar, radio text, marker colors, damage flash, reduced motion |
 
 - **Difficulty.** Story halves the damage from hits and fire, spreads enemy fire wider and uses 40% less fuel. Tactical adds half as much damage again and tightens enemy fire.
-- **Quality.** High is the full look. Low turns off reflections and most light effects, draws a third of the grass and renders at 70%. Ultra keeps full trees much further away and is meant for strong phones. The performance test in the Graphics tab opens from the title. It flies the same loop at all four levels in under a minute, and one button then sets the best level for your phone.
+- **Quality.** High is the full look. Low turns off reflections and most light effects, draws a third of the grass and renders at 70%. Ultra keeps full trees much further away and is meant for strong phones. **Performance test** in the Graphics tab opens from the title. It takes about two minutes: it flies through every region, the city in a storm and a battle, then switches each graphics option down at the slowest spot to see what it costs. The result names the slow places, says what holds your phone back and suggests settings. One button applies them, and another copies the full report.
 - **Marker colors.** Two sets are easier to tell apart with red-green or blue-yellow color blindness, and a third is brighter. They change the map, the radar and the display.
 
 ### Saved games
 
-The game saves itself as you play. Three slots keep copies. Open **Saves** from the title, or **Save game** while paused, by touch, X or F5. Pick a slot to save, load or delete. Anything that replaces or deletes a game asks first. Saving waits until nobody is shooting at you. Loading starts from Tidehawk Atoll with the progress of that slot. **New game** clears the current game and leaves the slots alone. **Main menu** on the pause screen returns to the title, and **Continue** goes on from the same place.
+The game saves itself as you play. Three slots keep copies. Open **Saves** from the title, or **Save game** while paused, by touch, X or F5. Pick a slot to save, load or delete. Anything that replaces or deletes a game asks first. Saving waits until nobody is shooting at you. Loading starts from Tidehawk Atoll with the progress of that slot. **Main menu** on the pause screen returns to the title. There, **Resume** goes on from the same place and **New game** starts again after it has asked. New game leaves the slots alone.
 
 ### Views and the world map
 
@@ -193,7 +195,7 @@ Animals live where they belong: egrets and monkeys in the delta, cows on the far
 - **Animals always get away.** They flee from shots, blasts, the rotor, vehicles and running feet. Nothing you do can hurt them, and none of them hurts you. A crocodile slides into the water and waits there with its eyes and back showing, until you have left. A jaguar stands still and watches you first. It runs when you come closer.
 - **Villagers** walk along the town roads and wave when you fly slowly nearby. When shots or blasts come near, they run away from them, hurry indoors and come back later. Quiet weapons only scare people close by. Most stay in at night and in heavy rain. Farm hands return to their fields once you free the land.
 - **Fishers** stand on the beaches and work from small boats. They run or steer away when somebody shoots near them.
-- **Cars and trucks** use the paved roads. They take turns at crossroads and stop for you. Drivers speed away from gunfire. They are solid, so you cannot walk or drive through them.
+- **Cars and trucks** use the paved roads. They take turns at crossroads and stop for you. Shoot at one from the front and the driver brakes hard and sits there, startled. Shoot from behind and they speed up and swerve to get away. Other drivers nearby speed away from gunfire. They are solid, so you cannot walk or drive through them.
 - **Damage to vehicles.** Crashes and bullets break headlights, crack windows and then knock them out, bend the nose and tail, and leave bumpers hanging until they fall off. A car that takes too much burns and explodes. A broken headlight gives no light.
 - **Small places** stand along the roads and deep in the forest: 81 of them. The wet side of the island has thatched family yards, food stalls, carved shrines and bamboo poles. The dry side has painted plaster houses, food stands with bunting, and small ranches. Some families live in huts in forest clearings, far from any road.
 - **Graffiti** is rare: one or two old pieces in a town, and a few on bridge piers. Sun, rain and mould have worn it down.
@@ -237,7 +239,7 @@ Once the first rescue sortie is complete, the whole mainland opens up. Four comm
 | The Stronghold | The Architect | A walled house, waves of guards, and cameras everywhere |
 | Moreno's Palace | General Moreno | Everything he has left |
 
-There are 29 missions of 13 kinds. Amber signs on the map and the radar show them, and headquarters calls about one that is close by.
+There are 38 missions of 21 kinds. Amber signs on the map and the radar show them, and headquarters calls about one that is close by.
 
 | Mission | Count | Pay | What to do |
 | --- | --- | --- | --- |
@@ -254,8 +256,18 @@ There are 29 missions of 13 kinds. Amber signs on the map and the radar show the
 | Embassy under attack | 1 | 1,500 CR | Hold the gate, then fly four people out from the lawn |
 | Secure the airfield | 1 | 1,500 CR | Clear the tower, the hangars and the terminal. Two cargo planes try to leave. The strip stays yours |
 | Capture the dam | 1 | 1,600 CR | Clear the top of the Mistfall dam, stop three bomb clocks on foot and raise your flag. The dam stays yours |
+| Hotel rescue | 1 | 1,400 CR | Five people are held in an empty beach hotel. Clear it on foot, untie them and fly them out |
+| Lost temple | 1 | 1,400 CR | Read the tablet, press the stones in the right order and take the treasure before the enemy digs it out. Then carry it away |
+| Gold mine | 1 | 1,500 CR | Open two cages with workers in them, then destroy the crusher and its belts |
+| Missile silo | 1 | 1,700 CR | Shoot the vents and generators, which opens the door. Then go down and stop the launch before the clock runs out |
+| Prison break | 1 | 1,700 CR | An island with searchlights. Cut the power, open the cells and bring four prisoners to a boat or helicopter |
+| Take the oil platform | 1 | 1,800 CR | Land or climb up from a boat, clear three floors and raise your flag. It stays yours, with a pad far out at sea |
+| Take the cargo ship | 1 | 1,900 CR | She keeps sailing while you land on her deck or climb the ladder from a boat. Fight your way to the bridge and take the wheel |
+| Steal and escape | 2 | 1,800 CR | Steal a vehicle and bring it home a long way off, with the army behind you |
 
 Nothing is lost when a mission goes wrong: it starts again once you are away. Some pay 300 CR more when nothing gets away. Tap a mission on the map and choose **Track** to follow it.
+
+**Steal and escape.** One vehicle is an armored truck in a base in the hills, with 2.5 km of mountain road ahead of it. The other is a smugglers' boat in a harbor, with 3.3 km of open sea. The hunt builds up: gun trucks or boats behind you, then a roadblock, then a helicopter that turns back when its fuel is low. The truck breaks through a roadblock but cannot outrun anybody. The boat is faster than its hunters once they tire. Both drop **mines** with the button at the bottom right. The garage and the boathouse open only when nobody is near enough to see. Drive in and stop, and the vehicle is yours to use again and again.
 
 **Flare guns.** Nine seconds after an alarm, one soldier stops and raises a flare pistol. If the red star goes up, help is on the way. Stop that soldier first and nobody comes, until the next one tries.
 
@@ -416,7 +428,7 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Buildings.** `walls/mason.gd` builds houses, shops, flats, offices and halls in code, with balconies, shutters, awnings, coolers, water tanks and stairs to the roof. `landmarks.gd` holds one-off places such as the barn, the lookout and the cranes, `forts.gd` the enemy bases, and `raiders.gd` enemy aircraft, ships and wrecks. `walls/trim.gd` has the shared pieces. Each building lists the boxes it is made of, so you can land on any roof and fly under an overhang. From far away thin parts are left out, and masts get a simpler frame.
 - **Walls and wear.** `walls/structure.gdshader` covers surfaces with eleven scans packed by `tools/walls/surfaces.py`. `walls/age.webp` says where paint peels, rust runs, cracks open and grime gathers. `tools/walls/age.py` layers it in SubCraft. `weathering.gdshaderinc` reads it: plaster falls off to brick, concrete to gravel, iron to rust and planks to grey wood. Every building, base and vehicle has its own age and its own part of the sheet.
 - **Jobs inside bases.** `sidework.gd` lists the nine bases and `missions.gd` runs them: three layouts, guards with rounds, eyes and ears, a walking grid for each base that is measured while you approach, the jobs and the prisoners. `outposts.gd` models the fences, sheds and machines. `radio.gd` shows the messages. The ground shader wears the grass down around the two closest bases.
-- **Campaign.** `story.gd` lists the regions, commanders and missions. `operations.gd` runs them, and each kind has its own file in `ops/` on top of `ops/op.gd`. `camps.gd` models what stands there, `allies.gd` moves friendly soldiers and `signals.gd` fires the flares. `tools/cast/portraits.gd` photographs the commanders, and `tools/cast/sheet.py` crops them into `leaders.webp`.
+- **Campaign.** `story.gd` lists the regions, commanders and missions. `operations.gd` runs them, and each kind has its own file in `ops/` on top of `ops/op.gd`. `camps.gd`, `sites.gd` and `offshore.gd` model what stands there, `allies.gd` moves friendly soldiers and `signals.gd` fires the flares. `tools/cast/portraits.gd` photographs the commanders, and `tools/cast/sheet.py` crops them into `leaders.webp`.
 - **Small places and graffiti.** `hamlets.gd` lays out the places from the models in `roadside.gd`. `tools/hamlets/find.gd` picks level, free ground for them, and the trees have to be planted again afterwards. `tools/graffiti/paint.py` paints 16 pictures, `tools/graffiti/find.gd` looks for blank walls and picks a picture that suits each one, and `graffiti.gdshader` lets it peel and fade with the climate there.
 - **Vehicle damage.** `dents.gd` keeps three sets of numbers for each vehicle: broken parts, bent ends and bullet holes. `machine.gdshader` draws them, so all vehicles still share one model and one material.
 - **Radio.** `chatter.gd` holds every line with its speaker and weight, and `radio.gd` decides who may speak. Most lines come from comparing the game with a moment ago, so other code rarely calls the radio. `tools/radio/speak.py` records the lines with a free voice model and adds the radio effect. Each file is named after its words, so the radio check fails until a changed line is recorded.
@@ -436,6 +448,8 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Helicopters.** `tools/aero` shapes the five helicopters and the enemy's two in Blender: a smooth or faceted hull with the windows, doors and panel lines cut into it, frames, seats, instruments, rotor heads and weapons. `coat.py` unfolds each one onto a sheet and paints joints, rivets, soot and wear, with layers from SubCraft. `airframe.gd` loads them from `craft/`, seats the crew and moves the parts. In `craft.gdshader` the paint jobs cover only the painted parts. `cockpit_glass.gdshader` is the glass: it tints what is behind it, mirrors the sky more at low angles and shows the glint of the sun. Slow rotors show whole blades and fast ones a blur.
 - **Found vehicles.** `rides.gd` keeps every vehicle that stands in the world: parked cars, moored boats, whatever the player leaves and whatever an enemy crew abandons. Its table holds the handling of each kind. `rover.gd` drives them with the same code as the bought ones, using the models that were already there.
 - **Roads.** `tools/roads/plan.py` turns the baked paths into `network.json`. `road_junctions.gd` finds where roads meet, stops each road short and fills the middle with one level piece with rounded corners. Each vertex holds its place across the lane, the distance to the next mouth and how that mouth is painted, so `road.gdshader` draws edge lines, stop lines and zebra crossings without decals.
+- **Road surfaces.** `road_wear.gd` decides what each stretch is made of and how worn it is: setts, stones, red earth or asphalt, with holes, dips, patches and sunken edges. The mesh really dips there, so wheels feel it. `tools/roads/surfaces.py` packs the scans for `road.gdshader`.
+- **Car windows and tyres.** The glass of a vehicle is the second surface of its model, drawn by `pane.gdshader`, and `cabins.gd` builds the seats, dashboard and wheel behind it. `tools/tyres/print.py` makes the lettering for the sidewalls.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Rounds without a target stop at the first wall, trunk, crown or rock in their way.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. Five directional swells and two layers of wind ripples add motion offshore. Their height, the surf and the white caps follow the weather, and two long rollers build up in strong wind. `swell.gd` holds the same waves for everything that floats: your boat, the harbor launch, enemy boats and ships, buoys and swimmers. Waves too short for the distant mesh fade out. Two incoming swell trains reach the shallows from different directions and at different intervals. Their height varies by wave group and by the orientation of the shore. Foam follows the stronger crests, while sheltered shores get lighter swash. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction samples opaque surfaces in the current frame.
 - **Shadows.** One shadowed light, the sun or the moon, casts four blended shadow cascades with soft edges. `radiance.gd` fits them to the height of the camera, so they reach 150 m from the ground and further from the air. Trees cast their shadow from a card that always faces the sun, so a whole block costs one draw. Further out the painted shade under each tree takes over. An overhead texture built from the bases of rocks, helipads and structures adds contact shade on the ground.
@@ -482,6 +496,7 @@ godot --headless -s tools/cast/check.gd
 godot --headless --fixed-fps 60 -s tools/aero/check.gd
 godot --headless --fixed-fps 60 -s tools/hamlets/check.gd
 godot --headless --fixed-fps 60 -s tools/operations/check.gd
+godot --headless --fixed-fps 60 -s tools/benchmark/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
@@ -513,6 +528,10 @@ Poly Haven distributes the following [CC0 assets](https://polyhaven.com/license)
 | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | Meadows and road shoulders |
 | [Leafy Grass](https://polyhaven.com/a/leafy_grass), [Withered Grass](https://polyhaven.com/a/withered_grass) | Charlotte Baglioni | Lawns and dry grass |
 | [Mud Forest](https://polyhaven.com/a/mud_forest) | eye-candy.xyz | Delta mud |
+| [Road Damaged](https://polyhaven.com/a/road_damaged) | Dimitrios Savva | Cracks and holes in the roads |
+| [Cobblestone Floor 08](https://polyhaven.com/a/cobblestone_floor_08), [Patterned Cobblestone](https://polyhaven.com/a/patterned_cobblestone) | Rob Tuytel | Cobbled streets |
+| [Rocky Trail](https://polyhaven.com/a/rocky_trail) | Amal Kumar | Stony tracks |
+| [Cracked Concrete 02](https://polyhaven.com/a/cracked_concrete_02) | Charlotte Baglioni | Concrete slabs |
 | [Coast Land Rocks 01](https://polyhaven.com/a/coast_land_rocks_01) | Rob Tuytel and Rico Cilliers | Rock |
 | [Cliff Side](https://polyhaven.com/a/cliff_side) | James Ray Cock, Jenelle van Heerden and Dario Barresi | Cliffs |
 | [Island Tree 01](https://polyhaven.com/a/island_tree_01), [Island Tree 02](https://polyhaven.com/a/island_tree_02), [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small), [Pachira Aquatica 01](https://polyhaven.com/a/pachira_aquatica_01), [Fern 02](https://polyhaven.com/a/fern_02), [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01), [Anthurium Botany 01](https://polyhaven.com/a/anthurium_botany_01), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) | Rob Tuytel and Rico Cilliers | Trees, undergrowth and grass |

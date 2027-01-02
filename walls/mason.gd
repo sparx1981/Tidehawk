@@ -92,6 +92,7 @@ static func coats() -> Array[ShaderMaterial]:
    var m=ShaderMaterial.new()
    m.shader=load(path)
    m.set_shader_parameter("wear",preload("res://wear.png"))
+   m.set_shader_parameter("tyre_print",preload("res://materials/tyre.png"))
    m.set_shader_parameter("age",preload("res://walls/age.webp"))
    m.set_shader_parameter("skin",preload("res://walls/skin.webp"))
    m.set_shader_parameter("bump",preload("res://walls/bump.webp"))

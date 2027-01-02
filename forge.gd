@@ -4,10 +4,13 @@ extends RefCounted
 # The alpha of a colour tells paintwork.gdshaderinc what it covers.
 const LIT=0.             # A lens that glows.
 const PANE=.25           # Glass.
+const CLEAR=.3           # Glass to look through. It becomes a surface of its own.
 const CLOTH=.5           # Cloth, skin, leather and rubber.
+const PRINT=.6           # The lettered band of a tyre.
 const METAL=1.
 const PANES=["18323d","1b2d36"]
 const SOFT=.046          # Widest rounding of an edge, in metres.
+var glazed=false         # Has glass to look through.
 var points=PackedVector3Array()
 var normals=PackedVector3Array()
 var colors=PackedColorArray()
@@ -25,10 +28,32 @@ func tint(code:String,lit=false) -> RefCounted:
  ink.a=LIT if lit else PANE if code in PANES else METAL
  return self
 
+func pane(code="18323d") -> RefCounted:
+ ink=Color(code).srgb_to_linear()
+ ink.a=CLEAR
+ glazed=true
+ return self
+
 func cloth(code:String) -> RefCounted:
  ink=Color(code).srgb_to_linear()
  ink.a=CLOTH
  return self
+
+# The lettering on the side of a tyre: a flat ring round the x axis at c, which looks to side.
+# edge is the radius inside and outside, each with its place along x.
+func lettering(c:Vector3,side:float,inner:Vector2,outer:Vector2,code:String,parts=36):
+ cloth(code)
+ ink.a=PRINT
+ var first=points.size()
+ for i in parts+1:
+  var a=TAU*i/parts
+  for k in 2:
+   var q:Vector2=inner if k==0 else outer
+   put(c+Vector3(q.y,cos(a)*q.x,sin(a)*q.x),Vector3(side,0.,0.),Vector2(-side*a/PI,1.-k))
+ for i in parts:
+  var n=first+i*2
+  tri(n,n+1,n+3)
+  tri(n,n+3,n+2)
 
 func put(p:Vector3,normal:Vector3,uv:Vector2) -> int:
  points.append(frame*p)
@@ -299,6 +324,35 @@ func ball(p:Vector3,size:Vector3,turn=Vector3.ZERO,sides=10,from=-1.,to=1.) -> R
 
 func commit() -> ArrayMesh: return draft().get_mesh()
 
+# The triangles of the body, then those of glass to look through.
+func sorted_out(list:PackedInt32Array) -> Array:
+ if not glazed: return [list,PackedInt32Array()]
+ var body=PackedInt32Array()
+ var clear=PackedInt32Array()
+ for i in range(0,list.size(),3): (clear if is_equal_approx(colors[list[i]].a,CLEAR) else body).append_array(list.slice(i,i+3))
+ return [body,clear]
+
+# A surface with just the corners that these triangles use.
+static func only(arrays:Array,list:PackedInt32Array) -> Array:
+ var place={}
+ var kept=PackedInt32Array()
+ var turned_list=PackedInt32Array()
+ for i in list:
+  if not place.has(i):
+   place[i]=kept.size()
+   kept.append(i)
+  turned_list.append(place[i])
+ var part=[]
+ part.resize(Mesh.ARRAY_MAX)
+ for k in Mesh.ARRAY_MAX:
+  if arrays[k]==null or k==Mesh.ARRAY_INDEX: continue
+  var row=arrays[k].duplicate()
+  row.resize(kept.size())
+  for n in kept.size(): row[n]=arrays[k][kept[n]]
+  part[k]=row
+ part[Mesh.ARRAY_INDEX]=turned_list
+ return part
+
 # Everything but the upload, so it can run on any thread.
 func draft() -> ImporterMesh:
  var arrays=[]
@@ -308,8 +362,10 @@ func draft() -> ImporterMesh:
  arrays[Mesh.ARRAY_COLOR]=colors
  arrays[Mesh.ARRAY_TEX_UV]=uvs
  if rigged: arrays[Mesh.ARRAY_TEX_UV2]=joints
- arrays[Mesh.ARRAY_INDEX]=indices
+ var parts=sorted_out(indices)
+ arrays[Mesh.ARRAY_INDEX]=parts[0]
  var rough=ImporterMesh.new()
- rough.add_surface(Mesh.PRIMITIVE_TRIANGLES,arrays)
+ rough.add_surface(Mesh.PRIMITIVE_TRIANGLES,arrays if parts[1].is_empty() else only(arrays,parts[0]))
+ if not parts[1].is_empty(): rough.add_surface(Mesh.PRIMITIVE_TRIANGLES,only(arrays,parts[1]))
  if indices.size()>600: rough.generate_lods(60.,0.,[])
  return rough

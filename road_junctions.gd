@@ -20,6 +20,10 @@ class Strip:
  var seal:PackedFloat32Array
  var mark:PackedFloat32Array
  var kind:PackedFloat32Array
+ var made=PackedColorArray() # Setts, wear, stones and red earth, from road_wear.gd.
+ var slant=PackedFloat32Array() # How much higher the right edge is than the middle.
+ var pits=[]
+ var bins={} # The same by 8 metre stretch.
  var wet=[]
  var width=2.6
  var paving=.56
@@ -304,14 +308,23 @@ func relax(s:Strip,smooth:bool):
 
 var st:SurfaceTool
 var tone:Color
+var wear # road_wear.gd
+var wide=0. # Half the width of the road that carries on through, or 0.
 var tangent=Plane(1.,0.,0.,1.)
 var ground:Callable
 
 func begin(seal:float,large:bool,height:Callable):
- st=SurfaceTool.new()
- st.begin(Mesh.PRIMITIVE_TRIANGLES)
+ st=fresh()
+ wide=0.
  tone=Color(seal,0.,float(large),1.)
  ground=height
+
+static func fresh() -> SurfaceTool:
+ var s=SurfaceTool.new()
+ s.begin(Mesh.PRIMITIVE_TRIANGLES)
+ s.set_custom_format(0,SurfaceTool.CUSTOM_RGBA8_UNORM)
+ s.set_custom_format(1,SurfaceTool.CUSTOM_RGBA8_UNORM)
+ return s
 
 # One corner: [position, lane position, height, crossing, distance along].
 func put(v:Array):
@@ -319,6 +332,8 @@ func put(v:Array):
  st.set_uv(Vector2(v[1],v[4]))
  st.set_uv2(Vector2(v[3],REACH))
  st.set_tangent(tangent)
+ st.set_custom(0,wear.kind(v[0],v[2]))
+ st.set_custom(1,Color(0.,wear.fans(v[0]),wide/8.,0.))
  st.add_vertex(Vector3(v[0].x,v[2],v[0].y))
 
 func tri(a:Array,b:Array,c:Array):
@@ -370,6 +385,7 @@ func patch(n:Joint,height:Callable) -> ArrayMesh:
  var across=run.orthogonal()
  tangent=Plane(across.x,0.,across.y,1.)
  var sign_u=signf((lines[2][5]-lines[1][5]).dot(across))
+ wide=a.strip.width
  for k in 2:
   for i in 10:
    var q=[]
@@ -379,6 +395,7 @@ func patch(n:Joint,height:Callable) -> ArrayMesh:
    tri(q[0],q[1],q[2])
    tri(q[1],q[3],q[2])
  tangent=Plane(1.,0.,0.,1.)
+ wide=0.
  var near=lines[0] if lines[0][5].distance_to(side.mouth)<lines[2][5].distance_to(side.mouth) else lines[2]
  var hub=spot(near[5],INNER,y,1.)
  for i in count:

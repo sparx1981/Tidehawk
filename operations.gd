@@ -8,7 +8,9 @@ const ARM=2.2
 const KINDS={"hunt":preload("res://ops/hunt.gd"),"fire":preload("res://ops/fire.gd"),"depot":preload("res://ops/depot.gd"),"post":preload("res://ops/post.gd"),
  "officer":preload("res://ops/officer.gd"),"crops":preload("res://ops/crops.gd"),"village":preload("res://ops/village.gd"),"ambush":preload("res://ops/ambush.gd"),
  "boat":preload("res://ops/boat.gd"),"embassy":preload("res://ops/embassy.gd"),"airport":preload("res://ops/airport.gd"),"hideout":preload("res://ops/hideout.gd"),
- "dam":preload("res://ops/dam.gd"),"boss":preload("res://ops/boss.gd")}
+ "silo":preload("res://ops/silo.gd"),"temple":preload("res://ops/temple.gd"),"mine":preload("res://ops/mine.gd"),"hotel":preload("res://ops/hotel.gd"),
+ "rig":preload("res://ops/rig.gd"),"prison":preload("res://ops/prison.gd"),"ship":preload("res://ops/ship.gd"),
+ "heist":preload("res://ops/heist.gd"),"dam":preload("res://ops/dam.gd"),"boss":preload("res://ops/boss.gd")}
 const TEAL=Color("35d6c4")
 const GOLD=Color("ffd166")
 const INK=Color(.018,.055,.074,.84)
@@ -21,6 +23,7 @@ var hold={}
 var quiet=FIRST_CALL
 var dressed=false
 var unplaced=[]
+var near=[]                # Those close by with decks to land on.
 var last=null              # The mission the pilot is in.
 var sparks=0.              # Fireworks after the last one.
 
@@ -61,6 +64,7 @@ func reset():
  last=null
  sparks=0.
  quiet=FIRST_CALL
+ for op in ops: op.wait=0.
 
 func dismiss(op): allies.dismiss(op)
 
@@ -74,9 +78,11 @@ func advance(g,dt:float):
  if sparks>0.: fireworks(g,dt)
  var here:Vector3=g.player.position
  last=null
+ near.clear()
  for op in ops:
   op.gap=op.apart(here,op.center)
-  op.root.visible=op.gap<SIGHT
+  op.show(here,SIGHT)
+  if op.gap<op.radius+90. and not op.decks.is_empty(): near.append(op)
   op.wait=maxf(0.,op.wait-dt)
   op.retry=maxf(0.,op.retry-dt)
   if not g.sortie_complete: continue
@@ -233,14 +239,14 @@ func act(g):
   pick.op.did(g,pick)
   return
  pick.spent=0.
- pick.from=g.walker.feet
+ pick.from=pick.op.frame.affine_inverse()*g.walker.feet   # Aboard a ship the floor moves along.
  hold=pick
  g.walker.say(g,"click",-16.)
 
 func work(g,dt:float):
  if hold.is_empty(): return
- var still:bool=g.walker.active and not g.walker.firing and hold.op.apart(g.walker.feet,hold.from)<.9
- if not still or not hold.op.tasks(g).any(func(item): return item.id==hold.id):
+ var still:bool=g.walker.active and not g.walker.firing and hold.op.apart(g.walker.feet,hold.op.frame*hold.from)<.9
+ if not still or not hold.op.tasks(g).any(func(item): return is_same(item.id,hold.id)):
   hold={}
   return
  hold.spent+=dt
@@ -270,6 +276,16 @@ func calm(g,rank:int) -> bool:
 func over(g,rank:int) -> bool: return at(rank)!=null and done(g,at(rank))
 
 func orders(g,rank:int) -> String: return "DANGER %d"%at(rank).o.level+("   /   ALARM" if g.hostiles.sites[rank].alert else "   /   NOT SEEN YET")
+
+# The highest deck of a mission under a point, for aircraft.
+func top_at(p:Vector2) -> float: return near.reduce(func(high,op): return maxf(high,op.top_at(p)),-INF)
+
+# A way up for a pilot who stands up in a boat.
+func ladder(g,p:Vector3) -> Vector3:
+ for op in near:
+  var q:Vector3=op.ladder(g,p)
+  if q!=Vector3.INF: return q
+ return Vector3.INF
 
 # What people walk through, or what is taken down later.
 func soft() -> Array:
@@ -302,7 +318,7 @@ func facts(g,op,rows:Array) -> Dictionary:
  if done(g,op):
   rows.append(["Yours. Hover over the pad to repair, refuel and rearm.",Color.WHITE])
   rows.append([travel_line(g,op),Color("a9bdc4")])
-  return {"title":o.name,"chip":"YOUR "+{"airport":"AIRFIELD","dam":"DAM"}.get(o.kind,"CHECKPOINT"),"tone":Color("5fe0bd"),"rows":rows,"op":op}
+  return {"title":o.name,"chip":"YOUR "+{"airport":"AIRFIELD","dam":"DAM","rig":"OIL PLATFORM"}.get(o.kind,"CHECKPOINT"),"tone":Color("5fe0bd"),"rows":rows,"op":op}
  rows.append([op.brief(),Color.WHITE])
  rows.append(["Pays %s CR%s."%[g.atlas.comma(Story.pay(o.id)),(" and %d blueprint%s"%[3 if o.id==Story.LAST else 1,"s" if o.id==Story.LAST else ""]) if boss else (" and a clue to a find" if o.kind in ["officer","hideout"] else "")],g.GOLD])
  if not boss: rows.append([progress(g,o.region),Color("a9bdc4")])
@@ -392,6 +408,40 @@ func symbol(g,p:Vector2,kind:String,s=1.,tone=GOLD):
    g.hud.draw_colored_polygon(PackedVector2Array([p+Vector2(-9.,-8.)*s,p+Vector2(9.,-8.)*s,p+Vector2(6.,3.)*s,p+Vector2(-6.,3.)*s]),ink)
    for x in [-4.,0.,4.]: g.hud.draw_line(p+Vector2(x,-5.)*s,p+Vector2(x*.85,2.)*s,tone,1.5*s,true)
    line.call(Vector2(-5.,7.),Vector2(5.,7.))
+  "silo":
+   g.hud.draw_colored_polygon(PackedVector2Array([p+Vector2(0.,-12.)*s,p+Vector2(3.4,-6.)*s,p+Vector2(3.4,3.)*s,p+Vector2(-3.4,3.)*s,p+Vector2(-3.4,-6.)*s]),ink)
+   line.call(Vector2(-3.,1.),Vector2(-6.5,6.))
+   line.call(Vector2(3.,1.),Vector2(6.5,6.))
+   line.call(Vector2(0.,5.),Vector2(0.,10.))
+  "temple":
+   for k in 3: g.hud.draw_rect(Rect2(p+Vector2(-10.+k*3.2,2.-k*4.4)*s,Vector2(20.-k*6.4,3.6)*s),ink)
+   g.hud.draw_rect(Rect2(p+Vector2(-1.8,-11.6)*s,Vector2(3.6,2.4)*s),ink)
+  "mine":
+   line.call(Vector2(-7.,7.),Vector2(6.,-7.))
+   g.hud.draw_arc(p+Vector2(-1.5,1.)*s,11.*s,-PI*.52,-PI*.02,12,ink,w*1.2,true)
+  "hotel":
+   line.call(Vector2(0.,-9.),Vector2(1.5,8.))
+   g.hud.draw_colored_polygon(PackedVector2Array([p+Vector2(-10.,-2.)*s,p+Vector2(-6.,-9.)*s,p+Vector2(0.,-11.)*s,p+Vector2(6.,-9.)*s,p+Vector2(10.,-2.)*s]),ink)
+   line.call(Vector2(-5.,9.),Vector2(6.,9.))
+  "heist":
+   g.hud.draw_rect(Rect2(p+Vector2(-9.,-5.)*s,Vector2(12.,9.)*s),ink)
+   g.hud.draw_rect(Rect2(p+Vector2(4.,-2.)*s,Vector2(5.,6.)*s),ink)
+   for x in [-5.,5.]: g.hud.draw_circle(p+Vector2(x,5.)*s,2.6*s,ink)
+  "rig":
+   line.call(Vector2(-9.,-1.),Vector2(9.,-1.))
+   line.call(Vector2(-6.,-1.),Vector2(-7.5,8.))
+   line.call(Vector2(6.,-1.),Vector2(7.5,8.))
+   line.call(Vector2(-4.,-1.),Vector2(-1.,-11.))
+   line.call(Vector2(2.,-1.),Vector2(-1.,-11.))
+   line.call(Vector2(-3.,-5.),Vector2(1.,-5.))
+  "prison":
+   for x in [-7.,-2.4,2.4,7.]: line.call(Vector2(x,-9.),Vector2(x,6.))
+   line.call(Vector2(-10.,-9.),Vector2(10.,-9.))
+   line.call(Vector2(-10.,6.),Vector2(10.,6.))
+  "ship":
+   g.hud.draw_colored_polygon(PackedVector2Array([p+Vector2(-11.,1.)*s,p+Vector2(11.,1.)*s,p+Vector2(8.,8.)*s,p+Vector2(-8.,8.)*s]),ink)
+   g.hud.draw_rect(Rect2(p+Vector2(4.,-7.)*s,Vector2(4.6,7.)*s),ink)
+   for x in [-8.,-3.]: g.hud.draw_rect(Rect2(p+Vector2(x,-4.)*s,Vector2(4.2,4.)*s),ink)
   "airport":
    line.call(Vector2(0.,-10.),Vector2(0.,7.))
    line.call(Vector2(-9.,0.),Vector2(0.,-4.))

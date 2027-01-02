@@ -243,6 +243,7 @@ func people():
 
 # People, a fisher's boat and cars get away from gunfire, whoever fires it.
 func gunfire():
+ drivers()
  var spot=town.places.filter(func(x): return x.kind=="town")[0]
  town.clear()
  visit(spot.at,70.)
@@ -273,23 +274,6 @@ func gunfire():
  town.heard.clear()
  for i in 40: g.gunshot(at,40.)
  assert(town.heard.size()==1)
- # Cars: the ones that drive towards it turn round where there is room.
- var turned=0
- var tried=0
- for n in 5:
-  town.clear()
-  visit(town.places[n].at)
-  pass_time(12.)
-  for c in town.cars.duplicate():
-   if c.speed<5. or c.done or c.cross!=null: continue
-   tried+=1
-   var way:int=c.way
-   var bang:Vector3=c.p+town.forward(c.yaw)*32.
-   town.heard.clear()
-   g.gunshot(bang,60.)
-   pass_time(7.)
-   if c.way!=way and flat(c.p,bang)>36.: turned+=1
- assert(tried>=4 and turned*2>tried,"%d of %d"%[turned,tried])
  # Fishers start the motor and stay in the water.
  var shore=town.places.filter(func(x): return x.kind=="shore")
  var sailed=0.
@@ -307,7 +291,63 @@ func gunfire():
  assert(sailed>20.,str(sailed))
  town.clear()
  g.gunshot(Vector3.ZERO,1.)
- print("PASS gunfire: villagers run, %d of %d cars turn round and a fishing boat gets %d m away"%[turned,tried,roundi(sailed)])
+ print("PASS gunfire: villagers run and a fishing boat gets %d m away"%roundi(sailed))
+
+# Shot at from ahead, a driver stops dead and sits there, then gets away. Shot at from behind, they race off.
+func drivers():
+ var froze=0
+ var turned=0
+ var tried=0
+ for n in 5:
+  town.clear()
+  visit(town.places[n].at)
+  pass_time(12.)
+  for c in town.cars.duplicate():
+   if c.speed<5. or c.done or c.cross!=null or not c in town.cars: continue
+   tried+=1
+   var way:int=c.way
+   var bang:Vector3=c.p+town.forward(c.yaw)*32.
+   town.heard.clear()
+   town.calls.clear()
+   g.gunshot(bang,60.)
+   assert(c.shock>3. and c.flee==0. and town.calls.any(func(x): return x[0]=="skid"))
+   pass_time(1.6)
+   var at:Vector3=c.p
+   var still:float=c.speed
+   pass_time(1.5)
+   if still<.2 and flat(c.p,at)<.2: froze+=1
+   pass_time(6.)
+   assert(c.shock==0. and c.speed>1. or not c in town.cars or flat(c.p,at)>4.,"%s %s"%[c.speed,flat(c.p,at)])
+   if c.way!=way and flat(c.p,bang)>36.: turned+=1
+ assert(tried>=4 and froze==tried and turned*2>tried,"%d froze, %d turned of %d"%[froze,turned,tried])
+ # Rounds that land on the bonnet, from a helicopter behind: the gun counts, not the hole in the road.
+ var chased=0
+ var best=0.
+ var gained=0.
+ var touch=0
+ for n in 5:
+  town.clear()
+  visit(town.places[n].at)
+  pass_time(12.)
+  for c in town.cars.duplicate():
+   if c.speed<5. or c.done or c.cross!=null or not c in town.cars: continue
+   chased+=1
+   var from:Vector3=c.p-town.forward(c.yaw)*40.+Vector3.UP*18.
+   town.heard.clear()
+   g.gunshot(c.p+town.forward(c.yaw)*3.,22.,from)
+   assert(c.shock==0. and c.flee>7.)
+   var start:Vector3=c.p
+   var top=[0.,0.,0]
+   pass_time(5.,func():
+    top[0]=maxf(top[0],c.speed)
+    top[1]=maxf(top[1],absf(c.swing))
+    if g.roads.deck(Vector2(c.p.x,c.p.z))<=.05: top[2]+=1
+    for o in town.cars: if o!=c and flat(o.p,c.p)<1.7: touch+=1)
+   best=maxf(best,top[0])
+   gained+=flat(c.p,start)
+   assert(top[1]>.2 and top[2]<50,str(top))
+ assert(chased>=4 and best>15. and gained/chased>34. and touch<40,"%d %.1f %.1f %d"%[chased,best,gained/chased,touch])
+ print("PASS drivers: %d of %d stop dead when shot at from ahead, %d then turn round, and from behind they swerve off at up to %d km/h"%[froze,tried,turned,roundi(best*3.6)])
 
 func traffic():
  var metres=0.

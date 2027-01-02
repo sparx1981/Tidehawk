@@ -9,6 +9,75 @@ func tap(game,position:Vector2):
  event.position=position
  game._input(event)
 
+# The blades really turn: four round one hub, square to each other, and all of them keep some width.
+func rotors(game):
+ var art=game.title_art
+ assert(ResourceLoader.exists(art.SHEET_PATH) and art.sheet.get_size()==art.SHEET)
+ for a in 24:
+  var at=a*TAU/24.
+  var one:Vector2=art.disc(at,1.)-art.HUB
+  var other:Vector2=art.disc(at+PI,1.)-art.HUB
+  assert(one.normalized().dot(other.normalized())<-.99 and one.length()>40. and one.length()<430.)
+  assert(art.normal(one).y<=0. and absf(art.normal(one).dot(one))<.01)
+
+func key(game,code:int):
+ var event=InputEventKey.new()
+ event.pressed=true
+ event.keycode=code
+ game._input(event)
+
+# A fresh game starts. One that was left for the title can be resumed, or traded for a new one.
+func menu(game):
+ var saves=game.saves
+ var folder="user://title-check-%d/"%OS.get_process_id()
+ DirAccess.make_dir_recursive_absolute(folder)
+ game.checkpoint_path=folder+"game.json"
+ saves.folder=folder
+ var begun=[0]
+ saves.restart=func(_g): begun[0]+=1
+ assert(not game.under_way() and not 5 in game.title_row() and not game.title_button(5).has_area())
+ tap(game,game.title_button(0).get_center())
+ assert(game.state=="")
+ game.state="PAUSED"
+ tap(game,game.menu_button_rect().get_center())
+ assert(game.state=="TIDEHAWK" and game.under_way() and game.title_row()==[0,5,1,2,3,4])
+ for i in 6:
+  var box:Rect2=game.title_button(i)
+  assert(box.size.x>150. and box.position.x>=28. and box.end.x<=game.hud.size.x-28.)
+  for k in i: assert(not box.intersects(game.title_button(k)))
+ # RESUME goes on with the same game, where it was.
+ var was:Vector3=game.craft.position
+ tap(game,game.title_button(0).get_center())
+ assert(game.state=="" and game.craft.position==was and begun[0]==0)
+ # NEW GAME asks. Outside the box, KEEP MY GAME and Back all leave things as they are.
+ game.stage=2
+ game.state="PAUSED"
+ key(game,KEY_BACKSPACE)
+ assert(FileAccess.file_exists(game.checkpoint_path))
+ for way in 3:
+  tap(game,game.title_button(5).get_center())
+  assert(saves.starting and game.state=="TIDEHAWK")
+  if way==0: tap(game,Vector2(30.,30.))
+  elif way==1: tap(game,saves.start_rect(game,0).get_center())
+  else: game.go_back()
+  assert(not saves.starting and not saves.opened and begun[0]==0 and FileAccess.file_exists(game.checkpoint_path))
+ # A copy first opens the saves on an empty slot.
+ key(game,KEY_N)
+ tap(game,saves.start_rect(game,1).get_center())
+ assert(saves.opened and saves.selected==1 and not saves.starting)
+ saves.press(game,0)
+ assert(saves.kept(1))
+ saves.close(game)
+ # And then a new one begins. The copy stays.
+ key(game,KEY_N)
+ key(game,KEY_RIGHT)
+ key(game,KEY_RIGHT)
+ key(game,KEY_ENTER)
+ assert(begun[0]==1 and not FileAccess.file_exists(folder+"game.json") and FileAccess.file_exists(saves.file(1)))
+ DirAccess.remove_absolute(saves.file(1))
+ DirAccess.remove_absolute(folder)
+ saves.resume=false
+
 func run():
  var scene=ProjectSettings.get_setting("application/run/main_scene")
  assert(scene=="res://startup.tscn")
@@ -66,12 +135,12 @@ func run():
  tap(game,game.changelog_button_rect().get_center())
  assert(game.changelog_open)
  game.changelog_open=false
- tap(game,game.title_button(0).get_center())
- assert(game.state=="")
+ rotors(game)
+ menu(game)
  game.set_physics_process(false)
  game.engine.stop()
  boot.queue_free()
  await process_frame
  await process_frame
- print("PASS real startup, notice, monotonic progress, title art, version and touch controls")
+ print("PASS real startup, notice, monotonic progress, title art, version, turning rotors, resume, new game and touch controls")
  quit()

@@ -21,7 +21,6 @@ func check():
  flight()
  fall()
  meadow()
- survey()
  g.queue_free()
  await process_frame
  await process_frame
@@ -148,32 +147,3 @@ func meadow():
  for part in ["mat2(vec2(%.4f,%.4f)"%[cos(Soil.PLOUGH),sin(Soil.PLOUGH)],"FIELD=vec2(%.1f,%.1f)"%[Soil.FIELD.x,Soil.FIELD.y],"6.2831853/%.2f"%Soil.ROW]:
   assert(part.replace(".0,",".,").replace(".0)",".)").replace("vec2(0.","vec2(.").replace(",0.",",.") in text,part)
  print("PASS repeatable grass, and ",crops," places in fields with their rows")
-
-func survey():
- var tap=InputEventScreenTouch.new()
- tap.pressed=true
- tap.position=g.settings_button_rect().get_center()
- g._input(tap)
- g.preferences.select_tab(1)
- tap.position=g.preferences.test_rect(g).get_center()
- var mine=g.preferences.values.duplicate()
- g._input(tap)
- var b=g.benchmark
- assert(b and g.state=="GROVE TEST" and not g.is_physics_processing())
- for i in 4:
-  assert(b.phase==i and g.preferences.quality()==i and f.level==i and Engine.max_fps==0)
-  for k in 5: b.pose(g,k*.2)
-  assert(f.sectors.size()>10)
-  b.samples=[16.,16.,16.,16.5] if i<3 else [24.,25.,24.,24.]
-  b.finish(g,(.0645 if i<3 else .097))
-  g.hud.queue_redraw()
- assert(b.phase==4 and b.rows.size()==4 and g.preferences.values==mine)
- assert(b.choose(60.)==2 and b.choose(30.)==3)
- b.best=b.choose(60.)
- assert("HIGH" in b.advice())
- assert(not b.use_button(g).intersects(b.leave_button(g)) and b.use_button(g).end.y<g.hud.size.y)
- for i in 4: b.rows[i][0]=20.
- assert(b.choose(60.)==0)
- b.best=0
- assert("LOW" in b.advice())
- print("PASS graphics test on all four levels, its advice, and your own settings afterwards")

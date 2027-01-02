@@ -205,9 +205,8 @@ func console(f):
   Land.rod(f,Vector3(side*.38,1.18,.10),Vector3(side*.40,1.20,.46),.016,6)
   Land.rod(f,Vector3(side*.33,1.66,.30),Vector3(side*.40,1.20,.46),.012,5)
  Land.rod(f,Vector3(-.33,1.66,.30),Vector3(.33,1.66,.30),.016,6)
- f.tint(Land.GLASS)
+ f.pane(Land.GLASS)
  f.face([Vector3(-.36,1.21,.11),Vector3(.36,1.21,.11),Vector3(.32,1.64,.285),Vector3(-.32,1.64,.285)],Vector3(0.,.4,-1.))
- f.tint("53707a")
  f.face([Vector3(-.36,1.21,.125),Vector3(.36,1.21,.125),Vector3(.32,1.64,.30),Vector3(-.32,1.64,.30)],Vector3(0.,-.4,1.))
  f.tint(Land.LAMP,true).box(Vector3(.0,1.70,.28),Vector3(.20,.07,.05))
 

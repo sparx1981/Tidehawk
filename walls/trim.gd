@@ -275,8 +275,15 @@ static func weld(rough:ImporterMesh,f,simpler:Dictionary):
  arrays[Mesh.ARRAY_COLOR]=f.colors
  arrays[Mesh.ARRAY_TEX_UV]=f.uvs
  arrays[Mesh.ARRAY_TEX_UV2]=f.joints
- arrays[Mesh.ARRAY_INDEX]=f.indices
- rough.add_surface(Mesh.PRIMITIVE_TRIANGLES,arrays,[],simpler)
+ var parts:Array=f.sorted_out(f.indices)
+ arrays[Mesh.ARRAY_INDEX]=parts[0]
+ if parts[1].is_empty():
+  rough.add_surface(Mesh.PRIMITIVE_TRIANGLES,arrays,[],simpler)
+  return
+ var far={}
+ for e in simpler: far[e]=f.sorted_out(simpler[e])[0]
+ rough.add_surface(Mesh.PRIMITIVE_TRIANGLES,arrays,[],far)
+ rough.add_surface(Mesh.PRIMITIVE_TRIANGLES,f.only(arrays,parts[1]))
 
 func draft() -> ImporterMesh:
  var rough=ImporterMesh.new()

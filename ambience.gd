@@ -25,6 +25,7 @@ const CRIES={
  "horn":[[preload("res://sounds/horn.wav")],-5.,11.],
  "glass":[[preload("res://sounds/glass_a.wav"),preload("res://sounds/glass_b.wav")],-7.,9.],
  "crunch":[[preload("res://sounds/crunch.wav")],-3.,11.],
+ "skid":[[preload("res://sounds/skid.wav")],-8.,10.],
  "flare":[[preload("res://sounds/flare.wav")],-1.,20.],
  "hello":[[preload("res://sounds/hello.wav")],-9.,7.],
  "bell":[[preload("res://sounds/bell.wav")],3.,26.],

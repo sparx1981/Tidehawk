@@ -96,7 +96,11 @@ func ignite(point):
  plumes.append({"volume":smoke,"light":flare,"source":point,"age":0.,
   "bend":Vector2.ZERO,"stir":0.})
 
+var isles=[]               # Floors out at sea that count as land. Missions put them here.
 func ground_at(point:Vector2) -> float:
+ for isle in isles:
+  var q:Vector3=isle[0]*Vector3(point.x,0.,point.y)
+  if isle[1].has_point(Vector2(q.x,q.z)): return isle[2]
  if not full_world.contains_detail(point): return maxf(0.,full_world.height_at(point))
  var image=terrain_surface
  var sample=(point/waves.CELL+Vector2(waves.terrain_origin)).clamp(Vector2.ZERO,Vector2(image.get_size()-Vector2i(2,2)))

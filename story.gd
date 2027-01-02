@@ -18,6 +18,14 @@ const KINDS={
  "embassy":{"title":"Embassy under attack","pay":1500,"short":"EMBASSY"},
  "airport":{"title":"Secure the airfield","pay":1500,"short":"AIRFIELD"},
  "dam":{"title":"Capture the dam","pay":1600,"short":"DAM"},
+ "silo":{"title":"Missile silo","pay":1700,"short":"SILO"},
+ "temple":{"title":"Lost temple","pay":1400,"short":"TEMPLE"},
+ "mine":{"title":"Gold mine","pay":1500,"short":"MINE"},
+ "hotel":{"title":"Hotel rescue","pay":1400,"short":"RESCUE"},
+ "rig":{"title":"Take the oil platform","pay":1800,"short":"PLATFORM"},
+ "prison":{"title":"Prison break","pay":1700,"short":"PRISON"},
+ "ship":{"title":"Take the cargo ship","pay":1900,"short":"SHIP"},
+ "heist":{"title":"Steal and escape","pay":1800,"short":"HEIST"},
  "hideout":{"title":"Hidden hideout","pay":400,"short":"HIDEOUT"},
  "boss":{"title":"Commander","pay":2500,"short":"COMMANDER"}
 }
@@ -49,6 +57,8 @@ const OPS=[
  {"id":"op/post-mill","kind":"post","region":0,"name":"Mill Road checkpoint","road":[18,460],"pad":[1118,-898],"level":5},
  {"id":"op/post-ridge","kind":"post","region":0,"name":"Ridge checkpoint","road":[3,1948],"pad":[2582,-2066],"level":7},
  {"id":"op/dry-gully","kind":"hideout","region":0,"name":"Dry Gully","at":[1376,-1952],"off":[90,60],"level":6},
+ {"id":"op/red-slipper","kind":"heist","region":0,"name":"The Red Slipper","at":[2942,-1089],"turn":.4547,"ride":"slipper","to":[-136,76,.02,1.],"level":7},
+ {"id":"op/coral-bay","kind":"hotel","region":0,"name":"Coral Bay Hotel","at":[3259.5,-1264.6],"turn":.9617,"level":7},
  {"id":"op/varga","kind":"boss","region":0,"name":"Varga's Farm","at":[1672,-1438],"level":9},
  # ---- The Wetlands ----
  {"id":"op/green-silence","kind":"hunt","region":1,"name":"Green Silence","at":[-2570,-2374],"level":7},
@@ -59,6 +69,7 @@ const OPS=[
  {"id":"op/post-creeper","kind":"post","region":1,"name":"Creeper checkpoint","road":[22,484],"pad":[-2145,-3053],"level":8},
  {"id":"op/mistfall-dam","kind":"dam","region":1,"name":"Mistfall Dam","at":[-1276.4,-1816.5],"level":9},
  {"id":"op/hollow-tree","kind":"hideout","region":1,"name":"Hollow Tree","at":[-2902,-1626],"off":[-70,80],"level":8},
+ {"id":"op/sun-temple","kind":"temple","region":1,"name":"Temple of the Sun","at":[-3510,-2870],"turn":0.,"level":8},
  {"id":"op/renk","kind":"boss","region":1,"name":"The Ferryman's Ship","at":[-3500,-900],"level":10},
  # ---- The Highlands ----
  {"id":"op/ring-of-fire","kind":"fire","region":2,"name":"Ring of Fire","at":[-1980,-5138],"level":8},
@@ -68,6 +79,10 @@ const OPS=[
  {"id":"op/post-canyon","kind":"post","region":2,"name":"Canyon checkpoint","road":[9,190],"pad":[-1809,-4544],"level":9},
  {"id":"op/post-north","kind":"post","region":2,"name":"North Road checkpoint","road":[10,436],"pad":[-381,-5506],"level":10},
  {"id":"op/grey-shelf","kind":"hideout","region":2,"name":"Grey Shelf","at":[368,-4728],"off":[80,-70],"level":9},
+ {"id":"op/long-night","kind":"silo","region":2,"name":"Long Night Silo","at":[-3100,-5138],"turn":0.,"level":11},
+ {"id":"op/deep-vein","kind":"mine","region":2,"name":"Deep Vein Mine","at":[-856,-3225],"level":9},
+ {"id":"op/iron-mule","kind":"heist","region":2,"name":"The Iron Mule","at":[-2701,-3957],"ride":"strongbox","to":[-320,-3979],"level":10},
+ {"id":"op/gull-rock","kind":"prison","region":2,"name":"Gull Rock Prison","at":[-4600,-6200],"turn":0.,"level":11},
  {"id":"op/krow","kind":"boss","region":2,"name":"Falcon Ridge","at":[928,-4672],"level":12},
  # ---- The Stronghold ----
  {"id":"op/embassy","kind":"embassy","region":3,"name":"The Embassy","at":[3350,-3034],"level":11},
@@ -77,13 +92,15 @@ const OPS=[
  {"id":"op/post-lookout","kind":"post","region":3,"name":"Lookout checkpoint","road":[13,232],"pad":[3597,-3954],"level":11},
  {"id":"op/post-capital","kind":"post","region":3,"name":"Capital checkpoint","road":[3,3256],"pad":[4084,-2746],"level":12},
  {"id":"op/black-fern","kind":"hideout","region":3,"name":"Black Fern","at":[3744,-4252],"off":[60,-90],"level":11},
+ {"id":"op/black-tide","kind":"rig","region":3,"name":"Black Tide Platform","at":[4600,200],"turn":0.,"level":12},
+ {"id":"op/iron-gull","kind":"ship","region":3,"name":"The Iron Gull","at":[4600,-6200],"turn":0.,"level":13},
  {"id":"op/architect","kind":"boss","region":3,"name":"The Blueprint House","at":[4408,-2636],"level":14},
  # ---- And then him ----
  {"id":"op/moreno","kind":"boss","region":-1,"name":"Moreno's Palace","at":[-4056,-3572],"level":15}
 ]
 const LAST="op/moreno"
 # Places that stay ours, with a pad.
-const OURS=["post","airport","dam"]
+const OURS=["post","airport","dam","rig"]
 
 static func ids() -> Array:
  var list=OPS.map(func(o): return o.id)

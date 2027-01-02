@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.87",
+      "build": 88,
+      "changes": [
+        "Nine new missions: a missile silo, lost temple, gold mine, hotel rescue, oil platform, prison island, cargo ship, and two getaways.",
+        "Steal an armored truck or a smugglers' boat, shake off the chase and hide it. It stays yours.",
+        "New performance test in the Graphics settings: flies through every region and suggests settings.",
+        "Resume or New game on the main menu, worn and cobbled roads, see-through car windows, and drivers who react to shots."
+      ]
+    },
+    {
       "version": "0.86",
       "build": 87,
       "changes": [

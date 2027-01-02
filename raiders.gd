@@ -3,6 +3,7 @@ extends RefCounted
 # hostiles.gd adds the spinning rotors and knows where each gun sits, so those points must stay.
 const Trim=preload("res://walls/trim.gd")
 const Motors=preload("res://motor_pool.gd")
+const Cabins=preload("res://cabins.gd")
 const Stores=preload("res://stores.gd")
 const Forts=preload("res://forts.gd")
 const RED="96412d"
@@ -137,8 +138,11 @@ static func seaplane(t:Trim):
  for i in 9: t.tint(STEEL).tube(Vector3(cos(TAU*i/9.)*.24,-.01+sin(TAU*i/9.)*.24,-2.30),.055,.055,.08,Vector3(PI*.5,0.,0.),8)
  t.tint(RED).tube(Vector3(0.,-.01,-2.40),.12,.03,.24,Vector3(-PI*.5,0.,0.),12)
  for s in [-1.,1.]: t.tint("4a3a30").limb([Vector3(s*.38,-.22,-1.96),Vector3(s*.47,-.28,-1.72),Vector3(s*.47,-.29,-1.44)],[.05,.05,.05],8)
- t.tint(GLASS)
+ # Canopy over a pilot, who sits in a dark tub let into the fuselage.
+ t.pane(GLASS)
  Motors.hull(t,[[-1.40,.18,.36,.48],[-1.16,.30,.32,.74],[-.40,.32,.34,.80],[.10,.22,.34,.62]],.45)
+ Cabins.lid(t,Motors.slice(.508,.255,-1.24,.02),Vector3.UP,Cabins.FLOOR)
+ Cabins.seat_back(t,"seaplane")
  t.tint(tone)
  for z in [-1.16,-.78,-.40]: t.rod([Vector3(-.315,.44,z),Vector3(-.25,.76,z),Vector3(0.,.80,z),Vector3(.25,.76,z),Vector3(.315,.44,z)],.018,5)
  # Wing in red with cream bands, struts and guns.
@@ -167,8 +171,10 @@ static func jet(t:Trim):
  t.tint(tone)
  Motors.hull(t,[[-4.62,.02,-.02,.04],[-4.1,.16,-.14,.18],[-3.2,.32,-.26,.34],[-2.1,.44,-.34,.42],[-.6,.50,-.38,.42],[1.2,.56,-.36,.36],[2.95,.46,-.26,.28]],.60)
  t.tint(DARK).tube(Vector3(0.,.01,-4.86),.014,.008,.50,Vector3(-PI*.5,0.,0.),6)
- t.tint(GLASS)
+ t.pane(GLASS)
  Motors.hull(t,[[-2.85,.05,.28,.34],[-2.45,.22,.28,.58],[-1.85,.27,.30,.70],[-1.1,.20,.32,.58],[-.5,.06,.34,.44]],.55)
+ Cabins.lid(t,Motors.slice(.440,.19,-2.52,-.98),Vector3.UP,Cabins.FLOOR)
+ Cabins.seat_back(t,"jet")
  t.tint(tone).rod([Vector3(-.245,.42,-2.1),Vector3(-.16,.66,-2.1),Vector3(.16,.66,-2.1),Vector3(.245,.42,-2.1)],.016,5)
  for s in [-1.,1.]:
   # Square intakes along the sides run back to the engines.
@@ -203,7 +209,11 @@ static func boat(t:Trim):
  t.tint("6b7478")
  t.solid([Vector3(-.62,.55,-.24),Vector3(.62,.55,-.24),Vector3(.62,.55,1.24),Vector3(-.62,.55,1.24),Vector3(-.58,1.02,-.16),Vector3(.58,1.02,-.16),Vector3(.58,1.02,1.20),Vector3(-.58,1.02,1.20)],
   [[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],.03)
- t.tint(GLASS)
+ # The helm inside: dark floor and ceiling, a console and the wheel.
+ t.cloth(Cabins.FLOOR).face([Vector3(-.55,1.028,-.13),Vector3(.55,1.028,-.13),Vector3(.55,1.028,1.15),Vector3(-.55,1.028,1.15)],Vector3.UP)
+ t.cloth(Cabins.LINER).face([Vector3(-.52,1.440,.06),Vector3(.52,1.440,.06),Vector3(.52,1.440,1.14),Vector3(-.52,1.440,1.14)],Vector3.DOWN)
+ Cabins.fit(t,Cabins.SEATS.boat[0]+Vector3(0.,.07,0.),Cabins.SEATS.boat[1],[],.02,.46)
+ t.pane(GLASS)
  t.solid([Vector3(-.56,1.02,-.14),Vector3(.56,1.02,-.14),Vector3(.56,1.02,1.16),Vector3(-.56,1.02,1.16),Vector3(-.50,1.44,.10),Vector3(.50,1.44,.10),Vector3(.50,1.44,1.12),Vector3(-.50,1.44,1.12)],
   [[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],.01)
  t.tint("6b7478")
@@ -229,6 +239,31 @@ static func boat(t:Trim):
  t.tint(STEEL).railing(Vector3(-.96,.62,1.5),Vector3(-.96,.62,2.5),.42,.5).railing(Vector3(.96,.62,1.5),Vector3(.96,.62,2.5),.42,.5)
  # Post of the bow gun.
  t.tint(STEEL).tube(Vector3(0.,.79,-1.35),.055,.045,.40,Vector3.ZERO,10).tube(Vector3(0.,.60,-1.35),.19,.16,.05,Vector3.ZERO,14)
+
+# The smugglers' boat: long, low and black, with three engines and goods under a cover.
+static func slipper(t:Trim):
+ ship(t,-4.5,3.5,1.16,.62,-.5,.70,Vector2(.22,.16),"20272b","8f2f22","7d6244",16)
+ for s in [-1.,1.]:
+  # A stripe that gives it away.
+  t.cloth("e0a24a")
+  for i in 7: t.box(Vector3(s*(1.165-.006*absf(i-3.)),.66,-.9+i*.62),Vector3(.02,.07,.62),Vector3.ZERO,Vector2.ONE,0.)
+  t.cloth("1f1e1c").ball(Vector3(s*1.2,.34,2.2),Vector3(.10,.20,.10),Vector3.ZERO,8)
+ # Covered bow, windshield, seats, dashboard and wheel.
+ t.tint("2b3338").solid([Vector3(-.86,.62,-1.75),Vector3(.86,.62,-1.75),Vector3(1.0,.62,.05),Vector3(-1.0,.62,.05),Vector3(-.50,.80,-1.55),Vector3(.50,.80,-1.55),Vector3(.90,1.00,.02),Vector3(-.90,1.00,.02)],[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],.04)
+ t.tint(GLASS).plate([Vector3(-.88,1.00,-.02),Vector3(.88,1.00,-.02),Vector3(.70,1.40,.34),Vector3(-.70,1.40,.34)],.03,Vector3(0.,.67,-.74).normalized())
+ t.tint(STEEL).rod([Vector3(-.90,1.00,-.01),Vector3(-.71,1.42,.35),Vector3(.71,1.42,.35),Vector3(.90,1.00,-.01)],.026,6)
+ t.cloth(Cabins.DASH).box(Vector3(0.,1.00,.20),Vector3(1.60,.16,.28),Vector3(.2,0.,0.),Vector2.ONE,.03)
+ Cabins.wheel(t,Vector3(-.38,1.06,.44),.17)
+ for x in [-.38,.38]: t.cloth("6b2e22").box(Vector3(x,.84,1.02),Vector3(.52,.20,.50),Vector3.ZERO,Vector2.ONE,.05).box(Vector3(x,1.18,1.30),Vector3(.50,.62,.14),Vector3(-.16,0.,0.),Vector2(.9,1.),.05)
+ # Goods under a cover, held down with ropes.
+ t.cloth("4f5340").solid([Vector3(-.78,.62,1.55),Vector3(.78,.62,1.55),Vector3(.78,.62,2.75),Vector3(-.78,.62,2.75),Vector3(-.66,1.16,1.62),Vector3(.66,1.10,1.62),Vector3(.62,1.14,2.66),Vector3(-.66,1.06,2.66)],[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],.07)
+ t.cloth("c9b184")
+ for z in [1.85,2.40]: t.rod([Vector3(-.80,.66,z),Vector3(-.67,1.15,z),Vector3(.66,1.14,z),Vector3(.80,.66,z)],.018,5)
+ # Three engines.
+ for x in [-.58,0.,.58]:
+  t.tint("171b1e").box(Vector3(x,1.02,3.52),Vector3(.38,.52,.50),Vector3.ZERO,Vector2(.84,.80),.07).tube(Vector3(x,.32,3.66),.08,.06,1.0,Vector3.ZERO,8)
+  t.cloth("e0a24a").box(Vector3(x,1.06,3.52),Vector3(.392,.06,.51),Vector3.ZERO,Vector2.ONE,.01)
+ Forts.lamp(t,Vector3(0.,.92,-1.62),.06)
 
 # The deck lies 1.7 m above the waterline. Guns mount on it as separate units.
 static func frigate(t:Trim):

@@ -36,6 +36,10 @@ const KINDS={
  "mast":{"hp":20,"arm":"","sight":0.,"r":1.4,"top":3.2},
  "depot":{"hp":14,"arm":"","sight":0.,"r":2.3,"top":1.2,"blast":7.5,"crate":true},
  "transformer":{"hp":5,"arm":"","sight":0.,"r":2.2,"top":1.3,"blast":6.},
+ "vent":{"hp":9,"arm":"","sight":0.,"r":1.3,"top":1.2},
+ "generator":{"hp":12,"arm":"","sight":0.,"r":2.1,"top":1.2,"blast":4.5},
+ "crusher":{"hp":26,"arm":"","sight":0.,"r":3.2,"top":3.},
+ "conveyor":{"hp":16,"arm":"","sight":0.,"r":2.4,"top":2.2},
  "technical":{"hp":11,"arm":"mg","sight":22.,"move":5.2,"r":1.3,"top":1.1,"gun":Vector3(0.,1.6,1.02),"muzzle":Vector3(0.,.06,-1.36)},
  "truck":{"hp":14,"arm":"","sight":0.,"move":3.8,"r":1.8,"top":1.3,"crate":true},
  "tanker":{"hp":12,"arm":"","sight":0.,"move":3.8,"r":1.8,"top":1.3,"crate":true,"blast":6.},
@@ -88,7 +92,7 @@ const HEAVY=["flak","rpg","sam","cannon","pod"]
 const RUNS={"seaplane":{"speed":33.,"warn":1.35,"damage":3.,"height":5.5,"rest":7.,"from":-64.,"gap":.075},
  "jet":{"speed":56.,"warn":1.35,"damage":3.5,"height":7.,"rest":8.,"from":-90.,"gap":.05}}
 const TITLES={"charge":"your own charges","rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a rocket soldier","gunner":"a heavy gunner",
- "incendiary":"a firebomb","checkpoint":"checkpoint guards","tower":"a tower sniper","flak":"anti-air fire","depot":"a fuel depot blast","transformer":"a burning transformer",
+ "incendiary":"a firebomb","checkpoint":"checkpoint guards","tower":"a tower sniper","flak":"anti-air fire","depot":"a fuel depot blast","transformer":"a burning transformer","generator":"a burning generator",
  "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
  "elite":"special forces","officer":"an enemy officer","chief":"a commander","runner":"the drug boat","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
  "gunship":"an attack gunship","juggernaut":"the Juggernaut",
@@ -127,6 +131,9 @@ class Unit:
  var velocity:Vector3
  var mode=0           # Attack aircraft: 0 away, 1 line marked, 2 on the run.
  var perch=false      # Holds a roof or lookout and never walks.
+ var inside=false     # Under a roof, where aircraft neither see it nor are seen.
+ var carry=Vector3.ZERO # The speed of somebody it follows. Its shots start with it, or they would never arrive.
+ var off=false        # An aircraft on its way home. It fights no more.
  var loop=false       # Sails a closed ring instead of turning back.
  var host:Unit        # The ship that carries this gun, at home as its seat.
  var pick=0           # Which of several weapons fires next.
@@ -488,7 +495,7 @@ func marks(g) -> Array:
  for site in sites.values():
   if not contested(site.rank,g): continue
   for u in site.units:
-   if u.hp>0 and u.node.visible and not guarded(site,u) and not g.operations.screened(g,site,u): result.append(u)
+   if u.hp>0 and u.node.visible and not guarded(site,u) and not (u.inside and g.flying()) and not g.operations.screened(g,site,u): result.append(u)
  return result
 
 # Guns on a deck shield the hull beneath them.
@@ -648,6 +655,7 @@ func ruin(u:Unit):
  if u.spec.has("copter"):
   Airframe.burn(u.node,kit.charred)
   return
+ kit.unseat(u.node)
  for part in u.node.get_children():
   if part.has_meta("card"): part.hide()
   elif part is MeshInstance3D: part.material_override=kit.charred
@@ -741,9 +749,9 @@ func command(g,site:Site,dt:float):
   elif u.beat: g.missions.patrol(g,site,u,dt)
   elif u.spec.has("foot"): walk(g,site,u,dt,held)
   elif RUNS.has(u.kind): strafe(g,site,u,dt,quiet)
-  elif u.spec.has("air"): soar(g,site,u,dt,held,quiet)
+  elif u.spec.has("air"): soar(g,site,u,dt,held and not u.off,quiet)
   if u.kind=="spotter": observe(g,site,u,dt,quiet or not held)
-  if held: fight(g,site,u,dt,quiet)
+  if held and not u.off: fight(g,site,u,dt,quiet)
   if u.figure: pose(g,site,u,dt,held)
   elif u.body: roll(u,dt)
   if u.guard: watch(g,site,u,dt,held)
@@ -1011,7 +1019,7 @@ func sound_alarm(g,site:Site):
 
 # Terrain and rooftops hide the aircraft. Sample the sightline between them.
 func in_view(g,u:Unit) -> bool:
- if g.defenses.hidden(g): return false
+ if g.defenses.hidden(g) or u.inside and g.flying(): return false
  var eye=u.node.position+Vector3.UP*maxf(1.,u.aim)
  var target:Vector3=g.player.position
  for i in range(1,6):
@@ -1074,7 +1082,7 @@ func walk(g,site:Site,u:Unit,dt:float,held:bool):
   return
  var step=to.normalized()*minf(to.length(),u.spec.move*(1.5 if site.alert or not held else .7)*dt)
  var next=p+step
- next.y=g.height(next.x,next.z)
+ next.y=p.y if aloft(g,p) else g.height(next.x,next.z)
  if next.y<.5 or absf(next.y-p.y)>step.length()*1.6+.02:
   u.goal=p
   return
@@ -1137,8 +1145,17 @@ static func muzzle_of(u:Unit) -> Vector3:
  if u.spec.has("racks") and u.arm()!="chain": return u.spec.racks*Vector3(1. if u.burst%2 else -1.,1.,1.)
  return u.spec.get("muzzle",Vector3.UP)
 
+# On a deck or a platform rather than on the ground.
+func aloft(g,p:Vector3) -> bool: return p.y-g.height(p.x,p.z)>1.2
+
 func standable(g,site:Site,q:Vector3,from:Vector3) -> bool:
  if flat(q,site.pad)<pad_clear(site.rank): return false
+ if aloft(g,from):
+  # Not over the edge, and not through a wall.
+  for i in range(1,7):
+   var p=from.lerp(Vector3(q.x,from.y,q.z),i/6.)
+   if absf(g.impacts.solids.top(p.x,p.z,from.y+.4)-from.y)>.12 or g.impacts.solids.push(p+Vector3.UP*.8,.45,0.,.6)!=Vector3.ZERO: return false
+  return true
  for i in range(1,4):
   var p=from.lerp(q,i/3.)
   if g.height(p.x,p.z)<.9 or g.roof_at(Vector2(p.x,p.z),.4).size.y>0.: return false
@@ -1196,7 +1213,7 @@ func aim_at(u:Unit,mount:Node3D,target:Vector3,dt:float):
 func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
  var target:Vector3=g.player.position
  var flight=minf(from.distance_to(target)/arm.speed,.9)
- target+=g.speed*flight*lerpf(.14,.56,sharp)
+ target+=(g.speed-u.carry)*flight*lerpf(.14,.56,sharp)
  var direction=from.direction_to(target)
  var wobble=arm.spread*lerpf(1.35,.8,sharp)*g.preferences.haze()*g.sway.shaking(g,site)+(.17 if g.defenses.dazzling() else 0.)+Armory.frame(g.world_zones).blur
  var straight=direction
@@ -1212,7 +1229,7 @@ func shoot(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,sharp:float):
 func launch(g,site:Site,u:Unit,arm:Dictionary,from:Vector3,direction:Vector3):
  var shot=Round.new()
  shot.p=from
- shot.v=direction*arm.speed
+ shot.v=direction*arm.speed+u.carry
  shot.life=arm.get("life",arm.reach*1.5/arm.speed)
  shot.damage=arm.damage
  shot.size=arm.get("size",1.)

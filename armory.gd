@@ -128,10 +128,10 @@ const SHARK_MS=14000
 const RECHARGE={"smoke":18.,"jammer":20.}
 # Each kind of target is weak to one kind of round.
 const WEAK={
- "ap":["checkpoint","flak","technical","boat","bunker","tank","juggernaut","siege","frigate","deckgun","ciws","runner"],
+ "ap":["checkpoint","flak","technical","boat","bunker","tank","juggernaut","siege","frigate","deckgun","ciws","runner","vent","crusher"],
  "fire":["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","medic","elite","berserker","spotter",
-  "tower","depot","truck","tanker","hangar","officer","chief","pickup","carrier"],
- "emp":["mast","radar","transformer","sam","scout","seaplane","gunship","jet","warden"]
+  "tower","depot","truck","tanker","hangar","officer","chief","pickup","carrier","conveyor"],
+ "emp":["mast","radar","transformer","sam","scout","seaplane","gunship","jet","warden","generator"]
 }
 const COMMANDERS=["juggernaut","frigate","warden","chief"]
 const BURN=[2.,3.,4.]

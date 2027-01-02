@@ -10,7 +10,7 @@ func capture():
  root.add_child(g)
  g.set_process(false)
  g.hud.visible=false
- var bench=preload("res://grove_benchmark.gd").new()
+ var bench=preload("res://tools/flora/grove_benchmark.gd").new()
  bench.begin(g)
  for i in 2:
   if i: bench.candidate(g)

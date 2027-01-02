@@ -74,12 +74,16 @@ var mount:=Node3D.new()
 var cradle:=MeshInstance3D.new()
 var barrel:=MeshInstance3D.new()
 var mate:=MeshInstance3D.new()    # Who stands at the mounted gun.
+var helm:MeshInstance3D           # The pilot behind the steering wheel, where there is a cabin.
 var wheels:Array[Node3D]=[]
 var rolls:Array[MeshInstance3D]=[]
 var lamp:=SpotLight3D.new()
 var ruts=preload("res://ruts.gd").new()   # Wheel tracks.
 var motor:=AudioStreamPlayer.new()
 var skid:=AudioStreamPlayer.new()
+var knocks:=AudioStreamPlayer.new() # Tyres on setts, stones and broken asphalt.
+var rattle=0.              # How rough the road under the wheels is.
+var thump=0.               # Time until the next hole may be heard.
 
 func build(g):
  physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_ON
@@ -112,6 +116,12 @@ func build(g):
  motor.stream=engines[false]
  motor.volume_db=-80.
  skid.stream=g.impacts.noise(.5,420.,.9)
+ var rough:AudioStreamWAV=preload("res://sounds/rattle.wav").duplicate()
+ rough.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ rough.loop_end=roundi(rough.get_length()*rough.mix_rate)
+ knocks.stream=rough
+ knocks.volume_db=-80.
+ add_child(knocks)
  add_child(motor)
  add_child(skid)
  sea.build(g,self)
@@ -270,7 +280,10 @@ func coat(g):
   node.material_override=g.hostiles.kit.paint
   g.hostiles.kit.settle(node,6,.22,.3)
  # This material also knows broken lamps, dents and loose bumpers.
- if made.is_empty(): bodywork.material_override=g.hostiles.kit.steel
+ if made.is_empty(): g.hostiles.kit.cover(bodywork,g.hostiles.kit.steel)
+ if helm: helm.queue_free()
+ helm=null if ridden() or shape.has("helm") else g.hostiles.kit.seat(bodywork,Rides.MODELS.get(kind,kind),"pilot")
+ if helm: helm.hide()
  if made.is_empty(): return
  bodywork.material_override=made[1]
  barrel.material_override=made[3]
@@ -346,6 +359,7 @@ func remove(g):
  wrecked=false
  active=false
  motor.stop()
+ knocks.stop()
  hide()
 
 func enter(g):
@@ -365,6 +379,8 @@ func enter(g):
  honked=false
  g.walker.release(g)
  motor.play()
+ rattle=0.
+ if not water(): knocks.play()
  if not taught.has(spec.name):
   taught[spec.name]=true
   var trigger="MOUSE AIMS AND FIRES" if armed() else ("MOUSE DROPS A MINE" if spec.has("mines") else "MOUSE LOOKS")
@@ -377,6 +393,7 @@ func leave():
  braking=true
  velocity=Vector3.ZERO
  motor.stop()
+ knocks.stop()
  prop()
 
 # An empty bike leans on its stand.
@@ -576,6 +593,27 @@ func deep(g):
  g.hostiles.say("TOO DEEP FOR THE %s"%spec.name.to_upper(),1.8)
 
 # Follow the ground with four wheels, or two in line, and fly when it falls away.
+# Rough roads shake the body, and a wheel that drops into a hole can be heard and felt.
+func feel(g,hs:Array,dt:float):
+ thump-=dt
+ var fast=velocity.slide(Vector3.UP).length()
+ var goal:float=g.roads.rattle(Vector2(base.x,base.z)) if paved and grounded and not water() else 0.
+ rattle=lerpf(rattle,goal,1.-exp(-dt*9.))
+ if not grounded or fast<2.5: return
+ var run:float=base.dot(facing())
+ var shake=rattle*clampf(fast/12.,0.,1.)*(1. if not ridden() else .6)
+ sprung+=sin(run*3.1)*sin(run*1.27+1.)*.012*shake
+ lean+=Vector2(sin(run*2.3+.6),sin(run*2.9))*.0042*shake
+ if not paved or thump>0.: return
+ var deep=0.
+ for i in 4: deep=maxf(deep,(hs[0]+hs[1]+hs[2]+hs[3])*.25-hs[i])
+ var flat=absf(hs[0]+hs[3]-hs[1]-hs[2])*.25 # One wheel low, not a slope.
+ if flat<.016 or deep<.03: return
+ thump=.34
+ var hard=clampf(fast/18.,0.,1.)*clampf(flat/.04,.4,1.)
+ say(g,g.impacts.thud,lerpf(-32.,-17.,hard),.72)
+ if active: g.haptics.pulse(g,.22+.3*hard,.05)
+
 func rest(g,dt:float):
  var f=facing()
  var side=f.cross(Vector3.UP)
@@ -621,6 +659,7 @@ func rest(g,dt:float):
      var way=Vector3.RIGHT.rotated(Vector3.UP,TAU*i/10.)
      g.weapons.puff(base+way*1.1+Vector3.UP*.15,way*2.2+velocity*.3+Vector3.UP*.6,Color(.62,.55,.42,.34),.8,.35,1.1)
    if hard>spec.land and active: hurt(g,minf(45.,(hard-spec.land)*5.),"the ground",hard)
+ feel(g,hs,dt)
  # The body lags behind the wheels on its springs.
  sprung=clampf(lerpf(sprung+(base.y-was)*.55,0.,1.-exp(-dt*9.)),-spec.travel,spec.travel)
  position=base+Vector3.UP*MIDDLE
@@ -769,6 +808,8 @@ func post(g,at:Vector3,wide:float,r:float,what:String):
 # Troops go under the bumper. Posts and machines take the ram and give some back.
 func meet(g,r:float,f:Vector3):
  var side=f.cross(Vector3.UP)
+ var ready=bump_wait<=0. # Two cars across a road are met at the same moment.
+ var heavy:bool=spec.ram>=3. and not water()
  var fast=velocity.slide(Vector3.UP).length()
  for site in g.hostiles.sites.values():
   for u in site.units.duplicate():
@@ -801,13 +842,22 @@ func meet(g,r:float,f:Vector3):
     if near>=reach: continue
     var way=away/near if near>.01 else -f
     var into=-velocity.dot(way)
-    if u.hp>0 and into>5. and bump_wait<=0.:
+    # Something heavy does not slide off a car that stands in its way.
+    if heavy and way.dot(f)<-.2: into=maxf(into,fast*.8)
+    if u.hp>0 and into>5. and (bump_wait<=0. or ready and heavy):
      g.hostiles.struck(g,u,ceili((into-3.)*.42*spec.ram),u.node.position+Vector3.UP*u.aim,false)
      hit_mark(u)
      if u.hp<=0:
       velocity*=.78
       hurt(g,2./spec.ram,"a wreck",into)
       break
+    if heavy and u.hp<=0 and fast>1.5 and u.spec.get("move",0.)>0. and not u.spec.has("sea") and Rides.SPECS.get(u.kind,{}).get("ram",1.)<3.:
+     # A wreck is thrown aside, and turns as it goes.
+     var aside=side*(1. if d.dot(side)>=0. else -1.)
+     u.node.position+=(aside*1.4-way*.5).normalized()*(reach-near)
+     u.node.rotation.y+=aside.dot(side)*clampf(fast,0.,14.)*.004
+     velocity*=.993
+     break
     shove(g,way*(reach-near),rib,"an enemy vehicle" if u.spec.get("move",0.)>0. else "a barricade")
     break
 
@@ -858,7 +908,8 @@ func service(g,dt:float) -> int:
 # All damage to the vehicle, before its armor.
 func wound(g,damage:float,crashed=false):
  hull-=damage*spec.hull
- if not crashed: g.dents.pepper(g,dents,pose(),shape,damage)
+ # Thick glass and plates show bullets much later.
+ if not crashed: g.dents.pepper(g,dents,pose(),shape,damage*spec.get("thin",1.))
  show_dents()
  g.hit=maxf(g.hit,.10 if damage<6. else .22)
 
@@ -961,7 +1012,7 @@ func gunnery(g,dt:float):
   met=g.demolition.stop(g,tip,tip+way*spec.reach*g.walker.reach_ground(g,tip,tip+way*spec.reach),false)
   end=met.p
  g.weapons.tracer(tip,end,.034,.7)
- g.gunshot(end,16.)
+ g.gunshot(end,16.,tip)
  if target:
   mark=.16
   g.walker.strike(g,target.foe,target.point,spec.gun,true)
@@ -1084,6 +1135,7 @@ func view(g,dt:float):
   var pose=get_global_transform_interpolated() if g.is_physics_processing() else global_transform
   track=lerpf(track,minf(9.,velocity.length()*.7),.06)
   g.meadow.press(pose.origin,-pose.basis.z.slide(Vector3.UP).normalized(),Vector3(shape.wide*.5+.05,shape.long*.5+.1,.3+track),1.)
+ if helm: helm.visible=active and not wrecked and g.camera_mode!=g.CameraMode.NOSE
  var dark:float=g.sky.lamps
  lamp.visible=active and dark>.15 and not wrecked
  # With one lamp broken the road is dimmer, with both it is dark.
@@ -1094,6 +1146,9 @@ func view(g,dt:float):
   return
  motor.pitch_scale=clampf((.62+revs*1.05)*spec.tone,.3,3.)
  motor.volume_db=(g.engine_db-3.+4.*revs+2.*absf(gas)-(13. if quiet() else 0.)) if g.state=="" else -80.
+ var fast=clampf(velocity.length()/13.,0.,1.)
+ knocks.volume_db=linear_to_db(rattle*fast*.42*(1. if grounded else .1)+.0001) if g.state=="" else -80.
+ knocks.pitch_scale=lerpf(.66,1.34,clampf(velocity.length()/22.,0.,1.))
  if g.player==self: g.walker.capture(g.state=="" and g.pad<0)
 
 # Camera aim and offset for the three views.

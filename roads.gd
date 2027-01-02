@@ -25,6 +25,7 @@ const BIN=12.
 var corridors={}
 var neighbours=[]
 var joints=preload("res://road_junctions.gd").new()
+var wear=preload("res://road_wear.gd").new()
 
 func register_route(points,width,route_id):
  for p in points:
@@ -144,6 +145,9 @@ func build(g):
  pavement.set_shader_parameter("aggregate",preload("res://materials/road/BaseColor.png"))
  pavement.set_shader_parameter("relief",preload("res://materials/road/Normal.png"))
  pavement.set_shader_parameter("orm",preload("res://materials/road/ORM.png"))
+ pavement.set_shader_parameter("skins",preload("res://materials/road/skins.webp"))
+ pavement.set_shader_parameter("bumps",preload("res://materials/road/bumps.webp"))
+ pavement.set_shader_parameter("cracks",preload("res://materials/road/cracks.webp"))
  var scene=preload("res://verge.glb").instantiate()
  for node in scene.find_children("*","MeshInstance3D",true,false):
   # Vehicles come from motor_pool.gd.
@@ -167,7 +171,14 @@ func build(g):
   if strip.large: paths.append(strip.points)
   survey(g,strip)
  joints.level(g)
- for strip in joints.strips: ribbon(g,strip)
+ wear.setup(g,towns)
+ joints.wear=wear
+ wear.paved=paved
+ kit["Stones"]=wear.stones()
+ for strip in joints.strips:
+  wear.lay(strip)
+  ribbon(g,strip)
+  litter(g,strip)
  for n in joints.nodes:
   if n.rings.is_empty(): continue
   show_surface(joints.patch(n,g.height)).name="Junction"
@@ -212,6 +223,12 @@ func build(g):
    var material={"Pier":concrete,"Rail":metal,"Bend":vehicles,"Bale":g.hostiles.kit.paint}.get(kind,paint)
    preload("res://scenery.gd").batch_instances(self,kit[kind],material,cluster[kind])
    get_child(-1).visibility_range_end=520. if kind!="Pier" else 810.
+ for cell in loose.values():
+  var stones=preload("res://scenery.gd")
+  stones.batch_instances(self,kit["Stones"],paint,cell)
+  get_child(-1).visibility_range_end=130.
+  get_child(-1).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ loose.clear()
  for cluster in groups.values(): piers.append_array(cluster.get("Pier",[]))
  groups.clear()
 
@@ -220,11 +237,17 @@ const SHOULDER=1.36      # The bank beside a road ends this many half widths fro
 var spans={}
 var tops=PackedVector3Array()
 var flanks=PackedFloat32Array()
+var tilts=PackedFloat32Array() # How much higher the right edge is, at both ends.
+var makes=PackedColorArray() # Setts, wear, stones and asphalt.
+var hollows={}           # Stretches with holes: distance along the road, and the holes.
 var earth=PackedByteArray() # Stands on a bank of earth, so there is no room below it.
 var squares=[]           # Junctions: outline and height.
 
-func remember(a:Vector3,b:Vector3,width:float,solid:bool):
+func remember(a:Vector3,b:Vector3,width:float,solid:bool,tilt=Vector2.ZERO,from=0.,pits=[],make=Color(0.,0.,0.,1.)):
  var id=tops.size()/2
+ makes.append(make)
+ tilts.append_array([tilt.x,tilt.y])
+ if not pits.is_empty(): hollows[id]=[from,pits]
  tops.append_array([a,b])
  flanks.append(width)
  earth.append(int(solid))
@@ -269,12 +292,27 @@ func surface(p:Vector2,reach:float,ground:float) -> float:
   if off>=(wide if is_nan(ground) or not solid else flanks[id]*SHOULDER): continue
   var h=lerpf(a.y,b.y,clampf(along/far,0.,1.))
   if h>reach and not solid: continue
+  if solid:
+   var across=from.dot(Vector2(run.y,-run.x))
+   h+=lerpf(tilts[id*2],tilts[id*2+1],clampf(along/far,0.,1.))*clampf(across/flanks[id],-1.,1.)
+   if hollows.has(id): h-=wear.down(hollows[id][1],hollows[id][0]+along,across).x
   if off>wide: h=maxf(0.,lerpf(h-.04,minf(ground,h),(off-wide)/(flanks[id]*SHOULDER-wide)))
   if past<.02: y=maxf(y,h)
   elif past<slack:
    slack=past
    rest=h
  return y if y>0. else rest
+
+# How rough the road is under a wheel, from 0 on good asphalt to 1 on setts.
+func rattle(p:Vector2) -> float:
+ var rough=0.
+ for id in spans.get(Vector2i((p/8.).floor()),PackedInt32Array()):
+  if id<0: continue
+  var q=Geometry2D.get_closest_point_to_segment(p,Vector2(tops[id*2].x,tops[id*2].z),Vector2(tops[id*2+1].x,tops[id*2+1].z))
+  if q.distance_to(p)>flanks[id]: continue
+  var k=makes[id]
+  rough=maxf(rough,maxf(k.r,(1.-smoothstep(.1,.6,k.a))*(.45+.3*k.g+.2*k.b)+.16*k.g))
+ return rough
 
 func remember_square(outline:PackedVector2Array,y:float):
  var box=Rect2(outline[0],Vector2.ZERO)
@@ -306,6 +344,31 @@ func survey(g,s):
   var floor_y=maxf(1.65,high+.315) if s.large else maxf(s.levels[i]+.082,high+.11)
   s.heights.append(maxf(35.24,floor_y) if flyover else floor_y)
 
+# Stones that wheels have thrown aside: round the holes, and along roads without asphalt.
+var loose={}
+func litter(g,s):
+ if not s.large: return
+ var rng=RandomNumberGenerator.new()
+ rng.seed=5100+s.index
+ var spots=[]
+ for q in s.pits: if q.kind==0 and rng.randf()<.7: spots.append([q.at+rng.randf_range(-.8,.8)*q.radius,q.off+q.radius*rng.randf_range(.6,1.)*signf(q.off),.8])
+ var at=3.
+ while at<s.length()-3.:
+  var i=clampi(s.along.bsearch(at),0,s.points.size()-1)
+  var bare:float=1.-smoothstep(.1,.5,s.seal[i])
+  if not s.wet[i] and not s.filled(at) and rng.randf()<.08+.75*maxf(bare,s.made[i].b*.45): spots.append([at,s.width*rng.randf_range(.78,1.2)*(-1. if rng.randf()<.5 else 1.),1.])
+  at+=6.
+ for q in spots:
+  var i=clampi(s.along.bsearch(q[0]),1,s.points.size()-1)
+  var p:Vector2=s.at(clampf(q[0],0.,s.length()))+s.facing(i)*q[1]
+  var y=surface(p,INF,g.height(p.x,p.y))
+  if y<.3: continue
+  var cell=Vector2i((p/72.).floor())
+  if not loose.has(cell):
+   var list:Array[Transform3D]=[]
+   loose[cell]=list
+  loose[cell].append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*q[2]*rng.randf_range(.7,1.35)),Vector3(p.x,y-.012,p.y)))
+
 func show_surface(mesh:ArrayMesh) -> MeshInstance3D:
  var node=MeshInstance3D.new()
  node.mesh=mesh
@@ -332,6 +395,7 @@ func ribbon(g,s):
  var last_post=0.
  var st:SurfaceTool
  var first=0
+ var base=0
  var segments=0
  for i in count:
   var p=points[i]
@@ -342,7 +406,7 @@ func ribbon(g,s):
   var before=i<count-1 and s.filled((along[i]+along[i+1])*.5)
   if i>0:
    peak=maxf(peak,absf(y-heights[i-1])/maxf(.0001,along[i]-along[i-1]))
-   remember(Vector3(points[i-1].x,heights[i-1],points[i-1].y),Vector3(p.x,y,p.y),maxf(s.wide[i],s.wide[i-1]),not (bridge or s.wet[i-1]))
+   remember(Vector3(points[i-1].x,heights[i-1],points[i-1].y),Vector3(p.x,y,p.y),maxf(s.wide[i],s.wide[i-1]),not (bridge or s.wet[i-1]),Vector2(s.slant[i-1],s.slant[i]),along[i-1],wear.between(s,along[i-1],along[i]),Color(s.made[i].r,s.made[i].g,s.made[i].b,1. if bridge else s.seal[i]))
   if after: rail_start=-1
   if after and before: continue
   var across:Vector2=s.facing(i)
@@ -380,23 +444,27 @@ func ribbon(g,s):
     props(kind,Vector3(pos.x,ground,pos.y),across*sign_x if kind=="Bend" else forward,Vector3.ONE*(1. if large else .72))
    segments+=1
   if st==null or after:
-   st=SurfaceTool.new()
-   st.begin(Mesh.PRIMITIVE_TRIANGLES)
+   st=joints.fresh()
    first=i
-  row(st,s,i,across,g)
+   base=0
   if i>first:
-   for j in 4:
-    var k=(i-first)*5+j
-    for t in [k-5,k-4,k,k-4,k+1,k]: st.add_index(t)
+   var pits:Array=wear.between(s,along[i-1],along[i])
+   if not pits.is_empty(): base=broken(st,s,i,pits,base,g)
+   else:
+    for j in 4:
+     var k=base+5+j
+     for t in [k-5,k-4,k,k-4,k+1,k]: st.add_index(t)
+    base+=5
+  row(st,s,i,across,g)
   if i==count-1 or before or along[i]-along[first]>260.:
    if i>first:
     st.generate_normals()
     st.generate_tangents()
     show_surface(st.commit())
-   st=SurfaceTool.new()
-   st.begin(Mesh.PRIMITIVE_TRIANGLES)
+   st=joints.fresh()
    row(st,s,i,across,g)
    first=i
+   base=0
  metrics.append([large,index,along[-1],peak,crossings])
 
 func row(st,s,i:int,across:Vector2,g):
@@ -404,11 +472,62 @@ func row(st,s,i:int,across:Vector2,g):
  var verge=1.03 if bridge else 1.36
  var y:float=s.heights[i]
  st.set_color(Color(1. if bridge else s.seal[i],float(bridge),float(s.large),s.kind[i]/5.))
+ var fan:float=wear.fans(s.points[i])
  for u in [-verge,-1.,0.,1.,verge]:
   var q:Vector2=s.points[i]+across*u*s.wide[i]
-  var h=y+.018*(1.-minf(1.,absf(u)))
+  var h=y+.018*(1.-minf(1.,absf(u)))+s.slant[i]*clampf(u,-1.,1.)
+  st.set_custom(0,s.made[i])
+  st.set_custom(1,Color(0.,fan,s.width/8.,0.))
   if absf(u)>1.:
-   h=y-.24 if bridge else minf(y-.042,g.height(q.x,q.y)-.08)
+   h=y-.24 if bridge else minf(h-.042,g.height(q.x,q.y)-.08)
   st.set_uv(Vector2(u,s.along[i]/s.width))
   st.set_uv2(Vector2(0.,s.mark[i]))
   st.add_vertex(Vector3(q.x,h,q.y))
+
+# The stretch before a station in small squares, so that its holes and dips are real.
+# The last row starts at index "base"; returns where the row after it will start.
+func broken(st,s,i:int,pits:Array,base:int,g) -> int:
+ var columns=PackedFloat32Array([-1.36,-1.,0.,1.,1.36])
+ var steps=ceili(s.width/wear.ROWS)
+ for k in range(1-steps,steps):
+  var u=float(k)/steps
+  if k and pits.any(func(q): return absf(u*s.width-q.off)<q.radius*1.25+wear.ROWS): columns.append(u)
+ columns.sort()
+ var wide=columns.size()
+ var far:float=s.along[i]-s.along[i-1]
+ var parts=ceili(far/wear.ROWS)
+ var rows=PackedFloat32Array([0.])
+ for k in range(1,parts):
+  var at:float=s.along[i-1]+far*k/parts
+  if pits.any(func(q): return absf(at-q.at)<q.radius*1.25+wear.ROWS): rows.append(float(k)/parts)
+ rows.append(1.)
+ var start=base+5
+ var sides=[s.facing(i-1),s.facing(i)]
+ var fan:float=wear.fans(s.points[i])
+ # Both ends of every column, so that the rows between need no more looking up.
+ var ends=[]
+ for k in 2:
+  var n=i-1+k
+  for u in columns:
+   var q:Vector2=s.points[n]+sides[k]*u*s.wide[n]
+   var h:float=s.heights[n]+.018*(1.-minf(1.,absf(u)))+s.slant[n]*clampf(u,-1.,1.)
+   if absf(u)>1.: h=s.heights[n]-.24 if s.wet[n] else minf(h-.042,g.height(q.x,q.y)-.08)
+   ends.append(Vector3(q.x,h,q.y))
+ for r in rows.size():
+  var t=rows[r]
+  var along=lerpf(s.along[i-1],s.along[i],t)
+  var half=lerpf(s.wide[i-1],s.wide[i],t)
+  st.set_color(Color(lerpf(s.seal[i-1],s.seal[i],t),0.,float(s.large),s.kind[i-1]/5.))
+  st.set_custom(0,s.made[i-1].lerp(s.made[i],t))
+  st.set_uv2(Vector2(0.,lerpf(s.mark[i-1],s.mark[i],t)))
+  for c in wide:
+   var u=columns[c]
+   var down:Vector2=wear.down(pits,along,u*half) if absf(u)<1. else Vector2.ZERO
+   st.set_custom(1,Color(down.y,fan,s.width/8.,clampf(down.x*8.,0.,1.)))
+   st.set_uv(Vector2(u,along/s.width))
+   st.add_vertex(ends[c].lerp(ends[wide+c],t)+Vector3.DOWN*down.x)
+  if r:
+   for c in wide-1:
+    var k=start+r*wide+c
+    for v in [k-wide,k-wide+1,k,k-wide+1,k+1,k]: st.add_index(v)
+ return start+rows.size()*wide

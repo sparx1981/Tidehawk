@@ -38,6 +38,10 @@ const SPECS={
  "juggernaut":{"name":"Juggernaut","about":"ALMOST NOTHING STOPS IT","cover":.5,"pivot":.6,
   "top":8.5,"rough":8.,"power":4.2,"grip":36.,"turn":.5,"climb":1.20,"wade":1.35,"travel":.10,"land":13.,"hull":.10,"ram":12.,"sway":.35,
   "gun":12.,"shell":4.6,"pace":1.5,"warm":0.,"reach":115.,"swing":1.,"tone":.38,"hp":60.},
+ "strongbox":{"name":"Armored truck","about":"SLOW AND VERY TOUGH. IT DROPS MINES BEHIND IT","cover":.3,"mines":6,
+  "top":19.,"rough":13.,"power":5.4,"grip":11.5,"turn":.50,"climb":.84,"wade":.95,"travel":.16,"land":8.,"hull":.30,"ram":3.2,"sway":1.3,"tone":.56,"hp":32.,"thin":.22},
+ "slipper":{"name":"Smugglers' boat","about":"NOTHING ON THE WATER IS FASTER. IT DROPS MINES","water":true,"cover":.55,"mines":5,
+  "top":27.,"rough":27.,"power":9.5,"grip":8.5,"turn":1.,"climb":0.,"wade":0.,"travel":.1,"land":6.5,"hull":.48,"ram":1.1,"sway":1.,"tone":1.34,"hp":13.,"thin":.5},
  "boat":{"name":"Raider boat","about":"ONE GUN AT THE BOW","water":true,"cover":.5,
   "top":19.5,"rough":19.5,"power":7.,"grip":8.,"turn":.95,"climb":0.,"wade":0.,"travel":.1,"land":6.,"hull":.72,"ram":1.,"sway":1.,
   "gun":1.35,"pace":.125,"warm":.034,"reach":66.,"swing":4.6,"tone":1.12,"hp":14.},
@@ -55,6 +59,8 @@ const SHAPES={
   "mount":Vector3(0.,1.04,.10),"tip":Vector3(0.,.28,-3.15),"pins":Vector3(0.,.28,-.90),"bore":Vector3(0.,.28,-3.2)},
  "boat":{"long":5.9,"wide":2.14,"belt":.9,"front":-.2,"axle":1.9,"tyre":.3,"r":.3,"tall":1.5,"eye":Vector3(0.,1.80,-.30),
   "mount":Vector3(0.,1.04,-1.35),"tip":Vector3(0.,.06,-1.36),"bore":Vector3(0.,.06,-1.42)},
+ "strongbox":{"long":6.,"wide":2.16,"belt":1.4,"front":-1.1,"axle":1.75,"tyre":.36,"r":.47,"tall":2.55,"eye":Vector3(-.43,2.02,-1.05)},
+ "slipper":{"long":8.,"wide":2.3,"belt":.75,"front":-.1,"axle":2.4,"tyre":.3,"r":.3,"tall":1.1,"half":Vector2(2.9,.9),"eye":Vector3(-.38,1.62,.9),"helm":Vector3(-.38,.16,1.0)},
  "skiff":{"long":5.2,"wide":1.62,"belt":.6,"front":-.8,"axle":1.6,"tyre":.3,"r":.3,"tall":.55,"eye":Vector3(0.,1.45,1.45),"helm":Vector3(0.,.12,1.62)}
 }
 const LIKE={"bluetruck":"pickup","farmtruck":"pickup","truck":"freight","tanker":"freight","siege":"tank","juggernaut":"tank"}
@@ -200,6 +206,19 @@ func model(g,kind:String,seed:int) -> Node3D:
  add_child(node)
  g.hostiles.kit.settle(node,seed,.2,1.)
  return node
+
+# A vehicle put somewhere on purpose. One that belongs there turns up again after it was lost.
+func stand(g,kind:String,at:Transform3D,belongs=false) -> Ride:
+ var ride=Ride.new()
+ ride.kind=kind
+ ride.loose=false
+ ride.node=model(g,kind,rides.size()*7+5)
+ ride.node.transform=at
+ if belongs: ride.home=at
+ if family(kind)!="skiff" and not wet(ride): ride.node.set_instance_shader_parameter("motion",Vector4(random.randf()*2.,0.,outline(ride).track,0.))
+ rides.append(ride)
+ hold(g,ride)
+ return ride
 
 func wet(ride:Ride) -> bool: return (spec_of(ride.kind) if found(ride.kind) else get_parent().rover.Armory.VEHICLES[ride.kind]).has("water")
 
@@ -365,6 +384,7 @@ func abandon(g,u):
  ride.node=u.node
  if u.dents: ride.dents=u.dents
  if u.guard: u.guard.hide()
+ g.hostiles.kit.unseat(u.node)
  u.node.reparent(self)
  var f=-u.node.global_basis.z.slide(Vector3.UP).normalized()
  if u.track.size()>1: ride.glide=f*minf(5.,u.pace if u.pace>0. else u.spec.move)*.8
@@ -448,6 +468,7 @@ func wreck(g,ride:Ride):
  ride.home=null
  var p=ride.node.position
  g.weapons.burst(p+Vector3.UP*.6,true,false,true)
+ g.hostiles.kit.unseat(ride.node)
  var all=[ride.node]+ride.node.get_children()
  for part in all: if part is MeshInstance3D: part.material_override=g.hostiles.kit.charred
  if wet(ride):
@@ -484,7 +505,7 @@ func barge(g,v):
   var mine:float=v.spec.ram*9.
   var part:float=mine/(mine+(spec_of(ride.kind).hp if found(ride.kind) else 14.))
   # Too heavy to budge. It stops the vehicle like a wall does.
-  if part<.36 or v.bump_wait>0.: continue
+  if part<.36 or v.bump_wait>0. and v.spec.ram<3.: continue
   release(g,ride)
   ride.glide=(d+run/fast).normalized()*fast*part
   ride.age=0.

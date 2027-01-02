@@ -2,6 +2,7 @@ extends "res://ops/op.gd"
 # A walled fuel and weapon store. Four stacks have to burn: with rockets, or with charges set by hand.
 const STACKS=[[-9.,-8.],[9.,-8.],[-9.,2.],[8.5,1.5]]
 const FUSE=9.
+var sorts=["depot"]        # What has to go.
 var planted=[]
 var scars=[]
 
@@ -37,11 +38,16 @@ func prepare(g):
 
 func stacks(g) -> Array:
  var s=site(g)
- return [] if s==null else s.units.filter(func(u): return u.kind=="depot" and u.hp>0)
+ return [] if s==null else s.units.filter(func(u): return u.kind in sorts and u.hp>0)
 
 func arrive(g): once(g,"depot_in",o.name)
 
 func run(g,dt:float):
+ burn_down(g,dt)
+ if stacks(g).is_empty() and planted.is_empty(): finish(g,"THE DEPOT IS BURNING")
+
+# The charges set by hand.
+func burn_down(g,dt:float):
  for p in planted.duplicate():
   p.time-=dt
   if p.time>0.: continue
@@ -51,14 +57,13 @@ func run(g,dt:float):
   if p.unit.hp>0 and s:
    p.unit.hp=0
    g.hostiles.fell(g,s,p.unit)
- if stacks(g).is_empty() and planted.is_empty(): finish(g,"THE DEPOT IS BURNING")
 
 func tasks(g) -> Array:
  var list=[]
  for u in stacks(g):
   if planted.any(func(p): return p.unit==u): continue
   var side:Vector3=(g.player.position-u.node.position).slide(Vector3.UP).limit_length(1.)
-  list.append({"what":"PLANT CHARGE","spot":u.node.position+side*2.2+Vector3.UP*.8,"thing":u,"time":1.8,"id":u})
+  list.append({"what":"PLANT CHARGE","spot":u.node.position+side*(2.2 if u.spec.r<2.4 else u.spec.r)+Vector3.UP*.8,"thing":u,"time":1.8,"id":u})
  return list
 
 func did(g,item:Dictionary):

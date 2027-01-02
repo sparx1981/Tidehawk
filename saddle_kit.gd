@@ -144,6 +144,7 @@ func moth_bars(f,s:Dictionary):
 func moth_wheel(f,s:Dictionary):
  f.cloth("1c1b1a")
  hoop(f,s.r-.058,Vector2(.052,.056),32,12)
+ for side in [-1.,1.]: f.lettering(Vector3.ZERO,side,Vector2(s.r-.090,side*.0505),Vector2(s.r-.050,side*.0535),"1c1b1a")
  # Knobs: a row in the middle and one on each shoulder.
  f.cloth("131312")
  for i in 26:

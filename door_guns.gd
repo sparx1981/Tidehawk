@@ -123,5 +123,5 @@ func fire(g,tip:Vector3,foe,arm:Dictionary):
   heard=g.hostiles.clock+.09
   g.walker.say(g,"shot",arm.loud,arm.pitch)
   g.gunshot(tip,55.)
-  g.gunshot(end,16.)
+  g.gunshot(end,16.,tip)
  if randf()<lerpf(arm.sure.x,arm.sure.y,clampf(tip.distance_to(end)/REACH,0.,1.)): g.walker.strike(g,foe,end,arm.force,true)

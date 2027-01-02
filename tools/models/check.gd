@@ -40,7 +40,7 @@ func baked():
   assert(Foundry.fresh(group.name,group.sources),"run tools/models/bake.gd")
   var meshes:Dictionary=Foundry.supply(group.name,group.sources,group.keys,group.shape)
   assert(meshes.size()==group.keys.size())
-  for key in group.keys: assert(meshes[key] is ArrayMesh and meshes[key].get_surface_count()==(2 if group.name=="houses" else 1))
+  for key in group.keys: assert(meshes[key] is ArrayMesh and meshes[key].get_surface_count()==(2 if group.name=="houses" or group.name=="kit" and key in kit.GLAZED else 1),key)
   # One of each group is shaped again and has to come out the same.
   var again:ArrayMesh=group.shape.call(group.keys[1]).commit()
   assert(again.surface_get_arrays(0)[Mesh.ARRAY_INDEX]==meshes[group.keys[1]].surface_get_arrays(0)[Mesh.ARRAY_INDEX])
@@ -54,7 +54,13 @@ func vehicles():
   var mesh:ArrayMesh=kit.mesh(key)
   var box=mesh.get_aabb()
   var count=tris(mesh)
-  assert(kit.coat(key)==kit.steel and count>6000 and count<26000,"%s %d"%[key,count])
+  # A cabin to look into: glass of its own, its own two materials and a seat for the driver.
+  if key in kit.GLAZED:
+   assert(kit.coat(key)==null and mesh.surface_get_material(0)==kit.steel and mesh.surface_get_material(1)==kit.glass,key)
+   var seat:Array=kit.Cabins.seat_of(key)
+   assert(seat.size()==2 and box.has_point(seat[0]),key)
+  else: assert(kit.coat(key)==kit.steel and key in ["tank","juggernaut"],key)
+  assert(count>6000 and count<26000,"%s %d"%[key,count])
   assert(box.position.y>-.05 and box.position.y<.06,"%s %s"%[key,box])
   assert(absf(box.size.z-size.long)<.75 and box.size.x<size.wide+.55,"%s %s"%[key,box])
   var joints:PackedVector2Array=mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]

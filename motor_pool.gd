@@ -2,6 +2,7 @@ extends RefCounted
 # Every vehicle that is not the player's own: farm pickups, freight trucks, gun trucks,
 # army trucks, tankers and tanks. Bodies are skinned over curved sections.
 # Front is -Z and the wheels rest on y=0. Wheels and tracks move in machine.gdshader.
+const Cabins=preload("res://cabins.gd")
 const BLACK="171918"
 const STEEL="565a58"
 const GLASS="18323d"
@@ -15,6 +16,7 @@ const SIZES={
  "technical":{"long":3.9,"wide":1.62,"tall":1.6,"track":.74,"r":.37,"axles":[-1.17,1.13]},
  "freight":{"long":5.5,"wide":1.94,"tall":2.4,"track":.80,"front":.865,"r":.42,"axles":[-1.85,1.02,1.92]},
  "truck":{"long":5.5,"wide":1.94,"tall":2.4,"track":.80,"front":.865,"r":.42,"axles":[-1.85,1.02,1.92]},
+ "strongbox":{"long":6.,"wide":2.16,"tall":2.6,"track":.84,"front":.92,"r":.47,"axles":[-1.95,1.05,2.05]},
  "tanker":{"long":5.5,"wide":1.94,"tall":2.2,"track":.80,"front":.865,"r":.42,"axles":[-1.85,1.02,1.92]},
  "tank":{"long":4.8,"wide":2.42,"tall":1.6,"track":.98,"r":.28,"axles":[-1.5,-.9,-.3,.3,.9,1.5]},
  "juggernaut":{"long":4.8,"wide":2.5,"tall":1.9,"track":.98,"r":.28,"axles":[-1.5,-.9,-.3,.3,.9,1.5]}
@@ -79,6 +81,7 @@ static func wheel(f,side:float,track:float,z:float,r:float,wide:float,paint:Stri
   return row
  f.cloth(RUBBER)
  f.skin([ring.call(-.70,r*.58),ring.call(-.96,r*.74),ring.call(-.94,r*.92),ring.call(-.70,r*.995),ring.call(0.,r),ring.call(.70,r*.995),ring.call(.94,r*.92),ring.call(.96,r*.74),ring.call(.70,r*.58)])
+ f.lettering(Vector3(x,r,z),side,Vector2(r*.735,side*wide*.486),Vector2(r*.915,side*wide*.482),RUBBER)
  # Blocks of tread across the shoulder.
  f.cloth("111010")
  for i in 16:
@@ -86,7 +89,8 @@ static func wheel(f,side:float,track:float,z:float,r:float,wide:float,paint:Stri
   for s in [-1.,1.]: f.box(Vector3(x+s*wide*.30,r+cos(a+s*.1)*r*.985,z+sin(a+s*.1)*r*.985),Vector3(wide*.34,r*.055,r*.20),Vector3(a+s*.1,0.,0.),Vector2.ONE,0.)
  var flat=Vector3(0.,0.,PI*.5)
  var hub=Vector3(x+side*wide*(.10 if twin else .43),r,z)
- f.tint(BLACK).tube(hub-Vector3(side*.02,0.,0.),r*.60,r*.60,.02,flat,16)
+ # Dark inside, whichever way one looks past the hub.
+ f.tint(BLACK).tube(hub-Vector3(side*(.03 if twin else .06),0.,0.),r*(.95 if twin else .84),r*(.95 if twin else .84),.02,flat,16)
  f.tint(paint).tube(hub,r*.56,r*.50,.035,Vector3(0.,0.,-side*PI*.5),16)
  f.tint(BLACK)
  for i in 6:
@@ -129,10 +133,13 @@ static func pickup(f,paint:String,rig:String):
  # Nose and cab in one skin, from the grille back to the bulkhead.
  hull(f,[[-1.90,.70,.42,.76],[-1.84,.765,.37,.825],[-1.70,.795,.34,.885],[-1.35,.81,.33,.930],[-.86,.81,.33,.975],[-.62,.81,.33,1.020],[.38,.81,.33,1.020],[.46,.80,.35,1.005]],.30)
  # Glass all round, a roof over it and pillars between.
- f.tint(GLASS)
+ f.pane(GLASS)
  dome(f,[[1.000,.775,-.80,.445],[1.12,.758,-.68,.435],[1.30,.722,-.47,.412],[1.46,.682,-.30,.385],[1.50,.668,-.25,.375]])
  f.tint(paint)
  dome(f,[[1.462,.694,-.318,.398],[1.500,.690,-.305,.394],[1.545,.668,-.255,.375],[1.575,.605,-.170,.320]])
+ Cabins.lid(f,slice(1.466,.690,-.314,.394),Vector3.DOWN,Cabins.LINER)
+ Cabins.lid(f,slice(1.027,.765,-.775,.430),Vector3.UP,Cabins.FLOOR)
+ Cabins.fit(f,Cabins.SEATS.pickup[0],Cabins.SEATS.pickup[1],[-.36,.36],-.74,.68)
  for side in [-1.,1.]:
   f.tint(paint)
   rod(f,[Vector3(side*.752,1.000,-.765),Vector3(side*.738,1.12,-.650),Vector3(side*.706,1.30,-.440),Vector3(side*.672,1.475,-.275)],.030)
@@ -255,10 +262,16 @@ static func lorry(f,paint:String,civil:bool):
  # Cab: painted to the window line, glass above, then the roof.
  f.tint(paint)
  dome(f,[[.56,.865,-2.60,-1.24],[.62,.935,-2.685,-1.20],[.80,.950,-2.700,-1.19],[1.28,.950,-2.680,-1.19],[1.345,.935,-2.655,-1.20]],.27)
- f.tint(GLASS)
+ f.pane(GLASS)
  dome(f,[[1.33,.918,-2.635,-1.215],[1.55,.900,-2.590,-1.220],[1.86,.865,-2.500,-1.235]],.27)
  f.tint(paint)
  dome(f,[[1.84,.888,-2.525,-1.215],[1.905,.884,-2.515,-1.215],[1.975,.845,-2.450,-1.245],[2.010,.760,-2.340,-1.320]],.30)
+ # The back of the cab is sheet metal.
+ f.box(Vector3(0.,1.595,-1.222),Vector3(1.66,.53,.044),Vector3.ZERO,Vector2(.96,1.),.008)
+ Cabins.lid(f,slice(1.845,.884,-2.520,-1.220,.30),Vector3.DOWN,Cabins.LINER)
+ Cabins.lid(f,slice(1.352,.905,-2.615,-1.230,.27),Vector3.UP,Cabins.FLOOR)
+ Cabins.fit(f,Cabins.SEATS.truck[0],Cabins.SEATS.truck[1],[-.44,.44],-2.50,.82)
+ f.cloth("2b2622").box(Vector3(0.,1.44,-1.33),Vector3(1.5,.16,.16),Vector3.ZERO,Vector2.ONE,.03)
  for side in [-1.,1.]:
   f.tint(paint)
   rod(f,[Vector3(side*.872,1.33,-2.600),Vector3(side*.852,1.56,-2.550),Vector3(side*.820,1.87,-2.465)],.036)
@@ -303,6 +316,84 @@ static func lorry(f,paint:String,civil:bool):
  for side in [-1.,1.]:
   for z in SIZES.truck.axles:
    wheel(f,side,SIZES.truck.front if z<0. else SIZES.truck.track,z,.42,.28 if z<0. else .34,"b9b5a5" if civil else dark,z<0.,z>0.)
+
+# The general's armored truck: plates at an angle, slits for windows, and a door nobody opens by hand.
+static func strongbox(f):
+ f.rigged=true
+ var tone="3f4a46"
+ var dark="2b3330"
+ var size=SIZES.strongbox
+ f.tint(BLACK)
+ for x in [-.40,.40]: f.box(Vector3(x,.74,.10),Vector3(.12,.20,5.5),Vector3.ZERO,Vector2.ONE,.014)
+ for z in size.axles: f.tube(Vector3(0.,size.r,z),.085,.085,1.6,Vector3(0.,0.,PI*.5),8).ball(Vector3(0.,size.r,z),Vector3(.19,.19,.22))
+ # The body: a belt line that stands out, sides that lean in above and below.
+ var ring=func(y:float,half:float,front:float,back:float): return [Vector3(-half,y,front),Vector3(half,y,front),Vector3(half,y,back),Vector3(-half,y,back)]
+ var shell=func(a:Array,b:Array,soft=.03): f.solid(a+b,[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],soft)
+ f.tint(tone)
+ shell.call(ring.call(.72,.74,-2.35,2.72),ring.call(1.34,1.06,-2.62,2.92))
+ shell.call(ring.call(1.34,1.06,-.10,2.92),ring.call(2.42,.86,-.10,2.78))
+ shell.call(ring.call(2.35,.88,-1.07,-.06),ring.call(2.42,.86,-1.02,-.06),.02)
+ # Bonnet, with armored flaps over the radiator.
+ shell.call(ring.call(1.33,1.02,-2.60,-1.30),ring.call(1.56,.86,-2.40,-1.30))
+ f.tint(dark).box(Vector3(0.,1.12,-2.56),Vector3(1.24,.40,.10),Vector3(.13,0.,0.),Vector2.ONE,.02)
+ for k in 5: f.tint(STEEL).box(Vector3(0.,.98+k*.072,-2.615),Vector3(1.14,.034,.05),Vector3(.5,0.,0.),Vector2.ONE,.006)
+ # The cab is hollow: slits of glass in thick frames, with a seat and a wheel behind them.
+ var edge=func(v:float): return Vector3(lerpf(1.06,.86,v),lerpf(1.34,2.42,v),lerpf(-1.62,-1.02,v))
+ var bow=func(u:float,v:float,out:float): return Vector3(u*edge.call(v).x,edge.call(v).y+out*.48,edge.call(v).z-out*.88)
+ var panes=[Rect2(-.82,.38,.72,.36),Rect2(.10,.38,.72,.36)]
+ Cabins.wall(f,bow,-1.,1.,panes,Vector3(0.,.48,-.88),tone)
+ for w in panes: rod(f.tint(dark),[bow.call(w.position.x,w.position.y,.02),bow.call(w.end.x,w.position.y,.02),bow.call(w.end.x,w.end.y,.02),bow.call(w.position.x,w.end.y,.02),bow.call(w.position.x,w.position.y,.02)],.034,4)
+ var half:float=edge.call(.15).x-.03
+ f.cloth(Cabins.FLOOR).face([Vector3(-half,1.50,-1.52),Vector3(half,1.50,-1.52),Vector3(half,1.50,-.10),Vector3(-half,1.50,-.10)],Vector3.UP)
+ f.cloth(Cabins.LINER).face([Vector3(-.86,2.345,-1.06),Vector3(.86,2.345,-1.06),Vector3(.86,2.345,-.10),Vector3(-.86,2.345,-.10)],Vector3.DOWN)
+ f.face([Vector3(-half,1.50,-.105),Vector3(half,1.50,-.105),Vector3(.86,2.35,-.105),Vector3(-.86,2.35,-.105)],Vector3.FORWARD)
+ Cabins.fit(f,Cabins.SEATS.strongbox[0],Cabins.SEATS.strongbox[1],[-.43,.43],-1.50,.90)
+ for s in [-1.,1.]:
+  var flank=func(u:float,v:float,out:float): return Vector3(s*(edge.call(v).x+out),edge.call(v).y,lerpf(edge.call(v).z,-.10,u))
+  var slit=Rect2(.26,.38,.46,.34)
+  Cabins.wall(f,flank,0.,1.,[slit],Vector3(s,0.,0.),tone)
+  rod(f.tint(dark),[flank.call(.26,.38,.02),flank.call(.72,.38,.02),flank.call(.72,.72,.02),flank.call(.26,.72,.02),flank.call(.26,.38,.02)],.032,4)
+  rod(f.tint(tone),[edge.call(0.)*Vector3(s,1.,1.),edge.call(1.)*Vector3(s,1.,1.)],.040,6)
+  # Doors, hinges, ports, steps and a stripe of warning paint.
+  f.tint(dark)
+  for z in [-1.20,-.18]: f.box(Vector3(s*1.055,1.38,z),Vector3(.014,.62,.016),Vector3.ZERO,Vector2.ONE,0.)
+  f.box(Vector3(s*1.07,1.46,-.34),Vector3(.03,.05,.16),Vector3.ZERO,Vector2.ONE,.008)
+  for z in [.55,1.45,2.3]: f.tube(Vector3(s*.965,1.86,z),.11,.11,.06,Vector3(0.,0.,PI*.5+s*.182),12)
+  for i in 7: f.cloth("c99a2e" if i%2 else "23211e").box(Vector3(s*1.062,1.24,.2+i*.36),Vector3(.012,.12,.36),Vector3.ZERO,Vector2.ONE,0.)
+  f.tint(BLACK).box(Vector3(s*1.02,.52,-.55),Vector3(.24,.05,.95),Vector3.ZERO,Vector2.ONE,.012)
+  f.box(Vector3(s*.92,.90,-.55),Vector3(.04,.72,.05),Vector3.ZERO,Vector2.ONE,.01)
+  rod(f,[Vector3(s*.96,1.60,-1.50),Vector3(s*1.16,1.74,-1.62),Vector3(s*1.16,1.98,-1.62)],.016,5)
+  f.box(Vector3(s*1.16,1.86,-1.60),Vector3(.16,.30,.05),Vector3(0.,s*.2,0.),Vector2.ONE,.02)
+  arch(f,s,1.03,size.axles[0],.47,dark)
+  var path=[]
+  for i in 9:
+   var t=i/8.
+   path.append(Vector3(s*.88,1.02-.24*pow(absf(t-.5)*2.,5.),lerpf(.48,2.62,t)))
+  f.cloth("20201e").limb(path,path.map(func(_p): return Vector2(.19,.016)),6)
+  f.tint("ff3b22",true).box(Vector3(s*.80,1.10,2.91),Vector3(.20,.09,.02),Vector3.ZERO,Vector2.ONE,.008)
+  for z in size.axles: wheel(f,s,size.front if z<0. else size.track,z,.47,.30 if z<0. else .36,dark,z<0.,z>0.)
+ # Back doors with bars and a wheel lock.
+ f.tint(dark).box(Vector3(0.,1.72,2.875),Vector3(1.34,1.10,.05),Vector3(-.07,0.,0.),Vector2.ONE,.02)
+ for x in [-.33,.33]: f.tint(tone).box(Vector3(x,1.72,2.905),Vector3(.60,1.00,.05),Vector3(-.07,0.,0.),Vector2.ONE,.02)
+ f.tint(STEEL).tube(Vector3(0.,1.66,2.95),.17,.17,.05,Vector3(PI*.5-.07,0.,0.),16)
+ for y in [1.38,2.04]: f.box(Vector3(0.,y,2.95),Vector3(1.2,.07,.05),Vector3.ZERO,Vector2.ONE,.01)
+ # Roof: hatch, lamps, aerials and a rack of cans.
+ f.tint(dark).tube(Vector3(0.,2.46,.10),.42,.42,.10,Vector3.ZERO,20).tube(Vector3(0.,2.53,.10),.34,.32,.06,Vector3.ZERO,20)
+ f.box(Vector3(0.,2.50,-.92),Vector3(1.50,.14,.16),Vector3.ZERO,Vector2.ONE,.03)
+ for x in [-.56,-.19,.19,.56]: lamp(f,Vector3(x,2.50,-1.00),.065,BLACK)
+ f.tint(BLACK)
+ for x in [-.7,.7]: rod(f,[Vector3(x,2.42,2.4),Vector3(x,3.5,2.56)],.011,4)
+ for i in 3: f.tint("5a5940").box(Vector3(-.42+i*.42,2.58,1.75),Vector3(.34,.30,.18),Vector3.ZERO,Vector2.ONE,.03)
+ # A ram in front.
+ f.joint=Vector2(-2.70,40.53)
+ f.tint(BLACK).box(Vector3(0.,.66,-2.80),Vector3(2.04,.34,.16),Vector3(-.16,0.,0.),Vector2(.94,1.),.03)
+ for x in [-.55,.55]: rod(f,[Vector3(x,.62,-2.86),Vector3(x,1.42,-2.78),Vector3(x*.9,1.52,-2.56)],.040,7)
+ rod(f,[Vector3(-.55,1.28,-2.80),Vector3(.55,1.28,-2.80)],.034,7)
+ f.joint=Vector2.ZERO
+ for s in [-1.,1.]: lamp(f,Vector3(s*.82,1.10,-2.60),.10,BLACK)
+ f.joint=Vector2(2.66,40.56)
+ f.tint(BLACK).box(Vector3(0.,.62,2.86),Vector3(2.0,.20,.12),Vector3.ZERO,Vector2.ONE,.02)
+ f.joint=Vector2.ZERO
 
 static func bed(f,tone:String):
  f.tint(BLACK).box(Vector3(0.,.86,.86),Vector3(1.10,.12,3.5),Vector3.ZERO,Vector2.ONE,0.)
