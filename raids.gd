@@ -27,6 +27,7 @@ class Raid:
  var wait=0.
  var point:Vector3
  var ahead=Vector3.FORWARD
+ var blocks=[]            # Where a checkpoint of ours bars the road, as distances along the track.
 
 class Drop:
  var key:int
@@ -144,6 +145,26 @@ func place(g,drop:Drop):
 
 # ---- Travel ----
 
+# Convoys turn round before a checkpoint that has changed hands.
+func block(g):
+ for raid in raids:
+  raid.blocks.clear()
+  if raid.loop: continue
+  for op in g.operations.ops:
+   if op.o.kind!="post" or not g.operations.done(g,op): continue
+   var best=14.
+   var at=-1.
+   for i in range(0,raid.track.size(),2):
+    var d:float=g.hostiles.flat(raid.track[i],op.center)
+    if d<best:
+     best=d
+     at=raid.marks[i]
+   if at>=0.: raid.blocks.append(at)
+
+func barred(raid:Raid,at:float,way:float) -> bool:
+ for b in raid.blocks: if (b-at)*way>0. and absf(b-at)<30.: return true
+ return false
+
 func locate(raid:Raid):
  var i=clampi(raid.marks.bsearch(raid.at)-1,0,raid.track.size()-2)
  var a=raid.track[i]
@@ -167,6 +188,7 @@ func advance(g,dt:float):
  for raid in raids:
   var site=h.sites.get(raid.key)
   if site:
+   for u in site.units: if u.hp>0 and u.track.size()>1 and barred(raid,u.along,u.way): u.way=-u.way
    trail(site,raid)
    if h.flat(g.player.position,site.center)>SLEEP: h.retire(raid.key)
    continue
@@ -176,6 +198,7 @@ func advance(g,dt:float):
   if not running(g,raid): continue
   raid.at+=raid.way*PACE*dt
   if raid.loop: raid.at=fposmod(raid.at,raid.length)
+  elif barred(raid,raid.at,raid.way): raid.way=-raid.way
   elif raid.at>raid.length or raid.at<0.:
    raid.way=-raid.way
    raid.at=clampf(raid.at,0.,raid.length)

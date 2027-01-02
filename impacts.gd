@@ -251,9 +251,7 @@ func hurt(g,damage:float,what:String,into:float):
 # Ground, road, roof or deck under a point, from the aircraft down.
 func surface(g,p:Vector2,from:float) -> float:
  var ground:float=g.atmosphere.ground_at(p)
- var road:float=g.roads.deck(p)
- if road<=from: ground=maxf(ground,road)
- return maxf(ground,solids.top(p.x,p.y,from))
+ return maxf(maxf(ground,g.roads.surface(p,from,NAN)),solids.top(p.x,p.y,from))
 
 # Empty when the spot is good, otherwise what is wrong with it.
 func trouble(g) -> String:

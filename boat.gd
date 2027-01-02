@@ -247,7 +247,7 @@ func settle(v,g,dt:float):
  v.base.y=clampf(v.base.y+v.velocity.y*dt,-.6,6.)
  var calm=1.-.45*planing
  var normal=(Vector3.UP-f*(bow-stern)/(half.x*2.)*calm-side*(star-port)/(half.y*2.)*calm).normalized()
- v.up=v.up.slerp(normal if v.grounded else Vector3.UP,1.-exp(-dt*5.5)).normalized()
+ v.up=v.up.lerp(normal if v.grounded else Vector3.UP,1.-exp(-dt*5.5)).normalized()
  v.sprung=0.
  pose(v,f)
 
@@ -283,7 +283,7 @@ func idle(v,g,dt:float):
  if v.wrecked:
   sinking+=dt
   v.base.y=-.32*sinking-.02*sinking*sinking
-  v.up=v.up.slerp((Vector3.UP-v.facing()*.9).normalized(),1.-exp(-dt*.5)).normalized()
+  v.up=v.up.lerp((Vector3.UP-v.facing()*.9).normalized(),1.-exp(-dt*.5)).normalized()
   pose(v,v.facing())
   if fmod(sinking,.16)<dt: g.weapons.puff(Vector3(v.base.x+randf_range(-1.2,1.2),.05,v.base.z+randf_range(-1.8,1.8)),Vector3.UP*.5,Color(.80,.88,.90,.4),.9,.18,.5,1.)
   if sinking>SINKING: v.remove(g)

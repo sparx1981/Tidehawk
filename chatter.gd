@@ -3,6 +3,7 @@ extends RefCounted
 # Weight 3 cuts in at once, 2 waits for a gap, 1 is a remark and 0 is small talk.
 # Keep each line under twelve words. tools/radio/speak.py gives every one a voice, so run it after a change.
 const Sidework=preload("res://sidework.gd")
+const Story=Sidework.Story
 const LINES={
  # ---- Warnings ----
  "missile":["pilot",3,["Missile. Do something clever.","Incoming. I would like to live, please.","That one has our name on it. Break.","Missile behind us. Now would be good."]],
@@ -32,6 +33,7 @@ const LINES={
  "recorder":["hq",2,["Recorder received. Somebody finally gets an answer.","Flight recorder recovered. Thank you. I mean that."]],
  "crate":["hq",2,["The smugglers lost a crate. I have seen nothing."]],
  "reinforced":["hq",2,["They are sending more people. You are popular.","Reinforcements on the way. Finish up or move along."]],
+ "flare":["hq",2,["Red flare. That was not a party.","They fired a flare. Everyone nearby just looked up.","Flare over their position. Company is coming."]],
  "lost":["hq",2,["Aircraft lost. I have a form for that.","That helicopter was nearly paid off.","New aircraft ready. Sign here. And here."]],
  "home":["hq",0,["Welcome home. Do not touch the good coffee.","Back again. The mechanics have started praying."]],
  # Jobs inside the walled bases. The name of the base takes the place of %s.
@@ -61,6 +63,107 @@ const LINES={
  "board_near":["hq",2,["That poster is about us. It is not flattering. Remove it."]],
  "board":["hq",2,["Poster down. It was bad art anyway.","One poster less. Somebody in there is losing faith.","Gone. I never liked that shade of red."]],
  "boards_gone":["hq",3,["Every poster is gone. The island looks better already."]],
+ # ---- The campaign ----
+ "story":["hq",2,["Four commanders run this island. Cause trouble, and they come out."]],
+ "call_hunt":["hq",2,["Teams are hiding near %s. Find them on foot."]],
+ "call_fire":["hq",2,["Our people are trapped by fire at %s. Hurry."]],
+ "call_depot":["hq",2,["%s is full of fuel. That seems unsafe. Help it."]],
+ "call_post":["hq",2,["%s is in our way. Please take it."]],
+ "call_officer":["hq",2,["An officer is at %s. Alive, please. They talk better."]],
+ "call_crops":["hq",2,["%s pays for their war. Bring matches."]],
+ "call_village":["hq",2,["%s stopped paying the army. Here comes the army."]],
+ "call_ambush":["hq",2,["A convoy passes %s. It should not arrive."]],
+ "call_boat":["hq",2,["A boat without lights runs off the coast. Find her."]],
+ "call_embassy":["hq",2,["%s is under attack. The ambassador is not pleased."]],
+ "call_dam":["hq",2,["They hold %s, and they put bombs on it. Naturally."]],
+ "call_airport":["hq",2,["%s would look better with our flag on it."]],
+ "call_hideout":["hq",2,["Somebody hid money near %s. Finders keepers."]],
+ "call_boss":["hq",2,["A commander is out in the open. See the map."]],
+ "hunt_in":["hq",2,["This is %s. They hide from aircraft. Land and walk."]],
+ "hunt_two":["hq",2,["One team down. Two are still out there."]],
+ "hunt_one":["hq",2,["One team left. They know you are coming."]],
+ "fire_in":["hq",3,["This is %s. Land inside the fire. Sorry."]],
+ "fire_close":["pilot",3,["The fire is getting close. My eyebrows were here first."]],
+ "fire_up":["hq",3,["Everyone is aboard. Leave before you are toast."]],
+ "fire_lost":["hq",3,["They ran through the smoke and made it. Barely."]],
+ "depot_in":["hq",2,["This is %s. Four fuel stacks. Make it none."]],
+ "post_clear":["hq",3,["It is empty. Land and put our flag up."]],
+ "post_done":["hq",3,["The checkpoint is ours. Park there any time."]],
+ "officer_in":["hq",2,["This is %s. No rockets near the officer."]],
+ "officer_runs":["enemy",2,["Get the car! No, my car! The nice one!"]],
+ "officer_car":["hq",3,["The officer is in a car. Stop it. Gently."]],
+ "officer_caught":["enemy",3,["Do not shoot! I know things! Many things!"]],
+ "officer_done":["hq",3,["The officer talks a lot. Half of it is useful."]],
+ "officer_dead":["hq",3,["Alive, I said. We can try that again."]],
+ "officer_gone":["hq",3,["The officer got away. They will be back. So will you."]],
+ "crops_in":["hq",2,["This is %s. It is not food. Burn it."]],
+ "crops_help":["enemy",2,["The harvest is on fire! Stop breathing in, everybody!"]],
+ "village_in":["hq",2,["This is %s. Nice people, bad afternoon. Stay with them."]],
+ "village_one":["hq",3,["Here they come. Keep them away from the houses."]],
+ "village_two":["hq",3,["More of them, and they brought cars."]],
+ "village_three":["hq",3,["Last wave. They look upset."]],
+ "village_hurt":["hq",3,["The place is taking damage. Get them out of there."]],
+ "village_lost":["hq",3,["They took it. We regroup, and then we come back."]],
+ "ambush_in":["hq",2,["This is %s. Three charges on the road, then hide."]],
+ "ambush_set":["hq",3,["Charges set. Now do nothing. You will hate that part."]],
+ "ambush_now":["pilot",3,["Trucks on the road. Look like a bush."]],
+ "ambush_lost":["hq",3,["A truck got through. There is always another truck."]],
+ "boat_in":["hq",2,["She is somewhere in this water. Look for a wake."]],
+ "boat_found":["pilot",3,["There! The boat that is pretending to be a wave."]],
+ "boat_gone":["hq",3,["We lost her. She will run again. They always do."]],
+ "hideout_found":["pilot",3,["A tent under the trees. That must be %s."]],
+ "hideout_clear":["hq",2,["Nobody left to guard it. Help yourself."]],
+ "embassy_in":["hq",2,["This is the embassy. Hold the gate. Mind the roses."]],
+ "embassy_out":["hq",3,["That was the last of them. Land and load the staff."]],
+ "embassy_up":["pilot",3,["Four passengers. One of them wants to see the menu."]],
+ "dam_in":["hq",2,["This is %s. Soldiers on top, bombs on the gates."]],
+ "dam_clocks":["hq",3,["They started the clocks. Land up there and stop all three."]],
+ "dam_one":["pilot",2,["Two wires, one guess. Still here. One more."]],
+ "dam_hurry":["hq",3,["Less than a minute. Please do not admire the view."]],
+ "dam_lost":["hq",3,["One gate is scrap. They dig in again. So do we."]],
+ "dam_clear":["hq",3,["The dam is quiet. Put our flag on it."]],
+ "dam_ours":["hq",3,["The dam is ours. Free electricity, and a very big bath."]],
+ "airport_in":["hq",2,["This is %s. Tower, hangars, terminal. In any order."]],
+ "airport_zone":["hq",2,["That part is ours. Next, please."]],
+ "airport_plane":["hq",3,["A cargo plane is leaving. It should not."]],
+ "airport_gone":["pilot",3,["There it goes. Somebody in there is waving."]],
+ "airport_done":["hq",3,["We have an airfield. I always wanted one."]],
+ "op_done":["hq",3,["Good work. Somebody over there is having a terrible day.","Done. I will tell everyone it was my idea.","That went well. I am slightly worried."]],
+ "op_failed":["hq",3,["That did not work. Breathe. Try it again.","Not your best. We will call it practice."]],
+ "boss_done":["hq",3,["We have them in custody. The handcuffs are a little small."]],
+ "region_free":["hq",3,["%s can breathe again."]],
+ # ---- The commanders ----
+ "varga_hello":["varga",2,["This is Varga. You are standing on my crops."]],
+ "varga_open":["varga",2,["Enough. I am at the farm. The Harvester is warm."]],
+ "varga_fight":["varga",3,["Look at that. The weeds learned to fly."]],
+ "varga_low":["varga",3,["Do you know what this machine costs? Do you?"]],
+ "varga_caught":["varga",3,["All right! Stop! Somebody feed my chickens."]],
+ "renk_hello":["renk",2,["Captain Renk here. You owe me for the boats."]],
+ "renk_open":["renk",2,["Come out to sea, pilot. I will show you my collection."]],
+ "renk_fight":["renk",3,["All hands! And find my good hat!"]],
+ "renk_low":["renk",3,["We are not sinking. The sea is rising."]],
+ "renk_caught":["renk",3,["I am on a raft. I would like to surrender, please."]],
+ "krow_hello":["krow",2,["Colonel Krow. This is my sky. You are littering."]],
+ "krow_open":["krow",2,["I am at Falcon Ridge. Bring that flying bathtub of yours."]],
+ "krow_fight":["krow",3,["So you came. I did my hair for this."]],
+ "krow_low":["krow",3,["That was luck. Mine, until now."]],
+ "krow_caught":["krow",3,["Fine. You fly well. Tell nobody I said that."]],
+ "architect_hello":["architect",2,["I have watched you for weeks. You park badly."]],
+ "architect_open":["architect",2,["I have drawn up a plan. It ends with you."]],
+ "architect_fight":["architect",3,["Every wall here has a purpose. So does every gun."]],
+ "architect_out":["architect",3,["Must I do everything myself? Very well."]],
+ "architect_low":["architect",3,["This was not in the drawing."]],
+ "architect_caught":["architect",3,["I yield. Please do not touch the models."]],
+ "moreno_1":["moreno",2,["One commander lost. I have three more. Better ones."]],
+ "moreno_2":["moreno",2,["Two? That is fine. I never liked those two."]],
+ "moreno_3":["moreno",2,["I am not worried. Who said I was worried?"]],
+ "moreno_open":["moreno",2,["Come to my palace, pilot. Wipe your feet."]],
+ "moreno_fight":["moreno",3,["Not the statues! Shoot anything, but not the statues!"]],
+ "moreno_guard":["moreno",3,["Start my helicopter! The gold one!"]],
+ "moreno_out":["moreno",3,["I won every medal on this coat! In a shop!"]],
+ "moreno_low":["moreno",3,["Could we discuss this? I have a yacht!"]],
+ "moreno_caught":["moreno",3,["I surrender! But I want it done with dignity!"]],
+ "the_end":["hq",3,["It is over. The island is free. Take the day off."]],
  # ---- The enemy ----
  "alarm":["enemy",1,["Helicopter! Why is it always my shift?","Contact! Somebody wake the commander. Not me.","Alarm! This is not a drill. Is it a drill?","He is here! Where is the manual?"]],
  "intruder":["enemy",1,["Intruder! Check the fence. No, you check the fence.","Somebody is in here! It is not Miguel!"]],
@@ -88,16 +191,22 @@ const LINES={
  "gossip_few":["pirate",0,["A few bases have fallen. Somebody is having fun."]],
  "gossip_half":["pirate",0,["Half the island is free. The other half wants a refund."]],
  "gossip_all":["pirate",0,["The island is free! Now what do I complain about?"]],
+ "gossip_boss":["pirate",0,["A commander is in handcuffs. Somebody frame that photo!","One commander less. The parade budget just doubled."]],
+ "gossip_end":["pirate",0,["Moreno is in a cell. He says it is a palace."]],
  "gossip_lost":["pirate",0,["A helicopter fell from the sky. Ten points for style."]],
  "song":["pirate",0,["Here is a song my uncle wrote. He is sorry.","Turn it up! The army hates this one.","This song is for the fuel depot. We miss you."]]
 }
-const SPEAKERS=["hq","pilot","enemy","pirate"]
+const SPEAKERS=["hq","pilot","enemy","pirate","varga","renk","krow","architect","moreno"]
 
 # The names that may fill in for %s.
 static func names(event:String) -> Array:
  var list=[]
  for job in Sidework.BASES:
   if event=="left" or event.ends_with("/"+job.work) or event=="blown" and job.work=="power": list.append(job.name)
+ for o in Story.OPS:
+  var kind:String=o.kind
+  if event=="call_"+kind or event==kind+"_in" or event==kind+"_found": list.append(o.name)
+ if event=="region_free": for r in Story.REGIONS: list.append(r.name)
  return list
 
 # Everything anybody can ever say: [channel,text].

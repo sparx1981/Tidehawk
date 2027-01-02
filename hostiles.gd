@@ -43,6 +43,11 @@ const KINDS={
  "hangar":{"hp":18,"arm":"","sight":0.,"r":3.,"top":1.5},
  "scout":{"hp":9,"arm":"mg","sight":32.,"r":1.4,"top":.1,"air":true,"copter":"wasp","muzzle":Vector3(.72,-.46,-1.)},
  "seaplane":{"hp":8,"arm":"","sight":0.,"r":1.8,"top":.1,"air":true},
+ "officer":{"hp":6,"arm":"carbine","sight":20.,"move":1.4,"foot":true,"r":.4},
+ "chief":{"hp":34,"arm":"carbine","sight":30.,"move":2.,"foot":true,"r":.4,"boss":"COMMANDER"},
+ "pickup":{"hp":12,"arm":"","sight":0.,"move":7.,"r":1.5,"top":1.1},
+ "runner":{"hp":18,"arm":"mg","sight":26.,"move":9.,"r":1.6,"top":.9,"gun":Vector3(0.,1.04,-1.35),"muzzle":Vector3(0.,.06,-1.36),"sea":true,"model":"boat"},
+ "carrier":{"hp":22,"arm":"","sight":0.,"r":3.6,"top":2.2,"blast":6.},
  "elite":{"hp":5,"arm":"carbine","sight":26.,"move":2.8,"foot":true,"r":.4},
  "berserker":{"hp":4,"arm":"scatter","sight":20.,"move":4.2,"foot":true,"r":.4,"rush":true},
  "spotter":{"hp":3,"arm":"","sight":36.,"move":.6,"foot":true,"r":.5,"mark":"eye"},
@@ -85,7 +90,7 @@ const RUNS={"seaplane":{"speed":33.,"warn":1.35,"damage":3.,"height":5.5,"rest":
 const TITLES={"charge":"your own charges","rifleman":"rifle fire","skirmisher":"rifle fire","rocketeer":"a rocket soldier","gunner":"a heavy gunner",
  "incendiary":"a firebomb","checkpoint":"checkpoint guards","tower":"a tower sniper","flak":"anti-air fire","depot":"a fuel depot blast","transformer":"a burning transformer",
  "tanker":"a tanker blast","technical":"a gun truck","boat":"a patrol boat","scout":"a scout helicopter","seaplane":"an attack seaplane",
- "elite":"special forces","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
+ "elite":"special forces","officer":"an enemy officer","chief":"a commander","runner":"the drug boat","berserker":"a berserker","spotter":"a mortar barrage","bunker":"a bunker gun","sam":"a guided missile","tank":"a tank",
  "gunship":"an attack gunship","juggernaut":"the Juggernaut",
  "siege":"a heavy tank","jet":"a strike jet","deckgun":"a deck gun","ciws":"the frigate's flak","warden":"the Warden","blast":"your own blast","skywatch":"a homing rocket","frontier":"a missile at the edge of the map"}
 const SORTIES=3          # Aircraft one hangar can launch per alarm.
@@ -98,6 +103,9 @@ class Unit:
  var gun:Node3D
  var hp:int
  var full:int
+ var least=0          # Gunfire and flames leave this much. Some have to be taken alive.
+ var frail=false      # Explosions do not care about that.
+ var bound=false      # Caught. Harmless, and out of reach of everything.
  var pending=0        # Damage already in the air. ordnance.gd keeps this count.
  var aim=.7
  var core=false       # Must fall before the site is liberated.
@@ -137,6 +145,7 @@ class Unit:
  var raised=0.        # 0 weapon low, 1 at the shoulder.
  var drop=0.          # How far they have fallen over.
  var body:MeshInstance3D # A vehicle with wheels or tracks that turn.
+ var dents=null       # What shows of the damage it took. See dents.gd.
  var steer=0.
  var wide=.73         # Middle of the front wheels, where they turn.
  var facing=0.
@@ -160,6 +169,10 @@ class Site:
  var launch=4.
  var sorties=0
  var rest=0.
+ var flares=0          # Pistols left to call help with. See signals.gd.
+ var signaller:Unit
+ var signal_wait=9.
+ var raised=0.
 
 class Round:
  var p:Vector3
@@ -475,11 +488,12 @@ func marks(g) -> Array:
  for site in sites.values():
   if not contested(site.rank,g): continue
   for u in site.units:
-   if u.hp>0 and u.node.visible and not guarded(site,u): result.append(u)
+   if u.hp>0 and u.node.visible and not guarded(site,u) and not g.operations.screened(g,site,u): result.append(u)
  return result
 
 # Guns on a deck shield the hull beneath them.
 func guarded(site:Site,u:Unit) -> bool:
+ if u.bound: return true
  if not u.spec.has("sinks"): return false
  for other in site.units:
   if other.host==u and other.hp>0: return true
@@ -524,6 +538,7 @@ func raise(g,rank:int):
  site.center=layout.center
  site.radius=layout.radius
  site.pad=layout.pad
+ site.flares=2
  sites[rank]=site
  var held=contested(rank,g)
  for post in layout.posts:
@@ -598,7 +613,7 @@ func recruit(g,site:Site,kind:String,id:String,point:Vector3) -> Unit:
  if u.spec.has("gun"): u.gun=kit.piece(u.node,model+"_gun",u.spec.gun)
  match kind:
   "tower": u.guard=kit.piece(u.node,"warder",Vector3(0.,3.81,.16))
-  "technical","boat":
+  "technical","boat","runner":
    u.guard=kit.piece(u.node,"crewman")
    watch(g,site,u,0.,false)
   "jet": u.node.hide()
@@ -643,7 +658,8 @@ func ruin(u:Unit):
   u.node.position=u.home+Vector3.UP*.3
  else:
   # Structures cave in. Vehicles burst their tyres and settle to one side.
-  if u.body:
+  if u.kind=="carrier": u.node.rotation.z=.13
+  elif u.body:
    u.node.scale=Vector3(1.,.86,1.)*u.spec.get("scale",1.)
    u.node.rotation.z+=.05 if u.phase>PI else -.05
   else: u.node.scale=Vector3(1.03,.62,1.03)*u.spec.get("scale",1.)
@@ -669,12 +685,12 @@ func command(g,site:Site,dt:float):
   dt=site.rest
  site.rest=0.
  # Garrisons hold fire while a timed Blueprint Run is under way.
- var quiet=not held or g.trial.index>0 or g.hp<=0.
+ var quiet=not held or g.trial.index>0 or g.hp<=0. or g.operations.calm(g,site.rank)
  var radio=false
  var cover:float=Armory.stealth(g.world_zones,site.level)*g.sky.sight(g.weather.intensity)*g.sway.eyes(g,site)
  var medic:Unit=null
  for u in site.units:
-  if u.hp<=0: continue
+  if u.hp<=0 or u.bound: continue
   if u.kind in ["mast","comms"] and u.stall<=0. and not g.defenses.jamming(): radio=true
   if u.kind=="medic": medic=u
   if not site.alert and not quiet and (sees(g,u,cover) if u.beat==null else g.missions.notices(g,site,u,cover,dt)): sound_alarm(g,site)
@@ -694,6 +710,7 @@ func command(g,site:Site,dt:float):
     reinforce(g,site)
     g.radio.tell("reinforced")
   else: site.call=0.
+ g.signals.watch(g,site,dt)
  if site.alert and living(site,"hangar") and site.sorties<SORTIES and not airborne(site):
   site.launch-=dt
   if site.launch<=0.:
@@ -703,6 +720,7 @@ func command(g,site:Site,dt:float):
  site.pulse-=dt
  for u in site.units.duplicate():
   if u.host: ride(u)
+  if u.bound: continue
   if u.burn>0. and u.hp>0: smolder(g,site,u,dt)
   if u.hp<=0:
    if u.spec.has("sea"): sink(g,site,u,dt)
@@ -768,7 +786,7 @@ func smolder(g,site:Site,u:Unit,dt:float):
  for other in site.units:
   if other==u or other.hp<=0 or other.burn>0. or u.burn<.8 or not other.kind in Armory.WEAK.fire: continue
   if other.node.position.distance_to(u.node.position)<2.2+other.spec.r: other.burn=u.burn-.7
- if guarded(site,u): return
+ if guarded(site,u) or u.hp<=u.least: return
  u.hp-=1
  if u.hp==0: fell(g,site,u)
 
@@ -1087,7 +1105,8 @@ func pose(g,site:Site,u:Unit,dt:float,held:bool):
  u.steps=fposmod(u.steps+moved*TAU/Cast.carry(who,u.stride,pace),TAU)
  var busy=held and site.alert
  var rise=0.
- if busy and u.kind!="medic":
+ if u==site.signaller: rise=1.35
+ elif busy and u.kind!="medic":
   var d:Vector3=g.player.position-u.node.position
   rise=clampf(atan2(d.y-1.,maxf(1.,Vector2(d.x,d.z).length())),-.5,1.2)*(1. if u.spec.arm!="" else .45 if u.kind=="spotter" else 0.)
  u.lift=lerpf(u.lift,rise+.02*sin(clock*1.7+u.phase),minf(1.,dt*6.))
@@ -1295,13 +1314,24 @@ func struck(g,u:Unit,damage:int,point:Vector3,heavy:bool,ammo="",grade=0):
  if site==null or guarded(site,u): return # Asleep since the round was fired, or shielded.
  sound_alarm(g,site)
  if u.hp>0:
-  u.hp=maxi(0,u.hp-damage)
+  u.hp=maxi(0 if heavy and u.frail else u.least,u.hp-damage)
   g.weapons.burst(point,u.hp==0 and not u.spec.has("foot"),false,not u.spec.has("foot"))
   if u.hp==0:
    fell(g,site,u,not heavy)
    if heavy and u.spec.has("foot"): g.radio.tell("overkill")
   else: coat(u,ammo,grade)
+  if u.body and u.hp>0: show_dents(g,u,point,heavy,damage)
  if heavy: g.blaze.detonate(g,point,Armory.blast(g.world_zones),Armory.blast_damage(g.world_zones),u)
+
+# Broken lamps, glass and holes on trucks and tanks that are still going.
+func show_dents(g,u:Unit,point:Vector3,heavy:bool,damage:float):
+ if not g.rides.SPECS.has(u.kind): return
+ if u.dents==null: u.dents=g.rides.Dents.State.new()
+ var shape:Dictionary=g.rides.shape_of(u.kind)
+ var at=Transform3D(u.node.global_basis.orthonormalized(),u.node.global_position)
+ if heavy: g.dents.blast(g,u.dents,at,shape,point,.7)
+ else: g.dents.pierce(g,u.dents,at,shape,point,minf(2.,damage*.5))
+ g.dents.show(u.dents,shape,100.*u.hp/maxf(1.,u.full),[u.body])
 
 # Full damage in the inner half of a blast, a third of it at the rim.
 static func force(share:float) -> float: return 1. if share<=.55 else lerpf(1.,.34,clampf((share-.55)/.45,0.,1.))
@@ -1325,7 +1355,7 @@ func blast(g,point:Vector3,radius:float,damage:int,spare:Unit=null):
    if gap<reach*1.7 and u.spec.has("foot"): u.clock=maxf(u.clock,1.6)
    if gap>reach: continue
    sound_alarm(g,site)
-   u.hp=maxi(0,u.hp-maxi(1,roundi(damage*force(gap/reach))))
+   u.hp=maxi(0 if u.frail else u.least,u.hp-maxi(1,roundi(damage*force(gap/reach))))
    if u.hp==0: fell(g,site,u)
 
 func owner_of(u:Unit) -> Site:
@@ -1363,10 +1393,11 @@ func fell(g,site:Site,u:Unit,guns=false):
  if u.host and not guarded(site,u.host): say("DECK GUNS DOWN   /   SINK THE FRIGATE")
  if u.kind=="radar": say("RADAR DOWN   /   MISSILES TRACK POORLY" if not living(site,"radar") else "RADAR DOWN   /   ANOTHER STILL GUIDES MISSILES")
  if u.spec.has("boss"): say("%s DESTROYED"%u.spec.boss if not left else "%s BEATEN   /   IT IS YOURS TO TAKE"%u.spec.boss)
- if u.kind=="mast": say("RADIO MAST DOWN   /   NO MORE REINFORCEMENTS" if not has_radio(site) else "RADIO MAST DOWN   /   A FIELD RADIO IS STILL LIVE")
+ if u.kind=="mast": say(("RADIO MAST DOWN   /   ONLY A FLARE CAN CALL HELP NOW" if site.flares>0 and site.waves<MAX_WAVES else "RADIO MAST DOWN   /   NO MORE REINFORCEMENTS") if not has_radio(site) else "RADIO MAST DOWN   /   A FIELD RADIO IS STILL LIVE")
  if not u.core: return
  if site.rank>=Raids.KEY:
-  if site.rank>=g.sway.KEY: g.sway.lost(g,site,u)
+  if site.rank>=g.operations.KEY: g.operations.lost(g,site,u)
+  elif site.rank>=g.sway.KEY: g.sway.lost(g,site,u)
   else: raids.lost(g,site,u)
   return
  g.world_zones.destroyed[u.id]=true
@@ -1430,9 +1461,11 @@ func reinforce(g,site:Site):
   g.missions.reinforce(g,site)
   return
  var route={}
- for post in layouts[site.rank].posts:
+ for post in layouts[site.rank].posts if layouts.has(site.rank) else []:
   if post.track.size()>1 and (route.is_empty() or post.course<route.course): route=post
- if route.is_empty(): return
+ if route.is_empty():
+  squad(g,site,3)
+  return
  var track:PackedVector3Array=route.track
  var count=1 if site.waves==1 else 2
  for i in count:
@@ -1444,7 +1477,28 @@ func reinforce(g,site:Site):
  if site.rank>=8 and site.waves==MAX_WAVES:
   var edge=site.center+Vector3.FORWARD.rotated(Vector3.UP,random.randf()*TAU)*(site.radius+20.)
   recruit(g,site,"scout","",edge+Vector3.UP*14.)
- say("REINFORCEMENTS   /   DESTROY THE RADIO TO STOP THEM")
+ say("REINFORCEMENTS   /   DESTROY THE RADIO TO STOP THEM" if has_radio(site) else "REINFORCEMENTS")
+
+# Without a road they come on foot, out of sight, from the far side.
+func squad(g,site:Site,count:int,kinds=["rifleman","skirmisher","rifleman"]) -> Array:
+ var away=(site.center-g.player.position).slide(Vector3.UP)
+ away=away.normalized() if away.length()>1. else Vector3.FORWARD
+ var came=[]
+ for attempt in 14:
+  var way=away.rotated(Vector3.UP,(attempt/2+1)*.28*(1. if attempt%2 else -1.)-.28)
+  var from=site.center+way*(site.radius+6.+attempt%3*3.)
+  from.y=g.height(from.x,from.z)
+  if from.y<.6 or g.roof_at(Vector2(from.x,from.z),.6).size.y>0. or flat(from,g.player.position)<18.: continue
+  var u=recruit(g,site,kinds[came.size()%kinds.size()],"",from)
+  # They take up ground between the middle and the edge.
+  var to=site.center+way.rotated(Vector3.UP,random.randf_range(-.5,.5))*site.radius*random.randf_range(.25,.6)
+  to.y=g.height(to.x,to.z)
+  u.home=to if to.y>.6 else from
+  u.goal=u.home
+  u.phase=6.
+  came.append(u)
+  if came.size()>=count: break
+ return came
 
 func drop_crate(g,point:Vector3):
  var node=Node3D.new()
@@ -1478,6 +1532,7 @@ func advance(g,dt:float):
    elif distance<WAKE: raise(g,rank)
   raids.advance(g,dt)
   g.missions.advance(g,dt)
+  g.operations.advance(g,dt)
   for site in sites.values(): command(g,site,dt)
   skywatch.advance(g,self,dt)
  g.sway.advance(g,dt)
@@ -1594,7 +1649,7 @@ func draw_refuge(g,radar:Vector2):
  if g.mayday.showing(g): return
  var y=300. if g.pad>=0 else 269.
  g.hud.draw_rect(Rect2(32.,y,286.,32.),Color(.018,.055,.074,.77))
- g.label(Vector2(49.,y+22.),"REPAIR   %s   %s"%["CAMP" if id>=g.WorldZones.CAMP else "PAD",g.distance_text(Vector2(to.x,to.z).length())],16,teal)
+ g.label(Vector2(49.,y+22.),"REPAIR   %s   %s"%["CAMP" if id>=g.WorldZones.CAMP and id<g.WorldZones.POST else "PAD",g.distance_text(Vector2(to.x,to.z).length())],16,teal)
 
 # The shortest way off a marked line or out of a marked circle.
 func way_out(g) -> Vector3:
@@ -1670,7 +1725,7 @@ func draw_threat(g):
  var raid:bool=rank>=Raids.KEY
  g.label(box.position+Vector2(17,25),site.title.to_upper() if raid else "RANK %d   %s"%[rank,site.title.to_upper()],16)
  var base:bool=g.missions.yard_of(rank)!=null
- var line=g.missions.orders(g,rank) if base else g.sway.orders(g,rank) if rank>=g.sway.KEY else raids.orders(g,rank) if raid else "TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
+ var line=g.missions.orders(g,rank) if base else g.operations.orders(g,rank) if rank>=g.operations.KEY else g.sway.orders(g,rank) if rank>=g.sway.KEY else raids.orders(g,rank) if raid else "TARGETS LEFT  %d / %d"%[remaining(rank,g),total(rank)]
  g.label(box.position+Vector2(17,50),line,16,g.GOLD)
  if base and not (site.alert and site.call>0.):
   var unseen:bool=g.missions.hidden(rank)

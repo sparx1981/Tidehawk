@@ -3,6 +3,7 @@ extends RefCounted
 const Strongholds=preload("res://strongholds.gd")
 const Armory=preload("res://armory.gd")
 const Sidework=preload("res://sidework.gd")
+const Story=Sidework.Story
 
 const TERRITORIES = ["HQ Island", "Starter Island", "Western Agricultural",
  "Central Wetlands", "Eastern Highlands", "Urban Stronghold"]
@@ -51,6 +52,10 @@ var liberated := {}
 # Landing points outside frontier garrisons, by rank. hostiles.gd places them.
 var camps := {}
 const CAMP = 100 # Service pad numbers from here up are camps.
+# Landing pads at checkpoints and the airfield, by mission number: id, name and point. operations.gd places them.
+var posts := {}
+const POST = 150 # Service pad numbers from here up are these. They open once the mission is done.
+var tracked := ""          # The mission on the display, by ID.
 var discovered := [true]
 var surveyed := 0
 var mistfall_rescued := false
@@ -136,7 +141,7 @@ func credits(rescued:int) -> int:
  return earned(rescued,destroyed,collected_black_boxes,collected_caches,contracts,liberated,jobs)-Armory.spent(modules)
 
 func blueprints() -> int:
- return collected_caches.size()+trophies(liberated)-Armory.blueprints(modules)
+ return collected_caches.size()+trophies(liberated)+Story.prints(jobs)-Armory.blueprints(modules)
 
 # Each commander's garrison yields one blueprint when it falls.
 static func trophies(freed:Dictionary) -> int:
@@ -236,11 +241,15 @@ func read_checkpoint(path:String) -> Dictionary:
  var done={}
  var marked={}
  if version>=11:
-  done=read_ids(data.get("jobs"),Sidework.jobs()+Sidework.base_marks()+Sidework.targets())
-  marked=read_ids(data.get("spotted"),recorders()+Sidework.jobs()+Sidework.bases()+Sidework.targets())
+  done=read_ids(data.get("jobs"),Sidework.jobs()+Sidework.base_marks()+Sidework.targets()+Story.ids())
+  marked=read_ids(data.get("spotted"),recorders()+Sidework.jobs()+Sidework.bases()+Sidework.targets()+Story.ids())
   if done==null or marked==null or (not done.is_empty() and not completed): return {}
   # Nobody stays hidden on a job that was never done.
   for id in Sidework.bases(): if done.has(id+Sidework.HIDDEN) and not done.has(id): return {}
+  # Commanders only show themselves after enough work in their region.
+  for o in Story.OPS:
+   if done.has(o.id) and not Story.open(o,done): return {}
+   if done.has(o.id+Story.CLEAN) and not done.has(o.id): return {}
  var restored_destroyed={}
  for id in saved_destroyed:
   if not id is String: return {}
@@ -277,7 +286,7 @@ func read_checkpoint(path:String) -> Dictionary:
     for id in mods: mods[id]=1
     gear=legacy_gear(data,mods,best>0,version)
   if found==null or collected==null or mods==null or gear==null: return {}
-  if not found.has_all(collected.keys()) or Armory.blueprints(mods)>collected.size()+trophies(freed): return {}
+  if not found.has_all(collected.keys()) or Armory.blueprints(mods)>collected.size()+trophies(freed)+Story.prints(done): return {}
   var contracts=[gorge_complete,cargo_complete,network==CLOUDSPIRE_ONLINE,
    harbor==PORT_LEG_COUNT,district==CITADEL_COMPLETE,delivery]
   if Armory.spent(mods)>earned(int(rescued),restored_destroyed,restored_boxes,collected,contracts,freed,done): return {}
@@ -289,6 +298,8 @@ func read_checkpoint(path:String) -> Dictionary:
  collected_black_boxes=restored_boxes
  jobs=done
  spotted=marked
+ var follow=data.get("tracked","")
+ tracked=follow if follow is String and completed and not Story.find(follow).is_empty() and not done.has(follow) else ""
  destroyed=restored_destroyed
  liberated=freed
  surveyed=int(logged)
@@ -322,7 +333,7 @@ func write_checkpoint(path:String,rescued:int,completed:bool) -> Error:
   "found_caches":found_caches.keys(),"collected_caches":collected_caches.keys(),
   "run_best_ms":run_best_ms,"modules":modules,"loadout":loadout,"credits":credits(rescued),"blueprints":blueprints(),
   "completed":completed,"surveyed":surveyed,"discovered":discovered,"destroyed":destroyed.keys(),
-  "liberated":liberated.keys(),"jobs":jobs.keys(),"spotted":spotted.keys(),
+  "liberated":liberated.keys(),"jobs":jobs.keys(),"spotted":spotted.keys(),"tracked":tracked,
   "collected_black_boxes":collected_black_boxes.keys(),"mistfall_rescued":mistfall_rescued,
   "ironclad_supplied":ironclad_supplied,"cloudspire_links":cloudspire_links,"port_legs":port_legs,
   "citadel_stops":citadel_stops,"survey_delivered":survey_delivered,"sky":outlook if outlook.size()==2 else null,
@@ -345,13 +356,20 @@ func service_pad_at(point:Vector3,rescued:int) -> int:
   for rank in camps:
    var delta:Vector3=point-camps[rank]
    if Vector2(delta.x,delta.z).length()<3.35: return CAMP+rank
+  for i in posts:
+   var delta:Vector3=point-posts[i].p
+   if jobs.has(posts[i].id) and Vector2(delta.x,delta.z).length()<3.6: return POST+i
  return -1
 
-func pad_point(id:int) -> Vector3: return camps[id-CAMP] if id>=CAMP else POSITIONS[id]
+# Every place that may have a service pad, apart from the camps.
+func decks() -> Array: return range(POSITIONS.size())+posts.keys().map(func(i): return POST+i)
 
-func pad_name(id:int) -> String: return "the camp at "+NAMES[id-CAMP] if id>=CAMP else NAMES[id]
+func pad_point(id:int) -> Vector3: return posts[id-POST].p if id>=POST else camps[id-CAMP] if id>=CAMP else POSITIONS[id]
+
+func pad_name(id:int) -> String: return posts[id-POST].name if id>=POST else "the camp at "+NAMES[id-CAMP] if id>=CAMP else NAMES[id]
 
 func pad_unlocked(rank:int,rescued:int) -> bool:
+ if rank>=POST: return rescued>=STARTER_COUNT and jobs.has(posts[rank-POST].id)
  if rank<FIRST_SURVEY: return rank>=0 and rank<=rescued
  # A garrison holds its pad until every target there is destroyed.
  if Strongholds.ZONES.has(rank): return liberated.has(rank)
@@ -366,6 +384,7 @@ func nearest_pad(point:Vector3,rescued:int) -> int:
  var open=range(POSITIONS.size()).filter(func(rank): return pad_unlocked(rank,rescued))
  if rescued>=STARTER_COUNT:
   for rank in camps: open.append(CAMP+rank)
+  for i in posts: if jobs.has(posts[i].id): open.append(POST+i)
  for id in open:
   var p=pad_point(id)
   var d=Vector2(point.x-p.x,point.z-p.z).length()

@@ -99,10 +99,12 @@ func build(g):
  for node in [bodywork,cradle,barrel]+rolls:
   node.material_override=g.hostiles.kit.paint
   g.hostiles.kit.settle(node,6,.22,.3)
- lamp.spot_range=52.
- lamp.spot_angle=38.
- lamp.spot_attenuation=.7
- lamp.light_color=Color("ffe6b8")
+ # One wide, soft light for both lamps. It fades to its edge, so no circle shows on the road.
+ lamp.spot_range=58.
+ lamp.spot_angle=40.
+ lamp.spot_angle_attenuation=3.2
+ lamp.spot_attenuation=.75
+ lamp.light_color=Color("ffefd2")
  lamp.visible=false
  chassis.add_child(lamp)
  add_child(ruts)
@@ -267,6 +269,8 @@ func coat(g):
  for node in [bodywork,cradle,barrel]+rolls:
   node.material_override=g.hostiles.kit.paint
   g.hostiles.kit.settle(node,6,.22,.3)
+ # This material also knows broken lamps, dents and loose bumpers.
+ if made.is_empty(): bodywork.material_override=g.hostiles.kit.steel
  if made.is_empty(): return
  bodywork.material_override=made[1]
  barrel.material_override=made[3]
@@ -292,7 +296,7 @@ func statue() -> Node3D:
   else:
    root.add_child(copy)
    copy.transform=root.transform.affine_inverse()*node.global_transform if found() else into*node.global_transform
-  for key in ["history","motion"]:
+  for key in ["history","motion","harm","crush","marks"]:
    var value=node.get_instance_shader_parameter(key)
    if value!=null: copy.set_instance_shader_parameter(key,value)
   first=false
@@ -307,6 +311,10 @@ func station(g,id:String,at:Vector3,heading:float):
  mount.show()
  lift=0.
  hull=100.
+ dents=Rides.Dents.State.new()
+ alight=false
+ fumes=0.
+ show_dents()
  heat=0.
  jammed=false
  mines.load(self)
@@ -468,6 +476,7 @@ func advance(g,dt:float):
   look_yaw=lerp_angle(look_yaw,behind,1.-exp(-dt*3.2*[.6,1.,1.8][g.preferences.of("follow")]))
   look_pitch=lerpf(look_pitch,-.10,1.-exp(-dt*2.))
  gunnery(g,dt)
+ smolder(g,dt)
  g.speed=velocity
  pushed=velocity
  if hull<=0.: blow_up(g)
@@ -590,12 +599,12 @@ func rest(g,dt:float):
   else:
    base.y=lerpf(base.y,want,1.-exp(-dt*26.))
    velocity.y=lerpf(velocity.y,clampf(climb,-14.,14.),1.-exp(-dt*14.))
-   up=up.slerp(normal,1.-exp(-dt*11.)).normalized()
+   up=up.lerp(normal,1.-exp(-dt*11.)).normalized()
  if not grounded:
   velocity.y-=GRAVITY*dt
   base.y+=velocity.y*dt
   # The nose drops a little while it flies.
-  up=up.slerp((Vector3.UP+f*.10).normalized(),1.-exp(-dt*.9)).normalized()
+  up=up.lerp((Vector3.UP+f*.10).normalized(),1.-exp(-dt*.9)).normalized()
   if base.y<=want:
    var slope=velocity.slide(Vector3.UP).dot(Vector3(-normal.x,0.,-normal.z)/normal.y)
    var hard=-velocity.dot(normal)   # Speed straight into the surface.
@@ -651,6 +660,39 @@ func in_line():
 
 func steer(): mount.basis=Basis(shape.rake.normalized(),-wheel_turn*lerpf(.50,.14,clampf(velocity.length()/18.,0.,1.)))
 
+# Where the glass of the headlights that still burn is.
+func lenses() -> Array:
+ if shape.is_empty() or water(): return []
+ var out:Transform3D=chassis.global_transform
+ var nose:float=-shape.long*.5-.03
+ if ridden(): return [out*Vector3(0.,shape.belt*.95,nose)] if dents.lit(0) and dents.lit(1) else []
+ return [0,1].filter(func(i): return dents.lit(i)).map(func(i): return out*Vector3(shape.wide*(.72*i-.36),shape.belt*.78,nose))
+
+# ---- Damage that shows ----
+
+var dents=Rides.Dents.State.new()
+var alight=false         # It burns, and will not stop unless a pad repairs it.
+var fumes=0.
+
+func show_dents(): Rides.Dents.show(dents,shape,hull,[bodywork])
+
+func pose() -> Transform3D: return Transform3D(global_basis.orthonormalized(),base)
+
+func dent(g,at:Vector3,into:float):
+ g.dents.knock(g,dents,pose(),shape,at,into)
+ show_dents()
+
+# A shot-up engine smokes. Close to the end it burns, and then there is little time to get out.
+func smolder(g,dt:float):
+ if not alight and hull<16.:
+  alight=true
+  g.hostiles.say("YOUR BOAT IS ON FIRE   /   GET OFF" if water() else "YOUR VEHICLE IS ON FIRE   /   GET OUT",3.5)
+ if alight and hull>24.: alight=false
+ if alight: hull-=dt*2.4
+ if hull>=58.: return
+ fumes-=dt
+ if fumes<=0.: fumes=g.dents.fume(g,pose()*Vector3(0.,shape.get("belt",.8)+.1,shape.long*(-.34 if not water() else .4)),hull,alight)
+
 # ---- Bumps ----
 
 func contact(g,dt:float):
@@ -687,8 +729,35 @@ func contact(g,dt:float):
    shove(g,(d-along*clampf(d.dot(along),-2.6,1.9)).normalized()*(r-near),rib,"your helicopter")
  meet(g,r,f)
  for gun in g.guns: if gun.hp>0: post(g,gun.node.position,1.1,r,"a gun post")
- for bumper in g.townsfolk.bumpers(base,3.): post(g,bumper[0],bumper[1],r,"a car")
+ traffic(g,r)
  for crate in g.hangar.crates: if crate.visible: post(g,crate.position,.55,r,"a crate")
+
+# Other people's cars. A hard knock sends one off the road, and its driver running.
+func traffic(g,r:float):
+ for c in g.townsfolk.cars.duplicate():
+  var d:Vector3=c.p-base
+  if d.length_squared()>120. or absf(d.y)>2.5: continue
+  var f:Vector3=Vector3.FORWARD.rotated(Vector3.UP,c.yaw)
+  var half:float=(c.size.long-c.size.wide)*.5
+  for rib in ribs():
+   var away:Vector3=(rib-c.p).slide(Vector3.UP)
+   away-=f*clampf(away.dot(f),-half,half)
+   var near=away.length()
+   var reach:float=c.size.wide*.5+r
+   if near>=reach: continue
+   var way=away/near if near>.01 else -f
+   var into=-(velocity-f*c.speed).dot(way)
+   if into>4.5 and bump_wait<=0.:
+    var ride=g.rides.forsake(g,c)
+    g.rides.dent(g,ride,self,-way,into)
+    var part:float=spec.ram/(spec.ram+(2.6 if c.kind=="freight" else 1.))
+    g.rides.release(g,ride)
+    ride.glide=(ride.glide-way*into*part*1.2).limit_length(14.)
+    velocity+=way*into*(1.-part*.7)
+    g.rides.harm(g,ride,into*.10*spec.ram)
+    hurt(g,.5+into*into*.03*(1.-part),"a car",into)
+    break
+   shove(g,way*(reach-near),rib,"a car")
 
 func post(g,at:Vector3,wide:float,r:float,what:String):
  if absf(at.y-base.y)>2.5 or Vector2(at.x-base.x,at.z-base.z).length_squared()>64.: return
@@ -757,6 +826,7 @@ func shove(g,out:Vector3,at:Vector3,what:String):
  var arm=(at-base).slide(Vector3.UP)
  var twist=arm.cross(way).y
  yaw=wrapf(yaw+clampf(twist*far*.35,-.05,.05),-PI,PI)
+ if into>3.5 and bump_wait<=0.: dent(g,at-way*shape.wide*.5+Vector3.UP*.5,into)
  if into>7.: hurt(g,(into-5.)*(into-5.)*.075+1.,what,into)
  elif into>2.5 and bump_wait<=0.:
   bump_wait=.3
@@ -767,7 +837,7 @@ func hurt(g,damage:float,what:String,into:float):
  bump_wait=.4
  g.hostiles.last_by="crash"
  g.hostiles.crashed=what
- wound(g,damage)
+ wound(g,damage,true)
  g.haptics.pulse(g,clampf(.3+into*.04,.3,1.),.2)
  say(g,g.impacts.thud,lerpf(-15.,-4.,clampf(into/24.,0.,1.)),1.)
  for i in 6: g.weapons.puff(base+facing()*shape.long*.5+Vector3.UP*.7,Vector3(randf_range(-3.,3.),randf_range(.5,3.),randf_range(-3.,3.)),Color(5.,2.6,.8,.9),.22,.06,0.,7.)
@@ -778,12 +848,18 @@ func service(g,dt:float) -> int:
  var id:int=sea.at_dock(g,base) if water() else g.world_zones.nearest_pad(position,g.stage)
  if id<0 or not water() and g.walker.flat(g.world_zones.pad_point(id),position)>12.: return -1
  hull=minf(100.,hull+REPAIR*dt)
+ # New lamps, glass and bumpers once the hull is whole.
+ if hull>=100. and not dents.whole():
+  dents=Rides.Dents.State.new()
+  show_dents()
  mines.load(self)
  return id
 
 # All damage to the vehicle, before its armor.
-func wound(g,damage:float):
+func wound(g,damage:float,crashed=false):
  hull-=damage*spec.hull
+ if not crashed: g.dents.pepper(g,dents,pose(),shape,damage)
+ show_dents()
  g.hit=maxf(g.hit,.10 if damage<6. else .22)
 
 # ---- Losing it ----
@@ -1010,7 +1086,10 @@ func view(g,dt:float):
   g.meadow.press(pose.origin,-pose.basis.z.slide(Vector3.UP).normalized(),Vector3(shape.wide*.5+.05,shape.long*.5+.1,.3+track),1.)
  var dark:float=g.sky.lamps
  lamp.visible=active and dark>.15 and not wrecked
- lamp.light_energy=52.*dark
+ # With one lamp broken the road is dimmer, with both it is dark.
+ var left=1. if water() else lenses().size()*(1. if ridden() else .5)
+ lamp.visible=lamp.visible and left>0.
+ lamp.light_energy=46.*dark*lerpf(.25,1.,left)
  if not active:
   return
  motor.pitch_scale=clampf((.62+revs*1.05)*spec.tone,.3,3.)

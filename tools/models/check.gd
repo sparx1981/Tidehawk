@@ -61,12 +61,17 @@ func vehicles():
   var axles={}
   var belt=false
   var steered=false
+  var bumpers={}
   for v in joints:
+   if v.y>35.:
+    bumpers[signf(v.x)]=true
+    continue
    if v.y>.01: axles[snappedf(v.x,.01)]=true
    if v.y>5.: steered=true
    if v.y<-.5: belt=true
   assert(axles.size()==size.axles.size(),"%s %s"%[key,axles])
   assert(belt==(key in ["tank","juggernaut"]) and steered!=belt,key)
+  assert(bumpers.size()==(0 if belt else 2),key)         # Both can come loose.
   # The far version is light.
   var lods:int=mesh.surface_get_lods(0).size() if mesh.has_method("surface_get_lods") else 1
   assert(lods>0)

@@ -128,12 +128,12 @@ const SHARK_MS=14000
 const RECHARGE={"smoke":18.,"jammer":20.}
 # Each kind of target is weak to one kind of round.
 const WEAK={
- "ap":["checkpoint","flak","technical","boat","bunker","tank","juggernaut","siege","frigate","deckgun","ciws"],
+ "ap":["checkpoint","flak","technical","boat","bunker","tank","juggernaut","siege","frigate","deckgun","ciws","runner"],
  "fire":["rifleman","skirmisher","rocketeer","gunner","incendiary","comms","medic","elite","berserker","spotter",
-  "tower","depot","truck","tanker","hangar"],
+  "tower","depot","truck","tanker","hangar","officer","chief","pickup","carrier"],
  "emp":["mast","radar","transformer","sam","scout","seaplane","gunship","jet","warden"]
 }
-const COMMANDERS=["juggernaut","frigate","warden"]
+const COMMANDERS=["juggernaut","frigate","warden","chief"]
 const BURN=[2.,3.,4.]
 const STALL=[1.2,1.8,2.4]
 const CHARGE=[.25,.34,.5]   # EMP charge per hit. A full charge stalls the target.

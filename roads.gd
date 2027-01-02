@@ -12,6 +12,7 @@ const LOCAL=[Terrain.ROAD,Terrain.WETLAND_ROAD,NORTH,BASIN,LOCK]
 var lanes=[]
 var kit={}
 var groups={}
+var piers:Array[Transform3D]=[]  # Columns under bridges: along the road, up, across.
 var pavement=ShaderMaterial.new()
 var metrics=[]
 var farms=preload("res://road_farms.gd").new()
@@ -170,6 +171,7 @@ func build(g):
  for n in joints.nodes:
   if n.rings.is_empty(): continue
   show_surface(joints.patch(n,g.height)).name="Junction"
+  remember_square(n.outline,n.height)
   g.meadow.reserve(n.outline,1.6)
  for arm in joints.ends:
   var i:int=arm.strip.index
@@ -179,6 +181,12 @@ func build(g):
   var out:Vector2=-arm.strip.way(arm.at)*arm.way
   var q:Vector2=arm.strip.at(arm.at)+out*5.2
   props("Bend",Vector3(q.x,g.height(q.x,q.y),q.y),out,Vector3.ONE)
+ # The freight bridge: its deck, kerbs and piers, as pass_district.gd draws them.
+ var beams=[AABB(Vector3(1118.,33.7,-3334.),Vector3(54.,1.5,8.))]
+ for side in [-1.,1.]:
+  beams.append(AABB(Vector3(1118.,35.2,-3330.18+side*3.8),Vector3(54.,.9,.36)))
+  for x in [10.,21.]: beams.append(AABB(Vector3(1144.+side*x,5.,-3333.5),Vector3(2.,30.,7.)))
+ for box in beams: standing.append([box,Transform3D.IDENTITY])
  add_child(parking)
  farms.build(g,self)
  parking.build(g,self)
@@ -204,40 +212,69 @@ func build(g):
    var material={"Pier":concrete,"Rail":metal,"Bend":vehicles,"Bale":g.hostiles.kit.paint}.get(kind,paint)
    preload("res://scenery.gd").batch_instances(self,kit[kind],material,cluster[kind])
    get_child(-1).visibility_range_end=520. if kind!="Pier" else 810.
+ for cluster in groups.values(): piers.append_array(cluster.get("Pier",[]))
  groups.clear()
 
-# Raised stretches of road by 8 metre cell, for feet, wheels, boats and shots.
+# Every stretch of road by 8 metre cell, for feet, wheels, boats and shots.
+const SHOULDER=1.36      # The bank beside a road ends this many half widths from the middle.
 var spans={}
 var tops=PackedVector3Array()
 var flanks=PackedFloat32Array()
-var squares=[]
+var earth=PackedByteArray() # Stands on a bank of earth, so there is no room below it.
+var squares=[]           # Junctions: outline and height.
 
-func remember(a:Vector3,b:Vector3,width:float):
+func remember(a:Vector3,b:Vector3,width:float,solid:bool):
  var id=tops.size()/2
  tops.append_array([a,b])
  flanks.append(width)
- var low=(Vector2(minf(a.x,b.x),minf(a.z,b.z))-Vector2.ONE*width)/8.
- var high=(Vector2(maxf(a.x,b.x),maxf(a.z,b.z))+Vector2.ONE*width)/8.
+ earth.append(int(solid))
+ var wide=width*SHOULDER if solid else width+.1
+ var low=(Vector2(minf(a.x,b.x),minf(a.z,b.z))-Vector2.ONE*wide)/8.
+ var high=(Vector2(maxf(a.x,b.x),maxf(a.z,b.z))+Vector2.ONE*wide)/8.
  for z in range(floori(low.y),floori(high.y)+1):
   for x in range(floori(low.x),floori(high.x)+1):
    var key=Vector2i(x,z)
    if not spans.has(key): spans[key]=PackedInt32Array()
    spans[key].append(id)
 
-func deck(p:Vector2) -> float:
+# The height of the road over a point, or zero where there is none.
+func deck(p:Vector2) -> float: return surface(p,INF,NAN)
+
+# The same for somebody at a height: what they stand on. Bridges further up are passed below.
+# With the height of the ground, the bank beside the road counts too.
+func surface(p:Vector2,reach:float,ground:float) -> float:
  var key=Vector2i((p/8.).floor())
  if not spans.has(key): return 0.
  var y=0.
+ var rest=0.
+ var slack=INF
  for id in spans[key]:
   if id<0:
-   if Geometry2D.is_point_in_polygon(p,squares[-1-id][0]): y=maxf(y,squares[-1-id][1])
+   var square=squares[-1-id]
+   if square[1]>y and Geometry2D.is_point_in_polygon(p,square[0]): y=square[1]
    continue
   var a=tops[id*2]
   var b=tops[id*2+1]
   var run=Vector2(b.x-a.x,b.z-a.z)
-  var t=clampf((p-Vector2(a.x,a.z)).dot(run)/maxf(run.length_squared(),.0001),0.,1.)
-  if p.distance_squared_to(Vector2(a.x,a.z)+run*t)<flanks[id]*flanks[id]: y=maxf(y,lerpf(a.y,b.y,t))
- return y
+  var far=run.length()
+  if far<.001: continue
+  run/=far
+  var from=p-Vector2(a.x,a.z)
+  var along=from.dot(run)
+  # Corners between two stretches belong to whichever is closer.
+  var past=maxf(0.,maxf(-along,along-far))
+  var wide=flanks[id]+.1
+  var off=from.distance_to(run*clampf(along,0.,far))
+  var solid=earth[id]==1
+  if off>=(wide if is_nan(ground) or not solid else flanks[id]*SHOULDER): continue
+  var h=lerpf(a.y,b.y,clampf(along/far,0.,1.))
+  if h>reach and not solid: continue
+  if off>wide: h=maxf(0.,lerpf(h-.04,minf(ground,h),(off-wide)/(flanks[id]*SHOULDER-wide)))
+  if past<.02: y=maxf(y,h)
+  elif past<slack:
+   slack=past
+   rest=h
+ return y if y>0. else rest
 
 func remember_square(outline:PackedVector2Array,y:float):
  var box=Rect2(outline[0],Vector2.ZERO)
@@ -305,8 +342,7 @@ func ribbon(g,s):
   var before=i<count-1 and s.filled((along[i]+along[i+1])*.5)
   if i>0:
    peak=maxf(peak,absf(y-heights[i-1])/maxf(.0001,along[i]-along[i-1]))
-   if large or bridge or s.wet[i-1] or gap>.25:
-    remember(Vector3(points[i-1].x,heights[i-1],points[i-1].y),Vector3(p.x,y,p.y),maxf(s.wide[i],s.wide[i-1])+.35)
+   remember(Vector3(points[i-1].x,heights[i-1],points[i-1].y),Vector3(p.x,y,p.y),maxf(s.wide[i],s.wide[i-1]),not (bridge or s.wet[i-1]))
   if after: rail_start=-1
   if after and before: continue
   var across:Vector2=s.facing(i)

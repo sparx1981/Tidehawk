@@ -57,7 +57,7 @@ func build(g):
  shafts.material_override=paint("shafts",6)
  flare.material_override=paint("flare",9)
  flare.mesh=lens()
- canopy.material_override=paint("canopy",3)
+ canopy.material_override=paint("treerays",3)
  halos.material_override=paint("halo",7)
  rounds.material_override=paint("pool",-50)
  var quad=QuadMesh.new()
@@ -202,11 +202,11 @@ func lights(g,here:Vector3,dark:float):
  for site in g.hostiles.sites.values():
   for u in site.units:
    if u.hp>0 and u.kind in g.lamps.GLOWS and here.distance_squared_to(u.node.position)<62500.: fixed.append([u.node.position+Vector3.UP*(u.aim+1.1),AMBER,1.25,240.,false])
- for rank in g.WorldZones.POSITIONS.size():
+ for rank in g.world_zones.decks():
   var p:Vector3=g.world_zones.pad_point(rank)
   if here.distance_squared_to(p)>40000. or not g.world_zones.pad_unlocked(rank,g.stage): continue
   for i in 4: fixed.append([p+Vector3(0.,.45,0.)+Vector3.RIGHT.rotated(Vector3.UP,i*PI*.5+PI*.25)*2.68,PAD,.5,190.,false])
- for p in g.missions.glows(g): fixed.append([p,AMBER,1.9,200.,false])
+ for p in g.missions.glows(g)+g.operations.glows(g)+g.hamlets.glows(g): fixed.append([p,AMBER,1.9,200.,false])
  fixed.sort_custom(func(a,b): return here.distance_squared_to(a[0])<here.distance_squared_to(b[0]))
 
 func shine(g,here:Vector3,dark:float):
@@ -216,9 +216,11 @@ func shine(g,here:Vector3,dark:float):
  lit.clear()
  var n=0
  var many:MultiMesh=halos.multimesh
+ var eyes:Vector3=g.cam.global_position
  for l in moving(g,here,dark)+fixed:
   if n>=HALOS: break
   var power:float=l[5] if l.size()>5 else dark
+  if l.size()>6: power*=smoothstep(-.02,.45,l[6].dot(l[0].direction_to(eyes)))
   if power<=.01: continue
   many.set_instance_transform(n,Transform3D(Basis.IDENTITY,l[0]))
   many.set_instance_color(n,l[1]*power)
@@ -242,25 +244,27 @@ func moving(g,here:Vector3,dark:float) -> Array:
   list.append([f.light.global_position,f.light.light_color,clampf(f.light.omni_range*.42,.5,5.5),420.,false,minf(1.5,f.energy*.05+.15)*left*left])
  for fire in g.blaze.fires:
   if here.distance_squared_to(fire.p)<48400.: list.append([fire.p+Vector3.UP*(.8+fire.up),FIRE,1.6+fire.size*1.3,220.,false,(.14+.50*dark)*clampf(fire.life,0.,1.)])
+ for spot in g.signals.lights(): list.append(spot)
  if dark<.1: return list
  if g.rover.lamp.visible:
-  var pose:Transform3D=g.rover.lamp.global_transform
-  for side in [-.6,.6]: list.append([pose*Vector3(side,0.,-.1),LAMP,.8,160.,false])
+  # The glow of a headlight is only seen from in front of it.
+  for spot in g.rover.lenses(): list.append([spot,LAMP,.6,160.,false,dark,g.rover.facing()])
  for beam in g.lamps.beams: if beam.light.visible: list.append([beam.light.position,Color("dfeeff"),1.5,300.,false])
  for car in g.townsfolk.cars:
   if car.node==null or not is_instance_valid(car.node) or not car.node.visible or here.distance_squared_to(car.node.position)>32400.: continue
-  for spot in headlights(car): list.append(spot)
+  for spot in headlights(car,dark): list.append(spot)
  return list
 
-func headlights(car) -> Array:
+func headlights(car,dark=1.) -> Array:
  var list=[]
  var pose:Transform3D=car.node.global_transform
  var nose:float=car.size.long*.5
  var wide:float=car.size.wide*.37
- for side in [-wide,wide]:
-  list.append([pose*Vector3(side,.78,-nose-.04),LAMP,.75,170.,false])
-  list.append([pose*Vector3(side,.82,nose+.04),Color("ff3a20"),.32,110.,false])
- lit.append([pose*Transform3D(Basis.from_scale(Vector3(5.2,1.,15.)),Vector3(0.,.10,-nose-7.)),.22])
+ for i in 2:
+  var side=wide*(i*2.-1.)
+  if car.dents.lit(i): list.append([pose*Vector3(side,.78,-nose-.04),LAMP,.75,170.,false,dark,-pose.basis.z])
+  if car.dents.lit(2+i): list.append([pose*Vector3(side,.82,nose+.04),Color("ff3a20"),.32,110.,false,dark,pose.basis.z])
+ if car.dents.lamps()>0: lit.append([pose*Transform3D(Basis.from_scale(Vector3(5.2,1.,15.)),Vector3(0.,.10,-nose-7.)),.22])
  return list
 
 # ---- The picture ----

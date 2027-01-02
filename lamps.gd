@@ -97,13 +97,13 @@ func place(g,dark:float):
  var spots=[]
  var here:Vector3=g.player.position
  if dark>.05:
-  for rank in g.WorldZones.POSITIONS.size():
+  for rank in g.world_zones.decks():
    var p:Vector3=g.world_zones.pad_point(rank)
    if here.distance_squared_to(p)<90.*90. and g.world_zones.pad_unlocked(rank,g.stage): spots.append([p+Vector3.UP*3.4,PAD])
   for site in g.hostiles.sites.values():
    for u in site.units:
     if u.hp>0 and u.kind in GLOWS: spots.append([u.node.position+Vector3.UP*(u.aim+2.2),AMBER])
-  for p in g.missions.glows(g): spots.append([p,FLOOD,19.,3.])
+  for p in g.missions.glows(g)+g.operations.glows(g)+g.hamlets.glows(g): spots.append([p,FLOOD,19.,3.])
  spots.sort_custom(func(a,b): return here.distance_squared_to(a[0])<here.distance_squared_to(b[0]))
  spots.resize(mini(POOL,spots.size()))
  for lamp in pool:

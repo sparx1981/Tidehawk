@@ -29,7 +29,7 @@ class Figure:
             if kind=="bench_ready": poses,loop=h.bench(True)
             elif kind=="bench": poses,loop=h.bench(False)
             elif kind=="ride": poses,loop=h.ride(**SADDLES[which])
-            else: poses,loop={"wave":h.wave,"dig":h.dig,"steer":h.steer,"kneel":h.kneel,"gunner":h.gunner,"pilot":h.pilot,"drive":h.drive}[kind]()
+            else: poses,loop={"wave":h.wave,"dig":h.dig,"steer":h.steer,"kneel":h.kneel,"gunner":h.gunner,"pilot":h.pilot,"drive":h.drive,"surrender":h.surrender}[kind]()
             p=poses[0];self.holds[name]=np.mean([p.p["hand"+s]+p.R["hand"+s]@self.rig.hand[s]@self.rig.hand["palm"+s] for s in ("_l","_r")],0)*SIZE
             self.acts[name]=(len(out),len(poses),loop);out+=poses+(poses[:1] if loop else [])
         self.poses=out;return np.stack([self.matrices(p) for p in out])

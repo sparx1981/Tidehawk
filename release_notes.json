@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.86",
+      "build": 87,
+      "changes": [
+        "New campaign: 29 missions, four commanders and a general, in any order.",
+        "Checkpoints, hideouts, a wildfire rescue, an embassy under attack, and a dam to take back.",
+        "Enemies call for help with flare guns. Stop the one who raises the pistol.",
+        "Cars show damage, small roadside homes break up the forests, and headlights are softer."
+      ]
+    },
+    {
       "version": "0.85",
       "build": 86,
       "changes": [

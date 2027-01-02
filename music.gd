@@ -68,7 +68,7 @@ func judge(g) -> int:
   if not h.contested(site.rank,g): continue
   var gap:float=h.flat(g.player.position,site.center)-site.radius
   var yard=g.missions.yard_of(site.rank)
-  if yard and g.missions.done(g,yard): continue
+  if yard and g.missions.done(g,yard) or g.operations.over(g,site.rank): continue
   if site.alert and gap<70.:
    if yard or site.waves>0: return WAR
    for u in site.units: if u.hp>0 and (u.kind in HEAVY or u.spec.has("boss")) and h.flat(u.node.position,g.player.position)<75.: return WAR

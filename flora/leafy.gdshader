@@ -21,6 +21,7 @@ varying flat float gone;
 varying flat vec3 player;
 varying flat float wood;
 varying flat vec4 tint;
+varying flat vec3 petal;
 varying float deep;
 varying vec3 facing;
 void vertex(){
@@ -54,6 +55,7 @@ void vertex(){
 #endif
  float flower=step(fract(COLOR.b*7.7),fract(INSTANCE_CUSTOM.a))*step(.01,fract(INSTANCE_CUSTOM.a))*(1.-wood);
  tint=vec4(INSTANCE_CUSTOM.rgb*(.90+.2*COLOR.b),flower);
+ petal=petals_of(root,fract(INSTANCE_CUSTOM.a),blossom);
  if(wood>.5) tint.rgb=vec3(dot(tint.rgb,vec3(.333)));
  tint.rgb*=.62+.38*clear_sky(root);
  deep=COLOR.r;
@@ -80,7 +82,7 @@ void fragment(){
   if(t.a*(1.+.22*shrink)<.42) discard;
   color=t.rgb;
   float light=dot(color,vec3(.3,.6,.1));
-  color=mix(color*tint.rgb,blossom*light*6.*tint.g,tint.a);
+  color=mix(color*tint.rgb,petal*light*6.*tint.g,tint.a);
  }
 #ifdef PRESS
 #if PRESS == 1

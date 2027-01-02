@@ -8,6 +8,8 @@ On the world map, gold squares mark 16 new settlements. Place a waypoint on a sq
 
 Follow the Ironclad–Cloudspire road to the [freight pass](tools/valley/README.md). Flight runs at 60 Hz. Full stick in any direction gives 42 m/s and half stick about 5 m/s, including near pads and with cargo. Speed eases toward what the stick asks for: up to 16 m/s² of acceleration, 24 m/s² of braking and 30 m/s² against the current direction, and the pull itself builds up over about a tenth of a second. Full speed takes 3.3 seconds and stopping from it 40 m. Turning reaches 1.7 rad/s and also starts and ends softly. The Flight speed setting scales the speed and the pull from 60% to 150%. A critically damped altitude spring uses 6 rad/s climbing and 3 rad/s descending with 1.4 seconds of preview.
 
+When the game starts, a short notice says that the story is fiction. It fades after three seconds, and any tap or key skips it. The same words are at the bottom of the Display tab in Settings.
+
 The title and pause menus show the version and Android build number. Tap **Changelog**, press controller **Y**, or press **C** to read changes and find recently added locations. Use the arrow buttons, D-pad, or left/right keys to page through releases.
 
 Tap to launch or press A. Fly toward the gold marker. Destroy both guns at each marked island, then hold position over the pad for 1.65 seconds to bring the crew aboard. Return to the southern base with all three crews. Visit base at any time for repairs, fuel and rockets.
@@ -175,13 +177,13 @@ Each part of the island looks different from the ground and from the air. Its na
 | Mangrove delta | Heron Delta and the river mouths in the south-west | Low mangroves on dark mud, with reeds and ferns |
 | Red farmland | The first mainland sites and the plains of the south-east | Red soil, ploughed fields, crops in rows, hedges with royal palms |
 | Golden savanna | The north-west | Dry yellow grass and scattered flat trees |
-| Rainforest | The west, with Mistfall Gorge | A closed canopy with giant kapoks, broad leaves and ferns below |
+| Rainforest | The west, with Mistfall Gorge | A closed canopy with giant kapoks, groups of trees in flower, open glades, broad leaves and ferns below |
 | Pine highlands | The mountains of the north | Tall pines on brown needles, mossy grass and pale rock |
 | City gardens | The east, around Port Sovereign and Citadel Core | Purple jacarandas, royal palms and lawns |
 
 Two places are worth a detour:
 
-- **Mistfall Gorge** lies in the rainforest of the west. Streams drop from both rims into a lake between cliffs 50 m high, and a dam closes its upper end. You hear the falls before you see them. Fly below the rim, land on top of the dam, or take the fishing boat that waits at each end of the lake.
+- **Mistfall Gorge** lies in the rainforest of the west. Streams drop from both rims into a lake between cliffs 50 m high, and a dam closes its upper end. You hear the falls before you see them. A road runs along each rim to the dam and joins the main road. Fly below the rim, land on top of the dam, or take the fishing boat that waits at each end of the lake.
 - **The cathedral** of Citadel Core stands at the north end of the middle street, with two bell towers and a red dome. The garrison has hung its banner on one of them.
 
 ### Life on the islands
@@ -192,6 +194,9 @@ Animals live where they belong: egrets and monkeys in the delta, cows on the far
 - **Villagers** walk along the town roads and wave when you fly slowly nearby. When shots or blasts come near, they run away from them, hurry indoors and come back later. Quiet weapons only scare people close by. Most stay in at night and in heavy rain. Farm hands return to their fields once you free the land.
 - **Fishers** stand on the beaches and work from small boats. They run or steer away when somebody shoots near them.
 - **Cars and trucks** use the paved roads. They take turns at crossroads and stop for you. Drivers speed away from gunfire. They are solid, so you cannot walk or drive through them.
+- **Damage to vehicles.** Crashes and bullets break headlights, crack windows and then knock them out, bend the nose and tail, and leave bumpers hanging until they fall off. A car that takes too much burns and explodes. A broken headlight gives no light.
+- **Small places** stand along the roads and deep in the forest: 81 of them. The wet side of the island has thatched family yards, food stalls, carved shrines and bamboo poles. The dry side has painted plaster houses, food stands with bunting, and small ranches. Some families live in huts in forest clearings, far from any road.
+- **Graffiti** is rare: one or two old pieces in a town, and a few on bridge piers. Sun, rain and mould have worn it down.
 - **Sound** follows the place, hour and weather: surf on the shore, birdsong at dawn, crickets and frogs at night, and silence during a fight. Settings has a Nature and people volume.
 
 Lower quality levels show fewer animals, people and cars.
@@ -216,6 +221,44 @@ Every building shows where it was hit. Bullets leave pits. Rockets break windows
 
 Rockets and explosions knock trees over. A burning tree loses its leaves, turns black and falls, and can light the grass where it lands. Sustained gunfire cuts through a trunk, and a thick one takes longer. Buildings are whole again the next time you start the game.
 
+### The campaign
+
+Once the first rescue sortie is complete, the whole mainland opens up. Four commanders run a region each, and a general stands above them. Play the regions, and the missions inside them, in any order.
+
+1. Finish missions in a region. Four points draw its commander out of hiding. A mission is worth one point, and a caught officer two.
+2. Find the commander on the map, beat them and arrest them. Each one gives up a blueprint.
+3. With all four in custody, General Moreno can be reached in the palace in the north-west. That ends the story, and the island stays open afterwards.
+
+| Region | Commander | How they fight |
+| --- | --- | --- |
+| The Farmlands | Major Ilse Varga, the Harvester | A farm with a heavy armored machine on patrol around it |
+| The Wetlands | Captain Odo Renk, the Ferryman | A warship off the coast. Its deck guns protect the hull |
+| The Highlands | Colonel Sabine Krow, the Falconer | A large gunship over the mountains |
+| The Stronghold | The Architect | A walled house, waves of guards, and cameras everywhere |
+| Moreno's Palace | General Moreno | Everything he has left |
+
+There are 29 missions of 13 kinds. Amber signs on the map and the radar show them, and headquarters calls about one that is close by.
+
+| Mission | Count | Pay | What to do |
+| --- | --- | --- | --- |
+| Checkpoint | 8 | 250 CR | Beat the guards at a road block and raise your flag. It stays yours, with a pad, guards, a car and fast travel, and patrols leave that road |
+| Catch an officer | 4 | 700 CR | Take them alive, without explosions. They drive off if you are slow. They mark hidden finds on your map |
+| Hidden hideout | 4 | 400 CR | Search a wide circle on foot or low in the air. A signal beeps faster as you get closer |
+| Forest hunt | 2 | 1,100 CR | Three teams hide under the trees, where nobody sees them from above. Land and find them on foot |
+| Enemy depot | 2 | 1,300 CR | Burn four fuel stacks, with rockets or with charges set by hand |
+| Defend a village | 2 | 1,200 CR | Hold out through three waves on foot, by road and by air |
+| Wildfire rescue | 1 | 1,200 CR | Three of your soldiers are trapped in a ring of fire that closes in. Land inside it and fly them out |
+| Burn the harvest | 1 | 1,100 CR | Set the fields and drying sheds alight. The smoke brings more soldiers |
+| Roadside ambush | 1 | 1,000 CR | Put three charges on the road, hide, and set them off as the convoy passes |
+| Drug boat | 1 | 1,000 CR | Find a fast boat without lights, then sink her before she gets away |
+| Embassy under attack | 1 | 1,500 CR | Hold the gate, then fly four people out from the lawn |
+| Secure the airfield | 1 | 1,500 CR | Clear the tower, the hangars and the terminal. Two cargo planes try to leave. The strip stays yours |
+| Capture the dam | 1 | 1,600 CR | Clear the top of the Mistfall dam, stop three bomb clocks on foot and raise your flag. The dam stays yours |
+
+Nothing is lost when a mission goes wrong: it starts again once you are away. Some pay 300 CR more when nothing gets away. Tap a mission on the map and choose **Track** to follow it.
+
+**Flare guns.** Nine seconds after an alarm, one soldier stops and raises a flare pistol. If the red star goes up, help is on the way. Stop that soldier first and nobody comes, until the next one tries.
+
 ### Side jobs
 
 Side jobs open once the first rescue sortie is complete.
@@ -226,7 +269,7 @@ Side jobs open once the first rescue sortie is complete.
 | Boat patrols | 4 | 300 CR each | Sink every boat |
 | Smuggler crates | 5 | 350 CR each, full fuel and full rockets | Hover below 9 m over the crate. You do not have to destroy the guards |
 | Flight recorders | 15, one per site | 400 CR each | Hover below 9 m over the orange box beside the wreck |
-| Mistfall dam | 1 | 500 CR | Destroy the three transformers at its foot. Two rockets each are enough. Guards, a flak gun and a patrol boat are in the way |
+| Mistfall power house | 1 | 500 CR | Destroy the three transformers at its foot. Two rockets each are enough. Guards, a flak gun and a patrol boat are in the way |
 | Enemy posters | 12, three in each region of the mainland | 100 CR each | One rocket or about 25 cannon rounds bring one down. The last is the banner on the cathedral |
 
 The dam feeds Ironclad Pass. Without it that site gets no reinforcements and its missiles track poorly.
@@ -373,6 +416,9 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Buildings.** `walls/mason.gd` builds houses, shops, flats, offices and halls in code, with balconies, shutters, awnings, coolers, water tanks and stairs to the roof. `landmarks.gd` holds one-off places such as the barn, the lookout and the cranes, `forts.gd` the enemy bases, and `raiders.gd` enemy aircraft, ships and wrecks. `walls/trim.gd` has the shared pieces. Each building lists the boxes it is made of, so you can land on any roof and fly under an overhang. From far away thin parts are left out, and masts get a simpler frame.
 - **Walls and wear.** `walls/structure.gdshader` covers surfaces with eleven scans packed by `tools/walls/surfaces.py`. `walls/age.webp` says where paint peels, rust runs, cracks open and grime gathers. `tools/walls/age.py` layers it in SubCraft. `weathering.gdshaderinc` reads it: plaster falls off to brick, concrete to gravel, iron to rust and planks to grey wood. Every building, base and vehicle has its own age and its own part of the sheet.
 - **Jobs inside bases.** `sidework.gd` lists the nine bases and `missions.gd` runs them: three layouts, guards with rounds, eyes and ears, a walking grid for each base that is measured while you approach, the jobs and the prisoners. `outposts.gd` models the fences, sheds and machines. `radio.gd` shows the messages. The ground shader wears the grass down around the two closest bases.
+- **Campaign.** `story.gd` lists the regions, commanders and missions. `operations.gd` runs them, and each kind has its own file in `ops/` on top of `ops/op.gd`. `camps.gd` models what stands there, `allies.gd` moves friendly soldiers and `signals.gd` fires the flares. `tools/cast/portraits.gd` photographs the commanders, and `tools/cast/sheet.py` crops them into `leaders.webp`.
+- **Small places and graffiti.** `hamlets.gd` lays out the places from the models in `roadside.gd`. `tools/hamlets/find.gd` picks level, free ground for them, and the trees have to be planted again afterwards. `tools/graffiti/paint.py` paints 16 pictures, `tools/graffiti/find.gd` looks for blank walls and picks a picture that suits each one, and `graffiti.gdshader` lets it peel and fade with the climate there.
+- **Vehicle damage.** `dents.gd` keeps three sets of numbers for each vehicle: broken parts, bent ends and bullet holes. `machine.gdshader` draws them, so all vehicles still share one model and one material.
 - **Radio.** `chatter.gd` holds every line with its speaker and weight, and `radio.gd` decides who may speak. Most lines come from comparing the game with a moment ago, so other code rarely calls the radio. `tools/radio/speak.py` records the lines with a free voice model and adds the radio effect. Each file is named after its words, so the radio check fails until a changed line is recorded.
 - **Music.** `music.gd` plays four loops of equal length together and fades each one with the danger. `tools/music/band.py` makes the instruments out of plain arithmetic, such as plucked strings, drum skins and brass, and `tools/music/compose.py` writes the pieces.
 - **Mistfall Gorge.** `gorge.gd` cuts the canyon, the lake and the streams into the island on a finer grid, baked by `tools/land/gorge.gd`. Each fall is a set of strands that follow the stream bed and then drop at the speed of gravity. Foam spreads on the lake where they land, and nothing about the water is solid. `monuments.gd` builds the dam, the power house, the switchyard, the cathedral and the poster boards.
@@ -380,21 +426,21 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Damage.** `demolition.gd` finds what a round meets, keeps up to twelve wounds for each building and brings small ones down. `walls/wounds.gdshaderinc` draws the holes, soot, broken glass and bullet pits from those wounds, so only damaged buildings cost more to draw. `blaze.gd` runs the fires and `flora/island_forest.gd` the falling trees.
 - **Windows.** `walls/facade.gdshader` sets each window back into the wall and finds where your line of sight lands in a room behind the glass, so the room shifts as you move. This adds no geometry. The 16 rooms in `materials/rooms.png` are built from plain shapes by `tools/rooms/render.gd`; run it again after changing a room. Glass reflects the sky, and about half the rooms are lit at night.
 - **Sky.** `heavens.gd` holds the clock, the light for each hour and the weather, and writes them to the shared values in `sky.gdshaderinc`. One shadowed light serves as the sun and then the moon, and swaps while it is dark. `lamps.gd` moves five shared lamps and three searchlights to the closest posts.
-- **Trees and plants.** `tools/flora/plant.gd` plants 469,135 trees and boulders once and saves them in `flora/grove.dat`, ten bytes each. `flora/ecology.gd` says what grows in each landscape. `flora/island_forest.gd` loads them in 40 m squares, one small job per frame. Near trees are real models made from scans. Their leaf cards fold together one by one with distance while the others grow, so no model is ever swapped. Between 64 and 94 m the tree fades into a picture of itself, taken from 16 sides and 3 heights and lit by the same sun. Forests beyond the last tree are part of the ground. Water reflects the pictures only. See [how the plants are made](tools/flora/README.md).
+- **Trees and plants.** `tools/flora/plant.gd` plants 409,032 trees and boulders once and saves them in `flora/grove.dat`, ten bytes each. `flora/ecology.gd` says what grows in each landscape. `flora/island_forest.gd` loads them in 40 m squares, one small job per frame. Near trees are real models made from scans. Their leaf cards fold together one by one with distance while the others grow, so no model is ever swapped. Between 64 and 94 m the tree fades into a picture of itself, taken from 16 sides and 3 heights and lit by the same sun. Forests beyond the last tree are part of the ground. Water reflects the pictures only. See [how the plants are made](tools/flora/README.md).
 - **Ground.** `land/land.gdshader` blends the grass, soil and rock of each landscape from eleven scans in one texture array, set in `land/soil.gd` and laid out by the map in `regions.u8`. Fields, furrows and crops share their numbers with the grass that grows on them. `land/distant.scn` holds the whole island at low detail, so mountains stay in sight up to 5.8 km away, and each far tile folds away when the full ground loads over it.
 - **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Beaches.** `beaches.gd` holds a list of sandy bays: the middle of the waterline, the way out to sea, half the length and a scale. On the mainland a 5 m patch of ground replaces the 20 m squares under a bay. Green below red in the vertex color marks sand for `land.gdshader`, and `tide.gdshader` rolls surf over any shallow shelf.
 - **Models.** `forge.gd` shapes vehicles and small items in code: soft-edged boxes, tubes, and skins stretched over curved sections. `motor_pool.gd` and `stores.gd` describe them, `hostile_kit.gd` names them. `tools/models/bake.gd` shapes every model, with lighter versions for distance, and writes them to `models/`. `foundry.gd` loads them from there. One mesh holds the whole vehicle. A second texture coordinate marks the wheels, tracks and tank barrels, so `machine.gdshader` can move them without a skeleton. `parking.gd` chooses the level places where vehicles stand.
 - **People.** `tools/cast` starts from the MakeHuman body, gives everyone a face, a build, clothes and gear, and poses them in Blender. It writes the bodies, two shared pictures and one table of bone positions for every movement to `cast/`. `person.gdshader` reads that table, so a person needs no skeleton and costs one draw call, or two with visible hair. `cast.gd` hands out the next face of a kind and plays the movements.
-- **Helicopters.** `tools/aero` shapes the five helicopters and the enemy's two in Blender: a smooth or faceted hull with the windows, doors and panel lines cut into it, frames, seats, instruments, rotor heads and weapons. `coat.py` unfolds each one onto a sheet and paints joints, rivets, soot and wear, with layers from SubCraft. `airframe.gd` loads them from `craft/`, seats the crew and moves the parts. In `craft.gdshader` the paint jobs cover only the painted parts. `canopy.gdshader` is the glass: it tints what is behind it, mirrors the sky more at low angles and shows the glint of the sun. Slow rotors show whole blades and fast ones a blur.
+- **Helicopters.** `tools/aero` shapes the five helicopters and the enemy's two in Blender: a smooth or faceted hull with the windows, doors and panel lines cut into it, frames, seats, instruments, rotor heads and weapons. `coat.py` unfolds each one onto a sheet and paints joints, rivets, soot and wear, with layers from SubCraft. `airframe.gd` loads them from `craft/`, seats the crew and moves the parts. In `craft.gdshader` the paint jobs cover only the painted parts. `cockpit_glass.gdshader` is the glass: it tints what is behind it, mirrors the sky more at low angles and shows the glint of the sun. Slow rotors show whole blades and fast ones a blur.
 - **Found vehicles.** `rides.gd` keeps every vehicle that stands in the world: parked cars, moored boats, whatever the player leaves and whatever an enemy crew abandons. Its table holds the handling of each kind. `rover.gd` drives them with the same code as the bought ones, using the models that were already there.
 - **Roads.** `tools/roads/plan.py` turns the baked paths into `network.json`. `road_junctions.gd` finds where roads meet, stops each road short and fills the middle with one level piece with rounded corners. Each vertex holds its place across the lane, the distance to the next mouth and how that mouth is painted, so `road.gdshader` draws edge lines, stop lines and zebra crossings without decals.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Rounds without a target stop at the first wall, trunk, crown or rock in their way.
 - **Water.** A 96 × 96 moving height field solves a damped wave equation at 24 Hz. Impact impulses and the rotor disturb the same field. Land blocks waves and the outer cells damp them. Five directional swells and two layers of wind ripples add motion offshore. Their height, the surf and the white caps follow the weather, and two long rollers build up in strong wind. `swell.gd` holds the same waves for everything that floats: your boat, the harbor launch, enemy boats and ships, buoys and swimmers. Waves too short for the distant mesh fade out. Two incoming swell trains reach the shallows from different directions and at different intervals. Their height varies by wave group and by the orientation of the shore. Foam follows the stronger crests, while sheltered shores get lighter swash. Screen-space refraction displaces the seabed image. Wavelength-dependent attenuation changes the visible colour with depth. Refraction samples opaque surfaces in the current frame.
 - **Shadows.** One shadowed light, the sun or the moon, casts four blended shadow cascades with soft edges. `radiance.gd` fits them to the height of the camera, so they reach 150 m from the ground and further from the air. Trees cast their shadow from a card that always faces the sun, so a whole block costs one draw. Further out the painted shade under each tree takes over. An overhead texture built from the bases of rocks, helipads and structures adds contact shade on the ground.
 - **Soft corner shade.** The Mobile renderer has no ambient occlusion, so `occlusion.gdshader` adds it. It reads the depth around each pixel and darkens corners and the places where things meet the ground.
-- **Sunbeams and haze.** `shafts.gdshader` bends a flat sheet into a wheel around the sun. Each of its corners samples the depth on the way to the sun, which costs far less than sampling for every pixel. Things outside the picture cannot block the beams. `canopy.gdshader` stands rays between the trees of the jungle, always in the same gaps. `mist.gdshader` adds haze that thins out with height, set for each landscape in `radiance.gd`. It also takes eight samples along each camera ray for the drifting low mist.
+- **Sunbeams and haze.** `shafts.gdshader` bends a flat sheet into a wheel around the sun. Each of its corners samples the depth on the way to the sun, which costs far less than sampling for every pixel. Things outside the picture cannot block the beams. `treerays.gdshader` stands rays between the trees of the jungle, always in the same gaps. `mist.gdshader` adds haze that thins out with height, set for each landscape in `radiance.gd`. It also takes eight samples along each camera ray for the drifting low mist.
 - **Lamps, flare and picture.** `radiance.gd` draws the glow of up to 64 lamps, headlights, fires and blasts in one batch, and light on the ground below street lamps and in front of cars. It also sets exposure, contrast, color and bloom by the hour, the weather and the shade you are in. The Ivy Beach Afternoon HDR panorama lights shaded areas and provides reflections. A cool fill, a shadowed aircraft searchlight and short-lived explosion lights illuminate the scene, and drifting clouds dim the light below them.
 - **Speed.** `rush.gd` opens the view by up to eight degrees near top speed. `rush.gdshader` streaks the rim of the picture away from the point you move toward. The middle stays sharp, and the display is drawn on top.
 - **Arms and guns.** `hands.gd` holds the pilot's arms and the four guns in front of the camera. Each wrist sits where the gun wants it, and the forearm, elbow and shoulder follow within the limits of a real arm. `holds.gd` stores every finger, solved against the gun by `tools/gear/holds.py`. `firearms.gd` is the table of what each gun does. `gear.gdshader` gives them a field of view of their own and squeezes their depth to the front, so walls never cut into them. Cloth and leather soak up rain. The flash of a shot lights the world with a light and the gun with a term in its own shader.
@@ -434,6 +480,8 @@ godot --headless --fixed-fps 60 -s tools/light/check.gd
 godot --headless --fixed-fps 60 -s tools/gear/check.gd
 godot --headless -s tools/cast/check.gd
 godot --headless --fixed-fps 60 -s tools/aero/check.gd
+godot --headless --fixed-fps 60 -s tools/hamlets/check.gd
+godot --headless --fixed-fps 60 -s tools/operations/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk

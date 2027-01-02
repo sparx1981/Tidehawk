@@ -19,7 +19,7 @@ var turn=0
 
 func build(g):
  var skip={}
- for node in [g.craft,g.sea,g.cam,g.hostiles,g.weapons,g.atmosphere,g.weather,g.heat_haze,g.forest,g.meadow,g.roads,g.salvage,g.lamps,g.sky,g.blaze,g.harbor_launch,g.supply,g.recorder,g.mistfall_crew,g.recovery_cable,g.full_world.beaches,g.full_world.shelf,g.full_world.distance]:
+ for node in [g.craft,g.sea,g.cam,g.hostiles,g.weapons,g.atmosphere,g.weather,g.heat_haze,g.forest,g.meadow,g.roads,g.salvage,g.lamps,g.sky,g.blaze,g.harbor_launch,g.supply,g.recorder,g.mistfall_crew,g.recovery_cable,g.graffiti,g.full_world.beaches,g.full_world.shelf,g.full_world.distance]:
   if node is Node: skip[node]=true
  for list in [g.survivors,g.cloudspire_gates]:
   for node in list: skip[node]=true
@@ -31,6 +31,7 @@ func build(g):
  skip[g.sway.stands]=true
  for page in g.sway.sheets: skip[page]=true
  skip[g.full_world.gorge]=true
+ for node in g.operations.soft(): skip[node]=true
  gather(g,skip)
  gather(g.full_world.gorge.places,skip)
  for prop in g.roads.standing: add(prop[1],prop[0],false)

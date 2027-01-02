@@ -245,6 +245,8 @@ def main():
         pad = np.array(pad, float)
         start = wide[road][-1] if a is None else wide[road][np.argmin(np.hypot(*(wide[road] - a).T))]
         spurs.append([start.round(3).tolist(), (pad + unit(start - pad) * 4.6).round(3).tolist()])
+    # The roads along the rim of the gorge, from both ends of the dam.
+    spurs += [[[p[0], p[1]] for p in line] for line in json.loads((ROOT / "tools/roads/rim.json").read_text())]
     data["roads"] = roads
     data["spurs"] = spurs
     if "--dry" not in sys.argv:

@@ -11,7 +11,8 @@ const NICK=.12              # Harm of one cannon round. A rocket does about six 
 const FALL=1.5              # Seconds a building takes to come down.
 const SPILLS=14             # Heaps of broken wall lying under holes.
 # Landmarks that may come down. The others carry a mission or belong to the home base.
-const FALLS=["barn","silo","shed","fieldhut","stilthut","lockhouse","lookout","ranger","gatehouse","boathouse","fence","fence_b","fence_torn","board","banner"]
+const FALLS=["barn","silo","shed","fieldhut","stilthut","lockhouse","lookout","ranger","gatehouse","boathouse","fence","fence_b","fence_torn","board","banner",
+ "warung","bale_hut","joglo","rice_barn","casita","casita_blue","casita_rose","taqueria","tiendita","palapa","fruit_stand","coop","dryshed"]
 
 class Site:
  var node:MeshInstance3D
@@ -74,11 +75,20 @@ func stop(g,from:Vector3,to:Vector3,heavy:bool) -> Dictionary:
   met.thing=node
   met.hard=true
   break
+ var car:Dictionary=g.townsfolk.along(from,met.p)
+ if not car.is_empty():
+  met.p=car.p
+  met.out=-way
+  met.site=null
+  met.erase("thing")
+  met.car=car.car
+  met.hard=true
  var tree=g.forest.along(g,from,met.p,heavy)
  if not tree.is_empty():
   met.p=from.lerp(met.p,tree[0])
   met.out=-way
   met.site=null
+  met.erase("car")
   met.hard=true
   met.tree=tree[1]
  return met
@@ -93,10 +103,15 @@ func nick(g,met:Dictionary,way:Vector3,power=1.):
   g.forest.chip(g,met.tree,power,way)
   for i in 4: g.weapons.puff(met.p-way*.1,-way*random.randf_range(.5,2.)+g.weapons.scatter(1.2,1.4),Color(.36,.27,.17,.8),.5,.05,.12,6.)
   return
+ if met.get("car")!=null:
+  # The driver does not wait for a second round.
+  if met.car in g.townsfolk.cars: g.rides.pierce(g,g.rides.forsake(g,met.car),met.p,power)
+  for i in 2: g.weapons.puff(met.p-way*.05,-way*random.randf_range(1.,3.)+g.weapons.scatter(1.5,1.5),Color(6.,3.4,1.,.9),.14,.045,0.,7.)
+  return
  if met.site==null and met.get("thing")!=null:
   var ride=g.rides.of_node(met.thing)
   if ride!=null:
-   g.rides.harm(g,ride,power*.55)
+   g.rides.pierce(g,ride,met.p,power)
    for i in 2: g.weapons.puff(met.p-way*.05,-way*random.randf_range(1.,3.)+g.weapons.scatter(1.5,1.5),Color(6.,3.4,1.,.9),.14,.045,0.,7.)
   return
  if met.site==null or met.site.down or met.site.clock>=0.: return
@@ -292,7 +307,7 @@ func collapse(g,site:Site):
  if key in ["board","banner"]:
   g.sway.fallen(g,node)
   return
- var light=key in FALLS and not key in ["lockhouse","ranger","gatehouse"] or key.begins_with("hall")
+ var light=key in FALLS and not key in ["lockhouse","ranger","gatehouse","joglo","casita","casita_blue","casita_rose","taqueria","tiendita"] or key.begins_with("hall")
  site.heap=Landmarks.piece(self,"rubble_light" if light else ["rubble","rubble_b"][sites.size()%2],Vector3(middle.x,floor,middle.z),node.global_rotation.y)
  site.heap.set_instance_shader_parameter("cladding",tone(site))
  site.heap.material_override=ashes()

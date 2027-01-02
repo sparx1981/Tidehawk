@@ -18,6 +18,7 @@ varying flat vec2 lean;       // How close the next side and the next height are
 varying flat vec2 come;       // Arriving close by, leaving at the limit.
 varying flat vec2 turn;
 varying flat vec4 tint;
+varying flat vec3 petal;
 void vertex(){
  vec3 root=MODEL_MATRIX[3].xyz;
  float d=distance(root,CAMERA_POSITION_WORLD);
@@ -44,6 +45,7 @@ void vertex(){
  VERTEX=(VIEW_MATRIX*vec4(at,1.)).xyz;
  NORMAL=(VIEW_MATRIX*vec4(toward,0.)).xyz;
  turn=face;
+ petal=petals_of(root,INSTANCE_CUSTOM.y,blossom);
  tint=vec4(COLOR.rgb*(.62+.38*clear_sky(root)),INSTANCE_CUSTOM.y);
 }
 void fragment(){
@@ -72,7 +74,7 @@ void fragment(){
  // Flowers open in bunches.
  float bunch=textureGrad(wear,UV*vec2(.31,.27)+tint.a,dFdx(UV)*.3,dFdy(UV)*.3).a;
  float opened=smoothstep(.06,-.06,bunch-.5-(tint.a-.5)*.8)*step(.01,tint.a);
- color.rgb=mix(color.rgb*tint.rgb,blossom*light*6.*tint.g,opened);
+ color.rgb=mix(color.rgb*tint.rgb,petal*light*6.*tint.g,opened);
  ALBEDO=color.rgb*mix(.34,1.,facing.a);
  AO=.35+.65*facing.a;
  ROUGHNESS=.9;

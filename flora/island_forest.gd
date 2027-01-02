@@ -49,6 +49,7 @@ var mirrored:ShaderMaterial  # Far pictures at any distance, for reflections in 
 var shading:ShaderMaterial   # The same pictures held up to the sun, for shadows.
 var spare=[]
 var patches=FastNoiseLite.new()
+var slow=FastNoiseLite.new()    # Which kind of wood stands where, see ecology.gd.
 var ground_materials=[]
 var shadow_map=Image.create(SHADE,SHADE,false,Image.FORMAT_RGBA8)
 var shadow_texture=ImageTexture.create_from_image(shadow_map)
@@ -63,6 +64,9 @@ var rng=RandomNumberGenerator.new()
 
 func prepare():
  patches.frequency=.014
+ slow.seed=41
+ slow.frequency=.0036
+ slow.fractal_octaves=2
  var packed=FileAccess.open_compressed("res://flora/grove.dat",FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
  if packed!=null:
   for i in packed.get_32():
@@ -175,6 +179,10 @@ func decode(key:Vector2i) -> Array:
  var place=grove.get(key)
  if place!=null:
   var corner=Vector2(key)*SIDE
+  # Whole slopes lean to a warmer or a deeper green, and some groups of trees are in flower.
+  var mood:float=patches.get_noise_2dv(corner*.31+Vector2(77.,-40.))
+  var wash=Color(1.+mood*.42,1.+mood*.10,1.-mood*.30)
+  var blooms=.20 if patches.get_noise_2dv(corner*.55-Vector2(310.,90.))>.20 else .022
   for n in place.y:
    var i=(place.x+n)*RECORD
    var s=trees[i+6]
@@ -185,6 +193,8 @@ func decode(key:Vector2i) -> Array:
    var region=dye>>5
    var tint:Color=Ecology.leaf_tint(region,(dye&31)/31.,fposmod(turn*7.3,1.))
    tint.a=0.
+   if region in [RAINFOREST,RIDGE,DELTA]: tint*=wash
+   if region==RAINFOREST and s!=Garden.JACARANDA and not s in [Garden.COCONUT,Garden.ROYAL] and fposmod(turn*5.7,1.)<blooms: tint.a=.60
    if s>=Garden.ROCKS: tint=Color(Soil.ROCKS[region][0]).srgb_to_linear()*lerpf(.82,1.2,(dye&31)/31.)
    if s==Garden.JACARANDA: tint.a=[0.,0.,.5,0.,.05,0.,.94][region] if dye&31>11 else .03
    var tall=size*(.9+.2*fposmod(turn*3.1,1.))
@@ -270,6 +280,7 @@ func undergrowth(g,key:Vector2i,kind:int) -> Array:
  for i in 3: list.append(Ecology.BUSHES[region][1][rng.randi()%Ecology.BUSHES[region][1].size()])
  var fresh=Color(Ecology.FRESH[region]).srgb_to_linear()
  var faded=Color(Ecology.FADED[region]).srgb_to_linear()
+ var wood:Array=Ecology.stand(region,slow.get_noise_2dv(middle)*1.6)
  var pitch=3.2 if kind==0 else 2.5
  var chance:float=Ecology.BUSHES[region][0] if kind==0 else Ecology.TUFTS[region]*[.35,.7,1.,1.][level]
  var n=int(SIDE/pitch)
@@ -281,7 +292,10 @@ func undergrowth(g,key:Vector2i,kind:int) -> Array:
    var turn=rng.randf()*TAU
    var pick=rng.randi()
    var swell=patches.get_noise_2dv(p*(1. if kind==0 else 2.3)+Vector2(311.,97.))
-   if roll>chance*clampf(1.+swell*2.2,.15,1.9): continue
+   # Clearings are full of tall grass, and bushes crowd round their edge.
+   var open=Ecology.glade(p,region)
+   var odds=chance*(wood[4]*(1.-.85*open)+1.6*open*(1.-open)) if kind==0 else lerpf(chance,.95,open)
+   if roll>odds*clampf(1.+swell*2.2,.15,1.9): continue
    if roofs.has(Vector2i(((p-corner)/10.).floor()).min(Vector2i.ONE*3)) and g.roof_at(p,2.2).size.y>0.: continue
    if not clear_of(g,p,marks,10. if kind else 6.): continue
    var y=g.atmosphere.ground_at(p)

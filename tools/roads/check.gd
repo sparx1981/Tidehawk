@@ -24,6 +24,7 @@ func run():
   if not row[0] or row[1]<4: print(row)
  print("length ",total," peak ",worst," local ",local_peak)
  junctions(g)
+ standing(g)
  var crossing=0
  var patches=0
  var tested=0
@@ -154,7 +155,9 @@ func junctions(g):
    if s.filled(s.along[i]) or near(j,p): continue
    clear+=1
    if s.large and not (s.index==2 and absf(p.y+3330.)<1.):
-    assert(g.roof_at(p,s.width*.5).size.y==0.,"building on a road "+str(p))
+    # A road may run on top of something level with it, like the dam.
+    var built:AABB=g.roof_at(p,s.width*.5)
+    assert(built.size.y==0. or absf(built.end.y-g.roads.deck(p))<.12,"building on a road "+str(p))
  # The index used while building is gone, so compare the roads directly.
  var cells={}
  for s in j.strips:
@@ -173,6 +176,38 @@ func junctions(g):
       var gap=p.distance_to(b[0].points[b[1]])
       if gap<(a[0].width+b[0].width)*1.05: assert(near(j,p),"roads overlap at "+str(p))
  print("PASS ",j.nodes.size()," junctions, ",towns," town crossings, ",clear," clear stations")
+
+# Wheels and feet stand on the road that is drawn, on junctions and bridges too.
+func standing(g):
+ var n=0
+ for node in g.roads.get_children():
+  if not node is MeshInstance3D or not (node.layers&(1<<11)): continue
+  for q in node.mesh.get_surface_count():
+   var a=node.mesh.surface_get_arrays(q)
+   var v:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+   var uv:PackedVector2Array=a[Mesh.ARRAY_TEX_UV]
+   var ids=a[Mesh.ARRAY_INDEX]
+   var plain:bool=ids==null or ids.is_empty()
+   for t in range(0,v.size() if plain else ids.size(),9):
+    var i=[t,t+1,t+2] if plain else [ids[t],ids[t+1],ids[t+2]]
+    # Shoulders slope down beside the road.
+    if absf(uv[i[0]].x)>1.01 or absf(uv[i[1]].x)>1.01 or absf(uv[i[2]].x)>1.01: continue
+    var p:Vector3=(v[i[0]]+v[i[1]]+v[i[2]])/3.
+    var stand=maxf(g.height(p.x,p.z),g.roads.deck(Vector2(p.x,p.z)))
+    assert(absf(p.y-stand)<.06,"%s stands at %.2f"%[p,stand])
+    n+=1
+ assert(n>30000,str(n))
+ # Nobody gets in under a solid bank, but one may pass under a bridge.
+ var banks=0
+ for c in g.roads.courses:
+  for i in range(4,c[0].size()-4,9):
+   var p:Vector2=c[0][i]
+   var ground:float=g.height(p.x,p.y)
+   if c[1][i]-ground<1.1 or c[1][i]-ground>2.6: continue
+   var low:float=g.roads.surface(p,ground+.5,ground)
+   if absf(low-c[1][i])<.15: banks+=1
+ assert(banks>5,str(banks))
+ print("PASS wheels stand on the road that is drawn in ",n," places, and nobody drives in under ",banks," banks")
 
 func near(j,p:Vector2) -> bool:
  for n in j.nodes: if n.pos.distance_to(p)<n.radius+9.: return true

@@ -46,3 +46,46 @@ const LEAVES=[["d2dcaa","fff2c8"],["a2b48c","ccd2a0"],["d8dc9e","fff0bc"],["e0cd
 static func leaf_tint(region:int,light:float,warm:float) -> Color:
  var c:Color=Color(LEAVES[region][0]).srgb_to_linear().lerp(Color(LEAVES[region][1]).srgb_to_linear(),warm)
  return c*lerpf(.82,1.42,light)
+
+# ---- Variety inside a landscape ----
+
+# Woods change their character every few hundred metres. For each landscape: up to which value of a slow
+# noise, chance of a tree in a 6 m square, its kinds, chance of a giant, share of bushes.
+const STANDS={
+ RAINFOREST:[
+  [-.34,.50,[Garden.COCONUT,Garden.COCONUT,Garden.COCONUT,Garden.ROYAL,Garden.LEANING],.10,1.0],                   # Palm groves
+  [-.02,.78,[Garden.SAVANNA,Garden.SAVANNA,Garden.GNARLED,Garden.LEANING,Garden.SAVANNA,Garden.COCONUT],.60,1.],    # Mixed forest
+  [.24,.92,[Garden.GNARLED,Garden.GNARLED,Garden.LEANING,Garden.GNARLED,Garden.SAVANNA],.16,1.25],                 # Low tangle
+  [9.,.34,[Garden.SAVANNA,Garden.LEANING,Garden.GNARLED],.95,.55]],                                                # Hall of giants
+ RIDGE:[
+  [-.30,.34,[Garden.PINE,Garden.PINE,Garden.LEANING,Garden.LEANING,Garden.SAVANNA],0.,1.3],                        # Open wood on old cuttings
+  [.26,.70,[Garden.PINE,Garden.PINE,Garden.PINE,Garden.PINE,Garden.PINE,Garden.PINE,Garden.PINE,Garden.LEANING],0.,1.],
+  [9.,.90,[Garden.PINE],0.,.5]],                                                                                   # Dark plantation
+ DRY:[
+  [-.36,.10,[Garden.COCONUT,Garden.COCONUT,Garden.ROYAL,Garden.SAVANNA],.03,1.],                                   # Palms round dry wells
+  [.30,.20,[Garden.LEANING,Garden.LEANING,Garden.LEANING,Garden.SAVANNA,Garden.SAVANNA],.085,1.],
+  [9.,.40,[Garden.LEANING,Garden.LEANING,Garden.GNARLED,Garden.SAVANNA],.03,1.6]]}                                 # Thorn thicket
+
+static func stand(region:int,drift:float) -> Array:
+ if not STANDS.has(region): return [9.,TREES[region][0],TREES[region][1],GIANTS[region][1] if GIANTS[region]!=null else 0.,1.]
+ for s in STANDS[region]: if drift<s[0]: return s
+ return STANDS[region][-1]
+
+# Natural clearings: one in a square of 190 m at most. Chance for each landscape.
+const GLADES=[.25,.30,0.,0.,.62,.55,0.]
+const GLADE=190.
+
+# 1 in the middle of a clearing, 0 in the trees.
+static func glade(p:Vector2,region:int) -> float:
+ if GLADES[region]<=0.: return 0.
+ var cell=(p/GLADE).floor()
+ var seed_of=hash(Vector2i(cell))
+ if (seed_of&1023)/1023.>GLADES[region]: return 0.
+ var middle=(cell+Vector2(.24+.52*((seed_of>>10)&255)/255.,.24+.52*((seed_of>>18)&255)/255.))*GLADE
+ var d=p-middle
+ var long=d.length()
+ if long>44.: return 0.
+ var a=d.angle()
+ var phase=float((seed_of>>4)&63)*.1
+ var reach=(13.+17.*((seed_of>>6)&127)/127.)*(1.+.24*sin(a*3.+phase)+.15*sin(a*5.-phase*1.7))
+ return 1.-smoothstep(.82,1.12,long/reach)

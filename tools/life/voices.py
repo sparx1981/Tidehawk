@@ -315,11 +315,49 @@ def bell(rng, span=6.5):
     return (out + .6 * knock) * env(len(s), .002, 1.2)
 
 
+def glass(rng, span=.85, pieces=26):
+    """A pane breaks: a crack, then many small bright pieces that fall."""
+    s = t(span)
+    out = band(rng.standard_normal(len(s)), 1800, 9500) * np.exp(-s * 46.) * 1.6
+    for k in range(pieces):
+        start = 0. if k < 5 else rng.random() ** 1.7 * span * .72
+        i = int(start * RATE)
+        u = s[:len(s) - i]
+        note = rng.uniform(2300, 8200)
+        ring = sum(a * np.sin(2 * np.pi * note * m * u + rng.random() * 6) for m, a in [(1., 1.), (1.53, .5), (2.31, .25)] if note * m < RATE * .48)
+        out[i:] += ring * np.exp(-u * rng.uniform(28, 80)) * rng.uniform(.10, .42) * (1 - start / span * .6)
+    return out * env(len(s), .0008, .2)
+
+
+def crunch(rng, span=.7):
+    """Sheet metal that folds: a thud, a groan and loose parts that rattle."""
+    s = t(span)
+    thud = np.sin(2 * np.pi * (74 - 34 * s) * s) * np.exp(-s * 16.) * 1.1
+    grit = band(rng.standard_normal(len(s)), 240, 3600) * np.exp(-s * 13.) * (.55 + .45 * np.sign(np.sin(2 * np.pi * 41 * s + 3 * np.sin(2 * np.pi * 7 * s))))
+    out = thud + 1.3 * grit
+    for note, gain, fade in [(311, .32, 11), (523, .26, 13), (797, .20, 15), (1290, .15, 19), (2210, .10, 24)]:
+        out += gain * np.sin(2 * np.pi * note * s * (1 - .05 * s) + rng.random() * 6) * np.exp(-s * fade)
+    for start in (.13, .21, .33, .42):
+        i = int(start * RATE)
+        out[i:] += band(rng.standard_normal(len(s) - i), 900, 6000) * np.exp(-s[:len(s) - i] * 70.) * .5 * (1 - start)
+    return out * env(len(s), .001, .2)
+
+
+def flare(rng, span=2.6):
+    """A signal pistol: a hollow pop, then a hiss that climbs away."""
+    s = t(span)
+    pop = (np.sin(2 * np.pi * (150 - 60 * s) * s) * np.exp(-s * 24.) + .8 * band(rng.standard_normal(len(s)), 300, 3000) * np.exp(-s * 34.)) * 1.7
+    hiss = band(rng.standard_normal(len(s)), 1500, 7000) * np.exp(-s * 1.5) * (1 - np.exp(-s * 18.)) * .62
+    climb = np.sin(2 * np.pi * np.cumsum(1100 + 620 * s / span + 24 * np.sin(2 * np.pi * 13 * s)) / RATE) * np.exp(-s * 1.9) * (1 - np.exp(-s * 12.)) * .16
+    return (pop + hiss + climb) * env(len(s), .001, .7)
+
+
 if __name__ == "__main__":
     for name, make, seed, peak in [
         ("gull_a", gull, 1, .8), ("gull_b", lambda r: gull(r, 2, 1.12), 2, .8), ("parrot_a", parrot, 3, .75), ("parrot_b", parrot, 8, .75),
         ("egret", croak, 5, .7), ("kite", kite, 6, .6), ("goat", goat, 7, .75), ("cow", cow, 9, .85),
         ("deer", deer, 10, .7), ("monkey", monkey, 11, .7), ("dolphin", dolphin, 12, .6), ("horn", horn, 13, .6), ("hello", hello, 14, .5),
         ("song_a", lambda r: songster(r, 0), 15, .6), ("song_b", lambda r: songster(r, 1), 16, .6), ("song_c", lambda r: songster(r, 2), 17, .6), ("song_d", lambda r: songster(r, 3), 18, .6),
-        ("surf", surf, 19, .7), ("crickets", crickets, 20, .5), ("frogs", frogs, 22, .6), ("chorus", chorus, 23, .6), ("breeze", breeze, 24, .5), ("falls", falls, 25, .6), ("bell", bell, 26, .8), ("jaguar", jaguar, 27, .7), ("crocodile", crocodile, 28, .7)]:
+        ("surf", surf, 19, .7), ("crickets", crickets, 20, .5), ("frogs", frogs, 22, .6), ("chorus", chorus, 23, .6), ("breeze", breeze, 24, .5), ("falls", falls, 25, .6), ("bell", bell, 26, .8), ("jaguar", jaguar, 27, .7), ("crocodile", crocodile, 28, .7),
+        ("glass_a", glass, 29, .7), ("glass_b", lambda r: glass(r, .7, 18), 30, .7), ("crunch", crunch, 31, .8), ("flare", flare, 32, .75)]:
         save(name, make(np.random.default_rng(seed)), peak)

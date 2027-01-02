@@ -23,6 +23,9 @@ const CRIES={
  "crocodile":[[preload("res://sounds/crocodile.wav")],-4.,11.],
  "dolphin":[[preload("res://sounds/dolphin.wav")],-5.,9.],
  "horn":[[preload("res://sounds/horn.wav")],-5.,11.],
+ "glass":[[preload("res://sounds/glass_a.wav"),preload("res://sounds/glass_b.wav")],-7.,9.],
+ "crunch":[[preload("res://sounds/crunch.wav")],-3.,11.],
+ "flare":[[preload("res://sounds/flare.wav")],-1.,20.],
  "hello":[[preload("res://sounds/hello.wav")],-9.,7.],
  "bell":[[preload("res://sounds/bell.wav")],3.,26.],
  "song":[[preload("res://sounds/song_a.wav"),preload("res://sounds/song_b.wav"),preload("res://sounds/song_c.wav"),preload("res://sounds/song_d.wav")],-13.,8.]}

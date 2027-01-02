@@ -154,6 +154,9 @@ func land(p:Vector2):
  var slope=Vector2(g.atmosphere.ground_at(p+Vector2(2.,0.))-y,g.atmosphere.ground_at(p+Vector2(0.,2.))-y).length()*.5
  return [y,slope,f.biome(p,y,f.patches.get_noise_2dv(p))]
 
+# Slow change from one kind of wood to the next.
+func drift(p:Vector2) -> float: return f.slow.get_noise_2dv(p)*1.6
+
 # Chance that a grove stands here, from 0 to about 1.5.
 func grove_at(p:Vector2,region:int,y:float) -> float:
  var clump:float=Ecology.CLUMPS[region]
@@ -175,7 +178,8 @@ func giant(cell:Vector2i):
  var spot=land(p)
  if spot==null: return null
  var rule=Ecology.GIANTS[spot[2]]
- if rule==null or roll>rule[1]*grove_at(p,spot[2],spot[0]) or spot[1]>.75: return null
+ if rule==null or roll>Ecology.stand(spot[2],drift(p))[3]*grove_at(p,spot[2],spot[0]) or spot[1]>.75: return null
+ if Ecology.glade(p,spot[2])>.1: return null
  if spot[2]==Ecology.FARM:
   var field=Soil.field_at(p)
   if field.x>.1 and field.y>4.: return null
@@ -226,7 +230,9 @@ func square(key:Vector2i,avenues:Dictionary) -> Array:
    var spot=land(p)
    if spot==null or spot[1]>.85: continue
    var region:int=spot[2]
-   var chance:float=Ecology.TREES[region][0]*grove_at(p,region,spot[0])
+   # The borders between two kinds of wood are a few trees wide.
+   var wood:Array=Ecology.stand(region,drift(p)+r.randf_range(-.05,.05))
+   var chance:float=wood[1]*grove_at(p,region,spot[0])*(1.-Ecology.glade(p,region))
    # Farmers leave trees along the edges of their fields.
    if region==Ecology.FARM and spot[1]<.22 and spot[0]>6.:
     var field=Soil.field_at(p)
@@ -235,7 +241,7 @@ func square(key:Vector2i,avenues:Dictionary) -> Array:
    if roll>chance: continue
    if tall.any(func(t): return t.p.distance_to(p)<(3.6 if t.s==Garden.KAPOK else 5.)) or rows.any(func(t): return t.p.distance_to(p)<6.): continue
    if not open.call(p,4.): continue
-   var kinds=Ecology.TREES[region][1]
+   var kinds:Array=wood[2]
    var size=lerpf(Ecology.SIZES[region][0],Ecology.SIZES[region][1],r.randf())
    if g.full_world.contains_detail(p): size*=.62
    list.append({"p":p,"y":spot[0]-.10-spot[1]*.4,"s":kinds[r.randi()%kinds.size()],"size":size,"turn":r.randf(),"light":r.randf(),"region":region})
@@ -251,7 +257,7 @@ func square(key:Vector2i,avenues:Dictionary) -> Array:
    var spot=land(p)
    if spot==null or spot[1]>1.4: continue
    # Boulders gather on slopes, where they roll down.
-   if roll>Ecology.STONES[spot[2]]*lerpf(.55,2.2,smoothstep(.1,.7,spot[1])): continue
+   if roll>Ecology.STONES[spot[2]]*lerpf(.55,2.2,smoothstep(.1,.7,spot[1]))*(1.+1.5*Ecology.glade(p,spot[2])): continue
    var size=lerpf(.45,1.7,pow(r.randf(),2.))
    if not open.call(p,4.) or list.any(func(t): return t.p.distance_to(p)<1.6+size): continue
    list.append({"p":p,"y":spot[0]-.16*size-spot[1]*size*.7,"s":Garden.ROCKS+r.randi()%5,"size":size,"turn":r.randf(),"light":r.randf(),"region":spot[2]})

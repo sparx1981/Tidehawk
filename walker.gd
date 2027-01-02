@@ -98,7 +98,9 @@ func action(g) -> String:
  if not active: return "GET OUT" if g.impacts.landed else ""
  var job:String=g.missions.action(g)
  if job!="": return job
- if not g.missions.hold.is_empty(): return ""
+ if not g.missions.hold.is_empty() or not g.operations.hold.is_empty(): return ""
+ job=g.operations.action(g)
+ if job!="": return job
  if craft_gap(g,feet)<USE or near_rover(g) or not g.rides.offer(g,USE).is_empty(): return "GET IN"
  if flat(feet,g.craft.position)>CALL_FROM and not g.hostiles.engaged(): return "CALL HELICOPTER"
  return ""
@@ -118,7 +120,9 @@ func act(g):
    climb_in(g)
   "CALL HELICOPTER": summon(g)
   "": pass
-  _: g.missions.act(g)
+  _:
+   if g.missions.action(g)!="": g.missions.act(g)
+   else: g.operations.act(g)
 
 # Into whatever is closest: the helicopter, the vehicle left here, or one that belongs to somebody else.
 func climb_in(g):
@@ -298,8 +302,8 @@ func hoist(g):
 # The surface to stand on: ground, road, or the top of something low enough to step onto.
 func floor_at(g,x:float,z:float,from:float) -> float:
  var y:float=g.height(x,z)
- var road:float=g.roads.deck(Vector2(x,z))
- if road>.05 and road<=from+STEP_UP: y=maxf(y,road) # Zero means no road.
+ var road:float=g.roads.surface(Vector2(x,z),from+STEP_UP,y)
+ if road>.05: y=maxf(y,road) # Zero means no road.
  return maxf(y,g.impacts.solids.top(x,z,from+STEP_UP))
 
 func room(g,p:Vector3,wide=WIDE) -> bool:

@@ -90,7 +90,7 @@ func open(g):
 # Flat, dry, clear ground beside the pad, facing away from it. Roads come first.
 func parking(g) -> Array:
  var p:Vector3=middle(g)
- p.y=g.walker.floor_at(g,p.x,p.z,maxf(g.height(p.x,p.z),0.)+1.2)
+ p.y=g.walker.floor_at(g,p.x,p.z,maxf(g.height(p.x,p.z),p.y if pad>=g.WorldZones.POST else 0.)+1.2)
  var best=[]
  var least=INF
  for ring in [5.6,6.6,7.8,9.2,10.8,12.6,14.6,17.]:
@@ -252,7 +252,7 @@ func bring(g):
   v.station(g,v.kind,spot[0],spot[1])
   v.active=seat
   v.hull=whole
- var top:float=g.impacts.surface(g,Vector2(p.x,p.z),maxf(g.height(p.x,p.z),0.)+4.)
+ var top:float=g.impacts.surface(g,Vector2(p.x,p.z),maxf(g.height(p.x,p.z),p.y if pad>=g.WorldZones.POST else 0.)+4.)
  g.craft.rotation=Vector3(0.,g.craft.rotation.y,0.)
  g.craft.position=Vector3(p.x,top+g.impacts.gear(g),p.z)
  g.impacts.deck=top

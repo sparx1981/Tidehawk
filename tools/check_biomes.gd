@@ -86,6 +86,8 @@ func trees():
     var region:int=f.biome(p,ground,f.patches.get_noise_2dv(p))
     var allowed=Ecology.TREES[region][1]+([Ecology.GIANTS[region][0]] if Ecology.GIANTS[region]!=null else [])
     if region in [Ecology.FARM,Ecology.TOWN]: allowed=allowed+[Garden.ROYAL]
+    # Woods change their character: palm groves, open pine, palms round dry wells.
+    for wood in Ecology.STANDS.get(region,[]): allowed=allowed+wood[2]
     assert(s in allowed,str(p," ",Garden.NAMES[s]," in ",Ecology.NAMES[region]))
    checked+=1
  for s in Garden.NAMES.size():

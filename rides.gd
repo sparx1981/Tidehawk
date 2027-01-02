@@ -5,10 +5,13 @@ extends Node3D
 const Motors=preload("res://motor_pool.gd")
 const Swell=preload("res://swell.gd")
 const Cast=preload("res://cast.gd")
+const Dents=preload("res://dents.gd")
 const MOST=12            # Left and abandoned vehicles kept at once.
 const AWAY=90.           # Only those farther off than this are cleared away.
 const SEE=14.            # The name of a vehicle shows from here.
 const BOATS_MORE=2.2     # Extra reach from the water or a beach.
+const ALIGHT=30.         # Shot down to this, the engine burns, and then the tank goes.
+const BURN=6.
 # How each one drives. The fields are those of Armory.VEHICLES, and hp is what it can take while empty.
 const SPECS={
  "pickup":{"name":"Pickup","about":"QUICK ON ROADS, BUT SOFT",
@@ -71,6 +74,8 @@ class Ride extends RefCounted:
  var puff=0.
  var bob=0.
  var crushed=false        # Flat enough to drive over.
+ var dents=Dents.State.new()
+ var alight=false         # Burning, until it blows up.
 
 # One of a crew that has had enough.
 class Runner:
@@ -246,7 +251,7 @@ func offer(g,reach:float) -> Dictionary:
  var best={}
  var least=INF
  for ride in rides:
-  if ride.dead or ride.node.position.distance_squared_to(p)>pow(reach+8.,2.): continue
+  if ride.dead or ride.alight or ride.node.position.distance_squared_to(p)>pow(reach+8.,2.): continue
   var far=gap(p,ride.node.position,heading(ride.node),outline(ride))-(BOATS_MORE if wet(ride) else 0.)
   if far<reach and far<least:
    least=far
@@ -279,12 +284,14 @@ func take(g,pick:Dictionary):
  var kind:String=pick.kind
  var hull=100.
  var worn=[]
+ var dents=null
  match pick.what:
   "ride":
    var ride:Ride=pick.thing
    at=ride.node.position
    yaw=heading(ride.node)
    hull=ride.hull
+   dents=ride.dents
    worn=history(ride.node)
    release(g,ride)
    rides.erase(ride)
@@ -293,6 +300,7 @@ func take(g,pick:Dictionary):
   "car":
    at=pick.thing.p
    yaw=pick.thing.yaw
+   dents=pick.thing.dents
    worn=history(pick.thing.node)
    g.townsfolk.step_down(g,pick.thing)
   "boat":
@@ -303,6 +311,8 @@ func take(g,pick:Dictionary):
    g.townsfolk.ashore(g,pick.thing)
  v.station(g,kind,at,yaw)
  v.hull=hull
+ if dents: v.dents=dents
+ v.show_dents()
  v.wear_as(worn)
  g.walker.drive_off(g)
  g.hostiles.say("%s   /   %s"%[title(g,kind).to_upper(),spec_of(kind).about if found(kind) else "BACK IN YOUR OWN SEAT"],4.)
@@ -328,6 +338,8 @@ func leave(g) -> Ride:
  ride.kind=v.kind
  ride.hull=v.hull
  ride.dead=v.wrecked
+ ride.dents=v.dents
+ ride.alight=v.alight and not v.wrecked
  ride.node=v.statue()
  add_child(ride.node)
  ride.node.position.y=v.base.y
@@ -351,6 +363,7 @@ func abandon(g,u):
  ride.kind=u.kind
  ride.hull=random.randf_range(42.,62.)
  ride.node=u.node
+ if u.dents: ride.dents=u.dents
  if u.guard: u.guard.hide()
  u.node.reparent(self)
  var f=-u.node.global_basis.z.slide(Vector3.UP).normalized()
@@ -378,19 +391,56 @@ func abandon(g,u):
 
 # Every vehicle within reach of an explosion.
 func blast(g,point:Vector3,radius:float,damage:float):
+ for c in g.townsfolk.cars.duplicate(): if gap(point,Vector3(c.p.x,point.y,c.p.z),c.yaw,c.size)<radius and absf(point.y-c.p.y-.7)<radius+.8: forsake(g,c)
  for ride in rides.duplicate():
   if ride.dead or ride.node.position.distance_squared_to(point)>pow(radius+6.,2.): continue
   var near=maxf(0.,gap(point,Vector3(ride.node.position.x,point.y,ride.node.position.z),heading(ride.node),outline(ride)))
   near=Vector2(near,maxf(0.,absf(point.y-ride.node.position.y-.7)-.8)).length()
-  if near<radius: harm(g,ride,damage*g.hostiles.force(near/radius))
+  if near>=radius: continue
+  var force:float=g.hostiles.force(near/radius)
+  g.dents.blast(g,ride.dents,pose(ride),outline(ride),point,force*clampf(damage/6.,.3,1.))
+  harm(g,ride,damage*force)
 
 func harm(g,ride:Ride,damage:float):
  if ride.dead: return
  ride.hull-=damage*100./(spec_of(ride.kind).hp if found(ride.kind) else 14.)
+ ride.age=0.
  if ride.hull<=0.: wreck(g,ride)
+ else:
+  if ride.hull<ALIGHT and not ride.alight:
+   ride.alight=true
+   ride.puff=0.
+   if ride.node.position.distance_to(g.player.position)<12. and g.hostiles.clock>=g.hostiles.notice_until: g.hostiles.say("IT IS BURNING   /   GET AWAY FROM IT",2.5)
+  show_dents(g,ride)
+
+# Where it stands, without its size.
+func pose(ride:Ride) -> Transform3D: return Transform3D(ride.node.global_basis.orthonormalized(),ride.node.global_position)
+
+func show_dents(_g,ride:Ride): Dents.show(ride.dents,outline(ride),ride.hull,[ride.node]+ride.node.get_children())
+
+# A round that goes into it here.
+func pierce(g,ride:Ride,point:Vector3,power:float):
+ if ride.dead: return
+ g.dents.pierce(g,ride.dents,pose(ride),outline(ride),point,power)
+ harm(g,ride,power*.55)
+
+# A driver who is shot at, rammed or blown up jumps out and runs. The car rolls on without one.
+func forsake(g,c) -> Ride:
+ var ride=Ride.new()
+ ride.kind=c.kind
+ ride.node=c.node
+ ride.dents=c.dents
+ ride.glide=Vector3.FORWARD.rotated(Vector3.UP,c.yaw)*minf(7.,c.speed)
+ if ride.glide.length()<.3: ride.glide=Vector3.ZERO
+ g.townsfolk.step_down(g,c,true)
+ c.node.reparent(self)
+ rides.append(ride)
+ if ride.glide==Vector3.ZERO: hold(g,ride)
+ return ride
 
 func wreck(g,ride:Ride):
  ride.dead=true
+ ride.alight=false
  ride.hull=0.
  ride.loose=true
  ride.glide=Vector3.ZERO
@@ -425,6 +475,7 @@ func barge(g,v):
   var met=false
   for rib in v.ribs(): met=met or gap(rib,ride.node.position,heading(ride.node),s)<v.shape.wide*.5+.14
   if not met: continue
+  if v.bump_wait<=0. and not ride.dead and fast>3.: dent(g,ride,v,d,fast)
   if v.spec.has("pivot") and not armor(ride):
    crush(g,ride)
    v.velocity*=.72
@@ -440,6 +491,17 @@ func barge(g,v):
   v.velocity*=lerpf(.4,.9,part)
   v.hurt(g,.5+fast*fast*.03*(1.-part),"a vehicle",fast)
   harm(g,ride,fast*.10*v.spec.ram)
+
+# Both take a mark where they touched.
+func dent(g,ride:Ride,v,d:Vector3,fast:float):
+ var s=outline(ride)
+ var mid=v.base+d*(v.base-ride.node.position).slide(Vector3.UP).length()*.5+Vector3.UP*.6
+ var at:Transform3D=pose(ride)
+ var local=at.affine_inverse()*mid
+ local=Vector3(clampf(local.x,-s.wide*.5,s.wide*.5),.6,clampf(local.z,-s.long*.5,s.long*.5))
+ g.dents.knock(g,ride.dents,at,s,at*local,fast*clampf(v.spec.ram,.6,1.6))
+ show_dents(g,ride)
+ v.dent(g,at*local,fast*.8)
 
 func armor(ride:Ride) -> bool: return found(ride.kind) and spec_of(ride.kind).has("pivot")
 
@@ -465,14 +527,19 @@ func advance(g,dt:float):
    if ride.dead: drown(g,ride,dt)
    elif close or ride.glide!=Vector3.ZERO: rock(g,ride,dt)
   elif ride.glide!=Vector3.ZERO: coast(g,ride,dt)
-  # A shot-up engine smokes for a while.
-  if ride.hull<60. and not ride.dead and ride.loose and close and ride.age<40.:
+  # A shot-up engine smokes for a while. A burning one does not last.
+  if ride.alight and not ride.dead:
+   ride.hull-=dt*BURN
+   if ride.hull<=0.:
+    wreck(g,ride)
+    continue
+  if ride.hull<60. and not ride.dead and close and (ride.alight or ride.age<40.):
    ride.puff-=dt
-   if ride.puff<=0.:
-    ride.puff=.22
-    var s=outline(ride)
-    var nose=ride.node.position-ride.node.global_basis.z.normalized()*s.long*(.34 if not wet(ride) else -.4)
-    g.weapons.puff(nose+Vector3.UP*(s.belt+.1),Vector3(random.randf_range(-.2,.2),1.1,random.randf_range(-.2,.2)),Color(.25,.24,.23,.30),1.6,.22,1.2,-.1)
+   if ride.puff<=0.: ride.puff=g.dents.fume(g,engine(ride),ride.hull,ride.alight)
+
+func engine(ride:Ride) -> Vector3:
+ var s=outline(ride)
+ return ride.node.position-ride.node.global_basis.z.normalized()*s.long*(.34 if not wet(ride) else -.4)+Vector3.UP*(s.get("belt",.8)+.1)
 
 func coast(g,ride:Ride,dt:float):
  ride.glide=ride.glide.move_toward(Vector3.ZERO,dt*3.2)

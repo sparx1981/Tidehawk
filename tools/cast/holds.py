@@ -214,6 +214,14 @@ class Holder:
         """Behind a mounted gun: hands on its grips at 1.0 up and .42 ahead."""
         k=self.k;p=Pose(self.rig);p.root=np.array([0,.56*k,.05*k]);p.trunk(rx(-6),rx(-10),rx(-13),rx(-8),rx(-4));j=self.rig.j;p.leg("_l",82,92,0,0,out=6,wide=4,foot=0);p.leg("_r",8,98,-50,45,out=4,wide=5)
         self.grips(p);self.rest(p);return [p],False
+    def surrender(self):
+        """On both knees with the hands behind the head, the weapon on the ground."""
+        out=[]
+        for i in range(12):
+            a=2*np.pi*i/12;k=self.k;p=Pose(self.rig);p.root=np.array([0,.56*k,.02*k]);p.trunk(rx(2),rx(-3+.8*np.sin(a)),rx(-5+1.4*np.sin(a)),rx(-9),ry(5*np.sin(a))@rx(-17))
+            for s,x in (("_l",-1.),("_r",1.)): p.leg(s,7,98,-50,45,out=5,wide=5);p.grip(s,p.p["head"]+p.R["head"]@(np.array([x*.045,.075,.118])*k),np.array([-x,.10,.02]),np.array([0.,-1.,-.1]),np.array([x*1.,.15,-.25]),1.)
+            p.p["tool"]=np.array([.46,.035,-.42])*k;p.R["tool"]=ry(35)@rz(88);out.append(p)
+        return out,True
     def grips(self,p,at=(.105,1.03,-.44)):
         for s,x in (("_l",-1.),("_r",1.)): p.grip(s,np.array(at)*[x,1,1]*self.k,np.array([-x*.10,-.05,-1.]),np.array([-x*.12,1.,-.1]),np.array([x*.9,-.8,.3]))
     def gunner(self):

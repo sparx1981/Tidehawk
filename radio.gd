@@ -4,11 +4,18 @@ extends RefCounted
 # 3 cuts in at once, 2 waits for a gap, 1 is a remark that is dropped if anybody is talking, 0 is small talk.
 const Chatter=preload("res://chatter.gd")
 const INK=Color(.018,.055,.074,.84)
+const FACES=preload("res://leaders.webp")   # Five squares of 192 points, from tools/cast/sheet.py.
+const FACE=74.
 const CHANNELS={
  "hq":{"name":"HEADQUARTERS","tone":Color("62e08f")},
  "pilot":{"name":"CO-PILOT","tone":Color("62e08f")},
  "pirate":{"name":"RADIO PELICAN","tone":Color("ffbf4d")},
- "enemy":{"name":"ENEMY RADIO","tone":Color("ff6a55")}
+ "enemy":{"name":"ENEMY RADIO","tone":Color("ff6a55")},
+ "varga":{"name":"MAJOR VARGA","tone":Color("e0a24a"),"face":0},
+ "renk":{"name":"CAPTAIN RENK","tone":Color("5fb7d8"),"face":1},
+ "krow":{"name":"COLONEL KROW","tone":Color("a9b7ff"),"face":2},
+ "architect":{"name":"THE ARCHITECT","tone":Color("d98cff"),"face":3},
+ "moreno":{"name":"GENERAL MORENO","tone":Color("ff6a55"),"face":4}
 }
 const WIDE=[0.,320.,356.,440.]
 const SIZES=[0,14,17,22]
@@ -99,6 +106,9 @@ func gossip(g) -> String:
  if g.sky.day<.2: subjects.append("gossip_night")
  if g.sky.rain>.4: subjects.append("gossip_rain")
  if clock-heard.get("lost",-900.)<600.: subjects.append("gossip_lost")
+ var caught=Chatter.Story.beaten(g.world_zones.jobs)
+ if g.world_zones.jobs.has(Chatter.Story.LAST): subjects.append("gossip_end")
+ elif caught>0: subjects.append("gossip_boss")
  if free>=all: subjects.append("gossip_all")
  elif free*2>=all: subjects.append("gossip_half")
  elif free>1: subjects.append("gossip_few")
@@ -180,16 +190,24 @@ func watch(g,dt:float):
 func draw(g):
  if now.is_empty() or size==0: return
  var spec:Dictionary=CHANNELS[now.channel]
- var wide:float=WIDE[size]
+ var shown:bool=spec.has("face")
+ var side:float=FACE+8. if shown else 0.   # The commanders show their faces.
+ var wide:float=WIDE[size]+side
  var words=TextParagraph.new()
  words.add_string(now.text,ThemeDB.fallback_font,SIZES[size])
- words.width=wide-34.
- var tall:float=words.get_size().y+41.
+ words.width=wide-34.-side
+ var tall:float=maxf(words.get_size().y+41.,FACE+16. if shown else 0.)
  var fade:float=clampf(minf(left,now.get("long",span(now.text))-left)*5.,0.,1.)
  var box=Rect2(32.,TOP,wide,tall)
  g.hud.draw_rect(box,Color(INK,INK.a*fade))
  g.hud.draw_rect(Rect2(box.position,Vector2(5.,tall)),Color(spec.tone,fade))
- g.label(box.position+Vector2(18.,22.),spec.name,13,Color(spec.tone,fade))
+ if shown: portrait(g.hud,spec.face,Rect2(box.position+Vector2(13.,8.),Vector2(FACE,FACE)),Color(spec.tone),fade)
+ g.label(box.position+Vector2(18.+side,22.),spec.name,13,Color(spec.tone,fade))
  # Four bars that move while somebody talks.
  for i in 4: g.hud.draw_rect(Rect2(box.end.x-38.+i*7.,box.position.y+21.,4.,-(3.+8.*absf(sin(left*9.+i*1.7)))),Color(spec.tone,.85*fade))
- words.draw(g.hud.get_canvas_item(),box.position+Vector2(18.,30.),Color(1.,1.,1.,fade))
+ words.draw(g.hud.get_canvas_item(),box.position+Vector2(18.+side,30.),Color(1.,1.,1.,fade))
+
+# One of the five commanders. The map uses it too.
+static func portrait(h:CanvasItem,which:int,box:Rect2,tone:Color,fade=1.):
+ h.draw_texture_rect_region(FACES,box,Rect2(which*192.,0.,192.,192.),Color(1.,1.,1.,fade))
+ h.draw_rect(box,Color(tone,fade*.9),false,2.)

@@ -182,6 +182,7 @@ func chest(f,p:Vector3,size:Vector3,tone:String):
 # ---- Scout 4x4 ----
 
 func body(f,id:String,s:Dictionary):
+ f.rigged=true              # Bumpers can come loose. See machine.gdshader.
  shell(f,s)
  cab(f,s)
  call(id,f,s)
@@ -195,8 +196,12 @@ func badger(f,s:Dictionary):
  f.tint(GLASS)
  pane(f,[rear(s,-.78,.16),rear(s,.78,.16),rear(s,.72,.84),rear(s,-.72,.84)],Vector3(0.,0.,1.))
  # Hoop bar with a winch, then four covered lamps above the grille.
- f.tint(BLACK).box(Vector3(0.,s.sill+.10,-half-.10),Vector3(s.wide*.92,.15,.16)).box(Vector3(0.,s.sill+.10,half+.07),Vector3(s.wide*.90,.14,.12))
+ f.joint=Vector2(half,40.+s.sill+.10)
+ f.tint(BLACK).box(Vector3(0.,s.sill+.10,half+.07),Vector3(s.wide*.90,.14,.12))
+ f.joint=Vector2(-half,40.+s.sill+.10)
+ f.tint(BLACK).box(Vector3(0.,s.sill+.10,-half-.10),Vector3(s.wide*.92,.15,.16))
  f.tint(STEEL).tube(Vector3(0.,s.sill+.22,-half-.10),.055,.055,.34,Vector3(0.,0.,PI*.5),10)
+ f.joint=Vector2.ZERO
  f.tint(BLACK)
  for side in [-1.,1.]:
   rod(f,Vector3(side*.42,s.sill+.14,-half-.15),Vector3(side*.42,s.belt+.03,-half-.13),.028)
@@ -276,7 +281,9 @@ func drover(f,s:Dictionary):
    f.tint(GOLD if k%2==0 else BLACK)
    var along=(outer[0]-inner[0]).normalized()*.075
    f.face([low.lerp(high,.06)-along+Vector3(side*.004,0.,-.010),low.lerp(high,.06)+along+Vector3(side*.004,0.,-.010),low.lerp(high,.34)+along*1.6+Vector3(side*.004,0.,-.010),low.lerp(high,.34)-along*.4+Vector3(side*.004,0.,-.010)],Vector3(side*.5,.1,-1.))
+ f.joint=Vector2(half,40.+s.sill+.10)
  f.tint(BLACK).box(Vector3(0.,s.sill+.10,half+.07),Vector3(s.wide*.94,.16,.13))
+ f.joint=Vector2.ZERO
  # Back doors with a spare, a ladder and a jack.
  f.tint(s.dark).box(Vector3(0.,s.belt-.20,half+.008),Vector3(.016,.66,.02))
  f.tint(GLASS)
@@ -335,6 +342,7 @@ func mule(f,s:Dictionary):
   f.tint(LAMP,true).tube(Vector3(x,s.roof+.145,bar-.034),.070,.070,.012,Vector3(PI*.5,0.,0.),12)
  # Slanted bash plate and a light front bar.
  f.tint(STEEL).box(Vector3(0.,s.sill-.02,-half-.02),Vector3(s.wide*.62,.03,.52),Vector3(.55,0.,0.))
+ f.joint=Vector2(-half,40.+s.sill+.16)
  f.tint(BLACK)
  for side in [-1.,1.]:
   rod(f,Vector3(side*.50,s.sill+.04,-half-.16),Vector3(side*.46,s.belt-.02,-half-.18),.030)
@@ -343,6 +351,7 @@ func mule(f,s:Dictionary):
   rod(f,Vector3(side*.50,s.sill+.04,-half-.16),Vector3(side*.84,s.sill+.16,-half-.02),.026)
  rod(f,Vector3(-.46,s.belt-.02,-half-.18),Vector3(.46,s.belt-.02,-half-.18),.030)
  rod(f,Vector3(-.50,s.sill+.04,-half-.16),Vector3(.50,s.sill+.04,-half-.16),.030)
+ f.joint=Vector2.ZERO
  rod(f,Vector3(-.48,s.belt-.30,-half-.17),Vector3(.48,s.belt-.30,-half-.17),.022)
  f.box(Vector3(0.,s.sill+.05,half+.05),Vector3(s.wide*.80,.11,.10))
  # Long springs and arms, in racing colors, above each wheel.

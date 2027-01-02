@@ -159,9 +159,11 @@ static func pickup(f,paint:String,rig:String):
  for side in [-1.,1.]:
   lamp(f,Vector3(side*.585,.655,-1.895),.082,BLACK)
   f.tint("e08a2c").box(Vector3(side*.715,.655,-1.850),Vector3(.060,.100,.06),Vector3(0.,-side*.5,0.),Vector2.ONE,.014)
+ f.joint=Vector2(-1.9,40.425)
  f.tint("9a9c96" if not armed else BLACK)
  f.limb([Vector3(-.80,.425,-1.72),Vector3(-.76,.425,-1.90),Vector3(-.60,.425,-1.965),Vector3(.60,.425,-1.965),Vector3(.76,.425,-1.90),Vector3(.80,.425,-1.72)],[Vector2(.030,.075),Vector2(.034,.080),Vector2(.036,.082),Vector2(.036,.082),Vector2(.034,.080),Vector2(.030,.075)],8,Vector3.BACK)
  if not armed: f.tint("e6dcc0").box(Vector3(0.,.425,-2.006),Vector3(.34,.085,.010),Vector3.ZERO,Vector2.ONE,.003)
+ f.joint=Vector2.ZERO
  # Load bed.
  for side in [-1.,1.]:
   f.tint(paint).box(Vector3(side*.762,.690,1.175),Vector3(.096,.68,1.41),Vector3.ZERO,Vector2.ONE,.034)
@@ -173,7 +175,9 @@ static func pickup(f,paint:String,rig:String):
  for k in 7: f.box(Vector3(-.60+k*.20,.632,1.17),Vector3(.045,.016,1.36),Vector3.ZERO,Vector2.ONE,0.)
  f.tint(paint).box(Vector3(0.,.800,1.862),Vector3(1.44,.42,.060),Vector3.ZERO,Vector2.ONE,.022).box(Vector3(0.,.800,.500),Vector3(1.50,.42,.05),Vector3.ZERO,Vector2.ONE,.018)
  f.tint(dark).box(Vector3(0.,.800,1.895),Vector3(.90,.20,.008),Vector3.ZERO,Vector2.ONE,0.)
+ f.joint=Vector2(1.9,40.430)
  f.tint("9a9c96" if not armed else BLACK).box(Vector3(0.,.430,1.905),Vector3(1.50,.130,.12),Vector3.ZERO,Vector2.ONE,.034)
+ f.joint=Vector2.ZERO
  # Under it all: frame, axles and exhaust.
  f.tint(BLACK).box(Vector3(0.,.36,0.),Vector3(1.10,.16,3.4),Vector3.ZERO,Vector2.ONE,0.)
  for z in SIZES.pickup.axles: f.tube(Vector3(0.,.35,z),.05,.05,1.40,Vector3(0.,0.,PI*.5),8)
@@ -278,7 +282,9 @@ static func lorry(f,paint:String,civil:bool):
   f.tint("ff3b22",true).box(Vector3(side*.74,.78,2.690),Vector3(.20,.085,.02),Vector3.ZERO,Vector2.ONE,.008)
   f.tint("e08a2c").box(Vector3(side*.90,.78,2.690),Vector3(.085,.085,.02),Vector3.ZERO,Vector2.ONE,.008)
   for k in 2: f.tint("e08a2c").box(Vector3(side*.975,.94,-.2+k*1.9),Vector3(.014,.04,.09),Vector3.ZERO,Vector2.ONE,.004)
+ f.joint=Vector2(2.66,40.56)
  f.tint(BLACK).box(Vector3(0.,.56,2.66),Vector3(1.80,.11,.08))
+ f.joint=Vector2.ZERO
  rod(f,[Vector3(-.50,1.37,-2.668),Vector3(-.14,1.58,-2.605)],.009,4)
  rod(f,[Vector3(.10,1.37,-2.668),Vector3(.46,1.58,-2.605)],.009,4)
  # Face: grille, lamps and bumper.
@@ -286,9 +292,11 @@ static func lorry(f,paint:String,civil:bool):
  f.tint("9a9c96" if civil else STEEL)
  for k in 6: f.box(Vector3(0.,.865+k*.054,-2.718),Vector3(1.06,.018,.018),Vector3.ZERO,Vector2.ONE,.005)
  for side in [-1.,1.]: lamp(f,Vector3(side*.745,.92,-2.690),.095,BLACK)
+ f.joint=Vector2(-2.70,40.53)
  f.tint("c9c5b6" if civil else dark)
  f.limb([Vector3(-.94,.53,-2.42),Vector3(-.92,.53,-2.64),Vector3(-.76,.53,-2.775),Vector3(.76,.53,-2.775),Vector3(.92,.53,-2.64),Vector3(.94,.53,-2.42)],[Vector2(.040,.115),Vector2(.045,.120),Vector2(.050,.125),Vector2(.050,.125),Vector2(.045,.120),Vector2(.040,.115)],8,Vector3.BACK)
  for side in [-1.,1.]: f.tint(LAMP,true).tube(Vector3(side*.60,.53,-2.828),.045,.045,.012,Vector3(PI*.5,0.,0.),10)
+ f.joint=Vector2.ZERO
  # Stack and air cleaner behind the cab.
  f.tint(STEEL).tube(Vector3(.72,1.58,-1.08),.055,.055,1.50,Vector3.ZERO,10)
  f.tint(BLACK).tube(Vector3(.72,1.50,-1.08),.080,.080,.70,Vector3.ZERO,12).tube(Vector3(.72,2.36,-1.05),.055,.055,.14,Vector3(.5,0.,0.),10).tube(Vector3(-.64,1.38,-1.06),.13,.13,.44,Vector3.ZERO,14)

@@ -6,6 +6,7 @@ extends RefCounted
 const Zones=preload("res://world_zones.gd")
 const Strongholds=Zones.Strongholds
 const Terrain=preload("res://mainland.gd")
+const Radio=preload("res://radio.gd")
 const FullWorld=preload("res://world_scale.gd")
 const Citadel=preload("res://citadel_district.gd")
 const INK=Color(.024,.063,.086,.93)
@@ -43,7 +44,8 @@ const SYMBOLS=[["held","Held by enemies. The number is its danger rank"],["boss"
  ["pin","Your waypoint"],["craft","You"],["storm","Coastal squall. Poor visibility"],
  ["convoy","Enemy convoy. Points the way it travels"],["patrol","Enemy boat patrol"],
  ["job","Small base with a job inside. Go in on foot"],["recorder","Flight recorder from a crash"],["drop","Smuggler crate, with guards"],
- ["dock","Mooring for the patrol boat"],["works","Power station. Destroy its transformers"],["board","Enemy poster. Shoot it down"]]
+ ["dock","Mooring for the patrol boat"],["works","Power station. Destroy its transformers"],["board","Enemy poster. Shoot it down"],
+ ["op","Mission. Tap it to read more, then press TRACK"],["chief","Commander. Beat them to free the region"],["post","Your checkpoint. Repair and fast travel"]]
 # Each filter keeps one kind of symbol. You, your waypoint and your next goal stay.
 const LAYERS=["ALL","MISSIONS","THREATS","SAFE ZONES","COLLECT"]
 
@@ -171,7 +173,13 @@ func open(g):
  touches.clear()
  gliding=false
  var pad:int=g.world_zones.service_pad_at(g.craft.position,g.stage)
- select(g,pad%Zones.CAMP if pad>=0 else next_goal(g))
+ var op=g.operations.find(g.operations.tracked) if g.operations.tracked!="" else null
+ if pad>=Zones.POST: op=g.operations.ops[pad-Zones.POST]
+ if op!=null and (pad<0 or pad>=Zones.POST):
+  selection=-1
+  chase=-1
+  cursor=g.operations.mark(g,op)
+ else: select(g,pad%Zones.CAMP if pad>=0 else next_goal(g))
  var here=flat(g.player.position)
  zoom=1.9 if FullWorld.contains_detail(here) else .16
  focus=framed(g,here)
@@ -328,9 +336,9 @@ func kept(g,item:Dictionary) -> bool:
  var state=status(g,item.rank) if item.kind=="site" else ""
  if item.kind=="site" and item.rank==next_goal(g) and has_goal(g): return true
  match layer:
-  1: return item.kind in ["run","roof","job","works","board"] or state in ["held","unseen"]
-  2: return state=="held" or item.kind in ["convoy","drop","job","works"]
-  3: return state in ["home","freed"] or item.kind in ["camp","dock"]
+  1: return item.kind in ["run","roof","job","works","board"] or state in ["held","unseen"] or item.kind=="op" and not item.own
+  2: return state=="held" or item.kind in ["convoy","drop","job","works"] or item.kind=="op" and not item.own
+  3: return state in ["home","freed"] or item.kind in ["camp","dock"] or item.kind=="op" and item.own
  return item.kind in ["cache","recorder","drop"]
 
 func every_symbol(g) -> Array:
@@ -361,6 +369,7 @@ func every_symbol(g) -> Array:
   if zoom>=(1.1 if near_south(p) else .0): found.append({"kind":"job","job":y,"p":p})
  for item in g.sway.listed(g):
   if zoom>=(1.1 if near_south(item.p) else .0 if item.job.has("feeds") or layer>0 else .13): found.append({"kind":"works" if item.job.has("feeds") else "board","item":item,"p":item.p})
+ for op in g.operations.listed(g): found.append({"kind":"op","op":op,"own":g.operations.done(g,op),"p":g.operations.mark(g,op)})
  var raids=g.hostiles.raids
  for i in raids.raids.size():
   if not raids.on_map(g,raids.raids[i]): continue
@@ -511,6 +520,8 @@ func facts(g) -> Dictionary:
  if chase>=0: return raid_facts(g,chase,rows)
  for y in g.missions.listed(g): if cursor.is_equal_approx(flat(y.center)): return job_facts(g,y,rows)
  for item in g.sway.listed(g): if cursor.is_equal_approx(item.p): return g.sway.facts(g,item,rows)
+ var op=g.operations.chosen(g,cursor)
+ if op!=null: return g.operations.facts(g,op,rows)
  var find=g.salvage.chosen(g)
  if find!=null: return find_facts(g,find,rows)
  var cache:int=g.hangar.selected_cache(g)
@@ -734,7 +745,9 @@ func handle(g,event:InputEvent,down:bool,shut:bool):
   unpin(g)
   return
  if key==KEY_ENTER or button==JOY_BUTTON_A or (down and travel_rect(g).has_point(at)):
-  if g.travel_to(selection) and button==JOY_BUTTON_A: g.suppress_map_confirm=true
+  var op=g.operations.chosen(g,cursor) if selection<0 else null
+  if op!=null and not g.operations.done(g,op): g.operations.track(g,"" if g.operations.tracked==op.o.id else op.o.id)
+  elif g.travel_to(selection if op==null else Zones.POST+op.index) and button==JOY_BUTTON_A: g.suppress_map_confirm=true
   return
  if key in [KEY_LEFT,KEY_UP] or button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP]: step(g,-1)
  elif key in [KEY_RIGHT,KEY_DOWN] or button in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN]: step(g,1)
@@ -890,6 +903,9 @@ func symbol(g,kind:String,p:Vector2,text="",r=17.):
   "recorder","drop": g.salvage.symbol(g,p,kind=="drop",r/13.)
   "works","board": g.sway.symbol(g,p,{"feeds":0} if kind=="works" else {},r/15.)
   "job": g.missions.symbol(g,p,text if text!="" else "plans",r/15.)
+  "op": g.operations.symbol(g,p,text if text!="" else "depot",r/16.)
+  "chief": g.operations.symbol(g,p,"boss",r/16.,HELD)
+  "post": g.operations.symbol(g,p,"post",r/16.,FREED)
   "craft": arrow(g,p,0.)
   "dock": g.rover.sea.mark(g,p,r/15.,FREED)
   "storm": g.hud.draw_rect(Rect2(p-Vector2.ONE*r*.7,Vector2.ONE*r*1.4),Color(.48,.73,.92,.55))
@@ -1064,6 +1080,18 @@ func draw_markers(g,view:Rect2):
     if selection<0 and cursor.is_equal_approx(item.p): g.ring(at,23.+sin(clock*3.2)*1.5,g.GOLD)
     symbol(g,item.kind,at,"",15. if item.kind=="works" else 12.)
     if zoom>=(.30 if item.kind=="works" else .60): name_tag(g,at,item.item.job.name,15,Color("ffe9a8"),17.)
+   "op":
+    var op=item.op
+    var on:bool=selection<0 and cursor.is_equal_approx(item.p)
+    var wide:Array=op.area(g)
+    if not wide.is_empty() and not item.own and wide[1]*zoom>20.:
+     g.hud.draw_circle(at,wide[1]*zoom,Color(g.GOLD,.13))
+     dashed_ring(g,at,wide[1]*zoom)
+    if on or g.operations.tracked==op.o.id: g.ring(at,26.+sin(clock*3.2)*1.5,g.GOLD)
+    if g.operations.tracked==op.o.id: symbol(g,"goal",at-Vector2(0.,34.+sin(clock*3.)*3.))
+    var big:bool=op.o.kind=="boss"
+    g.operations.symbol(g,at,op.o.kind,(1.15 if big else .88)*clampf(.72+zoom,.8,1.1),FREED if item.own else (Color(op.who.tone) if big else g.GOLD))
+    if zoom>=.30 or on or big and zoom>=.12: name_tag(g,at,op.who.name if big else op.o.name,16 if big else 15,Color("b5f2e2") if item.own else Color("fff0c8"),20.)
    "convoy":
     var raid=g.hostiles.raids.raids[item.rank]
     if item.rank==chase: g.ring(at,24.+sin(clock*3.2)*1.5,g.GOLD)
@@ -1142,10 +1170,19 @@ func draw_card(g):
  card.position+=drop
  g.hud.draw_rect(card,Color(INK,.98))
  g.hud.draw_rect(Rect2(card.position,Vector2(6.,card.size.y)),info.tone)
- var x=card.position.x+26.
+ # A commander's card starts with the face.
+ var side=0.
+ if info.get("face",-1)>=0:
+  side=minf(132.,card.size.y-28.)+14.
+  Radio.portrait(g.hud,info.face,Rect2(card.position+Vector2(20.,14.),Vector2(side-14.,side-14.)),info.tone)
+ var x=card.position.x+26.+side
  var y=card.position.y+38.
- write(g,Vector2(x,y),info.title,27,Color.WHITE,false,bold)
- x+=width(info.title,27,bold)+18.
+ # A long name gives way, so the tag behind it stays clear of the buttons.
+ var large=27
+ var tags=width(info.chip,15,bold)+20. if info.chip!="" else 0.
+ while large>18 and x+width(info.title,large,bold)+18.+tags>travel_rect(g,info).position.x-12.: large-=1
+ write(g,Vector2(x,y),info.title,large,Color.WHITE,false,bold)
+ x+=width(info.title,large,bold)+18.
  if selection>0:
   var rank="RANK %d"%selection
   plate(g,Rect2(x,y-23.,width(rank,15,bold)+20.,29.),Color(1.,1.,1.,.08),Color(1.,1.,1.,.32))
@@ -1156,16 +1193,21 @@ func draw_card(g):
   plate(g,chip,Color(info.tone,.20),info.tone)
   write(g,Vector2(x+10.,y-3.),info.chip,15,Color(info.tone).lerp(Color.WHITE,.35),false,bold)
  y+=32.
- var room=card.size.x-228.-44.
+ var room=card.size.x-228.-44.-side
  for row in info.rows:
   var size=18
   while size>13 and width(row[0],size)>room: size-=1
-  write(g,Vector2(card.position.x+26.,y),row[0],size,Color(row[1]).lerp(Color.WHITE,.22))
+  write(g,Vector2(card.position.x+26.+side,y),row[0],size,Color(row[1]).lerp(Color.WHITE,.22))
   y+=26.
  var go=travel_rect(g,info)
  go.position+=drop
  var ready:bool=g.travel_blocker(selection).is_empty()
- button(g,go,"TRAVEL HERE","A",g.GOLD if ready else Color("22343c"),Color("14232a") if ready else Color("7e9098"))
+ var words="TRAVEL HERE"
+ if info.has("op"):
+  var held:bool=g.operations.done(g,info.op)
+  ready=not held or g.travel_blocker(Zones.POST+info.op.index).is_empty()
+  if not held: words="STOP TRACKING" if g.operations.tracked==info.op.o.id else "TRACK"
+ button(g,go,words,"A",g.GOLD if ready else Color("22343c"),Color("14232a") if ready else Color("7e9098"))
  var set_pin=pin_rect(g,info)
  set_pin.position+=drop
  var pinned:bool=g.world_zones.waypoint!=null and cursor.is_equal_approx(g.world_zones.waypoint)

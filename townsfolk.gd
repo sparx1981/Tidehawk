@@ -18,6 +18,7 @@ const COATS=["pickup","bluetruck","farmtruck","freight"]
 const FARMHAND=4
 const FISHER=5
 const Cast=preload("res://cast.gd")
+const Dents=preload("res://dents.gd")
 const KINDS=["walker","market","man","woman","farmhand","fisher"]
 
 class Person:
@@ -41,9 +42,11 @@ class Person:
  var aboard=null          # The boat they stand in.
  var steady=0.
  var busy=0.              # How far into a wave or a stroke of the hoe.
+ var roam=Vector2(3.,2.5) # How far they wander while they work.
 
 class Car:
  var node:MeshInstance3D
+ var dents=Dents.State.new()
  var kind=""
  var size:Dictionary
  var p:Vector3
@@ -151,6 +154,9 @@ func chart(g):
     places.append({"kind":"shore","at":Vector3(q.x,g.height(q.x,q.y),q.y),"out":out})
     break
 
+# A few people live at every place of hamlets.gd.
+func hamlet(at:Vector3,frame:Transform3D,half:Vector2,folk:int): places.append({"kind":"hamlet","at":at,"frame":frame,"half":half,"folk":folk})
+
 func clear():
  for x in people+cars+boats: x.node.queue_free()
  people.clear()
@@ -213,6 +219,20 @@ func settle(g,n:int):
     person.goal=person.home
     person.doing="work"
     person.left=random.randf_range(6.,16.)
+    person.yaw=random.randf()*TAU
+    stand(g,person)
+  "hamlet":
+   if indoors(g): return
+   for i in ceili(place.folk*minf(share,1.)):
+    var person=newcomer([2,1,3,0,2][(n+i)%5])
+    person.roam=Vector2(place.half.x*.34,1.6)
+    person.home=place.frame*Vector3(random.randf_range(-.5,.5)*place.half.x,0.,random.randf_range(-.1,.35)*place.half.y)
+    person.home.y=g.height(person.home.x,person.home.z)
+    person.home+=g.impacts.solids.push(person.home+Vector3.UP*.56,.4,0.,.9).slide(Vector3.UP)
+    person.p=person.home
+    person.goal=person.home
+    person.doing="work"
+    person.left=random.randf_range(3.,16.)
     person.yaw=random.randf()*TAU
     stand(g,person)
   "shore":
@@ -412,7 +432,7 @@ func live_on(g,person:Person,dt:float):
    if flat(person.p,person.goal)>.6: pace=SPEED
    elif person.left<=0.:
     person.left=random.randf_range(7.,18.)
-    person.goal=person.home+Vector3(random.randf_range(-3.,3.),0.,random.randf_range(-2.5,2.5))
+    person.goal=person.home+Vector3(random.randf_range(-1.,1.)*person.roam.x,0.,random.randf_range(-1.,1.)*person.roam.y)
   "walk":
    pace=SPEED
    if flat(person.p,person.goal)<.8:
@@ -548,7 +568,7 @@ func ashore(g,b:Boat):
  boats.erase(b)
 
 # A driver gets out, waves and walks off the road.
-func step_down(g,c:Car):
+func step_down(g,c:Car,keep=false):
  var side=-forward(c.yaw).cross(Vector3.UP)
  var person=newcomer([0,2,4][random.randi()%3])
  person.p=c.p+side*(c.size.wide*.5+.5)
@@ -560,8 +580,24 @@ func step_down(g,c:Car):
  stand(g,person)
  cry("hello",person.p)
  if c.cross and c.cross.owner==c: c.cross.owner=null
- c.node.queue_free()
+ if not keep: c.node.queue_free()
  cars.erase(c)
+
+# The first car on the way of a round, and where it goes in.
+func along(from:Vector3,to:Vector3) -> Dictionary:
+ var best={}
+ var least=INF
+ for c in cars:
+  if c.node==null or Geometry3D.get_closest_point_to_segment(c.p,from,to).distance_squared_to(c.p)>16.: continue
+  var into=Transform3D(Basis(Vector3.UP,c.yaw),c.p).affine_inverse()
+  var tall:float=2.4 if c.kind=="freight" else 1.5
+  var met=AABB(Vector3(-c.size.wide*.5,.15,-c.size.long*.5),Vector3(c.size.wide,tall-.15,c.size.long)).intersects_segment(into*from,into*to)
+  if met==null: continue
+  var p:Vector3=into.affine_inverse()*met
+  if p.distance_squared_to(from)<least:
+   least=p.distance_squared_to(from)
+   best={"p":p,"car":c}
+ return best
 
 static func pose_of(p:Vector3,f:Vector3,pose:Array) -> Transform3D:
  var at=Transform3D(Basis.looking_at(f),Vector3(p.x,pose[0],p.z))

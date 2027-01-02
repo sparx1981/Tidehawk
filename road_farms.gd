@@ -60,5 +60,5 @@ func build(g,r):
   var pos=Vector3(q.x,g.height(q.x,q.y),q.y)
   r.props("Bale",pos,Vector2.from_angle(rng.randf_range(-.08,.08)),Vector3.ONE)
   g.contact.stamp(pos,Vector2(.68,.43),.34,.61,false)
- for spot in [["farmtruck",Vector2(-111,5.6),Vector2.RIGHT],["freight",Vector2(-193,-86),Vector2.RIGHT],["pickup",Vector2(-189,-33),Vector2.DOWN]]:
+ for spot in [["farmtruck",Vector2(-111,5.6),Vector2.RIGHT],["freight",Vector2(-193,-86),Vector2.RIGHT],["pickup",Vector2(-192.3,-33),Vector2.DOWN]]:
   trucks.append(r.parking.leave(g,r,spot[0],spot[1],spot[2]).pose)

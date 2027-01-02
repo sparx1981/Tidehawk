@@ -456,7 +456,7 @@ func call_in(g,dt:float):
   if i!=offered and open(g,i) and not g.world_zones.spotted.has(yards[i].job.id) and apart(g.player.position,yards[i].center)<230.:
    offer(g,i,true)
    return
- if offered>=0: return
+ if offered>=0 or g.operations.tracked!="" or g.operations.last!=null: return
  quiet-=dt
  if quiet>0.: return
  var best=-1

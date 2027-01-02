@@ -17,6 +17,21 @@ func run():
  var output=OS.get_cmdline_user_args()
  var previous=0.
  var captured=false
+ # The notice comes up over black, holds loading only while it fades in, and a tap skips it.
+ assert(boot.FICTION=="This game is a work of fiction. Any resemblance to actual persons, living or dead, places, organizations, or events is purely coincidental.")
+ assert(boot.notice<boot.LASTS and boot.LASTS>=2. and boot.LASTS<=4. and boot.reading() and boot.progress<.1)
+ var waited=0
+ while boot.notice<(1.4 if not output.is_empty() else boot.FADE+.2) and waited<600:
+  await process_frame
+  waited+=1
+ assert(waited<600 and not boot.reading())
+ if not output.is_empty():
+  await RenderingServer.frame_post_draw
+  assert(root.get_texture().get_image().save_jpg(output[0]+"-notice.jpg",.95)==OK)
+ var tapped=InputEventScreenTouch.new()
+ tapped.pressed=true
+ boot._input(tapped)
+ assert(boot.notice==boot.LASTS)
  while is_instance_valid(boot.panel):
   await process_frame
   assert(boot.progress>=previous and not boot.failed)
@@ -39,6 +54,11 @@ func run():
  assert(game.state=="TIDEHAWK")
  tap(game,game.settings_button_rect().get_center())
  assert(game.preferences.opened)
+ if not output.is_empty():
+  game.preferences.select_tab(game.preferences.TABS.size()-1)
+  for i in 3: await process_frame
+  await RenderingServer.frame_post_draw
+  assert(root.get_texture().get_image().save_jpg(output[0]+"-settings.jpg",.95)==OK)
  game.preferences.opened=false
  tap(game,game.hangar_button_rect().get_center())
  assert(game.hangar.opened)
@@ -53,5 +73,5 @@ func run():
  boot.queue_free()
  await process_frame
  await process_frame
- print("PASS real startup, monotonic progress, title art, version and touch controls")
+ print("PASS real startup, notice, monotonic progress, title art, version and touch controls")
  quit()

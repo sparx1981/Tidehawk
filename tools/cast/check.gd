@@ -6,7 +6,7 @@ const Foe=preload("res://hostiles.gd")
 # Who the game asks for, how many look different, and what else they can do.
 const WANTED={"rifleman":[4],"skirmisher":[3],"rocketeer":[3],"gunner":[2],"incendiary":[2],"comms":[2],"medic":[2],"elite":[3],"berserker":[2],"spotter":[2],"warder":[2],
  "crewman":[2,"gunner"],"driver":[2,"steer","drive"],"rider":[1,"ride:trail","ride:ski"],"mate":[2,"kneel","gunner"],"castaway":[2,"wave"],"stray":[3,"bench","wave"],"ranger":[2,"wave"],
- "soldier":[4,"bench","bench_ready"],"pilot":[3,"pilot","drive"],"walker":[3,"wave"],"market":[3,"wave"],"man":[3,"wave"],"woman":[3,"wave"],"farmhand":[2,"wave","dig"],"fisher":[2,"wave"]}
+ "soldier":[4,"bench","bench_ready"],"pilot":[3,"pilot","drive"],"walker":[3,"wave"],"market":[3,"wave"],"man":[3,"wave"],"woman":[3,"wave"],"farmhand":[2,"wave","dig"],"fisher":[2,"wave"],"officer":[4,"surrender"],"chief":[5,"surrender"]}
 var table:Image
 var wide=0
 

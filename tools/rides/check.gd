@@ -369,6 +369,102 @@ func damage():
  g.blaze.reset()
  print("PASS parked vehicles take damage, burn out and are cleared away")
 
+# Lamps, glass and bumpers break, engines burn, and drivers leave cars that are shot at.
+func dents():
+ var road=straight()
+ var f=Vector3.FORWARD.rotated(Vector3.UP,road[1])
+ var left=f.cross(Vector3.UP)*-1.
+ put("pickup",road[0],road[1])
+ w.act(g)
+ var ride=r.leave(g)
+ var s=r.outline(ride)
+ assert(ride.dents.whole())
+ var nose:Vector3=ride.node.position+f*s.long*.5
+ r.pierce(g,ride,nose+left*s.wide*.36+Vector3.UP*.75,1.)
+ assert(not ride.dents.lit(0) and ride.dents.lit(1) and ride.dents.lit(2) and ride.dents.marks[2]>0. and ride.dents.marks[3]==0.)
+ r.pierce(g,ride,nose+Vector3.UP*1.3,1.)
+ assert(ride.dents.bits&16 and not ride.dents.bits&4096)          # Cracked, then out.
+ r.pierce(g,ride,nose+Vector3.UP*1.3,1.)
+ assert(ride.dents.bits&4096)
+ for i in 3: r.pierce(g,ride,nose+Vector3.UP*.4,1.)
+ assert(ride.dents.bits&256 and not ride.dents.bits&512)
+ assert(ride.node.get_instance_shader_parameter("harm").x==ride.dents.bits and ride.node.get_instance_shader_parameter("marks").z>0.)
+ # Whoever gets in drives it as it is, and it stays so when left again.
+ var bits:int=ride.dents.bits
+ climb(ride)
+ assert(v.dents.bits==bits and v.bodywork.get_instance_shader_parameter("harm").x==bits)
+ w.act(g)
+ ride=r.leave(g)
+ assert(ride.dents.bits==bits and ride.node.get_instance_shader_parameter("harm").x==bits)
+ # Shot down far enough, it burns for a few seconds and blows up.
+ r.harm(g,ride,(ride.hull-20.)*r.spec_of("pickup").hp*.01)
+ assert(ride.alight and not ride.dead)
+ stand_at(beside(ride))
+ assert(r.offer(g,w.USE).is_empty() or r.offer(g,w.USE).thing!=ride)
+ w.feet+=left*60.
+ w.place()
+ wait(2.)
+ assert(not ride.dead)
+ wait(2.5)
+ assert(ride.dead and ride.node.material_override==g.hostiles.kit.charred)
+ r.scrap(g,ride)
+ # A crash: the same speed hurts the nose of both.
+ put("pickup",road[0],road[1])
+ w.act(g)
+ ride=r.leave(g)
+ put("freight",road[0]-f*14.,road[1])
+ v.velocity=f*17.
+ for i in 60:
+  v.bump_wait=maxf(0.,v.bump_wait-STEP)
+  v.drive(g,1.,0.,false,STEP)
+  r.advance(g,STEP)
+ assert(ride.dents.tail>.05 and not ride.dents.lit(2) and v.dents.nose>.05 and not (v.dents.lit(0) and v.dents.lit(1)),str([ride.dents.tail,ride.dents.bits,v.dents.nose,v.dents.bits]))
+ # A pad makes it whole again.
+ v.hull=99.99
+ var pad:Vector3=g.world_zones.pad_point(4)
+ v.base=pad
+ v.position=pad+Vector3.UP
+ v.velocity=Vector3.ZERO
+ v.service(g,1.)
+ assert(v.hull==100. and v.dents.whole())
+ v.remove(g)
+ # A fire on board gives a few seconds to get out, and a repair stops it.
+ put("pickup",road[0],road[1])
+ v.hull=14.
+ v.smolder(g,STEP)
+ assert(v.alight)
+ v.smolder(g,1.)
+ assert(v.hull<12.)
+ v.hull=60.
+ v.smolder(g,STEP)
+ assert(not v.alight)
+ v.remove(g)
+ # Traffic: one round stops the car and its driver runs.
+ var t=g.townsfolk
+ w.active=true
+ g.player=w
+ for c in t.cars.duplicate():
+  c.node.queue_free()
+  t.cars.erase(c)
+ t.focus=road[0]
+ var car=null
+ for i in 40:
+  t.arrive(g,20.)
+  if not t.cars.is_empty(): break
+ car=t.cars[0]
+ var folk:int=t.people.size()
+ var ahead=Vector3.FORWARD.rotated(Vector3.UP,car.yaw)
+ var met=g.demolition.stop(g,car.p+ahead*20.+Vector3.UP,car.p+Vector3.UP*.8,false)
+ assert(met.get("car")==car and absf(met.p.distance_to(car.p)-car.size.long*.5)<.9,str(met))
+ g.demolition.nick(g,met,-ahead,1.)
+ assert(not car in t.cars and r.rides[-1].node==car.node and r.rides[-1].hull<100. and r.rides[-1].dents.marks[2]>0. and t.people.size()==folk+1 and t.people[-1].doing=="run")
+ wait(3.)
+ assert(r.rides[-1].glide==Vector3.ZERO and not r.rides[-1].solids.is_empty())
+ for x in r.rides.filter(func(x): return x.loose): r.scrap(g,x)
+ w.active=false
+ g.blaze.reset()
+ print("PASS lamps, glass and bumpers break, engines burn, and drivers leave cars that are hit")
+
 func shoving():
  var road=straight()
  var ahead=Vector3.FORWARD.rotated(Vector3.UP,road[1])
@@ -531,6 +627,7 @@ func run():
  bumpers()
  cannon()
  damage()
+ dents()
  shoving()
  menu()
  traffic()

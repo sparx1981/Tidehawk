@@ -62,6 +62,7 @@ func piece(parent:Node3D,key:String,p=Vector3.ZERO) -> MeshInstance3D:
   var person=Cast.person(parent,key)
   person.position=p
   return person
+ if key=="carrier": return preload("res://camps.gd").piece(parent,key,p)
  var node=MeshInstance3D.new()
  node.mesh=mesh(key)
  node.material_override=coat(key)

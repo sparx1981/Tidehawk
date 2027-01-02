@@ -235,6 +235,20 @@ func debris(point:Vector3,count:int,floor:float):
   chunk.floor=floor
   chunks.append(chunk)
 
+# A piece that came off a machine. It tumbles, lands and lies there for a while.
+func part(point:Vector3,velocity:Vector3,size:Vector3,tint:Color,life:float,floor:float):
+ if chunks.size()>=lumps: chunks.pop_front()
+ var chunk=Chunk.new()
+ chunk.p=point
+ chunk.v=velocity
+ chunk.axis=Vector3(random.randf_range(-.3,.3),1.,random.randf_range(-.3,.3)).normalized()
+ chunk.turn=random.randf_range(3.,8.)
+ chunk.size=size
+ chunk.tint=tint
+ chunk.life=life
+ chunk.floor=floor
+ chunks.append(chunk)
+
 # The pressure front, drawn as one ring racing over the ground.
 func front(point:Vector3):
  if rings.size()>=5: return

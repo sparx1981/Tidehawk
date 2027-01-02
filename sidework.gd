@@ -2,6 +2,7 @@ extends RefCounted
 
 # Side jobs for the whole island: what each one is, where it is and what it pays.
 # raids.gd runs the convoys and guards. salvage.gd runs the pickups.
+const Story=preload("res://story.gd")
 const CONVOY_PAY=300
 const RECORDER_PAY=400
 const DROP_PAY=350
@@ -64,11 +65,11 @@ const WORKS=[{"id":"works/mistfall-dam","name":"Mistfall dam","level":10,"feeds"
 # rank names the region. road is [road, share along it, side]. The last hangs on the cathedral.
 const BOARD_PAY=100
 const BOARDS=[
- {"id":"board/cane-road","name":"Cane road","rank":4,"road":[60,.10,1],"poster":0},
- {"id":"board/river-road","name":"River road","rank":6,"road":[60,.62,-1],"poster":3},
- {"id":"board/strip-road","name":"Airstrip road","rank":7,"road":[60,.90,1],"poster":1},
- {"id":"board/delta-road","name":"Delta road","rank":8,"road":[61,.60,1],"poster":2},
- {"id":"board/lock-road","name":"Lock road","rank":10,"road":[62,.44,-1],"poster":0},
+ {"id":"board/cane-road","name":"Cane road","rank":4,"road":[62,.10,1],"poster":0},
+ {"id":"board/river-road","name":"River road","rank":6,"road":[62,.62,-1],"poster":3},
+ {"id":"board/strip-road","name":"Airstrip road","rank":7,"road":[62,.90,1],"poster":1},
+ {"id":"board/delta-road","name":"Delta road","rank":8,"road":[63,.60,1],"poster":2},
+ {"id":"board/lock-road","name":"Lock road","rank":10,"road":[64,.44,-1],"poster":0},
  {"id":"board/basin-road","name":"Basin road","rank":9,"road":[0,.03,1],"poster":3},
  {"id":"board/gorge-road","name":"Gorge road","rank":11,"road":[0,.34,1],"poster":2},
  {"id":"board/pass-road","name":"Pass road","rank":12,"road":[0,.93,-1],"poster":0},
@@ -120,6 +121,7 @@ static func base_marks() -> Array:
  return list
 
 static func pay(id:String) -> int:
+ if id.begins_with("op/"): return Story.pay(id)
  if id.begins_with("job/"): return HIDDEN_PAY if id.ends_with(HIDDEN) else BASE_PAY
  if id.begins_with("works/"): return WORKS_PAY
  if id.begins_with("board/"): return BOARD_PAY

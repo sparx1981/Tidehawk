@@ -2,6 +2,25 @@
 
 ## Current milestone
 
+- Version 0.86 (87) adds a campaign with four regional commanders and a general, 29 missions, flare guns, car damage, roadside places, old graffiti and a fiction notice.
+- The campaign is played in any order. Missions draw a region's commander out of hiding: one point each, two for a caught officer, four needed. With four in custody, General Moreno can be reached.
+- There are 13 kinds of mission: checkpoints that stay yours, officers, hideouts, forest hunts, depots, village defence, wildfire rescue, burning the harvest, a roadside ambush, a drug boat, the embassy, the airfield and the Mistfall dam.
+- The commanders talk on the radio with their own voices and portraits. Headquarters calls about missions close by. Everything has a sign on the map and the radar, and a mission can be tracked.
+- Nine seconds after an alarm a soldier raises a flare pistol. Stop that soldier and no help comes.
+- Vehicles show crashes and bullets: broken lamps, cracked and missing glass, bent ends, hanging and lost bumpers, soot and explosions.
+- Headlights throw one soft pool of light in place of two hard circles, and cost less to draw.
+- Cars and people no longer sink through the road onto the ground below it.
+- 81 small places break up the forests and the long roads: thatched yards, food stalls, shrines and huts on the wet side, painted plaster houses, food stands and ranches on the dry side. Groups of trees are in flower, and there are open glades.
+- Graffiti is rare and old. It peels, fades and grows mould to suit its wall: stencils, roller slogans, torn posters, painted-over patches and faded shop signs.
+- The two roads on the rims of Mistfall Gorge now join the main road and meet at the dam. No other mainland road is cut off.
+- Sunbeams in the forest slant and spread from the sun again. A name clash between two shaders had turned them into upright columns.
+- A short notice at the start says the story is fiction. Any tap skips it, and Settings shows it as well.
+- `tools/operations/check.gd` and `tools/hamlets/check.gd` are new, and the road check covers the new roads.
+- All 38 test suites pass. Nobody has tried this version on a phone yet.
+- Next: buttons you can move, a credits screen and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.85 (86) gives soldiers, villagers and crews real human bodies, rebuilds every helicopter close to a real type with see-through glass, adds the Little Bird, and brings driving buttons.
 - Everyone in the world starts from the open MakeHuman body: men and women, different faces, skin tones, builds, hair, clothes and gear. `tools/cast` makes them. One table of movements drives them all in the shader, so a person costs one draw call.
 - The scout looks like a Kiowa, the gunship like an Apache, the stealth helicopter like a Comanche and the transport like a Black Hawk, without real markings. Panel lines, rivets, soot, wear, rotor heads, cockpits and weapons are modelled. `tools/aero` makes them, with layers from SubCraft.
@@ -16,9 +35,6 @@
 - The old helicopter models and their three shaders are gone.
 - `tools/cast/check.gd` and `tools/aero/check.gd` are new.
 - All 36 test suites pass. Nobody has tried this version on a phone yet.
-- Next: buttons you can move, a credits screen and small things to hang in the cockpit.
-
-## Previous milestones
 
 - Version 0.84 (85) gives the pilot real arms and hands, and four detailed guns instead of one.
 - The arms start from the open MakeHuman body. They wear a flight suit, leather gloves and a watch that shows the time on the island. Wrists are as thick as real ones and never bend further than a real arm does.

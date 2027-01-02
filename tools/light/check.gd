@@ -50,6 +50,9 @@ func air():
  g.forest.stream(g,jungle,100000)
  look(jungle,9.,"clear")
  assert(r.canopy.visible and r.canopy.multimesh.visible_instance_count>4,str(r.canopy.multimesh.visible_instance_count))
+ # They lie along the sunlight. The glass of a cockpit once took the place of their shader, and they stood upright.
+ var code:String=r.canopy.material_override.shader.code
+ assert("sky_sun.xyz*(VERTEX.y+.5)" in code and r.canopy.material_override.shader!=load("res://cockpit_glass.gdshader"))
  var shade:float=g.environment.tonemap_exposure
  var thick:float=r.air.x
  look(spot(g.forest.DRY,40.),9.,"clear",PI)
@@ -78,6 +81,34 @@ func night():
  look(from,12.,"clear")
  assert(not r.rounds.visible and r.fixed.is_empty())
  print("PASS %d lamps glow at night and none by day"%many)
+ # Headlights glow toward whoever they shine at, not toward the driver behind them.
+ var c=g.roads.courses[9]
+ var d:Vector2=(c[0][161]-c[0][160]).normalized()
+ var p=Vector3(c[0][160].x,c[1][160],c[0][160].y)
+ var f=Vector3(d.x,0.,d.y)
+ g.rover.station(g,"pickup",p,atan2(-d.x,-d.y))
+ g.rover.enter(g)
+ g.sky.reset(23.,"clear")
+ g.rover.view(g,STEP)
+ assert(g.rover.lamp.visible and g.rover.lenses().size()==2)
+ var seen=[]
+ for eye in [p-f*6.+Vector3.UP*2.,p+f*12.+Vector3.UP*1.2]:
+  g.cam.global_position=eye
+  var sum=0.
+  for l in r.moving(g,eye,1.): if l.size()>6 and l[0].distance_to(p)<4.: sum+=l[5]*smoothstep(-.02,.45,l[6].dot(l[0].direction_to(eye)))
+  seen.append(sum)
+ assert(seen[0]<.01 and seen[1]>1.,str(seen))
+ # Each broken lamp takes its glow and half of the light.
+ var full:float=g.rover.lamp.light_energy
+ g.rover.dents.bits=1
+ g.rover.view(g,STEP)
+ assert(g.rover.lenses().size()==1 and g.rover.lamp.light_energy<full*.8)
+ g.rover.dents.bits=3
+ g.rover.view(g,STEP)
+ assert(g.rover.lenses().is_empty() and not g.rover.lamp.visible)
+ g.rover.remove(g)
+ g.player=g.craft
+ print("PASS headlights glow forward only, and broken ones go dark")
 
 func shadows():
  var wood=spot(g.forest.RAINFOREST)

@@ -28,6 +28,7 @@ func run():
  weapons_fire()
  ammunition()
  defenses()
+ flares()
  radio_and_troops()
  fuel_and_supplies()
  air_and_water()
@@ -515,8 +516,44 @@ func defenses():
  d.reset(g)
  print("PASS flares, smoke, jamming, reactive plates, recharge and the defense button")
 
+# A soldier raises a pistol, a red star climbs, and help comes. Stopping the soldier stops the call.
+func flares():
+ var s=g.signals
+ s.reset()
+ s.stopped=0
+ var site=ready_for(4)
+ for u in all_of(site,["mast","comms"]): destroy(u,site)
+ h.sound_alarm(g,site)
+ var step=func(seconds):
+  for i in roundi(seconds*60.):
+   g.craft.position=site.center+Vector3(0.,34.,0.)
+   h.advance(g,STEP)
+   s.advance(g,STEP)
+ step.call(s.FIRST+.2)
+ assert(site.signaller!=null and site.signaller.figure!=null and s.stars.is_empty())
+ step.call(1.5)
+ assert(site.signaller.lift>.9 and site.signaller.raised>.9)             # The arm is up.
+ destroy(site.signaller,site)
+ step.call(.1)
+ assert(site.signaller==null and site.flares==1 and site.waves==0 and s.stopped==1 and s.stars.is_empty())
+ var before=all_of(site,["technical"]).size()
+ step.call(s.AGAIN+s.RAISE+2.5)
+ assert(site.waves==1 and site.flares==0 and all_of(site,["technical"]).size()==before+1 and s.stars.size()==1)
+ var star=s.stars[0]
+ step.call(1.5)
+ assert(star.p.y>g.height(star.p.x,star.p.z)+20. and star.light.light_energy>1. and s.lights().size()==1)
+ step.call(s.LIFE)
+ assert(s.stars.is_empty() and site.waves==1)
+ # Camps without a road get a squad on foot.
+ var wave=h.squad(g,site,3)
+ assert(wave.size()==3 and wave.all(func(u): return u.figure!=null and u.node.position.distance_to(site.center)>site.radius*.9 and g.height(u.home.x,u.home.z)>.5))
+ h.reset()
+ s.reset()
+ print("PASS flare guns call help unless the soldier is stopped first")
+
 func radio_and_troops():
  var site=ready_for(4)
+ site.flares=0
  g.craft.position=site.center+Vector3.UP*70.
  h.sound_alarm(g,site)
  var strength=all_of(site,["technical"]).size()
@@ -531,6 +568,7 @@ func radio_and_troops():
   if not u.core: destroy(u,site)
  assert(z.credits(3)==paid)
  site=ready_for(4)
+ site.flares=0
  for u in all_of(site,["mast","comms"]): destroy(u,site)
  assert(not h.has_radio(site) and site.alert)
  for i in int((h.CALL_TIME+4.)*60.): h.advance(g,STEP)

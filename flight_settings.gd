@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Every option in one table. A row has either choices or a range. base is the default.
+const Startup=preload("res://startup.gd")
 const TABS=["GAMEPLAY","GRAPHICS","LIGHT","AUDIO","CONTROLS","DISPLAY"]
 const OPTIONS=[
  [
@@ -443,6 +444,11 @@ func draw(g):
   a.write(g,box.get_center()+Vector2(0.,7.),TABS[i],18,Color.WHITE if i==tab else Color("b9c8cc"),true,a.bold)
  for i in OPTIONS[tab].size(): draw_line(g,i)
  draw_side(g)
+ # Under the last tab: who made it, and that it is all invented.
+ if tab==TABS.size()-1:
+  var under=line(g,OPTIONS[tab].size()-1)
+  a.write(g,Vector2(under.position.x+18.,under.end.y+28.),Startup.STUDIO,13,Color("c9b48a"),false,a.bold)
+  paragraph(g,Startup.FICTION,Vector2(under.position.x+18.,under.end.y+34.),under.size.x-36.,13,Color("93a6ac"))
  var hint="LB  RB  Tabs      D-pad  Choose and change      X  Reset tab" if g.pad>=0 else "Tap a choice, or drag a slider."
  a.write(g,Vector2(26.,size.y-18.),hint,15,Color("a9bbc0"))
  var note="Could not save your settings" if save_failed else "Changes save by themselves"

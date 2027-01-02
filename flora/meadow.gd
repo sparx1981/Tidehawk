@@ -288,6 +288,9 @@ func fill(g,key:Vector2i,patch:Patch):
    if g.roof_at(corner+Vector2(x+.5,z+.5)*3.,2.6).size.y>0.: covered[Vector2i(x,z)]=true
  var town:bool=middle_point.distance_squared_to(g.citadel.center)<190.*190.
  var choice=PLANTS[region][rng.randi()%PLANTS[region].size()]
+ # Sun reaches the ground in a clearing: higher grass and drifts of flowers.
+ var glade=Ecology.glade(middle_point,region)
+ if glade>.35: choice=["flower",["f4efe0","f0c93a","e0482e","d86ab4","f6f1e4","7c86e0"][rng.randi()%6]]
  var petal=Color(choice[1]) if choice[1]!="" else Color.WHITE
  var extra=0
  patch.charred=0
@@ -314,7 +317,7 @@ func fill(g,key:Vector2i,patch:Patch):
     ripe=field.w
   # Flowers and ferns gather in drifts. Grass thins out on worn ground.
   if turf and ripe<0. and roll>.90+swell*1.1: continue
-  if not turf and roll>-.05+noise.get_noise_2dv(p+Vector2(311.,97.))*2.4: continue
+  if not turf and roll>-.05+noise.get_noise_2dv(p+Vector2(311.,97.))*2.4+glade*.35: continue
   var cell=Vector2i((local/STEP).floor()).min(Vector2i.ONE*(side-2))
   var f=local/STEP-Vector2(cell)
   var at=cell.y*side+cell.x
@@ -337,7 +340,7 @@ func fill(g,key:Vector2i,patch:Patch):
   if town and g.citadel.streets.reserves(Rect2(p-Vector2.ONE*.4,Vector2.ONE*.8)): continue
   if covered.has(Vector2i((local/3.).floor()).min(Vector2i.ONE*4)) and g.roof_at(p,.4).size.y>0.: continue
   var tone=clampf(.42-tones.get_noise_2dv(p)*1.25-swell*.45+(shade-.5)*.5,0.,1.)
-  var tall=lerpf(.66,1.30,size)*clampf(1.+swell*1.1,.55,1.5)
+  var tall=lerpf(.66,1.30,size)*clampf(1.+swell*1.1,.55,1.5)*(1.+.7*glade)
   var color=lush.lerp(dry,tone)*lerpf(.74,1.22,shade)
   if not turf: tall=lerpf(.78,1.24,size)
   if ripe>=0.:

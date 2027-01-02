@@ -36,6 +36,8 @@ var demolition=preload("res://demolition.gd").new()
 var sway=preload("res://sway.gd").new()
 var wildlife=preload("res://wildlife.gd").new()
 var townsfolk=preload("res://townsfolk.gd").new()
+var dents=preload("res://dents.gd").new()
+var signals=preload("res://signals.gd").new()
 var ambience=preload("res://ambience.gd").new()
 var arrivals=preload("res://arrivals.gd").new()
 var impacts=preload("res://impacts.gd").new()
@@ -54,6 +56,9 @@ var alarm_db=0.
 var hostiles=preload("res://hostiles.gd").new()
 var salvage=preload("res://salvage.gd").new()
 var missions=preload("res://missions.gd").new()
+var operations=preload("res://operations.gd").new()
+var hamlets=preload("res://hamlets.gd").new()
+var graffiti=preload("res://graffiti.gd").new()
 var radio=preload("res://radio.gd").new()
 var music=preload("res://music.gd").new()
 var checkpoint_path="user://kestrel-checkpoint.json"
@@ -412,10 +417,17 @@ func terrain():
  defenses.build(self)
  trial.build(self)
  add_child(hostiles)
+ add_child(signals)
  hostiles.build(self)
  missions.build(self)
  add_child(sway)
  sway.build(self)
+ add_child(operations)
+ operations.build(self)
+ add_child(hamlets)
+ hamlets.build(self)
+ add_child(graffiti)
+ graffiti.build(self)
  salvage.build(self)
  full_world.beaches.dress(self)
  full_world.beaches.litter(self,stone,shapes)
@@ -1109,7 +1121,7 @@ func _input(e):
   trigger_buffer=0.
   rocket_buffer=0.
   if confirm or (tap and (state!="TIDEHAWK" or title_button(0).has_point(e.position))):
-   if state in ["TIDEHAWK","PAUSED","CREW RECOVERED","SURVEY DELIVERED"]: state=""
+   if state in ["TIDEHAWK","PAUSED","CREW RECOVERED","SURVEY DELIVERED","ISLAND FREE"]: state=""
    elif sortie_complete: respawn()
    else: get_tree().reload_current_scene()
   return
@@ -1670,9 +1682,11 @@ func restore_checkpoint():
  salvage.restore(self)
  missions.reset(self)
  sway.reset()
+ operations.reset()
  defenses.reset(self)
  trial.reset()
  hostiles.reset()
+ signals.reset()
  blaze.reset()
  lamps.reset()
  radiance.reset()
@@ -1865,7 +1879,9 @@ func _physics_process(dt):
   gunners.advance(self,dt)
   combat(dt)
   hostiles.advance(self,dt)
+  signals.advance(self,dt)
   rides.advance(self,dt)
+  dents.advance(dt)
   arrivals.advance(self,dt)
   defenses.advance(self,dt)
   blaze.advance(self,dt)
@@ -1956,6 +1972,7 @@ func update_view(dt):
  atmosphere.night=sky.lamps
  if state in ["","TIDEHAWK"]: wildlife.advance(self,dt,player.position if state=="" else cam.position)
  if state=="": townsfolk.advance(self,dt)
+ graffiti.advance(self,dt)
  ambience.advance(self,dt)
  atmosphere.spin=impacts.spin
  atmosphere.weather_wind=Vector2(CoastalWeather.STREAK_VELOCITY.x,CoastalWeather.STREAK_VELOCITY.z)*weather.intensity*.24+sky.gust*.6
@@ -2197,7 +2214,8 @@ func display():
   label(notes.get_center()+Vector2(0,6),"CHANGELOG  /  Y",18,Color.WHITE,true)
   label(Vector2(54,h-76),state,57)
   var prompt="Clear the guns. Hover over each crew. Return to base."
-  if state in ["AIRCRAFT LOST","PILOT DOWN"]: prompt="Continue from %s. Destroyed targets stay destroyed."%world_zones.pad_name(world_zones.nearest_pad(player.position,stage)) if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
+  if state=="ISLAND FREE": prompt=operations.summary(self)
+  elif state in ["AIRCRAFT LOST","PILOT DOWN"]: prompt="Continue from %s. Destroyed targets stay destroyed."%world_zones.pad_name(world_zones.nearest_pad(player.position,stage)) if sortie_complete else "Restart at Tidehawk Atoll from your last checkpoint."
   elif sortie_complete and survey_rank()>=0: prompt="All crews recovered. Clear hostile sites to open their pads, or follow the gold marker."
   elif state=="SURVEY DELIVERED": prompt="%d survey sites logged. %d Kestrel crews home."%[world_zones.surveyed,stage]
   elif survey_handover_ready(): prompt="Return to Tidehawk Atoll to hand over the mainland survey."
@@ -2205,7 +2223,7 @@ func display():
   label(Vector2(58,h-34),prompt,21)
   var button=Rect2(w-337,h-140,278,78)
   hud.draw_rect(button,GOLD)
-  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED"] else "RETRY    /    A",HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
+  hud.draw_string(ThemeDB.fallback_font,button.position+Vector2(0,49),"CONTINUE    /    A" if state in ["PAUSED","CREW RECOVERED","SURVEY DELIVERED","ISLAND FREE"] else "RETRY    /    A",HORIZONTAL_ALIGNMENT_CENTER,278,24,Color("122127"))
   return
  if walker.scoped() and not optics.visible: walker.scope(self)
  if not flying(): walker.draw_pain(self)
@@ -2247,6 +2265,9 @@ func display():
  elif surveying: task="SURVEY BEACON"
  elif handing_over: task="DELIVER SURVEY"
  var objective="%s   /   %s   /   %d m"%[task,zone.to_upper(),roundi((player.position-goal()).length())]
+ # A mission that is tracked, or under way, takes the place of the survey.
+ var op=operations.current(self)
+ if op: objective="%s   /   %s   /   %s"%[op.title().to_upper(),op.o.name.to_upper(),distance_text(op.apart(player.position,op.goal(self)))]
  var title_width=ThemeDB.fallback_font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
  var title_size=mini(24,floori(maxf(220.,w-720.)*24./maxf(1.,title_width)))
  label(Vector2(mid.x,50),objective,title_size,GOLD,true)
@@ -2272,11 +2293,13 @@ func display():
   status="HOVER OVER "+CitadelDistrict.ROOF_NAMES[next].to_upper()+"   /   %d OF %d"%[next+1,WorldZones.CITADEL_ROOF_COUNT] if next<WorldZones.CITADEL_ROOF_COUNT else "HOVER OVER THE CIVIC PAD"
  elif citadel_notice>0.: status="CITADEL SURVEY COMPLETE"
  elif handing_over: status="HOVER OVER THE HQ PAD TO HAND OVER THE SURVEY"
- if walker.active: status="ON FOOT"
+ if op: status=op.orders(self) if op.site(self) else "FOLLOW THE GOLD MARKER"
+ elif walker.active: status="ON FOOT"
  elif rover.active: status=rover.spec.name.to_upper()+("   /   REPAIRING" if active_service>=0 and rover.hull<100. else "")
  label(Vector2(mid.x,80),status,17,Color.WHITE,true)
  var hold=survey_hold if surveying else winch
- if supplying: hold=supply.hold*1.65/supply.required_time()
+ if op: hold=0.
+ elif supplying: hold=supply.hold*1.65/supply.required_time()
  elif gorge: hold=mistfall_hold*1.65/(MISTFALL_UNLOAD_SECONDS if mistfall_carrying else RECOVERY_SECONDS)
  elif recovering: hold=recovery_hold*1.65/RECOVERY_SECONDS
  elif relaying: hold=cloudspire_hold*1.65/CLOUDSPIRE_TERMINAL_TIME
@@ -2297,21 +2320,30 @@ func display():
  label(radar+Vector2(0,101),"WORLD MAP",15,BLUE,true)
  for rank in WorldZones.POSITIONS.size():
   if rank!=goal_rank() and not world_zones.discovered[rank]: continue
-  var destination:Vector3=goal() if rank==goal_rank() else WorldZones.POSITIONS[rank]
+  var aimed:bool=rank==goal_rank() and op==null
+  if op and rank==goal_rank() and not world_zones.discovered[rank]: continue
+  var destination:Vector3=goal() if aimed else WorldZones.POSITIONS[rank]
   var relative=destination-player.position
   var blip=Vector2(relative.x,relative.z)*1.65
-  if rank!=goal_rank() and blip.length()>65.: continue
+  if not aimed and blip.length()>65.: continue
   var loc=radar+blip.limit_length(65.)
-  hud.draw_circle(loc,5,GOLD if rank==goal_rank() else Color.GRAY)
-  if rank==goal_rank(): ring(loc,10,GOLD)
+  hud.draw_circle(loc,5,GOLD if aimed else Color.GRAY)
+  if aimed: ring(loc,10,GOLD)
+ if op:
+  var to:Vector3=op.goal(self)-player.position
+  var loc=radar+(Vector2(to.x,to.z)*1.65).limit_length(65.)
+  hud.draw_circle(loc,5,GOLD)
+  ring(loc,10,GOLD)
  if trial.index==0 and timer>=trial.until:
   hangar.flight_hud(self,radar)
   salvage.flight_hud(self,radar)
   missions.flight_hud(self,radar)
+  operations.flight_hud(self,radar)
  if flying(): trial.draw_hud(self,radar)
  radio.draw(self)
  music.draw(self)
  hostiles.draw_hud(self,radar)
+ signals.draw(self)
  arrivals.draw(self)
  if world_zones.waypoint!=null:
   var relative:Vector2=world_zones.waypoint-Vector2(player.position.x,player.position.z)
@@ -2327,9 +2359,9 @@ func display():
  var heading=Vector3.FORWARD.rotated(Vector3.UP,facing())
  hud.draw_line(radar,radar+Vector2(heading.x,heading.z)*11.,BLUE,2.,true)
  if pad<0: label(Vector2(w-65,63),"II",30,Color.WHITE,true)
- var dest=guide_position(goal()+Vector3.UP*1.6,Rect2(55.,204.,w-110.,h-274.))
+ var dest=guide_position(op.goal(self) if op else goal()+Vector3.UP*1.6,Rect2(55.,204.,w-110.,h-274.))
  ring(dest,23+3*sin(timer*4),GOLD)
- label(dest+Vector2(0,6),"H" if goal_rank()==0 else "+",20,GOLD,true)
+ label(dest+Vector2(0,6),"!" if op else ("H" if goal_rank()==0 else "+"),20,GOLD,true)
  if world_zones.waypoint!=null:
   var pin:Vector2=world_zones.waypoint
   var projected=Vector3(pin.x,maxf(0.,height(pin.x,pin.y))+1.5,pin.y)
@@ -2453,7 +2485,9 @@ func travel_blocker(rank:int) -> String:
  if mistfall_carrying: return "Deliver the Mistfall crew before travelling."
  if supply.carrying: return "Deliver the Ironclad supplies before travelling."
  if rank<0: return "Select a service pad to travel."
- if sortie_complete and world_zones.contested(rank): return "Destroy every target here to open this pad."
+ if rank>=WorldZones.POST:
+  if not world_zones.pad_unlocked(rank,stage): return "Take this place first. Then you can travel here."
+ elif sortie_complete and world_zones.contested(rank): return "Destroy every target here to open this pad."
  if rank>=WorldZones.FIRST_SURVEY and rank<WorldZones.FIRST_HIGHLAND and not world_zones.pad_unlocked(rank,stage):
   return "Reach this survey beacon by flying."
  if not world_zones.pad_unlocked(rank,stage):
@@ -2465,8 +2499,8 @@ func travel_blocker(rank:int) -> String:
  if source!=0 and rank!=0: return "Travel through Tidehawk Atoll."
  if hp<=0. or fuel<=0. or winch>0. or not shots.is_empty() or not weapons.missiles.is_empty() or hostiles.engaged():
   return "Travel is unavailable during combat or rescue."
- var destination:Vector3=WorldZones.POSITIONS[rank]+Vector3.UP*5.
- if rank>=WorldZones.FIRST_SURVEY: destination.y=atmosphere.ground_at(Vector2(destination.x,destination.z))+5.
+ var destination:Vector3=world_zones.pad_point(rank)+Vector3.UP*5.
+ if rank>=WorldZones.FIRST_SURVEY: destination.y=pad_floor(rank)+5.
  for gun in guns:
   if gun.hp>0 and (gun.node.position.distance_to(craft.position)<20. or gun.node.position.distance_to(destination)<20.):
    return "Hostile guns are in range."
@@ -2488,8 +2522,10 @@ func respawn():
  gunners.reset()
  restore_checkpoint()
  hostiles.reset()
+ signals.reset()
  missions.reset(self)
  sway.reset()
+ operations.reset()
  blaze.reset()
  lamps.reset()
  radiance.reset()
@@ -2508,13 +2544,18 @@ func respawn():
  music.reset()
  radio.tell("lost")
 
+# The pad on the dam is far above the ground.
+func pad_floor(rank:int) -> float:
+ var p:Vector3=world_zones.pad_point(rank)
+ return maxf(p.y if rank>=WorldZones.POST else 0.,atmosphere.ground_at(Vector2(p.x,p.z)))
+
 func place_at(rank:int):
  walker.board(self)
  impacts.reset()
  mayday.reset(self)
  craft.position=world_zones.pad_point(rank)+Vector3.UP*5.
  if rank>=WorldZones.FIRST_SURVEY:
-  craft.position.y=atmosphere.ground_at(Vector2(craft.position.x,craft.position.z))+5.
+  craft.position.y=pad_floor(rank)+5.
  full_world.refresh(craft.position,25)
  craft.rotation.x=0.
  craft.rotation.z=0.

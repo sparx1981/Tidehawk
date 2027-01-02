@@ -7,7 +7,9 @@ BUILD={
  "d":(1.,.36,.62,.64,1.80,BROWN,"m4","brownlight"),"e":(1.,.34,.68,.60,1.76,DARK,"m5","brown"),"f":(1.,.66,.42,.50,1.71,BROWN,"m6","brown"),"g":(1.,.38,.55,.68,1.82,LIGHT,"m7","green"),
  "h":(1.,.20,.92,.70,1.88,LIGHT,"m7","brownlight"),"i":(1.,.16,.86,.62,1.86,DARK,"m2","brown"),
  "p":(0.,.12,.58,.48,1.69,BROWN,"f1","brownlight"),"q":(0.,.14,.60,.50,1.71,DARK,"f2","brown"),"r":(0.,.10,.54,.46,1.65,EAST,"f3","brown"),
- "s":(0.,.38,.50,.62,1.67,DARK,"f4","brown"),"t":(0.,.66,.38,.58,1.62,BROWN,"f5","brown"),"u":(0.,.16,.72,.56,1.74,LIGHT,"f1","green"),
+ "s":(0.,.38,.50,.62,1.67,DARK,"f4","brown"),
+ "k":(0.,.44,.58,.52,1.76,LIGHT,"f1","brownlight"),"m":(1.,.58,.56,.66,1.84,BROWN,"m4","brown"),"n":(1.,.62,.50,.74,1.61,BROWN,"m6","brownlight"),"v":(1.,.46,.50,.44,1.86,LIGHT,"m7","green"),
+ "t":(0.,.66,.38,.58,1.62,BROWN,"f5","brown"),"u":(0.,.16,.72,.56,1.74,LIGHT,"f1","green"),
 }
 def who(build,face,wear,**more):
     sex,age,muscle,weight,tall,roots,skin,eyes=BUILD[build];return dict(dict(tan="72695f" if skin in ("m3","m7","f1","f3") else "808080",sex=sex,age=age,muscle=muscle,weight=weight,tall=tall+((face*37)%7-3)*.006,roots=roots,skin=skin,eyes=eyes,face=face,wear=wear),**more)
@@ -46,6 +48,17 @@ PEOPLE={
   who("b",29,fatigues("6f6048","5a4f3e"),hands=("grip","grip"),gloves="3a3128",gear=[("vest","5c4a33",None,2),("belt",),("balaclava","2f2a25")],hat=("steel",RUST),acts=("gunner",))],
  "warder":[rifleman("e",26,"5d4f42","51463a",None,"2c2723"),rifleman("g",27,"5d4f42","51463a",None,"342d27")],
 }
+# Officers talk when they are caught. The commanders of the four regions, and the general.
+def officer(b,f,top,legs,hat,**k): return who(b,f,jacket(top,"b9b096",legs,"2b241e"),**dict(dict(hands=GRIPS,hold="short",gloves="2b2520",gear=[("belt","2a211a")],hat=hat,acts=("surrender",)),**k))
+LEADERS={
+ "officer":[officer("d",71,"6f6446","5a5038",("peaked","6f6446","7a2f22")),officer("q",72,"56604a","474f3c",("beret","7a2f22"),hair=("wedge",BLACK)),
+  officer("g",73,"5b5f63","45494d",("peaked","5b5f63","7a2f22")),officer("r",74,"3b3f46","2e3137",("beret","1f2226"),hair=("bob",BLACK))],
+ "chief":[who("k",75,jacket("a08a55","e0d3b0","5a4a32","3a2a1e"),hands=GRIPS,hold="shotgun",gloves="5a4029",gear=[("belt","3a2a1e"),("scarf","9a3b26")],hat=("straw","c9a45c"),hair=("tail","4a3018"),acts=("surrender",)),
+  who("m",76,jacket("2f3f4f","d8d4c8","39424c","1d1b19"),hands=GRIPS,hold="short",gloves="26221d",gear=[("belt","1f1b17")],hat=("peaked","e6e2d6","1f2c3a"),hair=("short","6b6762"),acts=("surrender",)),
+  who("u",77,fatigues("5a5f52","5a5f52","26221e"),hands=GRIPS,hold="carbine",gloves="2b2a26",gear=[("harness","2f3229"),("scarf","c8b48a")],hat=("beret","2a3b52"),hair=("sleek","2b1c12"),acts=("surrender",)),
+  who("v",78,jacket("26282c","8a1f1a","24262a","161514"),hands=GRIPS,hold="short",gloves="151515",gear=[("belt","171513")],hair=("sleek","8f8b86"),acts=("surrender",)),
+  who("n",79,jacket("7d2a22","efe6cf","e6dcc2","15120f"),hands=GRIPS,hold="short",gloves="ece6d8",gear=[("belt","c69a3d"),("medals",2)],hat=("peaked","7d2a22","c69a3d"),hair=("short","3a2a20"),acts=("surrender",))],
+}
 GREEN="54603f";OLIVE="4a5538";KIT="454f31"
 def soldier(b,f,**k): return who(b,f,fatigues(GREEN,OLIVE),hands=GRIPS,hold="carbine",gloves="33301f",**dict(dict(gear=[("vest",KIT,"3d462b"),("belt","2f301f")],hat=("tactical","3a4530",None),acts=("bench","bench_ready")),**k))
 def pilot(b,f,tone="d8d4c6",mark="c8582c",**k): return who(b,f,fatigues("566044","566044"),hands=("grip","grip"),gloves="4a4a36",gear=[("harness","39422a")],hat=("flight",tone,"15120f",mark),acts=("pilot","drive"),**k)
@@ -79,6 +92,6 @@ VILLAGERS={
   who("c",66,[jeans("d0784a","4b5a6a"),SHOES],hold="rod",hands=("grip","grip"),hat=("straw","bfa05e"),acts=("wave",))],
 }
 def everyone():
-    for group in (PEOPLE,FRIENDS,VILLAGERS):
+    for group in (PEOPLE,FRIENDS,VILLAGERS,LEADERS):
         for name,all_ in group.items():
             for k,spec in enumerate(all_): yield f"{name}:{k}",spec

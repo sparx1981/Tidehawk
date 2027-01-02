@@ -152,7 +152,7 @@ class Person:
         if cover=="all": hide|=hw>.5
         i=shape.point;t=shape.tris;t=t[~hide[i[t]].all(1)];self.head_skin=(shape,n)
         if g("hat"):                            # Nobody sees the scalp under a hat.
-            rim=b.tall-{"steel":.062,"tactical":.080,"flight":.065,"cap":.018,"straw":.030,"hood":.040}[g("hat")[0]];t=t[~(b.spots[i[t]][:,:,1]>rim).all(1)]
+            rim=b.tall-{"steel":.062,"tactical":.080,"flight":.065,"cap":.018,"straw":.030,"hood":.040,"beret":.040,"peaked":.046}[g("hat")[0]];t=t[~(b.spots[i[t]][:,:,1]>rim).all(1)]
         wool=[x for x in g("gear",()) if x[0]=="balaclava"]
         if wool: gone=set(map(tuple,self.woollen(*wool[0][2:])[0]));t=np.array([q for q in t if tuple(q) not in gone])
         used=np.unique(t);at=np.zeros(len(i),int);at[used]=np.arange(len(used));t=at[t]
@@ -392,6 +392,28 @@ class Person:
         rim=lambda lo:np.where(np.abs(lo)<.95,.34,.34-1.50*np.clip((np.abs(lo)-.95)/.55,0,1)**.8);self.cap_of(rim,.017,color,"knit",11,34,flare=lambda k,lo:.004*np.sin(lo*7)+.006*np.sin(lo*3+k*5));self.scarf(wrap,-.065,.035,.030)
     def cap(self,color): self.wear("cap",{"cap":color},560)
     def straw(self,color): self.wear("straw",{"cap":color},560)
+    def beret(self,color,badge="c69a3d",side=1.):
+        """Soft wool, pulled down over one ear."""
+        self.cap_of(lambda lo:.40+.10*np.cos(lo),.010,color,"knit",13,38,flare=lambda k,lo:.010*np.sin(np.pi*min(1.,k))+.040*np.sin(np.pi*np.clip(k*1.05,0,1))*np.clip(.30+.70*np.cos(lo-side*1.75),0,1))
+        m=self.maker.on("head").frame();lo=np.linspace(-np.pi,np.pi,33);m.tube(self.over(.40+.10*np.cos(lo),lo,.008),[(.008,.005)]*33,"1b1a19","leather",6,caps=False,up=[0,1,0]);o=self.over(.66,-side*.34,.026);m.ball(o,(.015,.019,.008),badge,"metal",rings=5,sides=10)
+    def peaked(self,color,band="1d1d1c",badge="c69a3d"):
+        """An officer's cap: a stiff band, a wide crown that rises in front, and a dark peak."""
+        m=self.maker.on("head").frame();lo=np.linspace(-np.pi,np.pi,41);base=self.over(np.full(41,.34),lo,.010);c=self.skull()[0];out=unit((base-c)*[1.,0,1.]);f=(.5+.5*np.cos(lo))[:,None];up=np.array([0,1.,0]);base=base*[1,0,1]+up*(base[:,1].mean()-.010*(1-f));top=base+up*.036
+        def sheet(P,tint,stuff): P=np.array(P);k=len(P)//2;i=20;n=np.cross(P[k,i+1]-P[k,i],P[min(k+1,len(P)-1),i]-P[k,i] if k+1<len(P) else P[k,i]-P[k-1,i]);m.grid(P,tint,stuff,flip=n.dot(out[i])<0,wrap=True)
+        sheet([top,base+up*.018+out*.001,base],band,"cordura");rise=up*(.022+.030*f);wide=top+rise+out*.034;mid=wide.mean(0)+up*.006
+        sheet([top+rise*.55+out*.026,top+out*.002],color,"cordura");sheet([wide+up*.010-out*.008,wide,top+rise*.55+out*.026],color,"cordura")
+        P=np.array([mid*(1-k)+(wide+up*.010-out*.008)*k+up*.006*(1-k*k) for k in (0.,.35,.7,1.)]);m.grid(P,color,"cordura",flip=np.cross(P[1,21]-P[1,20],P[2,20]-P[1,20]).dot(up)<0,wrap=True)
+        q=np.linspace(-.98,.98,15);b=self.over(np.full(15,.34),q,.008)*[1,0,1]+up*base[20,1];d=unit((b-c)*[1.,0,1.]);reach=.060*np.clip(np.cos(q*1.45),0,1)**.55
+        P=np.array([b+d*(reach*k)[:,None]-up*(.030*k*k+.006*k)+up*.004*(1-k) for k in (0.,.4,.75,1.)])
+        for lift,side in ((.0015,1.),(-.0015,-1.)): P_=P+up*lift;n=np.cross(P_[1,8]-P_[1,7],P_[2,7]-P_[1,7]);m.grid(P_,"121212","leather",flip=(n.dot(up)*side)<0)
+        o=top[20]+rise[20]*.35+out[20]*.022;m.ball(o,(.020,.017,.008),badge,"metal",rings=5,sides=12);m.tube([base[20]+up*.014+out[20]*.006+[x,0,abs(x)*.5] for x in (-.05,-.025,0,.025,.05)],.0035,badge,"metal",6)
+    def medals(self,rows=2):
+        """Ribbons and medals over the heart."""
+        rng=np.random.default_rng(8);y=self.y
+        for r in range(rows):
+            for k in range(4):
+                a=-.30-.13*k;h=y(.72-.10*r);tint=("b8402e","2f5f86","d8c25a","e6e2d2","3f6f48")[rng.integers(5)];self.pouch(h,a,(.024,.016,.006),tint,"plain",False,off=.002)
+                if r==rows-1: self.pouch(h-.030,a,(.018,.022,.006),"d2a83c","metal",False,off=.003)
     def headset(self):
         m=self.maker.on("head").frame();lo=np.linspace(-1.5,1.5,13);p=np.array([self.over(np.pi/2-abs(x)*1.02,np.sign(x)*np.pi/2+1e-6,.020) for x in lo]);m.tube(p,[(.010,.004)]*13,"20201e","plain",6,up=[0,0,1.])
         for s in (-1,1): o=self.over(-.12,s*1.57,.020);m.ball(o,(.016,.038,.034),"262623","cordura",rings=5,sides=10)

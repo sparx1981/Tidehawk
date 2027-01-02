@@ -5,6 +5,7 @@ extends SceneTree
 # Run: godot --headless --fixed-fps 60 -s tools/radio/check.gd
 const STEP=1./60.
 const Chatter=preload("res://chatter.gd")
+const Story=preload("res://story.gd")
 var g
 var h
 var r
@@ -100,10 +101,18 @@ func lines():
  # Every event is set off somewhere, and nothing asks for one that is missing.
  var code=""
  for name in DirAccess.get_files_at("res://"): if name.ends_with(".gd") and name!="chatter.gd": code+=FileAccess.get_file_as_string("res://"+name)
+ for name in DirAccess.get_files_at("res://ops"): if name.ends_with(".gd"): code+=FileAccess.get_file_as_string("res://ops/"+name)
+ # Calls end in a kind of mission, and a commander's lines begin with their channel.
+ var voices=Story.LEADERS.values().map(func(who): return who.voice)
  for event in Chatter.LINES:
   var stem:String=event.get_slice("/",0)+("/" if "/" in event else "")
-  assert("\"%s\""%stem in code,event)
- var find=RegEx.create_from_string("radio\\.tell\\(\"([a-z_]+)\"")
+  var head:String=event.get_slice("_",0)
+  if head=="call": assert(Story.KINDS.has(event.trim_prefix("call_")),event)
+  elif event.right(1).is_valid_int() and not "\"%s\""%stem in code: assert("\"%s%%d\""%event.left(-1) in code,event)
+  elif head in voices and not "\"%s\""%stem in code: assert("\"%s\""%event.trim_prefix(head) in code,event)
+  else: assert("\"%s\""%stem in code,event)
+ for kind in Story.KINDS: assert(Chatter.LINES.has("call_"+kind),"Nobody calls in "+kind)
+ var find=RegEx.create_from_string("\\btell\\((?:g,)?\"([a-z_]+)\"(?!\\+)")
  for hit in find.search_all(code): assert(Chatter.LINES.has(hit.get_string(1)),hit.get_string(1))
  print("PASS %d lines under twelve words, each with its own voice, the longest %.1f s"%[all.size(),longest])
 
