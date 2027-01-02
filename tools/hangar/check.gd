@@ -289,14 +289,14 @@ func paint(g):
  h.opened=true
  var frame=g.airframe
  var skin=frame.current()
- assert(not skin.trim.is_empty() and skin.trim.all(func(p): return p.material_override==skin.metal))
+ var bare=skin.coat.get_shader_parameter("livery")
+ assert(bare==skin.finish and bare!=1)
  pick(g,"jungle")
  g.update_view(.016)
- assert(frame.coat=="jungle" and A.paint(z)=="" and skin.hull.get_shader_parameter("livery")==1)
- assert(skin.trim.all(func(p): return p.material_override==skin.panels))
+ assert(frame.coat=="jungle" and A.paint(z)=="" and skin.coat.get_shader_parameter("livery")==1)
  h.opened=false
  g.update_view(.016)
- assert(frame.coat=="" and skin.trim.all(func(p): return p.material_override==skin.metal))
+ assert(frame.coat=="" and skin.coat.get_shader_parameter("livery")==bare)
  h.opened=true
  # Bought with credits, or given for a feat.
  var before=z.credits(g.stage)
@@ -439,7 +439,7 @@ func fleet(g):
  z.collected_caches=kept[3]
  g.checkpoint_path=kept[4]
  g.update_view(.016)
- print("PASS four helicopters, previews, purchase, handling, weapon bays and saved choice")
+ print("PASS five helicopters, previews, purchase, handling, weapon bays and saved choice")
 
 # Prices stay inside what a full campaign pays, and every enemy has a weakness.
 func catalogue(g):
@@ -452,12 +452,13 @@ func catalogue(g):
   for i in info.cost.size()-1: assert(info.cost[i+1]>info.cost[i],id)
   everything[id]=A.top(id)
  print("Every level costs ",A.spent(everything)," CR and ",A.blueprints(everything)," blueprints")
- # Side jobs and base jobs pay for the rest, vehicles included.
+ # Side jobs, base jobs, the dam and the posters pay for the rest, vehicles included.
  var garage={}
  for id in A.VEHICLES: garage[id]=1
  var Sidework=g.hostiles.raids.Sidework
  var extra:int=g.world_zones.recorders().size()*Sidework.RECORDER_PAY
  for job in Sidework.jobs(): extra+=Sidework.pay(job)
+ for job in Sidework.BASES+Sidework.WORKS+Sidework.BOARDS: extra+=Sidework.pay(job.id)
  print("Vehicles cost ",A.spent(garage)," CR, and side work pays ",extra)
  assert(A.spent(everything)+A.spent(garage)<=75250+extra and A.blueprints(everything)<=6)
  for kind in g.hostiles.KINDS:

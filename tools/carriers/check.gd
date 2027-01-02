@@ -104,8 +104,8 @@ func models():
  assert(body.gunners.size()==2 and body.riders.size()==3 and body.gunners[0].position.x<0. and body.gunners[1].position.x>0.)
  var heavy=0
  for node in body.root.find_children("*","MeshInstance3D",true,false):
-  if node.visible and node not in body.riders: for i in node.mesh.get_surface_count(): heavy+=(node.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX].size() if node.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] else node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX].size())/3
- assert(heavy<60000,str(heavy))
+  if not (node.has_meta("card") or node.has_meta("blur")): for i in node.mesh.get_surface_count(): heavy+=node.mesh.surface_get_array_index_len(i)/3 # People are counted in tools/cast.
+ assert(heavy>20000 and heavy<60000,str(heavy))
  fly("scout")
  print("PASS models: bike, jet ski, riders, and a helicopter of %d triangles"%heavy)
 

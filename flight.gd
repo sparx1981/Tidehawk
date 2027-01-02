@@ -105,8 +105,8 @@ const CAMERA_NAMES=["TACTICAL","CHASE","NOSE"]
 const WEAR = preload("res://wear.png")
 const RELIEF = preload("res://relief.png")
 var craft = Node3D.new()
-var rotor = Node3D.new()
-var tail = Node3D.new()
+var rotor:Node3D
+var tail:Node3D
 var cam = Camera3D.new()
 var camera_mode:int=CameraMode.TACTICAL
 var camera_heading=0.
@@ -710,80 +710,9 @@ func aircraft():
  add_child(craft)
  craft.position=HOME+Vector3.UP*5
  craft.rotation.y=.55
- var olive="515b4e"
- var paint=Scenery.pbr("green_metal_rust")
- paint.rim_enabled=true
- paint.rim=.31
- paint.metallic=.2
- paint.normal_scale=.6
- paint.uv1_triplanar=true
- paint.uv1_scale=Vector3.ONE*.73
- surfaces[olive+str(false)]=paint
- var steel="222728"
- var hull=shader(preload("res://hull.gdshader"))
- Scenery.maps(hull,"skin","green_metal_rust")
- var glass=shader(preload("res://glass.gdshader"))
- surfaces["183544"+str(false)]=glass
- var body=Node3D.new()
- craft.add_child(body)
- Scenery.loft(body,[
-  [-2.51,.02,.02,-.32],[-2.43,.32,.17,-.3],[-2.12,.59,.32,-.27],
-  [-1.48,.76,.47,-.22],[-.68,.83,.57,-.15],[-.4,.84,.69,-.06],
-  [.57,.8,.73,-.028],[1.29,.61,.58,.015],[1.94,.34,.35,.07],
-  [2.46,.248,.23,.12],[4.83,.108,.134,.36],[5.22,.04,.068,.4]
- ],hull)
- Scenery.loft(body,[
-  [-2.32,.27,.091,-.095],[-2.09,.555,.272,.016],
-  [-1.35,.738,.51,.18],[-.83,.756,.535,.22],[-.48,.71,.409,.24],[-.26,.33,.27,.23]
- ],glass)
- # Cockpit frames, avionics and sensor turret.
- part(body,Vector3(0,.437,-1.774),Vector3(.054,.078,1.18),steel).rotation.x=-.57
- part(body,Vector3(0,.737,-.99),Vector3(.088,.062,.68),steel).rotation.x=-.09
- part(body,Vector3(0,-.53,-2.18),Vector3(.48,.42,.48),steel,1)
- part(body,Vector3(0,-.51,-2.398),Vector3(.21,.19,.076),"183544",1)
- part(body,Vector3(0,1.09,0),Vector3(.43,.14,.43),"84827a",2)
- for z in [3.55,3.75]:
-  part(body,Vector3(0,.25,z),Vector3(.38,.39,.079),"e6c67b",2).rotation.x=PI/2
- part(body,Vector3(0,.65,5.04),Vector3(.16,1.69,.64),olive).rotation.x=.37
- part(body,Vector3(0,.32,4.13),Vector3(2.24,.11,.47),olive)
- part(body,Vector3(0,1.46,5.35),Vector3(.16,.16,.23),"ff2816",1,true)
- part(body,Vector3(0,.84,0),Vector3(.19,.78,.19),steel,2)
- part(body,Vector3(0,-.61,-2.14),Vector3(.15,.15,1.42),steel)
- for i in [-1,1]:
-  part(body,Vector3(i*.687,.32,-1.38),Vector3(.052,.67,.064),steel).rotation.z=i*.44
-  part(body,Vector3(i*.77,.08,-.01),Vector3(.135,.695,.92),olive)
-  part(body,Vector3(i*.839,.19,-.013),Vector3(.021,.42,.706),"183544")
-  part(body,Vector3(i*.862,-.083,.255),Vector3(.038,.04,.18),"b6b4a4")
-  for j in 6:
-   part(body,Vector3(i*.6,.844,.36+j*.093),Vector3(.255,.03,.045),steel)
-   var angle=j*TAU/6.
-   part(body,Vector3(i*1.86+cos(angle)*.137,-.31+sin(angle)*.137,-.866),Vector3(.087,.058,.087),"101413",2).rotation.x=PI/2
-  part(body,Vector3(i*.61,.57,1.85),Vector3(.354,.052,.354),"101413",2).rotation.x=PI/2
-  part(body,Vector3(i*.58,.56,.53),Vector3(.62,.61,2.33),olive,1)
-  part(body,Vector3(i*.58,.57,1.49),Vector3(.42,.45,.7),steel,2).rotation.x=PI/2
-  part(body,Vector3(i*1.25,-.1,.1),Vector3(2,.15,.84),olive)
-  part(body,Vector3(i*1.86,-.31,0),Vector3(.47,1.71,.47),steel,2).rotation.x=PI/2
-  part(body,Vector3(i*2.18,0,0),Vector3(.13,.12,.18),"ff3018" if i<0 else "31ffb6",1,true)
-  part(body,Vector3(i*.58,.58,-.515),Vector3(.43,.23,.43),steel,2).rotation.x=PI/2
-  part(body,Vector3(i*.71,-.69,-1.57),Vector3(.122,.117,.339),steel).rotation.x=.39
-  part(body,Vector3(i*1.24,.006,.13),Vector3(.108,.031,.81),"e7c575")
-  part(body,Vector3(i*.71,-.75,.01),Vector3(.13,.13,2.96),steel)
-  for z in [-.8,.78]:
-   part(body,Vector3(i*.61,-.51,z),Vector3(.1,.62,.11),steel).rotation.z=-i*.42
- body.add_child(rotor)
- rotor.position.y=1.23
- add_rotor_disk(rotor, 9.1, MAIN_ROTOR_SPEED, .079)
- body.add_child(tail)
- tail.position=Vector3(.21,.89,5.12)
- add_rotor_disk(tail, 1.48, TAIL_ROTOR_SPEED, .13, true)
- part(tail,Vector3.ZERO,Vector3(.16,.085,.16),steel,2).rotation.z=PI/2.
- for j in 4:
-  var a=j*PI/2
-  var v=Vector3.RIGHT.rotated(Vector3.UP,a)
-  part(rotor,v*.29,Vector3(.54,.105,.132),"797974").rotation.y=a
- airframe.adopt(self,body,hull,paint,rotor,tail)
+ airframe.display(self,"scout","")
 
-func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ratio:float, vertical:bool=false, blades:int=4):
+func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ratio:float, vertical:bool=false, blades:int=4, inner:float=.09) -> MeshInstance3D:
  var disk=MeshInstance3D.new()
  var plane=PlaneMesh.new()
  plane.size=Vector2.ONE
@@ -793,6 +722,7 @@ func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ra
  material.set_shader_parameter("shutter_angle", angular_speed * ROTOR_SHUTTER_SECONDS)
  material.set_shader_parameter("chord_ratio", chord_ratio)
  material.set_shader_parameter("blades", float(blades))
+ material.set_shader_parameter("inner", inner)
  material.set_shader_parameter("sweep_direction", -1. if vertical else 1.)
  # Draw after the refractive water and before local mist.
  material.render_priority=1
@@ -800,6 +730,7 @@ func add_rotor_disk(parent:Node3D, diameter:float, angular_speed:float, chord_ra
  disk.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  if vertical: disk.rotation.z=PI/2.
  parent.add_child(disk)
+ return disk
 
 func lighting():
  var world=WorldEnvironment.new()
@@ -1520,6 +1451,7 @@ func capture_touch(index,point):
  # Weapon buttons come first. They sit right beside the turning stick.
  for role in [TouchRole.GUN,TouchRole.ROCKET,TouchRole.DEFENSE,TouchRole.MOVE,TouchRole.LOOK]:
   if role==TouchRole.DEFENSE and defenses.fitted(self)=="": continue
+  if role==TouchRole.ROCKET and Armory.frame(world_zones).has("bare"): continue
   var center=stick_center(role) if role<=TouchRole.LOOK else weapon_center(role)
   if point.distance_to(center)>(THROW+18. if role<=TouchRole.LOOK else 60.): continue
   for finger in fingers.values():
@@ -1616,7 +1548,7 @@ func controls(dt):
    rockets-=1
    reload_time=.65
    rocket_buffer=0.
-  cooldown=.13 if heavy else Armory.value(world_zones,"cooling",.13)
+  cooldown=.13 if heavy else Armory.value(world_zones,"cooling",.13)*Armory.frame(world_zones).get("pace",1.)
   trigger_buffer=0.
   var round_power=cannon_power(target)
   var ammo=Armory.ammo(world_zones)
@@ -1969,7 +1901,7 @@ func populate_forest(budget=1):
  forest.part(player.position,(6.5 if player==craft else 4.5) if seen else 0.)
 
 func update_view(dt):
- airframe.display(self,hangar.model(self),hangar.coat(self))
+ airframe.display(self,hangar.model(self),hangar.coat(self),hangar.squad(self))
  trial.refresh(self)
  roads.history.tick(player.position,dt)
  var hq_light="65d1bb" if world_zones.survey_delivered else ("ffbe63" if survey_handover_ready() else "af9878")
@@ -2433,7 +2365,7 @@ func display():
  impacts.draw(self)
  if pad>=0:
   if impacts.landed: label(Vector2(mid.x,hud.size.y-78.),"Y   GET OUT"+("      D-PAD UP   VEHICLES" if garage.pad_id(self)>=0 else ""),19,BLUE,true)
-  label(Vector2(47,214),"ROCKETS  %d"%rockets,17,GOLD)
+  label(Vector2(47,214),"ROCKETS  %d"%rockets if not Armory.frame(world_zones).has("bare") else "4 SOLDIERS",17,GOLD)
   var id=defenses.fitted(self)
   if id!="": label(Vector2(176,214),"X   %s"%Armory.ITEMS[id].tag if defenses.wait<=0. else "%s  %d s"%[Armory.ITEMS[id].tag,ceili(defenses.wait)],17,Color("5fe0bd") if defenses.wait<=0. else Color("c3ced2"))
   return
@@ -2458,7 +2390,7 @@ func draw_sticks():
    hud.draw_line(base+axis*(THROW-15.),base+axis*(THROW-2.),accent,3.,true)
   hud.draw_circle(base+(stick if i==0 else right_stick)*(THROW-34.),34.,Color(accent,.72))
   label(base+Vector2(0,THROW+27.),["MOVE  /  STRAFE","TURN  /  ALTITUDE"][i],17,Color.WHITE,true)
- for i in 2:
+ for i in 1 if Armory.frame(world_zones).has("bare") else 2:
   var p=weapon_center(TouchRole.GUN+i)
   hud.draw_circle(p,54,dark)
   ring(p,54,[BLUE,GOLD][i])

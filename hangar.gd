@@ -14,16 +14,19 @@ const TEAL=Color("5fe0bd")
 const SLOT_NAMES={"ammo":"AMMO","extra":"EXTRA","armor":"ARMOR","defense":"DEFENSE"}
 # Names that fit the strip at the bottom.
 const SHORT={"ap":"Piercing","emp":"EMP","cooling":"Cooling","splash":"Splash","racks":"Racks","composite":"Composite","reactive":"Reactive","smoke":"Smoke","jammer":"Jammer"}
-const RULES={"ammo":"one kind of ammo","extra":"two extras","armor":"one armor part","defense":"one defense","paint":"one paint job","craft":"one helicopter"}
+const RULES={"ammo":"one kind of ammo","extra":"two extras","armor":"one armor part","defense":"one defense","paint":"one paint job","craft":"one helicopter","crew":"one crew"}
 var crates=[]
 var hold=0.
 var target=-1
 var opened=false
 var tab=0
 var selected=0
+var trial=false            # Look at the Little Bird with soldiers before buying it.
 var confirming=false
 var status=""
 var sway=0.
+var side=0.                # Where the camera stands, clear of trees.
+var parked=Vector3.INF
 var banner=""
 var until=0.
 var balance=0
@@ -155,11 +158,13 @@ func buy(g,id:String):
  var level:int=z.grade(id)+1
  z.modules[id]=level
  var out:String=z.fit(id) if level==1 else ""
+ if id=="little" and trial: z.fit("squad")
  if g.save_checkpoint()!=OK:
   z.modules=before[0]
   z.loadout=before[1]
   status="Could not save. No credits spent."
   return
+ g.rockets=mini(g.rockets,Armory.rockets(z))
  status="%s level %d is yours."%[name_of(id),level] if level>1 else name_of(id)+" bought and fitted."
  if Armory.ITEMS[id].slot=="craft": status="The %s is yours. You fly it now."%name_of(id).to_lower()
  elif out!="": status+=" "+name_of(out)+" came off to make room."
@@ -171,6 +176,29 @@ func model(g) -> String:
 # The paint to show: the one under review, or the one fitted.
 func coat(g) -> String:
  return item() if opened and Armory.TABS[tab][0]=="paint" else Armory.paint(g.world_zones)
+
+# Whether the helicopter on show has soldiers on its benches.
+func squad(g) -> bool:
+ if model(g)!="little": return false
+ return not g.world_zones.loadout.crew.is_empty() if g.world_zones.grade("little")>0 else trial
+
+# Guns or soldiers for the Little Bird. Changing is free, but only at base.
+func seat(g,on:bool):
+ var z=g.world_zones
+ confirming=false
+ if z.grade("little")==0:
+  trial=on
+  return
+ if on==squad(g) or not at_base(g): return
+ if on: z.fit("squad")
+ else: z.unfit("squad")
+ if g.save_checkpoint()!=OK:
+  if on: z.unfit("squad")
+  else: z.fit("squad")
+  status="Could not save. Nothing changed."
+  return
+ g.rockets=Armory.rockets(z) if z.fitted("little") else g.rockets
+ status="Four soldiers climb aboard." if on else "Miniguns and rockets fitted."
 
 func name_of(id:String) -> String: return Armory.ITEMS[id].name
 
@@ -203,21 +231,50 @@ func buy_rect(g) -> Rect2: return Rect2(card(g).position+Vector2(270.,202.),Vect
 # The open part of the screen, where the helicopter shows.
 func window(g) -> Rect2: return Rect2(722.,BAR,g.hud.size.x-722.,350.)
 
+# The two ways to fly the Little Bird, under its picture.
+func chip(g,i:int) -> Rect2:
+ var open=window(g)
+ return Rect2(open.get_center().x-256.+i*260.,open.end.y-58.,252.,46.)
+
 const BAR=76.
 
 # Every place a part can go, as [slot, index in that slot].
 func sockets() -> Array:
  var list=[]
  for slot in Armory.SLOTS:
-  if slot in ["paint","craft"]: continue # The live view shows these.
+  if slot in ["paint","craft","crew"]: continue # The live view shows these.
   for i in Armory.SLOTS[slot]: list.append([slot,i])
  return list
 
 # Camera place and aim that put the helicopter in the open part of the screen.
 func view(g,craft:Vector3,dt:float) -> Array:
  if not g.preferences.calm(): sway+=dt
- var turn=.3*sin(sway*.35)
- var offset=Vector3(11.5,8.4,-16.4).rotated(Vector3.UP,turn)*maxf(1.,660./window(g).size.x)*(1. if g.airframe.flown=="scout" else 1.09)
+ if craft.distance_to(parked)>2.:
+  parked=craft
+  side=open_side(g,craft)
+ return frame(g,craft,side+.3*sin(sway*.35))
+
+# The direction with the fewest trees in front of the helicopter, near the usual one.
+func open_side(g,craft:Vector3) -> float:
+ var best=0.
+ var least=INF
+ for turn in [0.,.45,-.45,.9,-.9,1.4,-1.4,2.,-2.,2.6,-2.6]:
+  var shot=frame(g,craft,turn)
+  var eye:Vector3=shot[0]+shot[1]
+  var line=Vector2(eye.x-craft.x,eye.z-craft.z)
+  var cost=absf(turn)*.12
+  for item in g.forest.trees_near(Vector2(craft.x+eye.x,craft.z+eye.z)*.5,line.length()*.5+6.):
+   var tree:Vector3=item[0].origin
+   var t=clampf(Vector2(tree.x-craft.x,tree.z-craft.z).dot(line)/line.length_squared(),0.,1.)
+   if tree.y+10.<lerpf(craft.y,eye.y,t): continue # It passes below.
+   cost+=1.-smoothstep(3.,8.,Vector2(tree.x-craft.x,tree.z-craft.z).distance_to(line*t))
+  if cost<least:
+   least=cost
+   best=turn
+ return best
+
+func frame(g,craft:Vector3,turn:float) -> Array:
+ var offset=Vector3(11.5,8.4,-16.4).rotated(Vector3.UP,turn)*maxf(1.,660./window(g).size.x)*clampf(g.airframe.current().span/8.6,.90,1.28)
  var tall=offset.length()*tan(deg_to_rad(g.cam.fov)*.5)
  var wide=tall*g.hud.size.x/g.hud.size.y
  var middle=window(g).get_center()/g.hud.size*2.-Vector2.ONE
@@ -261,6 +318,8 @@ func handle(g,e,tap):
   if confirming or g.world_zones.grade(id)==0: buy(g,id)
   else: swap(g,id)
  elif key==KEY_U or joy==JOY_BUTTON_X or buy_rect(g).has_point(at): buy(g,id)
+ elif id=="little" and (key==KEY_T or joy==JOY_BUTTON_Y): seat(g,not squad(g))
+ elif id=="little" and (chip(g,0).has_point(at) or chip(g,1).has_point(at)): seat(g,chip(g,1).has_point(at))
  elif fit_rect(g).has_point(at):
   confirming=false
   swap(g,id)
@@ -298,6 +357,10 @@ func draw(g):
  a.write(g,Vector2(26.,611.),status if status!="" else hint(g),17,g.GOLD if status!="" else SOFT)
  for i in sockets().size(): draw_socket(g,sockets()[i],slot_rect(i))
  if Armory.TABS[tab][0] in ["paint","craft"] and not z.fitted(item()): a.write(g,Vector2(window(g).get_center().x,BAR+34.),"PREVIEW",18,Color.WHITE,true,a.bold,6)
+ if item()=="little":
+  for i in 2:
+   var on:bool=squad(g)==(i==1)
+   a.button(g,chip(g,i),["GUNS AND ROCKETS","FOUR SOLDIERS"][i],"" if on else "Y",Color("1d6a62") if on else Color("0e2a34"),Color.WHITE if on else SOFT,17)
  draw_card(g)
 
 func hint(g) -> String:
@@ -386,7 +449,7 @@ func ratings(g,id:String,p:Vector2):
   var y=p.y+i*23.
   g.atlas.write(g,Vector2(p.x,y+5.),Armory.RATINGS[i],16,Color("d8e4e8"))
   var bar=Rect2(p.x+90.,y-6.,402.,11.)
-  var value:float=Armory.FRAMES[id].rating[i]
+  var value:float=(Armory.SQUAD if id=="little" and squad(g) else Armory.FRAMES[id]).rating[i]
   g.hud.draw_rect(bar,Color(1.,1.,1.,.10))
   g.hud.draw_rect(Rect2(bar.position,Vector2(bar.size.x*value,bar.size.y)),TEAL if value>=mine[i] else g.GOLD)
   g.hud.draw_rect(Rect2(bar.position.x+bar.size.x*mine[i]-1.5,bar.position.y-3.,3.,17.),Color.WHITE)
@@ -461,9 +524,10 @@ func glyph(g,id:String,c:Vector2,s:float,hue:Color):
    for r in [14.,24.]:
     h.draw_arc(c+Vector2(0,-6)*s,r*s,-.75,.75,12,hue,3.5*s,true)
     h.draw_arc(c+Vector2(0,-6)*s,r*s,PI-.75,PI+.75,12,hue,3.5*s,true)
-  "scout","heavy","stealth","transport":
+  "scout","heavy","stealth","transport","little":
    # Seen from the side, nose to the right.
-   var body={"scout":[Vector2(-27,-4),Vector2(-4,-9),Vector2(11,-9),Vector2(24,2),Vector2(21,9),Vector2(0,10),Vector2(-9,3),Vector2(-27,0)],
+   var body={"little":[Vector2(-29,-3),Vector2(-8,-5),Vector2(0,-10),Vector2(12,-10),Vector2(21,-4),Vector2(24,4),Vector2(18,10),Vector2(2,11),Vector2(-8,3),Vector2(-29,0)],
+    "scout":[Vector2(-27,-4),Vector2(-4,-9),Vector2(11,-9),Vector2(24,2),Vector2(21,9),Vector2(0,10),Vector2(-9,3),Vector2(-27,0)],
     "heavy":[Vector2(-28,-2),Vector2(-9,-9),Vector2(3,-10),Vector2(8,-4),Vector2(16,-4),Vector2(20,2),Vector2(27,4),Vector2(26,10),Vector2(-2,12),Vector2(-10,5),Vector2(-28,2)],
     "stealth":[Vector2(-25,-3),Vector2(-8,-10),Vector2(8,-10),Vector2(28,5),Vector2(8,11),Vector2(-6,9),Vector2(-25,3)],
     "transport":[Vector2(-30,-6),Vector2(-12,-8),Vector2(-6,-11),Vector2(8,-11),Vector2(13,-7),Vector2(21,-6),Vector2(28,1),Vector2(26,8),Vector2(-8,8),Vector2(-14,0),Vector2(-30,-3)]}[id]
@@ -473,6 +537,12 @@ func glyph(g,id:String,c:Vector2,s:float,hue:Color):
    h.draw_line(c+Vector2(-24,-17)*s,c+Vector2(28,-17)*s,hue,2.5*s,true)
    h.draw_line(c+Vector2(2,-17)*s,c+Vector2(2,-9)*s,hue,4.*s)
    match id:
+    "little":
+     h.draw_line(c+Vector2(-8,18)*s,c+Vector2(21,18)*s,hue,2.5*s,true)
+     for x in [0,13]: h.draw_line(c+Vector2(x,10)*s,c+Vector2(x,18)*s,hue,2.5*s)
+     h.draw_line(c+Vector2(-29,5)*s,c+Vector2(-29,-10)*s,hue,4.*s)
+     h.draw_line(c+Vector2(-34,-10)*s,c+Vector2(-24,-10)*s,hue,3.*s)
+     h.draw_rect(Rect2(c+Vector2(8,-5)*s,Vector2(9,8)*s),INK)
     "scout":
      h.draw_line(c+Vector2(-9,17)*s,c+Vector2(20,17)*s,hue,2.5*s,true)
      for x in [-2,13]: h.draw_line(c+Vector2(x,9)*s,c+Vector2(x,17)*s,hue,2.5*s)

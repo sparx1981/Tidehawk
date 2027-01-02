@@ -6,6 +6,7 @@ uniform float shutter_angle = .57;
 uniform float chord_ratio = .064;
 uniform float sweep_direction = 1.;
 uniform float blades = 4.;
+uniform float inner = .09;  // Solid blade roots reach out to here.
 varying vec2 disk;
 varying vec3 rotor_axis;
 
@@ -38,7 +39,7 @@ void fragment(){
  float leading_coverage = (end - blade_integral(phase - leading, blade_width)) / leading;
  float coverage = mix(trail_coverage, leading_coverage, .47);
  float edge = 1. - smoothstep(1. - pixel_width, 1., radius);
- float root = smoothstep(.045, .13, radius);
+ float root = smoothstep(inner * .5, inner * 1.15, radius);
 
  // Painted tips occupy the same angular sweep as the blades. Sunlight on the
  // disk changes as the craft banks in the primary and reflected cameras.

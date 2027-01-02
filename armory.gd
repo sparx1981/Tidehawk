@@ -2,7 +2,7 @@ extends RefCounted
 
 # Everything the hangar sells and what it does. world_zones.gd stores which
 # levels are owned and fitted. Flight, weapons and garrisons read numbers here.
-const SLOTS={"ammo":1,"extra":2,"armor":1,"defense":1,"paint":1,"craft":1}
+const SLOTS={"ammo":1,"extra":2,"armor":1,"defense":1,"paint":1,"craft":1,"crew":1}
 const TABS=[["craft","AIRCRAFT"],["ammo","AMMO"],["extra","EXTRAS"],["armor","ARMOR"],["defense","DEFENSE"],["paint","PAINT"]]
 # cost: credits for each level. blueprint: the first level also needs one.
 # value: the number each level gives. The caller supplies the unfitted number.
@@ -60,7 +60,7 @@ const ITEMS={
   "about":"Recover all 15 flight recorders to earn it, or buy it now.",
   "levels":["Easy to find. Hides nothing."]},
  "scout":{"slot":"craft","name":"Light scout","cost":[0],"value":[0],
-  "about":"Your first helicopter. It is quick, turns fast and is the hardest to hit.",
+  "about":"Your first helicopter. It is quick, turns fast and is hard to hit.",
   "levels":["Small, quick and simple"]},
  "heavy":{"slot":"craft","name":"Heavy gunship","cost":[4000],"value":[0],
   "about":"A tank in the air. It hits harder and carries 6 more rockets, but it is slower and a bigger target.",
@@ -70,18 +70,29 @@ const ITEMS={
   "levels":["Get 40% closer before guards see you"]},
  "transport":{"slot":"craft","name":"Transport helicopter","cost":[3000],"value":[0],
   "about":"Two door gunners cover the sides, and a bike or the scout 4x4 rides inside. It burns 30% less fuel and holds 2 fewer rockets.",
-  "levels":["Takes a vehicle and two gunners along"]}
+  "levels":["Takes a vehicle and two gunners along"]},
+ "little":{"slot":"craft","name":"Little Bird","cost":[2500],"value":[0],
+  "about":"Tiny, quick and hard to spot, but thin-skinned. Fly it with miniguns and rockets, or with four soldiers who shoot.",
+  "levels":["Miniguns, or four soldiers aboard"]},
+ # Seats soldiers on the benches of the Little Bird in place of its guns.
+ "squad":{"slot":"crew","name":"Four soldiers","cost":[0],"value":[0],
+  "about":"Two on each side shoot at enemies who have seen you. You keep a light gun.",
+  "levels":["Four rifles in place of miniguns and rockets"]}
 }
 # How each helicopter flies. speed is in metres a second. hull multiplies
 # damage taken, seen the range guards spot from, and lock the reach of radar
 # weapons and how hard missiles turn. blur spoils aim. rating fills the hangar's bars.
-# thirst scales fuel use. gunners cover both sides, and a bay carries a small vehicle.
+# thirst scales fuel use, and pace the time between rounds. gunners cover both sides,
+# a bay carries a small vehicle, and a bare one has no rockets.
 const FRAMES={
  "scout":{"speed":42.,"thrust":1.,"turn":1.,"hull":1.,"gun":0.,"warhead":6,"rockets":0,"seen":1.,"lock":1.,"blur":0.,"size":1.4,"rating":[.9,.4,.45,.35]},
  "heavy":{"speed":33.,"thrust":.68,"turn":.75,"hull":.6,"gun":.35,"warhead":9,"rockets":6,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"rating":[.6,.9,.95,.2]},
  "stealth":{"speed":42.,"thrust":1.25,"turn":1.2,"hull":.85,"gun":0.,"warhead":6,"rockets":-2,"seen":.6,"lock":.6,"blur":.075,"size":1.5,"rating":[1.,.55,.4,.95]},
- "transport":{"speed":37.,"thrust":.82,"turn":.85,"hull":.72,"gun":0.,"warhead":6,"rockets":-2,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"thirst":.7,"gunners":true,"bay":true,"rating":[.75,.72,.65,.2]}
+ "transport":{"speed":37.,"thrust":.82,"turn":.85,"hull":.72,"gun":0.,"warhead":6,"rockets":-2,"seen":1.,"lock":1.,"blur":0.,"size":1.8,"thirst":.7,"gunners":true,"bay":true,"rating":[.75,.72,.65,.2]},
+ "little":{"speed":45.,"thrust":1.18,"turn":1.3,"hull":1.3,"gun":-.25,"pace":.6,"warhead":5,"rockets":-1,"seen":.88,"lock":1.,"blur":0.,"size":1.25,"rating":[1.,.28,.6,.5]}
 }
+# The Little Bird with soldiers on its benches: a light gun and no rockets.
+const SQUAD={"speed":43.,"thrust":1.08,"turn":1.2,"hull":1.2,"gun":-.35,"warhead":5,"rockets":0,"bare":true,"seen":.88,"lock":1.,"blur":0.,"size":1.25,"gunners":true,"rating":[.92,.33,.7,.5]}
 const RATINGS=["Speed","Armor","Weapons","Stealth"]
 # Land vehicles, taken out at any open service pad. top is the speed on a road
 # and rough the speed off it. climb is the steepest bank, wade the deepest water.
@@ -162,16 +173,19 @@ static func defense(z) -> String: return z.loadout.defense[0] if not z.loadout.d
 
 static func flying(z) -> String: return z.loadout.craft[0] if not z.loadout.craft.is_empty() else "scout"
 
-static func frame(z) -> Dictionary: return FRAMES[flying(z)]
+# The Little Bird with its benches full.
+static func manned(z) -> bool: return flying(z)=="little" and not z.loadout.crew.is_empty()
+
+static func frame(z) -> Dictionary: return SQUAD if manned(z) else FRAMES[flying(z)]
 
 static func paint(z) -> String: return z.loadout.paint[0] if not z.loadout.paint.is_empty() else ""
 
 # How much of its usual range a garrison can spot the aircraft from.
 static func stealth(z,rank:int) -> float: return frame(z).seen*(SPOTTED if rank in HIDES.get(paint(z),[]) else 1.)
 
-# Everything given for a feat, without payment. Both scouts are always yours.
+# Everything given for a feat, without payment. Both scouts are always yours, and so are the soldiers.
 static func gifts(best_ms:int,freed:Dictionary,logs=0) -> Array:
- var list=["scout","badger"]
+ var list=["scout","badger","squad"]
  if best_ms>0: list.append("high_ground")
  if best_ms>0 and best_ms<SHARK_MS: list.append("shark")
  for id in ITEMS:
@@ -183,7 +197,7 @@ static func plates(z) -> int: return value(z,"reactive",0)
 
 static func plating(z) -> float: return (1.-value(z,"composite",0.))*frame(z).hull
 
-static func rockets(z) -> int: return value(z,"racks",ROCKETS)+frame(z).rockets
+static func rockets(z) -> int: return 0 if frame(z).has("bare") else value(z,"racks",ROCKETS)+frame(z).rockets
 
 static func blast(z) -> float: return value(z,"splash",BLAST)
 

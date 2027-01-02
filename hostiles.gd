@@ -14,6 +14,7 @@ const CALM_AFTER=11.     # Seconds outside the perimeter before an alarm ends.
 const CALL_TIME=16.      # A live radio brings help after this long.
 const MAX_WAVES=2
 const Cast=preload("res://cast.gd")
+const Airframe=preload("res://airframe.gd")
 const DOWN_TIME=6.
 const PAD_CLEAR=4.6
 const HIGH_PAD_CLEAR=9.4  # Frontier sites have a 12 m deck.
@@ -40,7 +41,7 @@ const KINDS={
  "tanker":{"hp":12,"arm":"","sight":0.,"move":3.8,"r":1.8,"top":1.3,"crate":true,"blast":6.},
  "boat":{"hp":14,"arm":"mg","sight":24.,"move":4.2,"r":1.6,"top":.9,"gun":Vector3(0.,1.04,-1.35),"muzzle":Vector3(0.,.06,-1.36),"sea":true},
  "hangar":{"hp":18,"arm":"","sight":0.,"r":3.,"top":1.5},
- "scout":{"hp":9,"arm":"mg","sight":32.,"r":1.4,"top":.1,"air":true,"muzzle":Vector3(.48,-.44,-1.7)},
+ "scout":{"hp":9,"arm":"mg","sight":32.,"r":1.4,"top":.1,"air":true,"copter":"wasp","muzzle":Vector3(.72,-.46,-1.)},
  "seaplane":{"hp":8,"arm":"","sight":0.,"r":1.8,"top":.1,"air":true},
  "elite":{"hp":5,"arm":"carbine","sight":26.,"move":2.8,"foot":true,"r":.4},
  "berserker":{"hp":4,"arm":"scatter","sight":20.,"move":4.2,"foot":true,"r":.4,"rush":true},
@@ -49,14 +50,14 @@ const KINDS={
  "radar":{"hp":15,"arm":"","sight":0.,"r":1.6,"top":1.2,"gun":Vector3(0.,1.25,.34)},
  "sam":{"hp":15,"arm":"sam","sight":34.,"r":1.7,"top":1.,"gun":Vector3(0.,.72,0.),"muzzle":Vector3(0.,.9,-1.5)},
  "tank":{"hp":22,"turret":true,"arm":"cannon","sight":25.,"move":2.6,"r":1.8,"top":1.1,"gun":Vector3(0.,1.04,.10),"muzzle":Vector3(0.,.28,-3.15)},
- "gunship":{"hp":17,"arms":["chain","pod"],"arm":"chain","sight":36.,"r":1.7,"top":.1,"air":true,"muzzle":Vector3(0.,-.74,-2.7),"orbit":14.5,"lift":2.2,"pace":13.},
+ "gunship":{"hp":17,"arms":["chain","pod"],"arm":"chain","sight":36.,"r":1.8,"top":.1,"air":true,"copter":"hind","muzzle":Vector3(0.,-.98,-3.4),"racks":Vector3(1.25,-.52,-.3),"orbit":14.5,"lift":2.2,"pace":13.},
  "juggernaut":{"hp":62,"turret":true,"arms":["cannon","autocannon","rpg"],"arm":"cannon","sight":28.,"move":1.5,"r":2.4,"top":1.7,"gun":Vector3(0.,1.04,.10),"muzzle":Vector3(0.,.28,-3.15),"scale":1.4,"boss":"JUGGERNAUT"},
  "siege":{"hp":32,"turret":true,"arms":["cannon","autocannon"],"arm":"cannon","sight":26.,"move":2.,"r":2.,"top":1.3,"gun":Vector3(0.,1.04,.10),"muzzle":Vector3(0.,.28,-3.15),"scale":1.15,"model":"juggernaut"},
  "jet":{"hp":8,"arm":"","sight":0.,"r":1.8,"top":.1,"air":true},
  "frigate":{"hp":64,"arm":"","sight":0.,"move":1.7,"r":4.5,"top":2.6,"sea":true,"yaw":.5,"stern":12.,"sinks":13.,"boss":"FRIGATE"},
  "deckgun":{"hp":14,"arm":"cannon","sight":32.,"r":1.2,"top":.8,"gun":Vector3(0.,.40,0.),"muzzle":Vector3(0.,.44,-2.8)},
  "ciws":{"hp":10,"arm":"flak","sight":30.,"r":.9,"top":.9,"gun":Vector3(0.,.50,0.),"muzzle":Vector3(0.,.40,-1.6)},
- "warden":{"hp":58,"arms":["chain","pod","rpg"],"arm":"chain","sight":40.,"r":2.3,"top":.1,"air":true,"muzzle":Vector3(0.,-.74,-2.7),"orbit":15.,"lift":2.6,"pace":13.5,"scale":1.4,"boss":"WARDEN"}
+ "warden":{"hp":58,"arms":["chain","pod","rpg"],"arm":"chain","sight":40.,"r":2.3,"top":.1,"air":true,"copter":"hind","muzzle":Vector3(0.,-.98,-3.4),"racks":Vector3(1.25,-.52,-.3),"orbit":15.,"lift":2.6,"pace":13.5,"scale":1.25,"boss":"WARDEN"}
 }
 # turn is homing in radians per second. Fast flying or a ridge defeats it.
 const ARMS={
@@ -585,7 +586,7 @@ func recruit(g,site:Site,kind:String,id:String,point:Vector3) -> Unit:
  u.node.rotation.y=atan2(point.x-site.center.x,point.z-site.center.z)+PI
  u.node.scale=Vector3.ONE*u.spec.get("scale",1.)
  var model:String=u.spec.get("model",kind)
- var main=kit.piece(u.node,model)
+ var main:Node3D=Airframe.foe(g,u.node,u.spec.copter,u.spec.has("boss")) if u.spec.has("copter") else kit.piece(u.node,model)
  if u.spec.has("foot"):
   u.figure=main
   u.was=point
@@ -600,13 +601,7 @@ func recruit(g,site:Site,kind:String,id:String,point:Vector3) -> Unit:
   "technical","boat":
    u.guard=kit.piece(u.node,"crewman")
    watch(g,site,u,0.,false)
-  "scout":
-   spin(g,u,Vector3(0.,.80,0.),4.8,false)
-   spin(g,u,Vector3(.10,.46,2.96),.95,true)
   "jet": u.node.hide()
-  "gunship","warden":
-   spin(g,u,Vector3(0.,1.26,-.10),6.2,false)
-   spin(g,u,Vector3(.14,.86,4.12),1.3,true)
   "seaplane":
    spin(g,u,Vector3(0.,0.,-2.46),2.1,false)
    u.node.get_child(-1).rotation.x=PI*.5
@@ -635,6 +630,9 @@ func follow(site:Site,u:Unit,post:Dictionary,at:float):
 
 func ruin(u:Unit):
  u.hp=0
+ if u.spec.has("copter"):
+  Airframe.burn(u.node,kit.charred)
+  return
  for part in u.node.get_children():
   if part.has_meta("card"): part.hide()
   elif part is MeshInstance3D: part.material_override=kit.charred
@@ -1116,6 +1114,8 @@ static func muzzle_of(u:Unit) -> Vector3:
   return pins+(u.spec.muzzle-pins).rotated(Vector3.RIGHT,u.lift)
  if u.figure: return Cast.tip(Cast.card(u.figure),u.lift)
  if u.guard and not u.gun: return u.guard.transform*Cast.tip(Cast.card(u.guard),u.lift)
+ # Rockets leave from the racks, from each side in turn.
+ if u.spec.has("racks") and u.arm()!="chain": return u.spec.racks*Vector3(1. if u.burst%2 else -1.,1.,1.)
  return u.spec.get("muzzle",Vector3.UP)
 
 func standable(g,site:Site,q:Vector3,from:Vector3) -> bool:
@@ -1460,8 +1460,9 @@ func gather(g,dt:float):
   var d:Vector3=g.player.position-crate.node.position
   if Vector2(d.x,d.z).length()<3.6 and d.y<12.:
    g.fuel=minf(100.,g.fuel+35.)
-   g.rockets=mini(Armory.rockets(g.world_zones),g.rockets+4)
-   say("FIELD SUPPLIES   /   +35 FUEL   +4 ROCKETS",3.)
+   var most:int=Armory.rockets(g.world_zones)
+   g.rockets=mini(most,g.rockets+4)
+   say("FIELD SUPPLIES   /   +35 FUEL"+("   +4 ROCKETS" if most>0 else ""),3.)
    crate.life=0.
   if crate.life<=0.:
    crate.node.queue_free()

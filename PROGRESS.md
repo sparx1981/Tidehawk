@@ -2,6 +2,24 @@
 
 ## Current milestone
 
+- Version 0.85 (86) gives soldiers, villagers and crews real human bodies, rebuilds every helicopter close to a real type with see-through glass, adds the Little Bird, and brings driving buttons.
+- Everyone in the world starts from the open MakeHuman body: men and women, different faces, skin tones, builds, hair, clothes and gear. `tools/cast` makes them. One table of movements drives them all in the shader, so a person costs one draw call.
+- The scout looks like a Kiowa, the gunship like an Apache, the stealth helicopter like a Comanche and the transport like a Black Hawk, without real markings. Panel lines, rivets, soot, wear, rotor heads, cockpits and weapons are modelled. `tools/aero` makes them, with layers from SubCraft.
+- Cockpit glass is see-through. It shows the pilots at work, mirrors the sky at low angles and glints in the sun.
+- The enemy flies a scout with a glass nose and a gunship with two glass bubbles. The Warden's is bigger and darker, with armor plates.
+- The Little Bird costs 2,500 CR. Choose twin miniguns and 7 small rockets, or four soldiers on the side benches who shoot by themselves while you keep a light gun. Changing is free at base.
+- Land and water vehicles have two steering arrows at the bottom left, and GAS, BRAKE and HORN at the bottom right. FIRE replaces HORN where there is a gun. Holding BRAKE drives backward, and both pedals together slide.
+- Villagers, drivers and fishers run, speed up or steer away when shots or blasts come near. They calm down after a while.
+- Side guns fire from the left and right in turn. The stealth helicopter folds its wheels away in flight.
+- Corner shade no longer leaves a fine grid on curved surfaces. Four neighbouring points now share their samples.
+- The hangar picks a camera side without trees in front of the helicopter.
+- The old helicopter models and their three shaders are gone.
+- `tools/cast/check.gd` and `tools/aero/check.gd` are new.
+- All 36 test suites pass. Nobody has tried this version on a phone yet.
+- Next: buttons you can move, a credits screen and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.84 (85) gives the pilot real arms and hands, and four detailed guns instead of one.
 - The arms start from the open MakeHuman body. They wear a flight suit, leather gloves and a watch that shows the time on the island. Wrists are as thick as real ones and never bend further than a real arm does.
 - Carbine, quiet pistol, shotgun and long rifle, each with its own rounds, sound, recoil, reload and reach. Change with the button above FIRE, LB, the keys 1 to 4, Q or the mouse wheel.
@@ -13,9 +31,6 @@
 - A dark band down the left edge of the screen on sloping ground, on the highest corner shade setting, is gone.
 - `tools/gear/check.gd` is new and covers the models, the wrists, the hands on the guns, reloads, changing guns, the glass and what each gun does. The walking test now waits for the reload time of each gun.
 - All 34 test suites pass. Nobody has tried this version on a phone yet.
-- Next: enemies with real human bodies, then buttons you can move, a credits screen and small things to hang in the cockpit.
-
-## Previous milestones
 
 - Version 0.83 (84) adds sunbeams, haze, lamp glow, real tree shadows, speed effects, wheel tracks and an edge to the map.
 - Sunbeams fan out behind trees, buildings and clouds, and rays fall between the trees of the jungle. They are strongest at sunrise and sunset.

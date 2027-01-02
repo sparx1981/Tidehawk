@@ -237,7 +237,7 @@ def patches(sheet):
 # ---- Hair ----
 
 HAIR={"short":"system/hair/short02","crop":"system/hair/short01","sleek":"system/hair/short04","afro":"system/hair/afro01","bob":"system/hair/bob01","tail":"system/hair/ponytail01","braid":"system/hair/braid01","long":"system/hair/long01",
- "bun":"hair01/clothes/rehmanpolanski_hair_bun_brown","brows":"system/eyebrows/eyebrow010","brows2":"system/eyebrows/eyebrow002"}
+ "wedge":"hair01/hair/toigo_inverted_bob","brows":"system/eyebrows/eyebrow010","brows2":"system/eyebrows/eyebrow002"}
 
 def hair_folder(packs,name):
     p=os.path.join(packs,HAIR[name])

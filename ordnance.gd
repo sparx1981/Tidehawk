@@ -313,9 +313,10 @@ func piece(parent,offset,size,code,glow=false,round_body=false):
 # Where the aircraft in use carries its weapons. airframe.gd sets these.
 var gun=Vector3(0.,-.61,-2.84)
 var pod=Vector3(1.86,-.31,-.95)
+var hand=1.                 # Guns on both sides take turns.
 var warhead=6               # Damage of a direct rocket hit, set before firing.
 
-func barrel(craft,heavy:bool) -> Vector3: return craft.to_global(pod*Vector3(side,1.,1.) if heavy else gun)
+func barrel(craft,heavy:bool) -> Vector3: return craft.to_global(pod*Vector3(side,1.,1.) if heavy else gun*Vector3(hand,1.,1.))
 
 # power is the damage of one cannon round. Fractions carry over to later rounds.
 # met tells what stands in the way of a round without a target. See demolition.gd.
@@ -343,6 +344,7 @@ func launch(craft,destination,target,heavy,power=1.,ammo="",grade=0,met={}):
   motor.position.z=.55
   body.add_child(motor)
  else:
+  hand=-hand
   var tint=Armory.ITEMS[ammo].tint if ammo!="" else ["ffc559","fff5d9"]
   piece(body,Vector3.ZERO,Vector3(.064,.064,minf(1.9,length*.42)),tint[0],true)
   piece(body,Vector3(0,0,-.5),Vector3(.092,.092,.29),tint[1],true)

@@ -1,4 +1,4 @@
-// Paint jobs. hull.gdshader and panel.gdshader share these patterns.
+// Paint jobs for the helicopters, used by craft.gdshader.
 // 0 factory green, 1 jungle digital, 2 desert, 3 city, 4 shark, 5 stealth black, 6 rescue orange.
 uniform int livery=0;
 // Shark mouth: front z, lip height, length and overall size.

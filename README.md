@@ -72,10 +72,13 @@ The patrol boat and the jet ski are moored beside an orange buoy with a teal lig
 
 | Driving | Touch | Controller | Keyboard and mouse |
 | --- | --- | --- | --- |
-| Gas, reverse and steering | Left stick | RT, LT and left stick | WASD or arrows |
+| Steer | ◀ and ▶, bottom left | Left stick | A and D, or arrows |
+| Gas | GAS, bottom right | RT | W or up |
+| Brake, then reverse | BRAKE. Keep holding to drive backward | LT | S or down |
 | Look and aim | Drag the right side | Right stick | Mouse |
-| Fire | FIRE, and drag it to turn | RB or A | Left button or Ctrl |
-| Brake hard, and slide | BRAKE | B | Space |
+| Fire, in vehicles with a gun | FIRE | RB or A | Left button or Ctrl |
+| Horn, in vehicles without one | HORN | RB or A | Left button or Ctrl |
+| Handbrake, to slide | Gas and brake together | B | Space |
 | Camera: high, chase or driver | View | Right stick click | V |
 | Get out, get in | Teal button | Y | E |
 
@@ -186,9 +189,9 @@ Two places are worth a detour:
 Animals live where they belong: egrets and monkeys in the delta, cows on the farms, parrots and deer in the rainforest, goats and black kites on dry hills, gulls and crabs on the beaches, and dolphins, turtles and fish in the sea. Crocodiles lie on the banks of the delta, and jaguars live in the rainforest. About a quarter of them have a black coat. Bats replace parrots and kites at night.
 
 - **Animals always get away.** They flee from shots, blasts, the rotor, vehicles and running feet. Nothing you do can hurt them, and none of them hurts you. A crocodile slides into the water and waits there with its eyes and back showing, until you have left. A jaguar stands still and watches you first. It runs when you come closer.
-- **Villagers** walk along the town roads and wave when you fly slowly nearby. They run indoors from a fight and come back later. Most stay in at night and in heavy rain. Farm hands return to their fields once you free the land.
-- **Fishers** stand on the beaches and work from small boats.
-- **Cars and trucks** use the paved roads. They take turns at crossroads and stop for you. They are solid, so you cannot walk or drive through them.
+- **Villagers** walk along the town roads and wave when you fly slowly nearby. When shots or blasts come near, they run away from them, hurry indoors and come back later. Quiet weapons only scare people close by. Most stay in at night and in heavy rain. Farm hands return to their fields once you free the land.
+- **Fishers** stand on the beaches and work from small boats. They run or steer away when somebody shoots near them.
+- **Cars and trucks** use the paved roads. They take turns at crossroads and stop for you. Drivers speed away from gunfire. They are solid, so you cannot walk or drive through them.
 - **Sound** follows the place, hour and weather: surf on the shore, birdsong at dawn, crickets and frogs at night, and silence during a fight. Settings has a Nature and people volume.
 
 Lower quality levels show fewer animals, people and cars.
@@ -293,13 +296,14 @@ Tap a site or any spot on the map, then tap **Set waypoint** to mark it. A purpl
 
 Open **HQ hangar** from the title or pause screen. Hover slowly over Tidehawk Atoll to buy or change parts. Credits come from rescues, targets, contracts and freed sites. Blueprints come from supply caches and commanders.
 
-The **Aircraft** page holds four helicopters. Select one to see it live, with bars that compare it to the one you fly. A white mark shows yours. Every part and paint job you own fits all four, and swapping is free.
+The **Aircraft** page holds five helicopters. Select one to see it live, with bars that compare it to the one you fly. A white mark shows yours. Every part and paint job you own fits all five, and swapping is free. Two buttons under the picture of the Little Bird (Y on a controller, T on a keyboard) choose between its guns and its soldiers, also before you buy it.
 
 | Helicopter | Price | What it does |
 | --- | --- | --- |
-| Light scout | Yours from the start | Quick, turns fast and is the smallest target |
+| Light scout | Yours from the start | Quick, turns fast and is a small target |
+| Little Bird | 2,500 CR | The smallest, quickest and sharpest to turn. Guards notice it 12% later, but it takes 30% more damage. Fly it with twin miniguns and 7 small rockets, or with four soldiers on the side benches, a light gun and no rockets |
 | Heavy gunship | 4,000 CR | Takes 40% less damage, hits harder and carries 6 more rockets. Slower, turns less sharply and is easier to hit |
-| Transport helicopter | 3,000 CR | Two door gunners fire at alerted enemies on their own side, and cover you on foot. Takes the dirt bike or the scout 4x4 along. Takes 28% less damage, burns 30% less fuel, and carries 2 fewer rockets |
+| Transport helicopter | 3,000 CR | Two window gunners fire at alerted enemies on their own side, and cover you on foot. Takes the dirt bike or the scout 4x4 along. Takes 28% less damage, burns 30% less fuel, and carries 2 fewer rockets |
 | Stealth helicopter | 5,000 CR and a blueprint | Gets 40% closer before guards see it. Everyone aims worse, and radar weapons reach less far. Carries 2 fewer rockets |
 
 The strip at the bottom shows your loadout: one kind of ammo, two extras, one armor part and one defense. Fitting a part you own is free, and a full slot gives up the part fitted first. Each part has three levels. The first is cheap and the later ones cost more.
@@ -381,7 +385,9 @@ The game targets Godot's Mobile Vulkan renderer.
 - **Grass.** `flora/meadow.gd` fills 15 m cells around the aircraft, 49 at a time. Each region has its own clump, colors, height and mix of flowers, ferns, reeds or seed stalks. Blades drop from three triangles to one with distance, and the outer ring draws fewer, wider clumps. A blast sends a wave through the grass and leaves a burnt patch.
 - **World map.** One canvas shader draws relief, water, contours and zones from the two height maps, so borders stay sharp at every zoom. Each point belongs to the nearest site after a small warp, and `atlas.gd` repeats that rule to name a tapped spot. Roads are one mesh. The 3D view stops drawing while the map is open.
 - **Beaches.** `beaches.gd` holds a list of sandy bays: the middle of the waterline, the way out to sea, half the length and a scale. On the mainland a 5 m patch of ground replaces the 20 m squares under a bay. Green below red in the vertex color marks sand for `land.gdshader`, and `tide.gdshader` rolls surf over any shallow shelf.
-- **Models.** `forge.gd` shapes people, vehicles and small items in code: soft-edged boxes, tubes, and skins stretched over curved sections. `people.gd`, `motor_pool.gd` and `stores.gd` describe them, `hostile_kit.gd` names them. `tools/models/bake.gd` shapes every model, with lighter versions for distance, and writes them to `models/`. `foundry.gd` loads them from there. One mesh holds the whole person or vehicle. A second texture coordinate marks the legs, arms, wheels, tracks and tank barrels, so `people.gdshader` and `machine.gdshader` can move them without a skeleton. `parking.gd` chooses the level places where vehicles stand.
+- **Models.** `forge.gd` shapes vehicles and small items in code: soft-edged boxes, tubes, and skins stretched over curved sections. `motor_pool.gd` and `stores.gd` describe them, `hostile_kit.gd` names them. `tools/models/bake.gd` shapes every model, with lighter versions for distance, and writes them to `models/`. `foundry.gd` loads them from there. One mesh holds the whole vehicle. A second texture coordinate marks the wheels, tracks and tank barrels, so `machine.gdshader` can move them without a skeleton. `parking.gd` chooses the level places where vehicles stand.
+- **People.** `tools/cast` starts from the MakeHuman body, gives everyone a face, a build, clothes and gear, and poses them in Blender. It writes the bodies, two shared pictures and one table of bone positions for every movement to `cast/`. `person.gdshader` reads that table, so a person needs no skeleton and costs one draw call, or two with visible hair. `cast.gd` hands out the next face of a kind and plays the movements.
+- **Helicopters.** `tools/aero` shapes the five helicopters and the enemy's two in Blender: a smooth or faceted hull with the windows, doors and panel lines cut into it, frames, seats, instruments, rotor heads and weapons. `coat.py` unfolds each one onto a sheet and paints joints, rivets, soot and wear, with layers from SubCraft. `airframe.gd` loads them from `craft/`, seats the crew and moves the parts. In `craft.gdshader` the paint jobs cover only the painted parts. `canopy.gdshader` is the glass: it tints what is behind it, mirrors the sky more at low angles and shows the glint of the sun. Slow rotors show whole blades and fast ones a blur.
 - **Found vehicles.** `rides.gd` keeps every vehicle that stands in the world: parked cars, moored boats, whatever the player leaves and whatever an enemy crew abandons. Its table holds the handling of each kind. `rover.gd` drives them with the same code as the bought ones, using the models that were already there.
 - **Roads.** `tools/roads/plan.py` turns the baked paths into `network.json`. `road_junctions.gd` finds where roads meet, stops each road short and fills the middle with one level piece with rounded corners. Each vertex holds its place across the lane, the distance to the next mouth and how that mouth is painted, so `road.gdshader` draws edge lines, stop lines and zebra crossings without decals.
 - **Weapons.** Cannon tracers, alternating rocket pods, motor light and exhaust follow the projectile path. Impact debris, dust, spray and muzzle flashes share a batch capped at 512 particles. Rocket exhaust expands and drifts as it cools. Water impacts lift a translucent sheet that breaks into spray. The tracers and rockets use arcade trajectories. Free fire samples the terrain and sea, while automatic targeting follows the chosen emplacement. Rounds without a target stop at the first wall, trunk, crown or rock in their way.
@@ -426,6 +432,8 @@ godot --headless --fixed-fps 60 -s tools/carriers/check.gd
 godot --headless --fixed-fps 60 -s tools/sway/check.gd
 godot --headless --fixed-fps 60 -s tools/light/check.gd
 godot --headless --fixed-fps 60 -s tools/gear/check.gd
+godot --headless -s tools/cast/check.gd
+godot --headless --fixed-fps 60 -s tools/aero/check.gd
 godot --headless -s tools/check_biomes.gd
 godot --headless --export-release Android ../unsigned.apk
 python normalize.py ../unsigned.apk ../normalized.apk
@@ -444,7 +452,7 @@ Run `python generate.py` with NumPy and Pillow to regenerate the source maps and
 
 The weathering uses the CC0 scans below, procedural maps generated by `generate.py`, and masks authored in Godot shaders. The red cargo containers use 1K PBR maps authored in Subcraft 0.8.4 from the project’s container mesh. The blue and yellow containers use the Godot weathering shader. The wear sheet `walls/age.webp` was layered with [SubCraft](https://github.com/sparx1981/subcraft), © Aalzard and the SubCraft contributors, MIT or Apache-2.0.
 
-The pilot's arms start from the MakeHuman base mesh that ships with [MPFB2](https://github.com/makehumancommunity/mpfb2), released under CC0. The finger poses start from [Handcraft](https://github.com/kevintngo/handcraft), © 2026 Kevin Ngo, MIT. The gloves, the flight suit, the watch and the four guns are modelled by the scripts in `tools/gear`, and their cloth, leather, steel, polymer and wood were layered with SubCraft. The guns are original designs and carry no maker's marks. `gear/NOTICE.txt` holds the full notices and ships with the app.
+The pilot's arms, and everyone in the world with their faces, hair and clothes, start from MakeHuman assets. The base mesh ships with [MPFB2](https://github.com/makehumancommunity/mpfb2), released under CC0. The finger poses start from [Handcraft](https://github.com/kevintngo/handcraft), © 2026 Kevin Ngo, MIT. The gloves, the flight suit, the watch and the four guns are modelled by the scripts in `tools/gear`, and their cloth, leather, steel, polymer and wood were layered with SubCraft. The guns are original designs and carry no maker's marks. `gear/NOTICE.txt` holds the full notices and ships with the app.
 
 The radio voices were recorded with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M), an open voice model by hexgrad under the Apache 2.0 license, run through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). No real person speaks. The music uses no recordings.
 

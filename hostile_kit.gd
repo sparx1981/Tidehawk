@@ -15,9 +15,9 @@ const GLASS="18323d"
 const LAMP="ff4a22"
 const SKIN="b98a63"
 const PARTS=["technical","technical_gun","truck","tanker","flak","flak_gun","checkpoint","tower","mast","depot",
- "boat","boat_gun","scout","seaplane","hangar","tank","tank_gun","sam","sam_gun",
- "bunker","radar","radar_gun","gunship","juggernaut","juggernaut_gun",
- "frigate","deckgun","deckgun_gun","ciws","ciws_gun","jet","warden","camp","missile","crate","pad",
+ "boat","boat_gun","seaplane","hangar","tank","tank_gun","sam","sam_gun",
+ "bunker","radar","radar_gun","juggernaut","juggernaut_gun",
+ "frigate","deckgun","deckgun_gun","ciws","ciws_gun","jet","camp","missile","crate","pad",
  "wreck_scout","wreck_plane","wreck_cargo","recorder","stash","raft","transformer"]
 const Mason=preload("res://walls/mason.gd")
 var meshes={}
@@ -149,7 +149,6 @@ func make_boat_gun(f:Forge):
  make_technical_gun(f)
 
 # Aircraft are centred on the rotor or wing. hostiles.gd adds the spinning disks.
-func make_scout(f:Forge): Raiders.scout(f)
 
 func make_seaplane(f:Forge): Raiders.seaplane(f)
 
@@ -166,7 +165,6 @@ func make_radar(f:Forge):
 func make_radar_gun(f:Forge):
  Forts.radar_gun(f)
 
-func make_gunship(f:Forge): Raiders.gunship(f)
 
 # A friendly landing point outside a frontier perimeter.
 func make_camp(f:Forge):
@@ -185,7 +183,6 @@ func make_ciws_gun(f:Forge): Raiders.ciws_gun(f)
 
 func make_jet(f:Forge): Raiders.jet(f)
 
-func make_warden(f:Forge): Raiders.warden(f)
 
 # Crash sites. Each wreck lies nose toward -z, broken where it struck.
 func make_wreck_scout(f:Forge): Raiders.wreck_scout(f)

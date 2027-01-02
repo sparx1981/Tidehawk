@@ -5,3 +5,4 @@
 *.idsig
 *.aab
 .env
+__pycache__/

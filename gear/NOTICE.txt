@@ -1,5 +1,6 @@
-The pilot's arms and hands start from the MakeHuman base mesh, as shipped with MPFB2
-(https://github.com/makehumancommunity/mpfb2). Those assets are released under CC0 1.0.
+The pilot's arms and hands, and the soldiers, villagers and crews, start from MakeHuman
+assets, as shipped with MPFB2 (https://github.com/makehumancommunity/mpfb2). Those
+assets are released under CC0 1.0.
 
 The finger poses start from the hand poses of Handcraft (https://github.com/kevintngo/handcraft):
 

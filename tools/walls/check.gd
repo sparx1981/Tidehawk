@@ -7,7 +7,7 @@ const Landmarks=preload("res://landmarks.gd")
 const Trim=preload("res://walls/trim.gd")
 const Kit=preload("res://hostile_kit.gd")
 const BASES=["flak","flak_gun","sam","sam_gun","checkpoint","tower","mast","depot","pad","camp","hangar","bunker","radar","radar_gun",
- "scout","gunship","warden","seaplane","jet","boat","frigate","deckgun","deckgun_gun","ciws","ciws_gun","wreck_scout","wreck_plane","wreck_cargo"]
+ "seaplane","jet","boat","frigate","deckgun","deckgun_gun","ciws","ciws_gun","wreck_scout","wreck_plane","wreck_cargo"]
 
 func _initialize(): call_deferred("run")
 
@@ -68,7 +68,7 @@ func seats():
   for v in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: near=minf(near,v.distance_to(at))
   assert(near<1.05,"%s fires %.2f m from its barrel"%[key,near])
   n+=1
- assert(n>=8,str(n))
+ assert(n>=8,str(n)) # The helicopters are in tools/aero.
  print("PASS shots leave the barrels of %d kinds of base, aircraft and ship"%n)
 
 func sheets():

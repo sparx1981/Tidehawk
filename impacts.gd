@@ -75,8 +75,9 @@ func gear(g) -> float:
  if not skids.has(id):
   var low=0.
   var body=g.airframe.current()
+  if body.legs: body.legs.position.y=0.
   for m in body.root.find_children("*","MeshInstance3D",true,false):
-   if m.mesh==null or body.rotor.is_ancestor_of(m) or body.tail.is_ancestor_of(m): continue
+   if m.mesh==null or m.has_meta("card") or body.rotor.is_ancestor_of(m) or body.tail.is_ancestor_of(m): continue
    var t=Transform3D.IDENTITY
    var n=m
    while n!=g.craft:

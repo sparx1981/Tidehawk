@@ -1,38 +1,32 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-// A ray of sun that falls through a gap in the trees. It lies along the sunlight and always
-// turns its flat side to the camera. Dust and damp drift through it.
-uniform sampler2D depth : hint_depth_texture, filter_nearest;
-uniform sampler2D wear : repeat_enable, filter_linear_mipmap;
+render_mode unshaded,blend_premul_alpha,depth_draw_never,cull_back;
+// Cockpit glass. Straight on you see the crew through a light tint; at a glancing angle it mirrors the sky.
 #include "res://sky.gdshaderinc"
-uniform float power=0.;
-uniform vec3 tint=vec3(1.);
-uniform float reach=46.;
-varying vec2 at;
-varying float glow;
-varying float seed;
-void vertex(){
- vec3 foot=MODEL_MATRIX[3].xyz;
- float wide=length(MODEL_MATRIX[0].xyz);
- float tall=length(MODEL_MATRIX[1].xyz);
- vec3 p=foot+sky_sun.xyz*(VERTEX.y+.5)*tall;
- vec3 gap=CAMERA_POSITION_WORLD-p;
- p+=normalize(cross(sky_sun.xyz,gap)+vec3(.00001))*VERTEX.x*wide*(1.+.25*(VERTEX.y+.5));
- POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
- at=vec2(VERTEX.x*2.,VERTEX.y+.5);
- seed=fract(foot.x*.37+foot.z*.73);
- float away=distance(CAMERA_POSITION_WORLD,foot+sky_sun.xyz*min(tall*.3,4.));
- float toward=max(0.,dot(normalize(foot-CAMERA_POSITION_WORLD),normalize(sky_sun.xyz*vec3(1.,.4,1.))));
- glow=INSTANCE_CUSTOM.x*smoothstep(2.5,8.,away)*(1.-smoothstep(reach*.66,reach,away))*(.45+1.3*toward*toward);
-}
+uniform sampler2D wear:repeat_enable,filter_linear_mipmap;
+#include "res://coast.gdshaderinc"
+uniform vec4 tint:source_color=vec4(.10,.15,.15,.26); // How dark the glass is, and its color.
+varying vec3 world;
+
+void vertex(){ world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
+
 void fragment(){
- float across=1.-abs(at.x);
- float body=across*across*(3.-2.*across);
- float ends=smoothstep(0.,.16,at.y)*(1.-smoothstep(.55,1.,at.y));
- float dust=textureLod(wear,vec2(at.x*.05+seed+TIME*.004,at.y*.22-TIME*.006),3.).a;
- float streak=textureLod(wear,vec2(at.x*.21+seed*3.,seed+TIME*.003),2.).a;
- float z=textureLod(depth,SCREEN_UV,0.).r;
- vec4 hit=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
- float soft=z>0.?clamp((-hit.z/hit.w-(1./FRAGCOORD.w))*.55,0.,1.):1.;
- ALBEDO=tint*power*glow*body*ends*(.55+.7*dust)*(.7+.5*streak)*soft;
+ vec3 n=normalize(NORMAL);
+ float face=clamp(dot(n,VIEW),0.,1.);
+ float mirror=.05+.95*pow(1.-face,4.2);
+ vec3 off=normalize((INV_VIEW_MATRIX*vec4(reflect(-VIEW,n),0.)).xyz);
+ // Sky above, dark land below, with a soft edge between them.
+ vec3 sky=mix(sky_low.rgb,sky_high.rgb,clamp(off.y*1.25,0.,1.));
+ vec3 land=sky_low.rgb*vec3(.13,.16,.12);
+ vec3 seen=mix(land,sky,smoothstep(-.10,.09,off.y));
+ float open=clear_sky(world);
+ float toward=max(0.,dot(off,sky_sun.xyz));
+ vec3 sun=sky_glow.rgb*(5.*pow(toward,900.)+.55*pow(toward,60.))*open;
+ // Smears and dust catch the light.
+ vec4 marks=texture(wear,UV*vec2(.9,1.3));
+ float dust=smoothstep(.45,.95,marks.a)*.05+marks.b*.06;
+ vec3 day=sky_light.rgb*(.30+.70*open);
+ float dark=mix(tint.a,1.,mirror*.62);
+ ALBEDO=seen*mirror+sun+tint.rgb*tint.a*day*.55+dust*day*.28;
+ ALPHA=clamp(dark+dust*.5,0.,1.);
+ PREMUL_ALPHA_FACTOR=1.;
 }
