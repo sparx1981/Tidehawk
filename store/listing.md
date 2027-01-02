@@ -59,7 +59,7 @@ This game is a work of fiction. Any resemblance to actual persons, living or dea
 | --- | --- |
 | App icon, 512 x 512 | `store/icon.png` |
 | Feature graphic, 1024 x 500 | `store/banner.png` |
-| Phone screenshots, 1920 x 1080 | `store/phone-1.png` to `store/phone-8.png` |
+| Phone screenshots, 1920 x 1080 | `store/phone-1.jpg` to `store/phone-8.jpg` |
 
 **Category:** Game, Action. **Tags:** choose Action, Shooter and Open world if they are offered.
 

@@ -34,7 +34,8 @@ func project_plume(camera:Camera3D,view:Rect2,source:Vector3,tip:Vector3,start_r
  var coverage=Rect2(start,Vector2.ZERO).expand(finish).grow(padding)
  if not view.intersects(coverage): return
  bounds=coverage if count==0 else bounds.merge(coverage)
- starts[count]=Vector4(start.x,start.y,radius_a,strength)
+ # Air around a small, distant aircraft must not bend it out of shape.
+ starts[count]=Vector4(start.x,start.y,radius_a,minf(strength,radius_b*.035))
  ends[count]=Vector4(finish.x,finish.y,radius_b,0.)
  count+=1
 
@@ -60,7 +61,8 @@ func update_effects(camera:Camera3D,craft:Node3D,motion:Vector3,plumes:Array,ela
  patch.visible=count>0
  copy.visible=patch.visible
  if count==0: return
- copy.rect=bounds.grow(9.).intersection(view)
+ # The copy is measured in points of the screen, everything else in units of the canvas.
+ copy.rect=get_viewport().get_final_transform()*bounds.grow(9.).intersection(view)
  var area=bounds.intersection(view)
  patch.position=area.position
  patch.size=area.size

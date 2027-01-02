@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "0.90",
+      "build": 91,
+      "changes": [
+        "Buttons, text, the radar and the map are drawn at the full sharpness of your screen.",
+        "The 3D world has its own size. FIND BEST FOR THIS PHONE now measures the real picture, so it no longer comes out blurred.",
+        "Your own graphics settings stay as they were. Heat from the engines no longer bends the weapons out of shape."
+      ]
+    },
+    {
       "version": "0.89",
       "build": 90,
       "changes": [

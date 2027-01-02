@@ -938,6 +938,7 @@ func _ready():
  atlas.setup(self)
  demolition.learn(self)
  preferences.restore(self)
+ get_window().size_changed.connect(fit_screen)
  trim_view(self)
  if startup and DisplayServer.get_name()!="headless" and (preferences.fresh or Tuner.wanted):
   await startup.stage(.94,"CHOOSING THE BEST GRAPHICS FOR THIS PHONE")
@@ -1021,6 +1022,8 @@ func start_benchmark():
  if begun(): save_checkpoint()
  benchmark=preload("res://benchmark.gd").new()
  benchmark.begin(self)
+
+func fit_screen(): preferences.detail(self)
 
 # Start again, and look for the best graphics settings while the game loads.
 func start_tuning():

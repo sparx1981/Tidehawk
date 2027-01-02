@@ -2,6 +2,18 @@
 
 ## Current milestone
 
+- Version 0.90 (91) corrects the size of the picture. Until now the whole game, buttons and text included, was drawn 720 lines high and then stretched over the screen. The stretch mode `viewport` in `project.godot` did that. Nobody had noticed, and version 0.89 chose its render scales as if the 3D picture filled the screen, so its automatic settings would have looked blurred.
+- The display is now drawn at the full size of the screen (`canvas_items`). Only the 3D world has its own size, set by the render scale, which goes down to 40%.
+- HIGH draws the 3D world up to 1080 lines high and the automatic choice never goes below 860 for it. Before, every level had 720 at most.
+- Settings files from older versions keep the number of lines they had. A choice that 0.89 made by itself is measured again.
+- Meshes and textures keep the detail that suits the 3D picture and not the finer screen. See `detail()` in `flight_settings.gd`.
+- The performance test reports the size of the 3D picture next to that of the screen.
+- The shimmer behind the engines copies the right part of the screen, and it no longer bends the weapon pods out of shape.
+- All 49 test suites pass. Nobody has tried this version on a phone yet.
+- Next: the closed test on Google Play, voices and music by ElevenLabs, buttons you can move and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.89 (90) is about speed. It also raises the helicopter's ceiling to 150 m, brings the world map up to date and prepares the game for a closed test on Google Play.
 - The largest brake was in the game's own code. It read plant data back from the graphics chip several times per frame, and each time the whole game waited. That is gone, in the forests, the meadows, the gorge and the collapsing buildings.
 - Parked cars, moored boats, animals and calm water now take turns instead of all being worked out in every step. Ground that nothing collides with no longer builds a collision shape while you fly.
@@ -12,9 +24,6 @@
 - The world map shows the four regions with their rulers and progress, 16 towns, 13 villages, stalls, landmarks and the garage of a getaway. Places has a page for the sites, one for the missions of each region and one for towns.
 - New pages for privacy, credits and licenses in the settings. Vibration works on phones now: the app had never asked for that permission.
 - All 49 test suites pass. Nobody has tried this version on a phone yet.
-- Next: the closed test on Google Play, voices and music by ElevenLabs, buttons you can move and small things to hang in the cockpit.
-
-## Previous milestones
 
 - Version 0.88 (89) adds lifelike faces up close, real depth on roads, stony ground and walls, and swimming with your arms in view.
 - Walk up to someone, or look through a scope, and they have pores, wrinkles, wet eyes, lashes, real brows, beards and hair. Light goes soft and red as it passes through the skin. Everybody whose face shows has such a head, about 70 people. Faces stay still, as chosen.

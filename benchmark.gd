@@ -375,7 +375,7 @@ func settle_costs():
 
 # One step down for an option. The same value means it cannot go lower.
 func lower(id:String) -> int:
- if id=="scale": return maxi(60,before.scale-15)
+ if id=="scale": return maxi(40,before.scale-15)
  return maxi(0,before[id]-1)
 
 func goal() -> float:
@@ -449,6 +449,7 @@ func write(g) -> String:
  var text="TIDEHAWK PERFORMANCE TEST\n%s\n%s, %s, %s %s\n"%[g.release_label(0),OS.get_model_name(),RenderingServer.get_video_adapter_name(),OS.get_name(),OS.get_version()]
  var screen=DisplayServer.window_get_size()
  text+="Screen %dx%d at %d Hz, goal %d FPS\n"%[screen.x,screen.y,roundi(DisplayServer.screen_get_refresh_rate()),roundi(goal())]
+ text+="The 3D world is drawn at %dx%d and the display on top at the size of the screen\n"%[roundi(screen.x*before.scale*.01),roundi(screen.y*before.scale*.01)]
  var chosen=[]
  for id in ["scale","fps","shadows","plants","grass","water","corners","beams","bloom","halos","haze","flare","focus","smooth","effects"]: chosen.append("%s %s"%[id,setting(p,id,before[id])])
  text+="Settings: "+", ".join(chosen)+"\n\n"

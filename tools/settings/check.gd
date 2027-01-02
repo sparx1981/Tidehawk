@@ -170,6 +170,23 @@ func files():
  assert(odd.save(path)==OK)
  p.restore(g)
  assert(p.of("scale")==85 and p.of("fps")==3 and p.of("turn")==100 and not p.values.has("gone"))
+ # The scale used to be a share of a canvas of 720 lines. The 3D picture keeps its size on every screen.
+ for old_one in [[100,1440.,50],[80,1440.,40],[60,1440.,40],[100,1080.,65],[100,720.,100],[100,480.,100]]:
+  assert(p.carried(old_one[0],old_one[1])==old_one[2],str(old_one))
+ assert(ProjectSettings.get_setting("display/window/stretch/mode")=="canvas_items")
+ # An automatic choice from such a file is measured again. The player's own choice stays.
+ for own in [false,true]:
+  var before=ConfigFile.new()
+  for id in p.PRESETS[1]: before.set_value("options",id,p.PRESETS[1][id])
+  before.set_value("options","scale",80 if own else 75)
+  before.set_value("phone","level",1)
+  before.set_value("phone","scale",75)
+  assert(before.save(path)==OK)
+  p.restore(g)
+  assert(p.fresh!=own and p.advised.is_empty() and p.quality()==1 and p.of("scale")==p.carried(80 if own else 75,p.lines(g)))
+  p.save()
+  p.restore(g)
+  assert(not p.fresh and p.of("scale")==p.carried(80 if own else 75,p.lines(g)))
  DirAccess.remove_absolute(path)
  p.path=folder+"nowhere/pilot.cfg"
  p.put(g,"bloom",0)
@@ -518,8 +535,8 @@ func phones():
   # It holds the speed wherever anything can, with a picture that is neither coarse nor finer than the eye.
   if phone[2]<50.: assert(time.call(found.level,found.scale)<=t.AIM+.01,str(phone,found))
   var lines:float=found.scale*.01*phone[0]
-  assert(found.scale>=60 and found.scale%5==0 and lines>=minf(t.SHARP[found.level],phone[0])-1. and lines<1120.,str(phone,found))
- assert(p.crisp(3,1440.)==85 and p.crisp(2,1440.)==75 and p.crisp(2,1080.)==100 and p.crisp(3,720.)==100)
+  assert(found.scale>=40 and found.scale%5==0 and lines>=minf(t.SHARP[found.level],phone[0])-1. and lines<1120.,str(phone,found))
+ assert(p.crisp(0,1440.)==45 and p.crisp(1,1440.)==55 and p.crisp(3,1440.)==85 and p.crisp(2,1440.)==75 and p.crisp(2,1080.)==100 and p.crisp(3,720.)==100)
  # What was found is kept, and a reset goes back to it.
  var path=folder+"phone.cfg"
  p.path=path

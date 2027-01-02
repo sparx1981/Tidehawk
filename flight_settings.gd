@@ -38,7 +38,7 @@ const OPTIONS=[
    "The full look at 60 frames per second.",
    "The most detail. Only the newest phones hold 60 frames per second with it, and it uses the most battery.",
    "Your own mix of the options below."],"tail":"Choosing one sets every option below, and those on the LIGHT tab. The render scale follows your screen."},
-  {"id":"scale","name":"Render scale","low":60,"high":100,"step":5,"unit":"%","base":100,"help":"Sharpness of the 3D world. Lower is faster. On a very fine screen you cannot see more than about 75%. The display and menus stay sharp."},
+  {"id":"scale","name":"Render scale","low":40,"high":100,"step":5,"unit":"%","base":100,"help":"Sharpness of the 3D world, against the sharpness of your screen. Lower is faster. On a very fine screen 50 to 75% already looks sharp. The display and menus stay sharp."},
   {"id":"fps","name":"Frame rate limit","choices":["30","60","90","120"],"base":1,"help":"The most frames drawn per second. 90 and 120 need a screen that supports them. 30 saves the most battery."},
   {"id":"smooth","name":"Smooth edges","choices":["OFF","FXAA","MSAA 2X","MSAA 4X"],"base":1,"help":"Softens jagged edges. FXAA is quick. MSAA is cleaner but slower."},
   {"id":"water","name":"Water reflections","choices":["OFF","LOW","HIGH"],"base":2,"help":"Mirrors the coast and sky in the water. Turning this off helps a lot on slower phones."},
@@ -108,6 +108,7 @@ const PRESETS=[
  {"fps":1,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"relief":2,"faces":2,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2,"focus":2}]
 # How many lines high the 3D picture is at most. A phone screen is so fine that more cannot be seen.
 const LINES=[620.,820.,1080.,1224.]
+const BASE=720.            # Lines of the canvas. Up to version 0.89 the whole game was drawn this high and then stretched.
 # Shadow map size, reach in metres and filter.
 const SHADOWS=[[1024,50.,0],[1024,50.,0],[2048,90.,1],[2048,150.,2],[4096,220.,3]]
 const PALETTES=[
@@ -171,11 +172,20 @@ func quality() -> int:
  return PRESETS.size()
 
 # The render scale in percent that gives a level its number of lines on a screen this high.
-static func crisp(level:int,tall:float) -> int: return clampi(roundi(LINES[level]/maxf(tall,1.)*20.)*5,60,100)
+static func crisp(level:int,tall:float) -> int: return clampi(roundi(LINES[level]/maxf(tall,1.)*20.)*5,40,100)
 
 static func lines(g) -> float:
  var screen:Vector2i=g.get_window().size
  return minf(screen.x,screen.y)
+
+# A scale from before version 0.90 was a share of the canvas, not of the screen. This gives as many lines again.
+static func carried(scale:int,tall:float) -> int: return fitting("scale",roundi(scale*BASE/maxf(tall,BASE)))
+
+# Meshes and textures keep the detail that suits the size of the 3D picture, not that of the finer screen.
+func detail(g):
+ var view:Viewport=g.get_viewport()
+ view.mesh_lod_threshold=maxf(1.,lines(g)/BASE)
+ view.texture_mipmap_bias=-.75*log(share("scale"))/log(2.)
 
 # What tuner.gd found out about this phone.
 func accept(g,level:int,scale:int,smooth:bool):
@@ -211,6 +221,12 @@ func restore(g):
   complete(cfg,older)
   # Shadows used to be on or off.
   if older and cfg.get_value("GRAPHICS","Sun shadows",1) is int and cfg.get_value("GRAPHICS","Sun shadows",1)==0: values.shadows=0
+  if not cfg.has_section_key("file","screen"):
+   # The phone was measured with another picture size. Look again, unless the player chose something else since.
+   fresh=not advised.is_empty() and quality()==advised.level and values.scale==advised.scale
+   advised={}
+   values.scale=carried(values.scale,lines(g))
+ elif fresh: values.scale=crisp(2,lines(g))
  apply(g)
 
 # Files from older versions lack the newer options. Keep the quality level they were set to.
@@ -233,6 +249,7 @@ func save():
  var cfg=ConfigFile.new()
  for id in values: cfg.set_value("options",id,values[id])
  for id in advised: cfg.set_value("phone",id,advised[id])
+ cfg.set_value("file","screen",true)    # The render scale is a share of the screen.
  save_failed=cfg.save(path)!=OK
 
 func put(g,id:String,value:int):
@@ -282,6 +299,7 @@ static func decibels(volume:float) -> float: return linear_to_db(maxf(.0001,volu
 func apply(g):
  var view:Viewport=g.get_viewport()
  view.scaling_3d_scale=share("scale")
+ detail(g)
  Engine.max_fps=[30,60,90,120][values.fps]
  view.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if values.smooth==1 else Viewport.SCREEN_SPACE_AA_DISABLED
  view.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][values.smooth]
