@@ -26,7 +26,7 @@ const SCENES=[
 const TIME=5.
 # What can be lowered, one step at a time, and how long it takes to settle.
 const TRIALS=[["scale","Render scale",.3],["shadows","Shadows",.4],["plants","Trees and plants",1.1],["grass","Grass",1.],["water","Water reflections",.4],
- ["corners","Soft corner shade",.3],["beams","Sunbeams",.3],["bloom","Bloom",.3],["halos","Lamp glow",.3],["smooth","Smooth edges",.4]]
+ ["relief","Surface depth",.3],["corners","Soft corner shade",.3],["beams","Sunbeams",.3],["bloom","Bloom",.3],["halos","Lamp glow",.3],["smooth","Smooth edges",.4]]
 enum {FLY,TRY,DONE}
 var step=FLY
 var scene=0

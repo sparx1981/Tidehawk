@@ -65,6 +65,10 @@ sea_state={
 "type": "float",
 "value": 0.8
 }
+surface_depth={
+"type": "float",
+"value": 2.0
+}
 
 [physics]
 common/physics_ticks_per_second=60

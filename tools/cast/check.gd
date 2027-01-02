@@ -3,6 +3,7 @@ extends SceneTree
 # The people: who there is, how big they are, and where their feet, hands and weapons go in every pose.
 const Cast=preload("res://cast.gd")
 const Foe=preload("res://hostiles.gd")
+const Closeup=preload("res://closeup.gd")
 # Who the game asks for, how many look different, and what else they can do.
 const WANTED={"rifleman":[4],"skirmisher":[3],"rocketeer":[3],"gunner":[2],"incendiary":[2],"comms":[2],"medic":[2],"elite":[3],"berserker":[2],"spotter":[2],"warder":[2],
  "crewman":[2,"gunner"],"driver":[2,"steer","drive"],"rider":[1,"ride:trail","ride:ski"],"mate":[2,"kneel","gunner"],"castaway":[2,"wave"],"stray":[3,"bench","wave"],"ranger":[2,"wave"],
@@ -126,6 +127,95 @@ func pace():
  assert(Cast.carry(who,2.,5.)>Cast.carry(who,1.,1.2)*1.3)
  print("PASS slow people walk and fast people run")
 
+# The finer head of everybody whose face shows sits exactly where the light one is, and moves with it.
+func heads():
+ var total=0
+ var bare=0
+ for kind in WANTED:
+  for who in Cast.cards[kind]:
+   if not who.has("face"):
+    bare+=1
+    continue
+   total+=1
+   var mesh:ArrayMesh=load(Cast.face_path(who))
+   var count=0
+   for i in mesh.get_surface_count(): count+=mesh.surface_get_array_index_len(i)/3
+   assert(count>2500 and count<26000 and mesh.get_surface_count()==(4 if who.face.style!="" else 3),"%s %d"%[who.name,count])
+   var data=who.mesh.surface_get_arrays(0)
+   var old=PackedVector3Array()
+   for i in data[Mesh.ARRAY_VERTEX].size(): if absf(data[Mesh.ARRAY_COLOR][i].a-.40)<.05: old.append(data[Mesh.ARRAY_VERTEX][i])
+   assert(old.size()>200,who.name)
+   var before=bounds(old)
+   var after=bounds(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+   assert(absf(before.position.z-after.position.z)<.012 and absf(before.position.x-after.position.x)<.016 and absf(before.end.x-after.end.x)<.016,"%s %s %s"%[who.name,before,after])
+   assert(mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2][0].is_equal_approx(data[Mesh.ARRAY_TEX_UV2][0]),who.name)
+   # Bent over, both are still in the same place.
+   var bent=bounds(posed(mesh,Cast.rows.front+Cast.rows.fall-1,7)).get_center()
+   var all=bounds(posed(who.mesh,Cast.rows.front+Cast.rows.fall-1)).grow(.05)
+   assert(all.has_point(bent),who.name)
+ assert(total>60 and bare>0,"%d %d"%[total,bare])
+ print("PASS %d finer heads fit their bodies, %d people hide their faces"%[total,bare])
+
+# Only the few nearest people get one, and everyone else keeps the light head.
+func nearest():
+ var world=Node3D.new()
+ root.add_child(world)
+ var cam=Camera3D.new()
+ cam.fov=75.
+ cam.position=Vector3(0.,1.45,0.)
+ world.add_child(cam)
+ var closeup=Closeup.new()
+ world.add_child(closeup)
+ var folk=[]
+ for i in 7: folk.append(Cast.person(world,["man","woman","officer","market","ranger","walker","man"][i],i))
+ for i in 7: folk[i].position=Vector3(i*.3-.9,0.,-1.5-i*.9)
+ folk[6].position.z=-40.
+ var hides=Cast.person(world,"man")
+ for kind in WANTED: for i in WANTED[kind][0]: if not Cast.cards[kind][i].has("face"): Cast.dress(hides,kind,i)
+ hides.position=Vector3(.3,0.,-1.)
+ var settle=func():
+  for i in 200:
+   closeup.view(cam,1.)
+   await create_timer(.03).timeout
+   if closeup.shown.size()>=mini(Closeup.MOST[closeup.level],6): break
+ await settle.call()
+ assert(closeup.shown.size()==4)
+ for i in 4: assert(closeup.shown.has(folk[i]) and folk[i].get_instance_shader_parameter("close_up")==1.,str(i))
+ assert(not closeup.shown.has(folk[5]) and not Cast.card(hides).has("face") and not closeup.shown.has(hides))
+ # A head follows its body.
+ Cast.step(folk[0],1.3,1.,0.,0.)
+ Cast.perform(folk[0],"wave",.4)
+ closeup.view(cam,.01)
+ for key in ["gait","act"]: assert(closeup.shown[folk[0]].head.get_instance_shader_parameter(key)==folk[0].get_instance_shader_parameter(key))
+ # Somebody else in the same place, somebody who is gone, and somebody who walks away.
+ var before=closeup.shown[folk[1]].head
+ Cast.dress(folk[1],"woman",2)
+ folk[2].free()
+ folk[3].position.z=-30.
+ closeup.view(cam,1.)
+ await settle.call()
+ assert(closeup.shown[folk[1]].who==Cast.card(folk[1]) and closeup.shown[folk[1]].head!=before)
+ assert(not closeup.shown.has(folk[3]) and folk[3].get_instance_shader_parameter("close_up")==0. and closeup.shown.has(folk[4]))
+ # A scope brings a far face close.
+ cam.fov=10.
+ cam.look_at(Vector3(.9,1.4,-40.))
+ for i in 120:
+  closeup.view(cam,1.)
+  await create_timer(.03).timeout
+  if closeup.shown.has(folk[6]): break
+ assert(closeup.shown.has(folk[6]))
+ cam.fov=75.
+ cam.rotation=Vector3.ZERO
+ closeup.level=1
+ for i in 3: closeup.view(cam,1.)
+ assert(closeup.shown.size()==2)
+ closeup.level=0
+ closeup.view(cam,1.)
+ assert(closeup.shown.is_empty())
+ world.queue_free()
+ await process_frame
+ print("PASS only the nearest few show their finer heads, also through a scope")
+
 func run():
  Cast.open()
  table=Cast.skin.get_shader_parameter("moves").get_image()
@@ -134,4 +224,6 @@ func run():
  falling()
  aiming()
  pace()
+ heads()
+ await nearest()
  quit()

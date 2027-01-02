@@ -7,7 +7,7 @@ from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE);ROOT=os.path.dirname(os.path.dirname(HERE))
 import bpy                              # mathutils comes with it.
 from mathutils.bvhtree import BVHTree
-import body,atlas,wardrobe,people,figures
+import body,atlas,wardrobe,people,figures,heads,complexion
 from clay import SLOTS
 
 COLUMNS=31;SPAN=len(SLOTS)*3           # The table of movements: this many people side by side.
@@ -65,8 +65,24 @@ def surface(bag,stiff):
     ink=atlas.screen(np.clip(atlas.linear(c)*k[:,None],0,1));byte=lambda x:np.uint8(np.clip(np.round(x),0,255))
     return [(v*figures.SIZE).astype("<f4"),n.astype("<f4"),tangents(v,n,uv,t).astype("<f4"),uv.astype("<f4"),byte(np.c_[ink,a]*255),byte(np.c_[i,arm*255]),byte(np.c_[q,rise*255]),t[:,::-1].astype("<i4")]
 
+def necks(c):
+    """The colour of every skin just below the head, as the light bodies show it."""
+    sheet=np.asarray(Image.open(os.path.join(ROOT,"cast/cloth.webp")).convert("RGB"))/255.;b=c.ref["m"];s=c.s;h=b.joint["neck"][1];ids=[j for f,k,g in zip(s.faces,s.corners,s.groups) if g=="body" and abs(b.spots[f].mean(0)[1]-h+.02)<.03 and abs(b.spots[f].mean(0)[0])<.09 for j in k if s.uvs[j][0]<.63]
+    for name in atlas.SKINS: uv=c.sheet.place("body "+name,s.uvs[ids]);q=sheet[np.clip((uv[:,1]*len(sheet)).astype(int),0,len(sheet)-1),np.clip((uv[:,0]*len(sheet)).astype(int),0,len(sheet)-1)];heads.NECK[name]=[round(float(x),4) for x in atlas.linear(np.median(q,0))]
+    # Brow and cheeks keep only a little of their redness next to the rest of the skin.
+    near=np.asarray(Image.open(os.path.join(ROOT,"cast/near/skin.webp")).convert("RGB"))/255.;n=near.shape[1]
+    for k,name in enumerate(atlas.SKINS):
+        a=atlas.linear(near[k*n:(k+1)*n]);seen=np.median(np.concatenate([a[int(.547*n):int(.742*n),int(.29*n):int(.41*n)].reshape(-1,3),a[int(.32*n):int(.42*n),int(.41*n):int(.586*n)].reshape(-1,3)]),0);heads.EVEN[name]=[round(float(x),4) for x in np.clip((np.array(heads.NECK[name])/seen)**[1.,.85,.80],.8,1.35)]
+def close(h):
+    """The surfaces of a head, in the same form."""
+    byte=lambda x:np.uint8(np.clip(np.round(x),0,255))
+    for s in (h.skin,h.eye,h.strands,h.hair):
+        if s is None: continue
+        v,n,uv,w,t=s["v"],s["n"],s["uv"],s["w"],s["t"];i,q=grasp(w);arm=w[:,ARMS].sum(1)+.85*w[:,SLOTS.index("head")]+.5*w[:,SLOTS.index("neck")];rise=w[:,ARMS].sum(1)+sum(w[:,SLOTS.index(b)]*r for b,r in RISE.items())
+        yield [(v*figures.SIZE).astype("<f4"),n.astype("<f4"),tangents(v,n,uv,t).astype("<f4"),uv.astype("<f4"),byte(np.clip(s["c"],0,1)*255),byte(np.c_[i,arm*255]),byte(np.c_[q,rise*255]),t[:,::-1].astype("<i4")]
+
 def work(job):
-    data,packs,out,names,part=job;c=closet(data,packs,out);all_=dict(figures.everyone());cards=[]
+    data,packs,out,names,part=job;c=closet(data,packs,out);kit=heads.Kit(c.s,c.ref["m"]);necks(c);all_=dict(figures.everyone());cards=[]
     with open(os.path.join(out,f"part{part}.bin"),"wb") as f:
         for name in names:
             g=people.Figure(c,all_[name]);M=g.moves();T=np.zeros((len(M),SPAN,4),np.float16);T[:]=M.reshape(len(M),SPAN,4);card=dict(name=name,part=part,at=f.tell(),rows=len(M),stride=g.stride*figures.SIZE,leap=g.leap*figures.SIZE,tall=g.person.body.tall*figures.SIZE,acts=g.acts,holds={k:v.tolist() for k,v in g.holds.items()},surfaces=[])
@@ -77,12 +93,20 @@ def work(job):
                 if not bag.count: continue
                 s=surface(bag,stiff);card["surfaces"].append([len(s[0]),len(s[7])])
                 for x in s: f.write(x.tobytes())
+            if heads.shown(g.spec):
+                h=heads.Head(kit,g.person);card["face"]=dict(h.look,surfaces=[])
+                for s in close(h):
+                    card["face"]["surfaces"].append([len(s[0]),len(s[7])])
+                    for x in s: f.write(x.tobytes())
             cards.append(card);print(name,card["surfaces"],card["rows"],flush=True)
     return cards
 
 def main(data,packs,out):
-    os.makedirs(out,exist_ok=True);closet(data,packs,out);people.SADDLES.update(json.load(open(os.path.join(HERE,"saddles.json"))))
-    names=[n for n,_ in figures.everyone()];crews=3
+    os.makedirs(out,exist_ok=True);c=closet(data,packs,out);near=os.path.join(ROOT,"cast/near");f=os.path.join(out,"near.key")
+    key=hashlib.md5(b"".join(open(os.path.join(HERE,n),"rb").read() for n in ("complexion.py",))+str(heads._u).encode()+str(heads._v).encode()).hexdigest()
+    if not os.path.exists(f) or open(f).read()!=key: complexion.paint(heads.Kit(c.s,c.ref["m"]),packs,near);open(f,"w").write(key)
+    people.SADDLES.update(json.load(open(os.path.join(HERE,"saddles.json"))))
+    only=os.environ.get('ONLY');names=[n for n,_ in figures.everyone() if not only or n in only.split(',')];crews=3
     with mp.get_context("fork").Pool(crews) as pool: cards=sum(pool.map(work,[(data,packs,out,names[k::crews],k) for k in range(crews)]),[])
     cards.sort(key=lambda c:names.index(c["name"]));x=y=tall=0
     for c in cards:                     # Everybody's block on the table.

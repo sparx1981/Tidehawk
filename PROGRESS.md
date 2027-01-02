@@ -2,6 +2,16 @@
 
 ## Current milestone
 
+- Version 0.88 (89) adds lifelike faces up close, real depth on roads, stony ground and walls, and swimming with your arms in view.
+- Walk up to someone, or look through a scope, and they have pores, wrinkles, wet eyes, lashes, real brows, beards and hair. Light goes soft and red as it passes through the skin. Everybody whose face shows has such a head, about 70 people. Faces stay still, as chosen.
+- The finer heads show for the nearest two to four people only, by quality level, and are read in the background. Caps and straw hats are smoother, hair sits under hats, and the portraits of the commanders are new.
+- Road stones stand about 3.5 cm high, hide what is behind them and throw small shadows. Setts, cracks, gravel, stony ground, cliffs, bricks and stone walls have depth as well.
+- A breaststroke at normal speed, a front crawl while running and gentle treading when still, with splashes, rings and drops on the view. Guns cannot be used in the water.
+- Graphics settings have two new rows: Surface depth and Faces up close. The performance test measures the first.
+- Next: voices and music by ElevenLabs, buttons you can move, a credits screen and small things to hang in the cockpit.
+
+## Previous milestones
+
 - Version 0.87 (88) adds nine large missions, a full performance test, new road surfaces, see-through car windows, spinning rotors on the title and a clearer main menu.
 - Empty stretches of the map now hold something: a missile silo in the hills, a lost temple and a gold mine in the rainforest, a beach hotel, an oil platform, a prison island, and a cargo ship that never stops sailing.
 - Two missions steal a vehicle and bring it home with the army behind it. An armored truck has 2.5 km of mountain road ahead of it and ends in a garage. A smugglers' boat crosses 3.3 km of sea to a boathouse. Followers come first, then a roadblock, then a helicopter. Both vehicles drop mines, and both stay yours.
@@ -16,9 +26,6 @@
 - People can step from a boat onto a jetty or climb a ship's ladder.
 - `tools/benchmark/check.gd` is new, and the operations check plays all new missions from start to finish.
 - All 49 test suites pass. Nobody has tried this version on a phone yet.
-- Next: voices and music by ElevenLabs, buttons you can move, a credits screen and small things to hang in the cockpit.
-
-## Previous milestones
 
 - Version 0.86 (87) adds a campaign with four regional commanders and a general, 29 missions, flare guns, car damage, roadside places, old graffiti and a fiction notice.
 - The campaign is played in any order. Missions draw a region's commander out of hiding: one point each, two for a caught officer, four needed. With four in custody, General Moreno can be reached.

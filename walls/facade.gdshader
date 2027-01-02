@@ -92,12 +92,12 @@ void fragment(){
  // Paint over a scanned wall.
  vec3 tone;
  vec4 body;
- clad(meters+side*.37,floor(cladding.a*16.+.5),tone,body);
+ float shade=clad(meters+side*.37,floor(cladding.a*16.+.5),NORMAL,VERTEX,(VIEW_MATRIX*vec4(sky_sun.xyz,0.)).xyz,tone,body);
  vec3 paint=cladding.rgb*COLOR.rgb;
  vec3 weather=texture(wear,meters*.087+building*.008).rgb;
  // A blast shakes paint and plaster off all round it.
  mellow(meters+vec2(side*.37,0.),past.yz,floor(cladding.a*16.+.5),past.x+1.5*hurt.z+.5*wrecked,1.,paint,tone,body);
- vec3 stone=tone*mix(.45,1.,body.a)*(.92+weather.r*.16);
+ vec3 stone=tone*mix(.45,1.,body.a)*(.92+weather.r*.16)*(1.-.5*shade);
  // Splashes from the ground.
  stone*=mix(vec3(1.),vec3(.60,.53,.46),.8*smoothstep(.9,0.,meters.y+weather.g*.9));
  // A pale sill and a dark line of damp under each opening.

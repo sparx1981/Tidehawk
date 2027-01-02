@@ -12,10 +12,13 @@ uniform sampler2DArray bumps : repeat_enable,filter_linear_mipmap;
 uniform sampler2D cracks : repeat_enable,filter_linear_mipmap;
 #include "res://road_surface.gdshaderinc"
 #include "res://squall.gdshaderinc"
+#include "res://depth.gdshaderinc"
 varying vec4 made;  // Setts, wear, stones, red earth.
 varying vec4 worn;  // Broken through, fans, half width, sunk.
 varying vec3 cross_way;
 const float SPAN[5]=float[5](3.4,2.1,3.3,2.3,4.1);
+// From the top of the stones to the bottom of the joints, in metres.
+const float DEEP[5]=float[5](.016,.042,.034,.045,.007);
 vec3 dice(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  q+=dot(q,q.yxz+33.33);
@@ -53,8 +56,13 @@ void fragment(){
  vec2 m=lane?vec2(UV.x,UV.y)*half_width:p;
  vec2 mx=lane?vec2(dFdx(UV.x),dFdx(UV.y))*half_width:dFdx(p);
  vec2 my=lane?vec2(dFdy(UV.x),dFdy(UV.y))*half_width:dFdy(p);
- vec3 side_way=normalize(cross_way);
+ vec3 side_way=lane?normalize(cross_way):vec3(1.,0.,0.);
  vec3 on_way=vec3(-side_way.z,0.,side_way.x);
+ vec3 view_way=CAMERA_POSITION_WORLD-world;
+ float away=length(view_way);
+ view_way/=away;
+ float deep=depth_left(away);
+ float steep=max(dot(view_way,n),.09);
  float large=COLOR.b;
  vec4 crack_map=texture(cracks,p*.121);
  float hole=smoothstep(.16,.34,worn.x+(crack_map.a-.5)*.34*step(.02,worn.x));
@@ -77,7 +85,26 @@ void fragment(){
  vec3 asphalt=mix(vec3(.049,.056,.06),gravel*vec3(.29,.34,.39),.57);
  // Cracks spread with wear. Crazed patches come first where the wheels run.
  float decay=made.g*.75+noise.y*.5;
- float crack=smoothstep(.56,.94,crack_map.r)*smoothstep(.40,.60,decay);
+ float open=smoothstep(.40,.60,decay);
+ float crack=smoothstep(.56,.94,crack_map.r)*open;
+ // Long cracks are grooves: follow the view to their floor, and light their sides.
+ vec2 lips=vec2(0.);
+ float crack_lod=depth_lod(dFdx(p)*.121,dFdy(p)*.121,1024.);
+ float fine=deep*open*(1.-smoothstep(.6,1.9,crack_lod));
+ if(fine>.02 && crack_map.r>.3 && chips>.3){
+  vec2 into=-view_way.xz/max(steep,.2)*.026*fine;
+  float floor_at=0.;
+  for(int k=1;k<5;k++){
+   float groove=smoothstep(.50,.92,textureLod(cracks,(p+into*float(k)*.25)*.121,crack_lod).r);
+   if(groove<float(k)*.25) break;
+   floor_at=float(k)*.25;
+  }
+  vec2 seen=(p+into*floor_at)*.121;
+  float here=texture(cracks,seen).r;
+  crack=smoothstep(.56,.94,here)*open;
+  lips=vec2(textureLod(cracks,seen+vec2(.0012,0.),crack_lod).r,textureLod(cracks,seen+vec2(0.,.0012),crack_lod).r)-here;
+  lips*=fine*mix(1.,.45,bridge);
+ }
  float crazed=texture(cracks,p.yx*.213+.31).g;
  crack=max(crack,smoothstep(.58,.95,crazed)*smoothstep(.66,.88,decay-.30*smoothstep(.06,.3,abs(track))+crack_map.a*.20)*.85);
  crack*=1.-setts;
@@ -114,16 +141,18 @@ void fragment(){
   vec2 q=m*scale+(lane?vec2(0.):vec2(.37));
   vec2 qx=mx*scale;
   vec2 qy=my*scale;
-  vec3 view_way=CAMERA_POSITION_WORLD-world;
-  float away=length(view_way);
-  if(away<24.){
-   // Stones stand up: look a little further along the view where the surface is low.
-   view_way/=away;
-   float rise=textureGrad(skins,vec3(q,float(layer)),qx,qy).a-.6;
-   q-=vec2(dot(view_way,side_way),dot(view_way,on_way))/max(view_way.y,.34)*rise*scale*(layer==4?.008:.045)*(1.-away/24.);
+  float shade=0.;
+  float lod=depth_lod(qx,qy,1024.);
+  if(deep>0. && lod<5.){
+   // Stones stand up, hide what is behind them and keep the sun off it.
+   float metres=DEEP[layer]*scale*deep;
+   vec3 seen=sink(skins,float(layer),q,lod,-vec2(dot(view_way,side_way),dot(view_way,on_way))/steep*metres);
+   q=seen.xy;
+   shade=sink_shade(skins,float(layer),seen,lod,vec2(dot(sky_sun.xyz,side_way),dot(sky_sun.xyz,on_way))/max(sky_sun.y,.16)*metres)*sun_edge();
   }
   skin=textureGrad(skins,vec3(q,float(layer)),qx,qy);
   knob=textureGrad(bumps,vec3(q,float(layer)),qx,qy);
+  skin.rgb*=1.-.55*shade;
   // Red earth between the stones of the rainforest, and grey dust on setts.
   if(layer==3) skin.rgb=mix(skin.rgb,dot(skin.rgb,vec3(.3,.6,.1))*vec3(1.75,.82,.48),made.a*.8*(1.-.5*smoothstep(.5,.8,skin.a)));
   if(layer==4){
@@ -144,7 +173,7 @@ void fragment(){
  laid*=1.-.42*hole*smoothstep(.9,.3,skin.a);
  color=mix(color,laid,cover*(layer==3?1.-.35*rut:1.));
  color=mix(color,vec3(.03),smoothstep(.02,.16,worn.x)*(1.-hole)*.5);
- color*=1.-crack*.5*chips*float(layer==0);
+ color*=1.-crack*.66*chips*float(layer==0);
  color*=1.+unsealed*(.17*berm-.38*rut);
  color*=1.-.065*chips*rut*(1.-crossing);
  float dash=1.-smoothstep(.19,.27,abs(fract(UV.y*.42)-.5));
@@ -178,7 +207,8 @@ void fragment(){
  // Water stands between the setts, and in every hole long after the rain.
  pool=mix(pool,smoothstep(.62,.28,skin.a),setts*.9);
  pool=max(pool,smoothstep(.34,.85,worn.x));
- float mud=unsealed*drainage*smoothstep(.18,.58,noise.x+.24*rut);
+ // Big stones stick out of the mud.
+ float mud=unsealed*drainage*smoothstep(.18,.58,noise.x+.24*rut)*(1.-.8*cover*smoothstep(.55,.85,skin.a));
  float wet=clamp(max(rain*(.58+.42*pool),max(mud*(.4+.6*pool),drainage*rut*unsealed)),0.,1.);
  wet=max(wet,smoothstep(.45,.9,worn.x)*smoothstep(.1,.5,made.a+rain));
  color=mix(color,vec3(.115,.062,.027)*(.71+.48*detail.b),mud*.88);
@@ -208,5 +238,5 @@ void fragment(){
  vec3 top=road_normal(n,w,bump,power);
  vec2 stand=(knob.rg*2.-1.)*cover*(1.-.85*water)*(layer==0?.7:1.15);
  stand.y+=waves*.16*sin(m.y*8.6+noise.x*5.);
- NORMAL=normalize(mat3(VIEW_MATRIX)*normalize(top+side_way*stand.x-on_way*stand.y));
+ NORMAL=normalize(mat3(VIEW_MATRIX)*normalize(top+side_way*stand.x-on_way*stand.y+vec3(lips.x,0.,lips.y)*chips*(1.-setts)*(1.-water)));
 }

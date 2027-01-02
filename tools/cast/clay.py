@@ -14,7 +14,7 @@ class Bag:
         v=np.asarray(v,float);m=len(v)
         self.v.append(v);self.n.append(unit(n));self.uv.append(np.asarray(uv,float))
         self.c.append(np.broadcast_to(np.asarray(c,float),(m,3)).copy());self.w.append(np.broadcast_to(np.asarray(w,float),(m,len(SLOTS))).copy())
-        self.a.append(np.full(m,float(a)));self.t.append(np.asarray(t,int).reshape(-1,3)+self.count);self.count+=m
+        self.a.append(np.broadcast_to(np.asarray(a,float),(m,)).copy());self.t.append(np.asarray(t,int).reshape(-1,3)+self.count);self.count+=m
     def whole(self):
         """Everything in one, without the points that no face uses."""
         v,n,uv,c,w,t,a=(np.concatenate(x) for x in (self.v,self.n,self.uv,self.c,self.w,self.t,self.a));used=np.unique(t);at=np.zeros(len(v),int);at[used]=np.arange(len(used))

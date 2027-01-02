@@ -41,11 +41,11 @@ void fragment(){
  if(layer>.5){
   vec3 tone;
   vec4 body;
-  clad(UV,layer,tone,body);
+  float shade=clad(UV,layer,NORMAL,VERTEX,(VIEW_MATRIX*vec4(sky_sun.xyz,0.)).xyz,tone,body);
   // Rain washes dirt down and splashes it up from the ground.
   float splash=smoothstep(1.1,0.,rise+texture(wear,stand.xy*.087).r*.9)*step(-.6,rise);
   mellow(stand.xy,past.yz,layer,past.x,stand.z,COLOR.rgb*own,tone,body);
-  ALBEDO=tone*mix(vec3(1.),vec3(.58,.50,.42),splash*.75);
+  ALBEDO=tone*mix(vec3(1.),vec3(.58,.50,.42),splash*.75)*(1.-.5*shade);
   float metal=(layer>2.5 && layer<3.5) || (layer>6.5 && layer<7.5) || (layer>9.5 && layer<10.5) ? 1. : 0.;
   ROUGHNESS=mix(mix(.55,1.,body.b),mix(.34,.85,body.b),metal);
   METALLIC=.22*metal;

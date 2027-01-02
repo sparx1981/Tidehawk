@@ -5,6 +5,7 @@ extends Node3D
 const Holds=preload("res://holds.gd")
 const Firearms=preload("res://firearms.gd")
 const Kit=preload("res://hostile_kit.gd")
+const Strokes=preload("res://strokes.gd")
 const SHOULDER=Vector3(.190,-.230,.020)
 const ELBOW=Vector3(.50,-.85,.15)      # Which way an elbow points.
 # How far a wrist bends, in radians: to the little finger, the thumb, the back of the hand and the palm.
@@ -109,6 +110,7 @@ var left=Arm.new()
 var right=Arm.new()
 var rest_l:Hold
 var rest_r:Hold
+var flat:Array=[]           # Open hands for swimming: left, right.
 var holds={}
 var guns={}                 # Name: {node, parts}.
 var skins:Array=[]
@@ -133,6 +135,8 @@ var thrown=true
 var moving=0.
 var flare=MeshInstance3D.new()
 var burn=0.                     # Seconds of muzzle flame left.
+var swim=0.                     # How far the arms have taken up the stroke.
+var cloth:ShaderMaterial
 var wet=0.                      # Rain soaks in slowly and dries slowly.
 
 func _init():
@@ -158,12 +162,18 @@ func dress(mesh:MeshInstance3D,material:Material):
 func build():
  var model:Node3D=load("res://gear/arms.glb").instantiate()
  add_child(model)
- var cloth=skin("arms")
+ cloth=skin("arms")
  for m in model.find_children("*","MeshInstance3D",true,false): dress(m,cloth)
  left.setup(model.get_node("arm_l/Skeleton3D"),-1.)
  right.setup(model.get_node("arm_r/Skeleton3D"),1.)
  clock=[model.get_node("arm_l/hour"),model.get_node("arm_l/minute"),model.get_node("arm_l/hour").position]
  wrist_rest=left.bones.get_bone_global_rest(2)
+ for arm in [left,right]:
+  # An open hand, a little relaxed.
+  var open=Hold.new()
+  var calm=rest_l if arm==left else rest_r
+  for i in 15: open.fingers.append(arm.bones.get_bone_rest(4+i).basis.get_rotation_quaternion().slerp(calm.fingers[i],.25))
+  flat.append(open)
  glass=ShaderMaterial.new()
  glass.shader=preload("res://lens.gdshader")
  var sheet=QuadMesh.new()
@@ -365,11 +375,35 @@ func view(w,g,dt:float):
   r=r.mixed(r,0.)
   r.fingers[1]=r.fingers[1]*Quaternion(Vector3.UP,.16*squeeze)
  var sink=Vector3(0.,-.03*down-.012*beat*walk,0.)
- left.reach(l.moved(pose),SHOULDER*Vector3(-1.,1.,1.)+sink,ELBOW*Vector3(-1.,1.,1.))
- right.reach(r.moved(pose),SHOULDER+sink,ELBOW)
+ swim=move_toward(swim,1. if w.swimming and w.swap<=0. else 0.,dt*2.4)
+ cloth.set_shader_parameter("afloat",1. if swim>.25 else 0.)
+ if swim>0.: paddle(w,l.moved(pose),r.moved(pose),sink)
+ else:
+  left.reach(l.moved(pose),SHOULDER*Vector3(-1.,1.,1.)+sink,ELBOW*Vector3(-1.,1.,1.))
+  right.reach(r.moved(pose),SHOULDER+sink,ELBOW)
  watch(g)
- lens=tan(deg_to_rad(g.cam.fov)*.5)/tan(deg_to_rad(lerpf(54.,spec.lens,aim))*.5)
+ lens=lerpf(tan(deg_to_rad(g.cam.fov)*.5)/tan(deg_to_rad(lerpf(54.,spec.lens,aim))*.5),1.,smoothstep(0.,.25,swim))
  RenderingServer.global_shader_parameter_set("pilot_view",Vector4(lens,wet,clampf(g.sky.day,0.,1.),clampf(1.-since/.055,0.,1.)*minf(1.,spec.glow)))
+
+# Both arms swim. They lie in the water whichever way the head turns, up to a point.
+func paddle(w,l:Hold,r:Hold,sink:Vector3):
+ var level=Transform3D(Basis(Vector3.BACK,-w.roll())*Basis(Vector3.RIGHT,-clampf(w.pitch,-.42,.55)),Vector3(0.,-w.ride(),0.))
+ var take=smoothstep(0.,1.,swim)
+ for side in [-1.,1.]:
+  # The arms of the crawl take turns.
+  var fast:Array=Strokes.moment(Strokes.CRAWL,w.stroke+(.5 if side<0. else 0.))
+  var slow:Array=Strokes.moment(Strokes.BREAST,w.stroke)
+  var calm:Array=Strokes.moment(Strokes.TREAD,breath*.42)
+  var m:Array=Strokes.blend(Strokes.blend(slow,fast,smoothstep(0.,1.,w.crawl)),calm,smoothstep(0.,1.,w.tread))
+  var open:Hold=flat[1 if side>0. else 0]
+  var easy=rest_r if side>0. else rest_l
+  var h=Hold.new()
+  h.at=Strokes.hand(m,side)
+  for i in 15: h.fingers.append(open.fingers[i].slerp(easy.fingers[i],clampf(m[3]*2.,0.,1.)))
+  h=(r if side>0. else l).mixed(h.moved(level),take)
+  var high:float=smoothstep(.55,.66,fposmod(w.stroke+(.5 if side<0. else 0.),1.))*w.crawl*(1.-w.tread)     # The elbow leads over the water.
+  var out=ELBOW.lerp(Vector3(.9,.55,.35),high)
+  (right if side>0. else left).reach(h,level*((SHOULDER+Vector3(0.,-.03,.03))*Vector3(side,1.,1.))+sink,level.basis*(out*Vector3(side,1.,1.)))
 
 # How far the bolt or the pump has the gun tipped, 0 to 1.
 func action(w,name:String,held:float) -> float:

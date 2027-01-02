@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "0.88",
+      "build": 89,
+      "changes": [
+        "Lifelike faces up close: pores, wet eyes, lashes, real beards and hair. Also through a scope.",
+        "Road stones, bricks, rock and gravel stand out and cast small shadows. New Surface depth setting.",
+        "Swim with your arms in view: calm breaststroke, or a fast front crawl while you run.",
+        "Smoother hats, hair that fits under them, and new portraits of the commanders."
+      ]
+    },
+    {
       "version": "0.87",
       "build": 88,
       "changes": [

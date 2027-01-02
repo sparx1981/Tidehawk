@@ -7,13 +7,14 @@ uniform sampler2D paint:source_color,filter_linear_mipmap_anisotropic,repeat_dis
 uniform sampler2D relief:hint_normal,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D surface:filter_linear_mipmap,repeat_disable;   // Shade, roughness, metal.
 uniform sampler2D touch:filter_linear_mipmap_anisotropic,repeat_enable; // Weave and leather, tiled.
+uniform float afloat=0.;          // 1 while swimming: the arms are where they really are, so water covers them.
 uniform vec2 fine=vec2(62.,40.);  // Tiles of weave and of leather across the picture.
 global uniform vec4 pilot_view;   // Scale of the picture across, how wet it is, how much daylight reaches the pilot, and the flash of a shot.
 
 void vertex(){
  vec4 p=PROJECTION_MATRIX*(MODELVIEW_MATRIX*vec4(VERTEX,1.));
  p.xy*=pilot_view.x;
- p.z=mix(p.w,p.z,.08);
+ p.z=mix(p.w,p.z,mix(.08,1.,step(.5,afloat)));
  POSITION=p;
 }
 

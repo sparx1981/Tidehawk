@@ -146,6 +146,33 @@ func moving():
  w.grounded=false
  go(Vector2(0.,-1.),2.)
  assert(w.swimming and w.feet.y>-1. and w.feet.y<-.7 and Vector2(w.velocity.x,w.velocity.z).length()<=w.SWIM+.1,"%s %.2f %s bed %.2f"%[w.swimming,w.feet.y,w.velocity,g.height(w.feet.x,w.feet.z)])
+ # Breaststroke at ease, front crawl at a run, and paddling when the thumb lets go.
+ w.active=true
+ var slow:float=w.stroke
+ go(Vector2(0.,-1.),2.)
+ slow=w.stroke-slow
+ assert(w.crawl<.05 and w.tread<.05 and w.afloat>.95 and slow>1. and slow<1.7,"breast %.2f"%slow)
+ w.running=true
+ var fast:float=w.stroke
+ go(Vector2(0.,-1.),2.)
+ fast=w.stroke-fast
+ var rate=Vector2(w.velocity.x,w.velocity.z).length()
+ if w.swimming: assert(w.crawl>.95 and rate>w.SWIM and rate<=w.CRAWL+.1 and fast>slow and g.droplets.amount>.1,"crawl %.2f %.2f %.2f"%[w.crawl,rate,fast])
+ w.running=false
+ for i in 60:
+  w.stroll(g,Vector2.ZERO,STEP)
+  w.hands.view(w,g,STEP)
+ if w.swimming: assert(w.tread>.95 and w.hands.swim>.95)
+ # No stroke tears an arm: the wrists stay within reach of the shoulders, and the hands stay square.
+ for rows in [w.Strokes.BREAST,w.Strokes.CRAWL,w.Strokes.TREAD]:
+  var last=w.Strokes.hand(w.Strokes.moment(rows,0.),1.)
+  for i in range(1,241):
+   var m=w.Strokes.moment(rows,i/240.)
+   var hold:Transform3D=w.Strokes.hand(m,1.)
+   assert(hold.origin.distance_to(w.hands.SHOULDER)<.64 and absf(hold.basis.determinant()-1.)<.001)
+   assert(hold.origin.distance_to(last.origin)<.02 and hold.basis.x.angle_to(last.basis.x)<.12 and hold.basis.z.angle_to(last.basis.z)<.12,"%s jumps at %d"%[rows[1],i])
+   last=hold
+ w.active=false
  print("PASS walking, running, jumping %.1f m, walls, falls and swimming"%(top-floor_y))
 
 # Wander at random and make sure the pilot never ends up inside a wall or under the ground.

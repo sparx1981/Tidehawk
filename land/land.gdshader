@@ -4,6 +4,11 @@ render_mode cull_disabled;
 // set in land/soil.gd and laid out by the region map. See tools/flora/regions.py.
 uniform sampler2DArray soil_color : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2DArray soil_bump : repeat_enable,filter_linear_mipmap;   // Slope, roughness and shade.
+// Stones in earth, from the roads: colour with height, and slope with roughness and shade. Layer 3.
+uniform sampler2DArray pebbles : source_color,repeat_enable,filter_linear_mipmap;
+uniform sampler2DArray pebble_bump : repeat_enable,filter_linear_mipmap;
+// How much of the bare ground of each landscape is strewn with stones.
+const float STONY[7]=float[](.16,0.,.10,.50,.14,.56,.20);
 uniform sampler2D regions_a : filter_linear,repeat_disable;
 uniform sampler2D regions_b : filter_linear,repeat_disable;              // Alpha: how much trees cover.
 uniform sampler2D field_plan : filter_nearest,repeat_enable;
@@ -31,6 +36,7 @@ uniform sampler2D standing : filter_nearest,repeat_disable;
 uniform vec4 yards[2];
 #include "res://coast.gdshaderinc"
 #include "res://land/fields.gdshaderinc"
+#include "res://depth.gdshaderinc"
 varying vec3 world;
 void vertex(){
  if(distant){
@@ -68,7 +74,8 @@ float trodden(vec2 p,float fine,float broad){
  return worn;
 }
 
-struct Ground { vec3 color; vec2 slope; float rough; float deep; };
+struct Ground { vec3 color; vec2 slope; float rough; float deep; float bare; };
+
 
 Ground lay(int r,vec2 p,vec2 dx,vec2 dy,float away,float fine,float broad,float steep,vec4 crop,float worn){
  vec4 kind=layers[r];
@@ -83,6 +90,7 @@ Ground lay(int r,vec2 p,vec2 dx,vec2 dy,float away,float fine,float broad,float 
   tone=mix(tone,mix(vec3(.062,.118,.022),vec3(.17,.155,.045),crop.z),crop.x);
  }
  Ground g;
+ g.bare=m;
  g.color=mix(turf.rgb*tone,soil.rgb*soils[r].rgb,m)*5.;
  if(r==2) g.color*=1.-.34*crop.w*crop.x;
  g.slope=vec2(0.); g.rough=.92; g.deep=1.;
@@ -136,6 +144,11 @@ void fragment(){
  float tone=mix(broad.a,wide.a,.35);
  float worn=trodden(p,fine.a,broad.a);
  crop.x*=1.-worn;
+ // How far the view and the sunlight move sideways for each metre into the ground.
+ vec3 view_way=(CAMERA_POSITION_WORLD-world)/gap;
+ vec3 slide=up-view_way/max(dot(view_way,up),.10);
+ vec3 climb=sky_sun.xyz/max(dot(sky_sun.xyz,up),.18)-up;
+ float near=depth_left(gap);
  Ground g=lay(first,p,dx,dy,away,fine.a,tone,steep,crop,worn);
  if(mixing>.01){
   Ground o=lay(second,p,dx,dy,away,fine.a,tone,steep,crop,worn);
@@ -143,6 +156,35 @@ void fragment(){
   g.slope=mix(g.slope,o.slope,mixing);
   g.rough=mix(g.rough,o.rough,mixing);
   g.deep=mix(g.deep,o.deep,mixing);
+  g.bare=mix(g.bare,o.bare,mixing);
+ }
+
+ // ---- Loose stones on bare dry ground and below rocks: they stand up and keep the sun off each other ----
+ float strewn=mix(STONY[first],STONY[second],mixing);
+ if(strewn>0. && gap<70. && g.bare>.02){
+  strewn=smoothstep(.42,.60,strewn+(broad.g-.5)*.9+(fine.b-.5)*.35+steep*.30+worn*.12)*g.bare*(1.-smoothstep(38.,70.,gap));
+  if(strewn>.01){
+   vec2 q=p/2.3;
+   vec2 qx=dx/2.3;
+   vec2 qy=dy/2.3;
+   float hidden=0.;
+   if(near>0.){
+    float lod=depth_lod(qx,qy,1024.);
+    vec3 seen=sink(pebbles,3.,q,lod,slide.xz*.045*near/2.3);
+    q=seen.xy;
+    hidden=sink_shade(pebbles,3.,seen,lod,climb.xz*.045*near/2.3)*sun_edge();
+   }
+   vec4 lot=textureGrad(pebbles,vec3(q,3.),qx,qy);
+   vec4 n=textureGrad(pebble_bump,vec3(q,3.),qx,qy);
+   // The earth between the stones keeps its own colour, and the edge of a patch runs between them.
+   strewn=smoothstep(.25,.6,strewn+(lot.a-.5)*.6);
+   vec3 earth=mix(soils[first].rgb,soils[second].rgb,mixing);
+   vec3 stone=lot.rgb*mix(earth*1.25,vec3(dot(earth,vec3(.33)))*1.55,smoothstep(.45,.8,lot.a))*vec3(3.15,3.,2.78);
+   g.color=mix(g.color,stone*(1.-.55*hidden),strewn);
+   g.slope=mix(g.slope,(n.rg*2.-1.)*1.2,strewn);
+   g.rough=mix(g.rough,n.b,strewn);
+   g.deep=mix(g.deep,n.a,strewn);
+  }
  }
 
  // ---- Sand by the water. Less green than red in the vertex color marks a beach. ----
@@ -183,9 +225,36 @@ void fragment(){
   vec3 at=world/size;
   vec3 ax=dFdx(at);
   vec3 ay=dFdy(at);
+  // Ledges of a cliff stand out a hand or two, seen on its broadest side.
+  float ledges=depth_left(gap*.42)*(layer>9.5?.24:.13)*smoothstep(.1,.6,exposed);
+  float hidden=0.;
+  float close=1.-smoothstep(9.,30.,gap);
+  float grit=1.;
+  vec3 tilt=vec3(0.);
+  if(ledges>.002){
+   vec3 lean=slide*ledges/size;
+   vec3 rays=climb*ledges/size;
+   float lod=depth_lod(ax.xy+ax.zz,ay.xy+ay.zz,1024.);
+   vec3 seen;
+   if(weights.y>max(weights.x,weights.z)){ seen=sink(soil_color,layer,at.xz,lod,lean.xz); hidden=sink_shade(soil_color,layer,seen,lod,rays.xz); }
+   else if(weights.x>weights.z){ seen=sink(soil_color,layer,at.zy*vec2(1.,-1.),lod,lean.zy*vec2(1.,-1.)); hidden=sink_shade(soil_color,layer,seen,lod,rays.zy*vec2(1.,-1.)); }
+   else { seen=sink(soil_color,layer,at.xy*vec2(1.,-1.),lod,lean.xy*vec2(1.,-1.)); hidden=sink_shade(soil_color,layer,seen,lod,rays.xy*vec2(1.,-1.)); }
+   at+=lean*seen.z;
+   hidden*=sun_edge()*smoothstep(0.,.1,dot(sky_sun.xyz,up));
+  }
   vec3 rock=vec3(0.);
   vec2 body=vec2(0.);
-  vec3 tilt=vec3(0.);
+  // Up close the same rock again, much finer, or it would look like a blurred picture.
+  if(close>0.){
+   vec3 to=at*4.3+vec3(.37);
+   vec3 tx=ax*4.3;
+   vec3 ty=ay*4.3;
+   if(weights.y>max(weights.x,weights.z)){ grit=textureGrad(soil_color,vec3(to.xz,layer),tx.xz,ty.xz).g; vec2 n=textureGrad(soil_bump,vec3(to.xz,layer),tx.xz,ty.xz).rg*2.-1.; tilt=vec3(n.x,0.,n.y); }
+   else if(weights.x>weights.z){ grit=textureGrad(soil_color,vec3(to.zy*vec2(1.,-1.),layer),tx.zy,ty.zy).g; vec2 n=textureGrad(soil_bump,vec3(to.zy*vec2(1.,-1.),layer),tx.zy,ty.zy).rg*2.-1.; tilt=vec3(0.,n.y,n.x); }
+   else { grit=textureGrad(soil_color,vec3(to.xy*vec2(1.,-1.),layer),tx.xy,ty.xy).g; vec2 n=textureGrad(soil_bump,vec3(to.xy*vec2(1.,-1.),layer),tx.xy,ty.xy).rg*2.-1.; tilt=vec3(n.x,n.y,0.); }
+   grit=mix(1.,clamp(grit*5.,.3,1.9),close*.75);
+   tilt*=close*.9;
+  }
   if(weights.x>0.){
    rock+=weights.x*skin(layer,at.zy*vec2(1.,-1.),ax.zy,ay.zy,away).rgb;
    if(away<1.){vec4 n=textureGrad(soil_bump,vec3(at.zy*vec2(1.,-1.),layer),ax.zy,ay.zy); body+=weights.x*n.ba; tilt+=weights.x*vec3(0.,n.g*2.-1.,n.r*2.-1.);}
@@ -201,7 +270,7 @@ void fragment(){
   // Layers of stone run level across the cliffs. Water leaves dark streaks.
   float bands=textureLod(wear,vec2(world.y*.021+wide.a*.5,.37),2.).a*.6+textureLod(wear,vec2(world.y*.088+broad.a*.09,.71),1.).a*.4;
   float streaks=textureLod(wear,vec2(dot(p,vec2(.11,.083)),world.y*.008),1.).a;
-  rock*=5.*look.rgb*mix(.60,1.30,smoothstep(.3,.7,bands))*mix(.84,1.06,smoothstep(.25,.6,streaks));
+  rock*=5.*look.rgb*mix(.60,1.30,smoothstep(.3,.7,bands))*mix(.84,1.06,smoothstep(.25,.6,streaks))*(1.-.5*hidden)*grit;
   // Grass and moss hold on to the ledges.
   float ledge=smoothstep(.55,.85,up.y+(fine.a-.5)*.5)*(1.-smoothstep(.5,.9,exposed));
   rock=mix(rock,g.color,ledge*.6);

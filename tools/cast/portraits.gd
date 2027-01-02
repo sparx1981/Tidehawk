@@ -49,6 +49,7 @@ func go():
  for i in 5:
   var who=Cast.person(world,"chief",i,0.)
   who.lod_bias=8.
+  Cast.finer(who,load(Cast.face_path(Cast.card(who))))
   who.rotation.y=PI+SITTING[i][0]
   air.background_color=Color(SITTING[i][2])
   cam.position=Vector3(0.,SITTING[i][1],2.35)

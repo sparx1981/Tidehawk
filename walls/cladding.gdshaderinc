@@ -1,4 +1,5 @@
 #include "res://weathering.gdshaderinc"
+#include "res://depth.gdshaderinc"
 // Scanned surfaces for walls and roofs, one layer each. walls/trim.gd names them in the same order.
 // Paint goes over a layer by multiplying. Sunlit walls keep their colour when they are not too pale.
 uniform sampler2DArray skin : source_color, repeat_enable, filter_linear_mipmap;
@@ -6,11 +7,41 @@ uniform sampler2DArray bump : repeat_enable, filter_linear_mipmap;   // Slope, r
 // Metres covered by one repeat.
 const float SPAN[12]=float[](1.,3.6,2.9,2.4,1.5,2.5,2.6,1.7,1.5,2.2,2.,1.15);
 
-// Metres run to the right and up on a wall, and up the slope of a roof.
-void clad(vec2 metres,float layer,out vec3 tone,out vec4 body){
- vec3 at=vec3(metres*vec2(1.,-1.)/SPAN[int(layer+.5)],layer-1.);
- tone=texture(skin,at).rgb*3.4;
- body=texture(bump,at);
+// Metres from the face of the stones, bricks, tiles and waves of iron to the bottom between them.
+const float DEEP_WALL[12]=float[](0.,0.,0.,.024,.012,.045,.055,0.,.050,0.,.012,.024);
+
+// Metres run to the right and up on a wall, and up the slope of a roof. point and normal are in
+// the view, and so is sun, the way to the sun. Gives how much of the sun the stones keep off.
+float clad(vec2 metres,float layer,vec3 normal,vec3 point,vec3 sun,out vec3 tone,out vec4 body){
+ int k=int(layer+.5);
+ vec2 flip=vec2(1.,-1.)/SPAN[k];
+ vec2 at=metres*flip;
+ vec2 dx=dFdx(metres)*flip;
+ vec2 dy=dFdy(metres)*flip;
+ float away=length(point);
+ float deep=DEEP_WALL[k]*depth_left(away);
+ float shade=0.;
+ if(deep>.0005){
+  // Which way the metres run in the view.
+  vec3 p1=dFdx(point);
+  vec3 p2=dFdy(point);
+  vec3 q1=cross(p2,normal);
+  vec3 q2=cross(normal,p1);
+  float way=dot(p1,q1)<0. ? -1. : 1.;
+  vec2 m1=dFdx(metres);
+  vec2 m2=dFdy(metres);
+  vec3 across=normalize((q1*m1.x+q2*m2.x)*way+vec3(1e-9));
+  vec3 up=normalize((q1*m1.y+q2*m2.y)*way+vec3(1e-9));
+  vec3 eye=-point/away;
+  float lod=depth_lod(dx,dy,512.);
+  vec3 seen=sink(skin,layer-1.,at,lod,-vec2(dot(eye,across),dot(eye,up))/max(dot(eye,normal),.10)*deep*flip);
+  at=seen.xy;
+  float facing=dot(sun,normal);
+  if(facing>0.) shade=sink_shade(skin,layer-1.,seen,lod,vec2(dot(sun,across),dot(sun,up))/max(facing,.18)*deep*flip)*sun_edge()*smoothstep(0.,.15,facing);
+ }
+ tone=textureGrad(skin,vec3(at,layer-1.),dx,dy).rgb*3.4;
+ body=textureGrad(bump,vec3(at,layer-1.),dx,dy);
+ return shade;
 }
 
 // Turns the slope of a scan into the view, from how the metres run over the surface.

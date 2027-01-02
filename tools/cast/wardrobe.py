@@ -11,6 +11,7 @@ _f=ctypes.POINTER(ctypes.c_float);_u=ctypes.POINTER(ctypes.c_uint);_n=ctypes.c_s
 meshopt.lib.meshopt_simplifyWithAttributes.argtypes=[_u,_u,_n,_f,_n,_n,_f,_n,_f,_n,ctypes.POINTER(ctypes.c_ubyte),_n,ctypes.c_float,ctypes.c_uint,_f]
 meshopt.lib.meshopt_simplifyWithAttributes.restype=_n
 
+HEAD=.40                                # Marks what the head of heads.py takes the place of.
 def smooth_normals(p,faces):
     n=np.zeros_like(p)
     for k in (3,4):
@@ -94,7 +95,8 @@ class Person:
         for item in spec["wear"]: self.wear(*item)
         self.torso();self.skin()
         for item in g("gear",()): getattr(self,item[0])(*item[1:])
-        if g("hat"): getattr(self,g("hat")[0])(*g("hat")[1:])
+        if g("hat"): k=len(self.bag.v);getattr(self,g("hat")[0])(*g("hat")[1:]);self.felt(k)
+        self.locks=[]
         if g("hair"): self.hair(*g("hair"))
         if g("brows",True) and not g("covered"): self.hair(g("brow","brows"),g("hair",("",g("browtone","1b1512")))[1],220)
     def lift(self,w): return np.hstack([self.body.coarse(w),np.zeros((len(w),1))])
@@ -144,6 +146,23 @@ class Person:
         for f in faces:
             if not under[f].all(): open_[f]=True
         return under&~open_,under
+    def felt(self,k):
+        """The hat as something hair can lie under. k is where it starts in the bag."""
+        from mathutils.bvhtree import BVHTree
+        start=sum(len(v) for v in self.bag.v[:k]);self.cloak=BVHTree.FromPolygons(np.concatenate(self.bag.v[k:]).tolist(),(np.concatenate(self.bag.t[k:])-start).tolist())
+    def tuck(self,p,h):
+        """Hair that would come out through the hat goes under it. Says what is hidden there."""
+        out=p.copy();hidden=np.zeros(len(p),bool)
+        for i,q in enumerate(p):
+            d=q-h;l=np.linalg.norm(d);d/=l;at=self.cloak.ray_cast(h.tolist(),d.tolist(),.30)
+            if at[0] is None: continue
+            hidden[i]=True
+            if at[3]<l+.004: out[i]=h+d*max(.06,at[3]-.006)
+        return out,hidden
+    def crush(self,p):
+        """A soft hat presses on the head, so that no skin comes through it."""
+        if (self.spec.get("hat") or ("",))[0] not in ("cap","straw"): return p.copy()
+        k=np.clip((p[:,1]-self.body.tall+.108)/.026,0,1);h=self.body.joint["head"];p=p.copy();p[:,0]*=1-.085*k*k*(3-2*k);p[:,2]=h[2]+(p[:,2]-h[2])*(1-.05*k*k*(3-2*k));return p
     def skin(self):
         b=self.body;s=self.closet.s;g=self.spec.get;sheet=self.closet.sheet;shape=self.closet.skin()
         n=smooth_normals(b.spots,[f for f,k in zip(s.faces,s.groups) if k=="body"]);hide=np.zeros(len(b.spots),bool);hide[list(self.hides)]=True;deep,under=self.covered();hide|=deep
@@ -152,7 +171,7 @@ class Person:
         if cover=="all": hide|=hw>.5
         i=shape.point;t=shape.tris;t=t[~hide[i[t]].all(1)];self.head_skin=(shape,n)
         if g("hat"):                            # Nobody sees the scalp under a hat.
-            rim=b.tall-{"steel":.062,"tactical":.080,"flight":.065,"cap":.018,"straw":.030,"hood":.040,"beret":.040,"peaked":.046}[g("hat")[0]];t=t[~(b.spots[i[t]][:,:,1]>rim).all(1)]
+            rim=b.tall-{"steel":.062,"tactical":.080,"flight":.065,"cap":.070,"straw":.062,"hood":.040,"beret":.040,"peaked":.046}[g("hat")[0]];t=t[~(b.spots[i[t]][:,:,1]>rim).all(1)]
         wool=[x for x in g("gear",()) if x[0]=="balaclava"]
         if wool: gone=set(map(tuple,self.woollen(*wool[0][2:])[0]));t=np.array([q for q in t if tuple(q) not in gone])
         used=np.unique(t);at=np.zeros(len(i),int);at[used]=np.arange(len(used));t=at[t]
@@ -161,14 +180,14 @@ class Person:
         name=g("skin","m1");place=np.where(inside[:,None],sheet.place("head "+name,uv),sheet.place("body "+name,uv))
         color=np.broadcast_to(tone(g("tan","808080")),(len(i),3)).copy()
         w=self.coarse[i];handy=w[:,[SLOTS.index("hand"+x) for x in ("_l","_r")]].sum(1)
-        p=b.spots[i].copy();m=n[i];p-=m*(np.where(hide|under,.008,0.)[i])[:,None]     # Nothing shows through the cloth.
+        p=self.crush(b.spots[i]);m=n[i];p-=m*(np.where(hide|under,.008,0.)[i])[:,None]     # Nothing shows through the cloth.
         if g("gloves"):
             low=(uv[:,1]<.1984)&(uv[:,0]<.78)&(handy>.25);place=np.where(low[:,None],sheet.place("gloves",uv),place);color[low]=tone(g("gloves"));p[low]+=m[low]*.0022
-        self.skin_part=len(self.bag.v);self.bag.add(p,m,place,color,w,t,.5)
+        self.skin_part=len(self.bag.v);self.bag.add(p,m,place,color,w,t,np.where(inside,HEAD,.5));self.under=hide|under;self.gone=hide
         # Eyes
         if cover!="all":
             c=self.closet.cloth["eyes"];e=c.on(b);sh=self.closet.shape("eyes",0);m=smooth_normals(e.spots,c.faces)
-            self.bag.add(e.spots[sh.point],m[sh.point],sheet.place("eye "+g("eyes","brown"),sh.uv),tone("808080"),bone("head"),sh.tris,.5)
+            self.bag.add(e.spots[sh.point],m[sh.point],sheet.place("eye "+g("eyes","brown"),sh.uv),tone("808080"),bone("head"),sh.tris,HEAD)
     def hair(self,name,color,target=1700):
         c=self.closet.cloth["hair "+name];sh=self.closet.shape("hair "+name,target);part=c.on(self.body);p=part.spots;n=smooth_normals(p,c.faces)
         if name.startswith("brows"): p=p+n*.0012;w=np.broadcast_to(bone("head"),(len(p),len(SLOTS)))
@@ -178,10 +197,13 @@ class Person:
         h=self.body.joint["head"]+[0,.07,-.01];round_=unit(p-h);n=unit(n*.45+round_*.75)
         t=sh.tris;hat=self.spec.get("hat")
         if hat and not name.startswith("brows"):  # Only what shows below the hat.
-            rim=self.body.tall-{"flight":.17,"tactical":.15}.get(hat[0],.118);t=t[(p[sh.point][t][:,:,1]<rim).any(1)]
-            q=p.copy();up=q[:,1]>rim-.01;q[up]=h+(q[up]-h)*.93;p=q
+            p,hidden=self.tuck(p,h);t=t[~hidden[sh.point][t].all(1)]
         if not name.startswith("brows"): self.roots(p,color,hat)
         self.strands.add(p[sh.point],n[sh.point],self.closet.hairs.place(name,sh.uv),tone(color),w[sh.point],t,.5)
+        if not name.startswith("brows"):        # All of it, for close up.
+            full=self.closet.shape("hair "+name,0);t=full.tris
+            if hat: t=t[~hidden[full.point][t].all(1)]
+            self.locks.append((name,color,p[full.point],n[full.point],full.uv,w[full.point],t))
 
     def roots(self,p,color,hat):
         """The scalp under the hair takes its colour, so no skin shines through between the strands."""
@@ -390,8 +412,8 @@ class Person:
     def hood(self,color,wrap="c9b28a"):
         """Loose cloth over the head and shoulders, open at the face."""
         rim=lambda lo:np.where(np.abs(lo)<.95,.34,.34-1.50*np.clip((np.abs(lo)-.95)/.55,0,1)**.8);self.cap_of(rim,.017,color,"knit",11,34,flare=lambda k,lo:.004*np.sin(lo*7)+.006*np.sin(lo*3+k*5));self.scarf(wrap,-.065,.035,.030)
-    def cap(self,color): self.wear("cap",{"cap":color},560)
-    def straw(self,color): self.wear("straw",{"cap":color},560)
+    def cap(self,color): self.wear("cap",{"cap":color},1700)
+    def straw(self,color): self.wear("straw",{"cap":color},1300)
     def beret(self,color,badge="c69a3d",side=1.):
         """Soft wool, pulled down over one ear."""
         self.cap_of(lambda lo:.40+.10*np.cos(lo),.010,color,"knit",13,38,flare=lambda k,lo:.010*np.sin(np.pi*min(1.,k))+.040*np.sin(np.pi*np.clip(k*1.05,0,1))*np.clip(.30+.70*np.cos(lo-side*1.75),0,1))
@@ -401,7 +423,7 @@ class Person:
         m=self.maker.on("head").frame();lo=np.linspace(-np.pi,np.pi,41);base=self.over(np.full(41,.34),lo,.010);c=self.skull()[0];out=unit((base-c)*[1.,0,1.]);f=(.5+.5*np.cos(lo))[:,None];up=np.array([0,1.,0]);base=base*[1,0,1]+up*(base[:,1].mean()-.010*(1-f));top=base+up*.036
         def sheet(P,tint,stuff): P=np.array(P);k=len(P)//2;i=20;n=np.cross(P[k,i+1]-P[k,i],P[min(k+1,len(P)-1),i]-P[k,i] if k+1<len(P) else P[k,i]-P[k-1,i]);m.grid(P,tint,stuff,flip=n.dot(out[i])<0,wrap=True)
         sheet([top,base+up*.018+out*.001,base],band,"cordura");rise=up*(.022+.030*f);wide=top+rise+out*.034;mid=wide.mean(0)+up*.006
-        sheet([top+rise*.55+out*.026,top+out*.002],color,"cordura");sheet([wide+up*.010-out*.008,wide,top+rise*.55+out*.026],color,"cordura")
+        sheet([top+rise*.55+out*.026,top-up*.004-out*.001],color,"cordura");sheet([wide+up*.010-out*.008,wide,top+rise*.55+out*.026],color,"cordura")
         P=np.array([mid*(1-k)+(wide+up*.010-out*.008)*k+up*.006*(1-k*k) for k in (0.,.35,.7,1.)]);m.grid(P,color,"cordura",flip=np.cross(P[1,21]-P[1,20],P[2,20]-P[1,20]).dot(up)<0,wrap=True)
         q=np.linspace(-.98,.98,15);b=self.over(np.full(15,.34),q,.008)*[1,0,1]+up*base[20,1];d=unit((b-c)*[1.,0,1.]);reach=.060*np.clip(np.cos(q*1.45),0,1)**.55
         P=np.array([b+d*(reach*k)[:,None]-up*(.030*k*k+.006*k)+up*.004*(1-k) for k in (0.,.4,.75,1.)])

@@ -43,6 +43,8 @@ const OPTIONS=[
   {"id":"water","name":"Water reflections","choices":["OFF","LOW","HIGH"],"base":2,"help":"Mirrors the coast and sky in the water. Turning this off helps a lot on slower phones."},
   {"id":"grass","name":"Grass","choices":["LOW","MEDIUM","HIGH","ULTRA"],"base":2,"help":"How thick the grass and flowers grow around you."},
   {"id":"plants","name":"Trees and plants","choices":["LOW","MEDIUM","HIGH","ULTRA"],"base":2,"help":"How much detail trees and bushes keep, and how far away you can see them."},
+  {"id":"relief","name":"Surface depth","choices":["OFF","LOW","HIGH"],"base":2,"help":"Road stones, bricks, tiles and rock close to you stand out, hide what is behind them and cast small shadows."},
+  {"id":"faces","name":"Faces up close","choices":["OFF","LOW","HIGH"],"base":2,"help":"People close to you get finer heads, with real skin, eyes, lashes and hair. LOW does this for the nearest two, HIGH for four."},
   {"id":"effects","name":"Smoke and debris","choices":["LOW","MEDIUM","HIGH"],"base":2,"help":"How much smoke, fire, spray and flying debris is drawn at once."}],
  [
   {"id":"shadows","name":"Shadows","choices":["OFF","LOW","MEDIUM","HIGH","ULTRA"],"base":3,"help":"Shadows cast by the sun and the moon. Higher settings are sharper and reach further."},
@@ -99,10 +101,10 @@ const OPTIONS=[
    "No head bob, sway, speed zoom, motion blur, heat shimmer or lightning flashes."]}]]
 # What each quality level sets.
 const PRESETS=[
- {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"effects":0,"bloom":0,"corners":0,"beams":0,"haze":0,"halos":0,"flare":0,"blur":0,"focus":0},
- {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"effects":1,"bloom":1,"corners":0,"beams":1,"haze":1,"halos":1,"flare":1,"blur":0,"focus":1},
- {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"effects":2,"bloom":1,"corners":1,"beams":2,"haze":1,"halos":1,"flare":1,"blur":1,"focus":2},
- {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2,"focus":2}]
+ {"scale":70,"fps":0,"smooth":0,"shadows":1,"water":0,"grass":0,"plants":0,"relief":0,"faces":0,"effects":0,"bloom":0,"corners":0,"beams":0,"haze":0,"halos":0,"flare":0,"blur":0,"focus":0},
+ {"scale":85,"fps":1,"smooth":1,"shadows":2,"water":1,"grass":1,"plants":1,"relief":1,"faces":1,"effects":1,"bloom":1,"corners":0,"beams":1,"haze":1,"halos":1,"flare":1,"blur":0,"focus":1},
+ {"scale":100,"fps":1,"smooth":1,"shadows":3,"water":2,"grass":2,"plants":2,"relief":2,"faces":2,"effects":2,"bloom":1,"corners":1,"beams":2,"haze":1,"halos":1,"flare":1,"blur":1,"focus":2},
+ {"scale":100,"fps":3,"smooth":3,"shadows":4,"water":2,"grass":3,"plants":3,"relief":2,"faces":2,"effects":2,"bloom":1,"corners":2,"beams":2,"haze":1,"halos":1,"flare":1,"blur":2,"focus":2}]
 # Shadow map size, reach in metres and filter.
 const SHADOWS=[[1024,50.,0],[1024,50.,0],[2048,90.,1],[2048,150.,2],[4096,220.,3]]
 const PALETTES=[
@@ -264,6 +266,8 @@ func apply(g):
  g.radiance.flares=on("flare")
  g.reflect()
  g.forest.set_level(values.plants)
+ RenderingServer.global_shader_parameter_set("surface_depth",float(values.relief))
+ g.closeup.level=values.faces
  g.meadow.thin([.34,.68,1.,1.][values.grass],[0.,.30,.46,.86][values.grass])
  g.weapons.most=[240,460,g.weapons.LIMIT][values.effects]
  g.weapons.lumps=[18,42,g.weapons.CHUNKS][values.effects]

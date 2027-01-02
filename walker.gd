@@ -5,6 +5,7 @@ const Impacts=preload("res://impacts.gd")
 const Swell=preload("res://swell.gd")
 const Firearms=preload("res://firearms.gd")
 const Hands=preload("res://hands.gd")
+const Strokes=preload("res://strokes.gd")
 const RACK=preload("res://gear/rack.png")
 const TALL=1.5            # The same build as the enemy troops.
 const MIDDLE=.75
@@ -14,6 +15,8 @@ const STEP_UP=.55
 const WALK=3.2
 const RUN=6.4
 const SWIM=2.1
+const CRAWL=3.1             # Front crawl, for who runs.
+const BREATHS=[.66,.84]    # Strokes a second: breaststroke, and both arms of the crawl.
 const LEAP=5.4
 const FALL=15.
 const STEEP=1.25          # Steepest ground to climb, as rise over run.
@@ -32,6 +35,10 @@ var pitch=0.
 var velocity:=Vector3.ZERO
 var grounded=true
 var swimming=false
+var afloat=0.              # Eased: 1 in the water, with the eyes close to it.
+var crawl=0.               # Eased: 0 breaststroke, 1 front crawl.
+var tread=1.               # Eased: 1 when only keeping afloat.
+var stroke=0.              # Counts strokes.
 var health=100.
 var calm=0.
 var gun="rifle"
@@ -222,6 +229,9 @@ func begin(g,heading:float):
  velocity=Vector3.ZERO
  grounded=true
  swimming=false
+ afloat=0.
+ crawl=0.
+ tread=1.
  health=100.
  calm=0.
  for name in Firearms.ORDER: stowed[name]=Firearms.ALL[name].rounds
@@ -331,7 +341,12 @@ var still=false            # Reduced motion.
 
 func eye(middle:Vector3) -> Vector3:
  var bob=(0. if still else 1.)*sin(stride*PI)*.022*clampf(Vector2(velocity.x,velocity.z).length()/WALK,0.,1.2) if grounded else 0.
- return middle+Vector3.UP*(EYE-MIDDLE-dip+bob)
+ return middle+Vector3.UP*(EYE-MIDDLE-dip+bob-afloat*.25+ride())
+
+# What the stroke does to the head: up and down, and from side to side.
+func ride() -> float: return 0. if still or afloat<=0. else Strokes.lift(crawl,fposmod(stroke,1.))*afloat*(1.-tread)
+
+func roll() -> float: return 0. if still or afloat<=0. else Strokes.roll(crawl,fposmod(stroke,1.))*afloat*(1.-tread)
 
 func look(by:Vector2,g):
  # Slow down over a target, so fingers and sticks can settle on it.
@@ -396,7 +411,7 @@ func advance(g,dt:float):
 func stroll(g,move:Vector2,dt:float):
  var ground=floor_at(g,feet.x,feet.z,feet.y)
  swimming=ground<-.72 and feet.y<-.2
- var pace=SWIM if swimming else lerpf(RUN if running else WALK,WALK*.55,aim)
+ var pace=(CRAWL if running else SWIM) if swimming else lerpf(RUN if running else WALK,WALK*.55,aim)
  if not swimming and ground<0.: pace*=lerpf(1.,.55,clampf(-ground/.7,0.,1.))
  var want=Vector3(move.x,0.,move.y).rotated(Vector3.UP,yaw)*pace
  var grip=(34. if grounded else 7.) if not swimming else 8.
@@ -450,6 +465,7 @@ func stroll(g,move:Vector2,dt:float):
     feet.y=maxf(feet.y,-1.)
     say(g,"splash",-13.)
     g.atmosphere.waves.splash(feet,.3)
+    g.droplets.splash(.9)
    else:
     feet.y=ground
     dip=minf(.5,hard*.035)
@@ -463,10 +479,38 @@ func stroll(g,move:Vector2,dt:float):
  var flatly=Vector2(velocity.x,velocity.z).length()
  var old=floori(stride)
  if grounded: stride+=flatly*dt/(1.05 if flatly<WALK*1.2 else 1.5)
- elif swimming: stride+=flatly*dt/1.6
+ if swimming or afloat>0.: swim(g,flatly,dt)
  if floori(stride)!=old and flatly>.8:
-  if swimming or ground<-.05: say(g,"splash",-27.,1.3)
+  if ground<-.05: say(g,"splash",-27.,1.3)
   else: say(g,"step",-25. if flatly<WALK*1.2 else -21.)
+
+# Keeps the strokes going, and splashes where the hands meet the water.
+func swim(g,pace:float,dt:float):
+ afloat=move_toward(afloat,1. if swimming else 0.,dt*2.6)
+ if not swimming: return
+ tread=move_toward(tread,1. if pace<.5 else 0.,dt*2.2)
+ crawl=move_toward(crawl,1. if running and pace>SWIM*.7 else 0.,dt*1.7)
+ var was=stroke
+ stroke+=dt*lerpf(BREATHS[0],BREATHS[1],crawl)*clampf(pace/lerpf(SWIM,CRAWL,crawl),.45,1.1)*(1.-.6*tread)
+ if tread>.6: return
+ if crawl>.5:
+  for k in 2: if floori(stroke+k*.5)!=floori(was+k*.5): dabble(g,1. if k==0 else -1.,.10,.55,.22)
+ elif floori(stroke+.36)!=floori(was+.36):
+  for side in [-1.,1.]: dabble(g,side,.07,.34,.07)
+
+# One hand goes in: rings, a few drops, a sound, and some of it in the eyes.
+func dabble(g,side:float,rings:float,jump:float,eyes:float):
+ var ahead=facing()
+ var p=feet+ahead*.55+ahead.cross(Vector3.UP)*side*(.14 if crawl>.5 else .30)
+ p.y=Swell.height(g,feet)
+ g.atmosphere.waves.splash(p,rings)
+ if active:
+  for i in int(70.*jump):
+   var jet:Vector3=g.weapons.scatter(3.4*jump,1.9*jump)+ahead*.7+velocity*.8
+   g.weapons.puff(p+jet*.02,jet,g.weapons.WATER,.24+jet.y*.16,random.randf_range(.004,.015),.006,9.,.022)
+  for i in int(9.*jump): g.weapons.puff(p+ahead.cross(Vector3.UP)*random.randf_range(-.07,.07),g.weapons.scatter(.7,.8)+velocity*.8,Color(.80,.90,.94,.10),.36,.05,.20,3.)
+  g.droplets.splash(eyes)
+ say(g,"splash",(-22. if crawl>.5 else -27.),random.randf_range(1.1,1.5))
 
 # Walls, trunks, vehicles and the parked helicopter all hold their ground.
 func clear(g):
@@ -944,13 +988,15 @@ func draw_touch(g):
  g.hud.draw_circle(base,g.THROW+3.,Color(.02,.07,.08,.40))
  g.ring(base,g.THROW+3.,Color(g.BLUE,.72))
  g.hud.draw_circle(base+g.stick*(g.THROW-34.),34.,Color(g.BLUE,.72))
- g.label(base+Vector2(0.,g.THROW+27.),"WALK  /  RUN",17,Color.WHITE,true)
+ g.label(base+Vector2(0.,g.THROW+27.),"SWIM" if swimming else "WALK  /  RUN",17,Color.WHITE,true)
  for spec in [[g.TouchRole.GUN,"FIRE",g.BLUE,54.],[g.TouchRole.ROCKET,"JUMP",g.GOLD,48.],[g.TouchRole.DEFENSE,"AIM",Color("5fe0bd"),44.]]:
+  # Both hands are busy in the water.
+  if swimming and spec[1]!="JUMP": continue
   var p:Vector2=g.weapon_center(spec[0])
   g.hud.draw_circle(p,spec[3],Color(.018,.055,.074,.46) if not (spec[1]=="AIM" and g.sights) else Color(.08,.34,.30,.85))
   g.ring(p,spec[3],spec[2])
   g.label(p+Vector2(0.,7.),spec[1],19 if spec[3]>50. else 17,Color.WHITE,true)
- draw_rack(g)
+ if not swimming: draw_rack(g)
 
 # The gun button shows the gun in the pilot's hands.
 func draw_rack(g):

@@ -6,15 +6,17 @@ const BOOK="res://cast/people.res"
 const LESS=.30            # Of the detail Godot would show: a phone draws thirty people at once.
 const SHOULDERS=1.20      # Heights that an aim turns about, as in cast/moves.gdshaderinc.
 const WAIST=.90
+static var from=BOOK      # Another book, for tools.
 static var cards={}       # Every person by kind: [{name, mesh, acts, tips, stride, leap, tall}]
 static var turns={}
 static var rows:Dictionary
 static var skin:ShaderMaterial
+static var close:Dictionary={}   # What the heads of cast/near share, once the first is needed.
 static var hair:ShaderMaterial
 
 static func open():
  if not cards.is_empty(): return
- var book=load(BOOK)
+ var book=load(from)
  var facts:Dictionary=book.get_meta("facts")
  rows=facts.rows
  skin=ShaderMaterial.new()
@@ -57,6 +59,7 @@ static func person(parent:Node3D,kind:String,which=-1,far=420.) -> MeshInstance3
  node.set_meta("card",card)
  node.visibility_range_end=far
  node.lod_bias=LESS
+ node.add_to_group("people")
  parent.add_child(node)
  return node
 
@@ -102,3 +105,42 @@ static func tip(who:Dictionary,lift:float,pose="ready") -> Vector3:
  var p:Vector3=who.tips[pose]
  p=Vector3(0.,SHOULDERS,0.)+(p-Vector3(0.,SHOULDERS,0.)).rotated(Vector3.RIGHT,lift*.65)
  return Vector3(0.,WAIST,0.)+(p-Vector3(0.,WAIST,0.)).rotated(Vector3.RIGHT,lift*.35)
+
+# ---- Heads for close up, see closeup.gd ----
+
+static func face_path(who:Dictionary) -> String: return from.get_base_dir()+"/near/heads/"+who.name.replace(":","_")+".res"
+
+# Puts the finer head over the light one.
+static func finer(node:MeshInstance3D,mesh:ArrayMesh) -> MeshInstance3D:
+ var head=MeshInstance3D.new()
+ if mesh.surface_get_material(0)==null: paint_face(card(node),mesh)
+ head.mesh=mesh
+ head.layers=node.layers
+ head.cast_shadow=node.cast_shadow
+ node.add_child(head)
+ node.set_instance_shader_parameter("close_up",1.)
+ return head
+
+# Gives a head its skin, eyes and hair.
+static func paint_face(who:Dictionary,mesh:ArrayMesh):
+ if close.is_empty():
+  for key in ["face","eye","strands","fringe"]: close[key]=load("res://cast/near/%s.gdshader"%key)
+  for key in ["skin","relief","growth","brows","pores","iris","strands"]: close["map_"+key]=load("res://cast/near/%s.webp"%key)
+ var look:Dictionary=who.face
+ var color=func(c): return Vector3(c[0],c[1],c[2])
+ var face=dyed("face",{"skin":close.map_skin,"relief":close.map_relief,"growth":close.map_growth,"brows":close.map_brows,"pores":close.map_pores,
+  "layers":color.call(look.layers),"tan":color.call(look.tan),"even":color.call(look.even),"hair":color.call(look.hair),"whiskers":color.call(look.whiskers),"grown":color.call(look.grown),"neck":color.call(look.neck),"under_hair":float(look.style!="")})
+ mesh.surface_set_material(0,face)
+ mesh.surface_set_material(1,dyed("eye",{"iris":close.map_iris,"which":look.eye}))
+ for i in range(2,mesh.get_surface_count()):
+  var sheet=close.map_strands if i==2 else load("res://cast/near/hair_%s.webp"%look.style)
+  var hair_=dyed("strands",{"sheet":sheet})
+  hair_.next_pass=dyed("fringe",{"sheet":sheet})
+  mesh.surface_set_material(i,hair_)
+
+static func dyed(shader:String,values:Dictionary) -> ShaderMaterial:
+ var m=ShaderMaterial.new()
+ m.shader=close[shader]
+ for key in ["moves","room","loops","counts"]: m.set_shader_parameter(key,skin.get_shader_parameter(key))
+ for key in values: m.set_shader_parameter(key,values[key])
+ return m

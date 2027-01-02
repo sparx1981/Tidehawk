@@ -130,6 +130,8 @@ var atmosphere=preload("res://atmosphere.gd").new()
 var heat_haze=preload("res://heat_haze.gd").new()
 var rush=preload("res://rush.gd").new()
 var optics=preload("res://optics.gd").new()
+var droplets=preload("res://droplets.gd").new()
+var closeup=preload("res://closeup.gd").new()
 var elevation=Image.create(WorldZones.GRID_SIZE.x,WorldZones.GRID_SIZE.y,false,Image.FORMAT_R8)
 var terrain_surface:Image
 var surfaces = {}
@@ -910,6 +912,8 @@ func _ready():
  add_child(heat_haze)
  add_child(rush)
  add_child(optics)
+ add_child(droplets)
+ add_child(closeup)
  add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  hud.draw.connect(display)
@@ -1984,6 +1988,8 @@ func update_view(dt):
  update_camera(dt)
  rush.view(self)
  optics.view(self,dt)
+ droplets.view(self,dt)
+ closeup.view(cam,dt)
  populate_forest()
  weather.steady=sky.rain if state!="TIDEHAWK" else 0.
  weather.advance(dt if state=="" else 0.,player.position,cam.position)
@@ -2095,6 +2101,7 @@ func update_camera(dt:float):
    offset.y+=maxf(0.,clearance/fraction)
  cam.position=focus+offset
  cam.look_at(focus)
+ if afoot: cam.rotate_object_local(Vector3.BACK,walker.roll())
  if not forward_view and state!="TIDEHAWK" and not hangar.opened:
   var size=get_viewport().get_visible_rect().size
   var reach=tactical_water_reach(cam.transform,sea.position,cam.fov,size.aspect())

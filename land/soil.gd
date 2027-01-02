@@ -59,6 +59,8 @@ static func material(shader:Shader,world) -> ShaderMaterial:
  m.shader=shader
  m.set_shader_parameter("soil_color",preload("res://land/soil_color.webp"))
  m.set_shader_parameter("soil_bump",preload("res://land/soil_bump.webp"))
+ m.set_shader_parameter("pebbles",preload("res://materials/road/skins.webp"))
+ m.set_shader_parameter("pebble_bump",preload("res://materials/road/bumps.webp"))
  m.set_shader_parameter("regions_a",preload("res://land/regions_a.png"))
  m.set_shader_parameter("regions_b",preload("res://land/regions_b.png"))
  m.set_shader_parameter("region_origin",world.ORIGIN)
