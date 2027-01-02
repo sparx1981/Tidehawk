@@ -8,6 +8,7 @@
 - Road stones stand about 3.5 cm high, hide what is behind them and throw small shadows. Setts, cracks, gravel, stony ground, cliffs, bricks and stone walls have depth as well.
 - A breaststroke at normal speed, a front crawl while running and gentle treading when still, with splashes, rings and drops on the view. Guns cannot be used in the water.
 - Graphics settings have two new rows: Surface depth and Faces up close. The performance test measures the first.
+- All 49 test suites pass. Nobody has tried this version on a phone yet.
 - Next: voices and music by ElevenLabs, buttons you can move, a credits screen and small things to hang in the cockpit.
 
 ## Previous milestones
